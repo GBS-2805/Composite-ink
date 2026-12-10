@@ -1,0 +1,381 @@
+package com.example.inkstudio.model
+
+import kotlinx.serialization.Serializable
+
+enum class StudioDestination {
+    CANVAS,
+    BENCH,
+    CATALOGUE
+}
+
+enum class ToolId(val label: String) {
+    SELECT("Select"),
+    DIRECT_SELECT("Direct Select"),
+    PEN("Pen"),
+    CURVATURE_PEN("Curvature Pen"),
+    RECT("Rectangle"),
+    ELLIPSE("Ellipse"),
+    LINE("Line"),
+    POLYGON("Polygon"),
+    STAR("Star"),
+    TEXT("Text"),
+    CARD("Card"),
+    BLOB("Blob"),
+    EYEDROPPER("Eyedropper"),
+    HAND("Hand")
+}
+
+enum class NodeType {
+    RECT,
+    ELLIPSE,
+    LINE,
+    POLYGON,
+    STAR,
+    PATH,
+    TEXT,
+    CARD,
+    BLOB,
+    IMAGE,
+    COMPONENT
+}
+
+enum class BlendModeType(val label: String) {
+    NORMAL("Normal"),
+    MULTIPLY("Multiply"),
+    SCREEN("Screen"),
+    OVERLAY("Overlay"),
+    DARKEN("Darken"),
+    LIGHTEN("Lighten"),
+    DIFFERENCE("Difference")
+}
+
+enum class GridMode(val label: String) {
+    DOTS("Dots"),
+    LINES("Lines"),
+    ISOMETRIC("Isometric"),
+    NONE("None")
+}
+
+enum class EasingType(val id: String, val label: String) {
+    EXPO_OUT("expo-out", "Expo Out"),
+    QUINT_OUT("quint-out", "Quint Out"),
+    SPRING("spring", "Spring"),
+    OVERSHOOT("overshoot", "Overshoot"),
+    ELASTIC("elastic", "Elastic")
+}
+
+enum class MotionAtomType(val id: String, val title: String, val description: String) {
+    METABALL_GOO("metaball-goo", "Metaball Goo", "Liquid threshold fusion contour"),
+    THERMAL_HEAT("thermal-heat", "Thermal Heat-Word", "Incandescent thermal bloom glow"),
+    ASCII_MATRIX("ascii-matrix", "ASCII Effect", "Glyph rasterization matrix overlay")
+}
+
+enum class BooleanOp(val label: String) {
+    UNION("Union"),
+    SUBTRACT("Subtract"),
+    INTERSECT("Intersect"),
+    EXCLUDE("Exclude")
+}
+
+enum class LeftWheelAsset(val tab: SheetTab, val label: String) {
+    SHAPES(SheetTab.SHAPES, "Shapes"),
+    KITS(SheetTab.KITS, "Kits"),
+    BLOCKS(SheetTab.BLOCKS, "Blocks"),
+    IMAGES(SheetTab.IMAGES, "Images"),
+    FIGMA(SheetTab.FIGMA, "Plug-ins")
+}
+
+enum class SheetTab {
+    SHAPES,
+    KITS,
+    BLOCKS,
+    IMAGES,
+    FIGMA,
+    INSPECTOR,
+    LAYERS,
+    MOTION
+}
+
+enum class AnchorMode {
+    CORNER,
+    SMOOTH,
+    SYMMETRIC
+}
+
+@Serializable
+data class PathAnchor(
+    val id: String,
+    val x: Float,
+    val y: Float,
+    val inX: Float,
+    val inY: Float,
+    val outX: Float,
+    val outY: Float,
+    val mode: AnchorMode = AnchorMode.CORNER
+)
+
+@Serializable
+data class GradientStop(
+    val offset: Float,
+    val colorHex: String
+)
+
+@Serializable
+data class LinearGradientFill(
+    val angle: Float = 45f,
+    val stops: List<GradientStop>
+)
+
+@Serializable
+data class FillValue(
+    val solidHex: String = "#EB631B",
+    val gradient: LinearGradientFill? = null
+)
+
+enum class KeyframeProperty {
+    X,
+    Y,
+    SCALE,
+    ROTATION,
+    OPACITY,
+    MORPH
+}
+
+@Serializable
+data class Keyframe(
+    val id: String,
+    val timeMs: Long,
+    val value: Float,
+    val easing: EasingType = EasingType.EXPO_OUT,
+    val morphAnchors: List<PathAnchor>? = null
+)
+
+@Serializable
+data class SceneNode(
+    val id: String,
+    val name: String,
+    val type: NodeType,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val rotation: Float = 0f,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f,
+    val fill: FillValue = FillValue("#EB631B"),
+    val strokeHex: String = "transparent",
+    val strokeWidth: Float = 0f,
+    val opacity: Float = 1f,
+    val blendMode: BlendModeType = BlendModeType.NORMAL,
+    val visible: Boolean = true,
+    val locked: Boolean = false,
+    val cornerRadius: Float = 0f,
+    val sides: Int = 6,
+    val innerRadius: Float = 0.44f,
+    val pointsCount: Int = 5,
+    val anchors: List<PathAnchor>? = null,
+    val anchorsModified: Boolean = false,
+    val closed: Boolean = true,
+    val text: String? = null,
+    val fontSize: Float = 20f,
+    val fontWeight: Int = 600,
+    val fontFamily: String = "Sans",
+    val textColorHex: String? = null,
+    val imageUri: String? = null,
+    val cardEyebrow: String? = null,
+    val cardTitle: String? = null,
+    val cardSubtitle: String? = null,
+    val cardAction: String? = null,
+    val cardMeta: String? = null,
+    val kitId: String? = null,
+    val tokenBound: Boolean = false,
+    val blockItemId: String? = null,
+    val blockStyle: BlockStyle? = null,
+    val effects: List<MotionAtomType> = emptyList(),
+    val keyframes: Map<KeyframeProperty, List<Keyframe>> = emptyMap(),
+    val staggerMs: Long = 0L
+)
+
+@Serializable
+data class Artboard(
+    val id: String,
+    val name: String,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val width: Float = 390f,
+    val height: Float = 700f,
+    val backgroundHex: String = "transparent"
+)
+
+@Serializable
+data class DesignTokens(
+    val name: String,
+    val primaryHex: String,
+    val accentHex: String,
+    val surfaceHex: String,
+    val inkHex: String,
+    val mutedHex: String,
+    val radius: Float,
+    val spacing: Float
+)
+
+data class CanvasViewport(
+    val panX: Float = 0f,
+    val panY: Float = 16f,
+    val zoom: Float = 1f,
+    val rotation: Float = 0f
+)
+
+data class SmartGuide(
+    val id: String,
+    val isVertical: Boolean,
+    val position: Float,
+    val start: Float,
+    val end: Float,
+    val label: String? = null
+)
+
+data class EditorSnapshot(
+    val nodes: List<SceneNode>,
+    val selectedIds: List<String>,
+    val artboard: Artboard,
+    val tokens: DesignTokens
+)
+
+data class MotionState(
+    val isPlaying: Boolean = false,
+    val currentTimeMs: Long = 0L,
+    val durationMs: Long = 2400L,
+    val bpm: Int = 120,
+    val beatSnap: Boolean = false,
+    val cutOnMotion: Boolean = false,
+    val loop: Boolean = true
+)
+
+@Serializable
+data class InstalledPlugin(
+    val id: String,
+    val name: String,
+    val sourceUrl: String,
+    val kind: String,
+    val description: String = "",
+    val manifestJson: String? = null,
+    val codeJs: String? = null,
+    val uiHtml: String? = null,
+    val rawPayload: String? = null,
+    val author: String? = null,
+    val fetchedAt: Long = 0L
+)
+
+// -------- Studio & Catalogue Editable Blocks Models --------
+
+@Serializable
+enum class BrandId {
+    beui,
+    reactbits,
+    blocksso,
+    bencho;
+
+    fun displayName(): String = when (this) {
+        beui -> "beUI"
+        reactbits -> "React Bits"
+        blocksso -> "blocks.so"
+        bencho -> "Bencho"
+    }
+}
+
+@Serializable
+data class BrandAtoms(
+    val colour: List<String>,
+    val type: String,
+    val radius: String,
+    val motion: String
+)
+
+@Serializable
+data class BrandCounts(
+    val atoms: Int,
+    val blocks: Int
+)
+
+@Serializable
+data class BrandInfo(
+    val id: BrandId,
+    val name: String,
+    val url: String,
+    val tagline: String,
+    val read: String,
+    val stack: List<String>,
+    val licence: String,
+    val install: String,
+    val registry: String? = null,
+    val atoms: BrandAtoms,
+    val counts: BrandCounts
+)
+
+@Serializable
+data class CatalogueItem(
+    val id: String,
+    val brand: BrandId,
+    val name: String,
+    val kind: String,
+    val category: String,
+    val description: String,
+    val install: String,
+    val deps: List<String> = emptyList(),
+    val source: String = "",
+    val frame: Int? = null,
+    val align: String = "center",
+    val acceptsContent: Boolean = false,
+    val preview: Boolean = true
+)
+
+enum class BlockFont(val id: String, val label: String) {
+    SANS("sans", "Sans"),
+    SERIF("serif", "Serif"),
+    MONO("mono", "Mono")
+}
+
+enum class BlockShadow(val id: String, val label: String) {
+    NONE("none", "None"),
+    SOFT("soft", "Soft"),
+    LIFT("lift", "Lifted")
+}
+
+enum class BlockIconName(val id: String, val label: String) {
+    SPARKLES("sparkles", "Sparkles"),
+    ZAP("zap", "Zap"),
+    LAYERS("layers", "Layers"),
+    ARROW("arrow", "Arrow"),
+    PLAY("play", "Play"),
+    HEART("heart", "Heart"),
+    STAR("star", "Star"),
+    POINTER("pointer", "Pointer")
+}
+
+@Serializable
+data class BlockStyle(
+    val title: String,
+    val body: String,
+    val bgHex: String,
+    val surfaceHex: String,
+    val inkHex: String,
+    val accentHex: String,
+    val font: BlockFont = BlockFont.SANS,
+    val size: Int = 16,
+    val weight: Int = 500,
+    val tracking: Int = -2,
+    val radius: Int = 16,
+    val border: Int = 1,
+    val shadow: BlockShadow = BlockShadow.SOFT,
+    val icon: BlockIconName = BlockIconName.SPARKLES,
+    val showIcon: Boolean = true,
+    val posterPreset: String = ""
+)
+
+@Serializable
+data class StudioBlock(
+    val id: String,
+    val itemId: String,
+    val style: BlockStyle
+)
