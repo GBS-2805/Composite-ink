@@ -1,0 +1,218 @@
+package com.example.inkstudio
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.model.StudioDestination
+import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.VectorCanvasView
+import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
+import com.example.inkstudio.ui.components.StudioTopBar
+import com.example.inkstudio.ui.components.TimelinePocketAndHistory
+import com.example.inkstudio.ui.sheets.StudioSheetOverlay
+import com.example.inkstudio.ui.studio.BenchEditorScreen
+import com.example.inkstudio.ui.studio.CatalogueScreen
+import com.example.inkstudio.ui.theme.InkStudioTheme
+import com.example.inkstudio.viewmodel.StudioViewModel
+
+class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val widthClass = calculateWindowSizeClass(this).widthSizeClass
+            val vm: StudioViewModel = viewModel()
+            InkStudioApp(vm = vm, widthClass = widthClass)
+        }
+    }
+}
+
+@Composable
+fun InkStudioApp(
+    vm: StudioViewModel,
+    widthClass: WindowWidthSizeClass
+) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val isExpanded = widthClass == WindowWidthSizeClass.Expanded
+
+    if (state.destination != StudioDestination.CANVAS && state.activeSheet == null) {
+        BackHandler {
+            vm.setDestination(StudioDestination.CANVAS)
+        }
+    }
+
+    InkStudioTheme(darkTheme = state.themeDark) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    when (state.destination) {
+                        StudioDestination.CANVAS -> {
+                            VectorCanvasView(
+                                state = state,
+                                onViewportChange = vm::setViewport,
+                                onSelectNodes = vm::selectNodes,
+                                onLiveGuides = vm::setLiveGuides,
+                                onMutateNodes = vm::commitLiveNodeMutation,
+                                onAddNode = { vm.addNode(it) },
+                                onStartTextEdit = vm::setEditingTextNode,
+                                onCommitTextEdit = vm::commitTextEdit,
+                                onAppendPenAnchor = vm::appendPenDraftAnchor,
+                                onUpdateLastPenAnchor = vm::updateLastPenDraftAnchor,
+                                onCommitPenDraft = vm::commitPenDraft,
+                                onCancelPenDraft = vm::cancelPenDraft,
+                                onSampleColor = vm::sampleColorFromNode,
+                                onZoomFitOrSelection = vm::zoomToFitOrSelection,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            TimelinePocketAndHistory(
+                                state = state,
+                                onUndo = vm::undo,
+                                onRedo = vm::redo,
+                                onTogglePlay = vm::togglePlayback,
+                                onScrubTime = vm::setTimelineScrub,
+                                onAddKeyframe = { vm.addKeyframeAtCurrentTime() },
+                                onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+                                onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+
+                            CornerThermalWheelsOverlay(
+                                activeLeftAsset = state.activeLeftAsset,
+                                activeTool = state.activeTool,
+                                themeDark = state.themeDark,
+                                isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
+                                onLeftAssetTap = vm::selectLeftWheelAsset,
+                                onRightToolTap = { slotIdx ->
+                                    val chosen = when (slotIdx) {
+                                        0 -> state.lastPrimarySelectTool
+                                        1 -> state.lastPrimaryPenTool
+                                        2 -> ToolId.TEXT
+                                        else -> ToolId.EYEDROPPER
+                                    }
+                                    vm.selectTool(chosen)
+                                },
+                                onRightToolDoubleTap = vm::doubleTapRightWheelSlot,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        StudioDestination.BENCH -> {
+                            BenchEditorScreen(
+                                state = state,
+                                onStageWidthChange = vm::setBenchStageWidth,
+                                onSelectBlock = vm::selectBenchBlock,
+                                onAddCatalogueItem = { vm.openItemInBench(it, navigateToBench = false) },
+                                onMoveBlock = vm::moveBenchBlock,
+                                onDuplicateBlock = vm::duplicateBenchBlock,
+                                onRemoveBlock = vm::removeBenchBlock,
+                                onPromoteToCanvas = vm::promoteBenchBlockToCanvas,
+                                onPatchStyle = vm::patchBenchBlockStyle
+                            )
+                        }
+
+                        StudioDestination.CATALOGUE -> {
+                            CatalogueScreen(
+                                state = state,
+                                onSearchChange = vm::setCatalogueSearch,
+                                onBrandSelect = vm::setCatalogueBrandFilter,
+                                onCategorySelect = vm::setCatalogueCategoryFilter,
+                                onEditInBench = { vm.openItemInBench(it, navigateToBench = true) },
+                                onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
+                                onCopiedInstall = vm::announce
+                            )
+                        }
+                    }
+                }
+
+                if (isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+                    StudioSheetOverlay(
+                        state = state,
+                        vm = vm,
+                        isExpandedPane = true,
+                        modifier = Modifier.width(360.dp).fillMaxHeight()
+                    )
+                }
+            }
+
+            StudioTopBar(
+                state = state,
+                onDestinationChange = vm::setDestination,
+                onSelectArtboard = vm::setArtboard,
+                onDeleteSelected = vm::deleteSelected,
+                onToggleTheme = vm::toggleTheme,
+                onToggleSheet = vm::toggleSheet,
+                onDuplicateSelected = vm::duplicateSelected,
+                onZoomFit = vm::zoomToFitOrSelection,
+                onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+
+            AnimatedVisibility(
+                visible = state.announcement.isNotBlank(),
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 112.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                ) {
+                    Text(
+                        text = state.announcement,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            if (!isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+                StudioSheetOverlay(
+                    state = state,
+                    vm = vm,
+                    isExpandedPane = false
+                )
+            }
+        }
+    }
+}

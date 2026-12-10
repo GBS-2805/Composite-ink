@@ -1,0 +1,8 @@
+{
+  "name": "Ink Studio",
+  "description": "Composite Jetpack Compose vector, motion, and component studio uniting Ink Studio's Bezier/Pathfinder/Timeline editor with the editable Catalogue & Studio Bench.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

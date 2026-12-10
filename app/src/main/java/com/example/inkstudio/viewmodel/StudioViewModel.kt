@@ -1,0 +1,797 @@
+package com.example.inkstudio.viewmodel
+
+import android.app.Application
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.inkstudio.data.CatalogueRepository
+import com.example.inkstudio.data.KitDefinition
+import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BlockStyle
+import com.example.inkstudio.model.BooleanOp
+import com.example.inkstudio.model.BrandId
+import com.example.inkstudio.model.BrandInfo
+import com.example.inkstudio.model.CanvasViewport
+import com.example.inkstudio.model.CatalogueItem
+import com.example.inkstudio.model.DesignTokens
+import com.example.inkstudio.model.EasingType
+import com.example.inkstudio.model.EditorSnapshot
+import com.example.inkstudio.model.FillValue
+import com.example.inkstudio.model.GridMode
+import com.example.inkstudio.model.InstalledPlugin
+import com.example.inkstudio.model.Keyframe
+import com.example.inkstudio.model.KeyframeProperty
+import com.example.inkstudio.model.LeftWheelAsset
+import com.example.inkstudio.model.MotionAtomType
+import com.example.inkstudio.model.MotionState
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.PathAnchor
+import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.model.SmartGuide
+import com.example.inkstudio.model.StudioBlock
+import com.example.inkstudio.model.StudioDestination
+import com.example.inkstudio.model.ToolId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class StudioUiState(
+    val destination: StudioDestination = StudioDestination.CANVAS,
+    val themeDark: Boolean = true,
+    val tokens: DesignTokens = KitsRepository.STARTER_TOKENS,
+    val artboard: Artboard = KitsRepository.ARTBOARD_PRESETS.first(),
+    val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS),
+    val selectedIds: List<String> = emptyList(),
+    val activeTool: ToolId = ToolId.SELECT,
+    val lastPrimarySelectTool: ToolId = ToolId.SELECT,
+    val lastPrimaryPenTool: ToolId = ToolId.PEN,
+    val activeLeftAsset: LeftWheelAsset = LeftWheelAsset.SHAPES,
+    val activeSheet: SheetTab? = null,
+    val activeColorHex: String = KitsRepository.STARTER_TOKENS.primaryHex,
+    val polygonSides: Int = 6,
+    val gridMode: GridMode = GridMode.DOTS,
+    val snapToGrid: Boolean = true,
+    val snapToPixel: Boolean = false,
+    val smartGuidesEnabled: Boolean = true,
+    val liveGuides: List<SmartGuide> = emptyList(),
+    val viewport: CanvasViewport = CanvasViewport(),
+    val motion: MotionState = MotionState(),
+    val showTimelinePocket: Boolean = true,
+    val editingTextNodeId: String? = null,
+    val penDraftAnchors: List<PathAnchor> = emptyList(),
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val announcement: String = "",
+    // Catalogue & Studio Bench state
+    val brands: List<BrandInfo> = emptyList(),
+    val catalogueItems: List<CatalogueItem> = emptyList(),
+    val catalogueSearch: String = "",
+    val catalogueBrandFilter: BrandId? = null,
+    val catalogueCategoryFilter: String? = null,
+    val benchBlocks: List<StudioBlock> = emptyList(),
+    val selectedBenchBlockId: String? = null,
+    val benchStageWidth: Int? = null, // null = Block intrinsic, 375, 768, 1280
+    // Figma plugins
+    val installedPlugins: List<InstalledPlugin> = emptyList(),
+    val isFetchingPlugin: Boolean = false
+)
+
+class StudioViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _uiState = MutableStateFlow(StudioUiState())
+    val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
+
+    private val undoStack = ArrayDeque<EditorSnapshot>()
+    private val redoStack = ArrayDeque<EditorSnapshot>()
+    private var playbackJob: Job? = null
+    private var announcementJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val (brands, items) = withContext(Dispatchers.IO) {
+                CatalogueRepository.loadBrands(context) to CatalogueRepository.loadItems(context)
+            }
+            val starterBench = CatalogueRepository.createStarterBenchBlocks(items)
+            _uiState.update {
+                it.copy(
+                    brands = brands,
+                    catalogueItems = items,
+                    benchBlocks = starterBench,
+                    selectedBenchBlockId = starterBench.firstOrNull()?.id
+                )
+            }
+        }
+    }
+
+    fun setDestination(dest: StudioDestination) {
+        _uiState.update { it.copy(destination = dest, editingTextNodeId = null) }
+    }
+
+    fun toggleTheme() {
+        _uiState.update { it.copy(themeDark = !it.themeDark) }
+    }
+
+    fun announce(msg: String) {
+        _uiState.update { it.copy(announcement = msg) }
+        announcementJob?.cancel()
+        announcementJob = viewModelScope.launch {
+            delay(2400L)
+            _uiState.update { if (it.announcement == msg) it.copy(announcement = "") else it }
+        }
+    }
+
+    private fun pushSnapshot() {
+        val s = _uiState.value
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboard, s.tokens))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
+    }
+
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        val cur = _uiState.value
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboard, cur.tokens))
+        val prev = undoStack.removeLast()
+        _uiState.update {
+            it.copy(
+                nodes = prev.nodes,
+                selectedIds = prev.selectedIds,
+                artboard = prev.artboard,
+                tokens = prev.tokens,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                editingTextNodeId = null
+            )
+        }
+        announce("Undid change")
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        val cur = _uiState.value
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboard, cur.tokens))
+        val next = redoStack.removeLast()
+        _uiState.update {
+            it.copy(
+                nodes = next.nodes,
+                selectedIds = next.selectedIds,
+                artboard = next.artboard,
+                tokens = next.tokens,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                editingTextNodeId = null
+            )
+        }
+        announce("Redid change")
+    }
+
+    // --- Wheel Interactions (Strict Left/Right behavior) ---
+
+    /**
+     * Left Wheel (ASSETS):
+     * - Double-tap MUST NOT exist.
+     * - Tapping an inactive orb selects & rotates to it silently.
+     * - Single-tapping the already-active orb opens/toggles its Assets drawer.
+     * - Snapping alone never auto-opens drawers.
+     */
+    fun selectLeftWheelAsset(asset: LeftWheelAsset, toggleIfAlreadyActive: Boolean) {
+        val current = _uiState.value
+        if (toggleIfAlreadyActive && current.activeLeftAsset == asset) {
+            val nextSheet = if (current.activeSheet == asset.tab) null else asset.tab
+            _uiState.update { it.copy(activeSheet = nextSheet) }
+        } else {
+            _uiState.update { it.copy(activeLeftAsset = asset) }
+        }
+    }
+
+    /**
+     * Right Wheel (TOOLS): Single-tap selects tool; Double-tap toggles sub-modes only (Select <-> Direct Select, Pen <-> Curvature Pen).
+     */
+    fun selectTool(tool: ToolId) {
+        _uiState.update {
+            it.copy(
+                activeTool = tool,
+                lastPrimarySelectTool = if (tool == ToolId.SELECT || tool == ToolId.DIRECT_SELECT) tool else it.lastPrimarySelectTool,
+                lastPrimaryPenTool = if (tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) tool else it.lastPrimaryPenTool,
+                editingTextNodeId = if (tool != ToolId.SELECT && tool != ToolId.TEXT) null else it.editingTextNodeId
+            )
+        }
+    }
+
+    fun doubleTapRightWheelSlot(slotIndex: Int) {
+        val cur = _uiState.value
+        when (slotIndex) {
+            0 -> {
+                val next = if (cur.activeTool == ToolId.DIRECT_SELECT) ToolId.SELECT else ToolId.DIRECT_SELECT
+                selectTool(next)
+                announce(next.label)
+            }
+            1 -> {
+                val next = if (cur.activeTool == ToolId.CURVATURE_PEN) ToolId.PEN else ToolId.CURVATURE_PEN
+                selectTool(next)
+                announce(next.label)
+            }
+        }
+    }
+
+    fun openSheet(tab: SheetTab?) {
+        _uiState.update { it.copy(activeSheet = tab) }
+    }
+
+    fun toggleSheet(tab: SheetTab) {
+        _uiState.update { it.copy(activeSheet = if (it.activeSheet == tab) null else tab) }
+    }
+
+    // --- Canvas & Nodes ---
+
+    fun setViewport(viewport: CanvasViewport) {
+        _uiState.update { it.copy(viewport = viewport) }
+    }
+
+    fun zoomBy(factor: Float) {
+        _uiState.update { s ->
+            s.copy(viewport = s.viewport.copy(zoom = VectorMath.clamp(s.viewport.zoom * factor, 0.25f, 5f)))
+        }
+    }
+
+    fun zoomToFitOrSelection() {
+        val s = _uiState.value
+        val targets = s.nodes.filter { it.id in s.selectedIds }
+        val targetX = if (targets.isNotEmpty()) targets.minOf { it.x } else s.artboard.x
+        val targetY = if (targets.isNotEmpty()) targets.minOf { it.y } else s.artboard.y
+        val targetW = if (targets.isNotEmpty()) (targets.maxOf { it.x + it.width } - targetX) else s.artboard.width
+        val targetH = if (targets.isNotEmpty()) (targets.maxOf { it.y + it.height } - targetY) else s.artboard.height
+        val zoom = VectorMath.clamp(minOf(340f / max(60f, targetW), 520f / max(60f, targetH)), 0.5f, 2.5f)
+        val cx = targetX + targetW / 2f
+        val cy = targetY + targetH / 2f
+        val panX = s.artboard.width / 2f - cx * zoom
+        val panY = s.artboard.height / 2f - cy * zoom
+        _uiState.update {
+            it.copy(viewport = CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
+        }
+        announce(if (targets.isNotEmpty()) "Focused selection" else "Reset view")
+    }
+
+    fun setGridMode(mode: GridMode) = _uiState.update { it.copy(gridMode = mode) }
+    fun setSnapToGrid(v: Boolean) = _uiState.update { it.copy(snapToGrid = v) }
+    fun setSnapToPixel(v: Boolean) = _uiState.update { it.copy(snapToPixel = v) }
+    fun setSmartGuidesEnabled(v: Boolean) = _uiState.update { it.copy(smartGuidesEnabled = v) }
+    fun setPolygonSides(sides: Int) = _uiState.update { it.copy(polygonSides = sides.coerceIn(3, 24)) }
+    fun setLiveGuides(guides: List<SmartGuide>) = _uiState.update { it.copy(liveGuides = guides) }
+
+    fun setArtboard(artboard: Artboard) {
+        pushSnapshot()
+        _uiState.update { it.copy(artboard = artboard) }
+        announce("Artboard: ${artboard.name}")
+    }
+
+    fun applyTokens(tokens: DesignTokens) {
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                tokens = tokens,
+                activeColorHex = tokens.primaryHex,
+                nodes = KitsRepository.applyTokensToScene(s.nodes, tokens)
+            )
+        }
+        announce("Applied ${tokens.name} tokens")
+    }
+
+    fun selectNodes(ids: List<String>) {
+        _uiState.update { it.copy(selectedIds = ids, editingTextNodeId = null) }
+    }
+
+    fun toggleSelectNode(id: String) {
+        _uiState.update { s ->
+            val next = if (id in s.selectedIds) s.selectedIds - id else s.selectedIds + id
+            s.copy(selectedIds = next, editingTextNodeId = null)
+        }
+    }
+
+    fun setEditingTextNode(nodeId: String?) {
+        _uiState.update { it.copy(editingTextNodeId = nodeId) }
+    }
+
+    fun commitTextEdit(nodeId: String, newText: String) {
+        _uiState.update { s ->
+            val nextNodes = s.nodes.map { n ->
+                if (n.id == nodeId) n.copy(text = newText, name = newText.take(22).ifBlank { "Text" }) else n
+            }
+            s.copy(nodes = nextNodes)
+        }
+    }
+
+    fun commitLiveNodeMutation(recordHistory: Boolean, transform: (List<SceneNode>) -> List<SceneNode>) {
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = transform(s.nodes)) }
+    }
+
+    fun updateSelectedNode(recordHistory: Boolean = true, updater: (SceneNode) -> SceneNode) {
+        if (_uiState.value.selectedIds.isEmpty()) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id in s.selectedIds) updater(it) else it })
+        }
+    }
+
+    fun addNode(node: SceneNode, selectNew: Boolean = true) {
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes + node,
+                selectedIds = if (selectNew) listOf(node.id) else s.selectedIds
+            )
+        }
+    }
+
+    fun addNodes(newNodes: List<SceneNode>, label: String? = null) {
+        if (newNodes.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes + newNodes,
+                selectedIds = newNodes.map { it.id }
+            )
+        }
+        if (label != null) announce(label)
+    }
+
+    fun insertKit(kit: KitDefinition) {
+        val ab = _uiState.value.artboard
+        val created = kit.buildNodes(_uiState.value.tokens, ab.x + ab.width / 2f, ab.y + ab.height / 2f)
+        addNodes(created, "Inserted ${kit.name}")
+        openSheet(null)
+    }
+
+    fun insertImageUri(uriString: String) {
+        val ab = _uiState.value.artboard
+        val node = SceneNode(
+            id = VectorMath.uid("img"),
+            name = "Photo Layer",
+            type = NodeType.IMAGE,
+            x = ab.x + ab.width / 2f - 110f,
+            y = ab.y + ab.height / 2f - 85f,
+            width = 220f,
+            height = 170f,
+            fill = FillValue("#27272A"),
+            cornerRadius = _uiState.value.tokens.radius,
+            imageUri = uriString
+        )
+        addNode(node)
+        openSheet(null)
+        announce("Added image to canvas")
+    }
+
+    fun deleteSelected() {
+        val ids = _uiState.value.selectedIds
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes.filterNot { it.id in ids },
+                selectedIds = emptyList(),
+                editingTextNodeId = null
+            )
+        }
+        announce("Deleted ${ids.size} layer(s)")
+    }
+
+    fun duplicateSelected() {
+        val s = _uiState.value
+        val targets = s.nodes.filter { it.id in s.selectedIds }
+        if (targets.isEmpty()) return
+        pushSnapshot()
+        val clones = targets.map {
+            it.copy(
+                id = VectorMath.uid("dup"),
+                name = "${it.name} Copy",
+                x = it.x + 18f,
+                y = it.y + 18f
+            )
+        }
+        _uiState.update {
+            it.copy(
+                nodes = it.nodes + clones,
+                selectedIds = clones.map { c -> c.id }
+            )
+        }
+        announce("Duplicated selection")
+    }
+
+    fun reorderLayer(nodeId: String, moveUp: Boolean) {
+        val list = _uiState.value.nodes.toMutableList()
+        val idx = list.indexOfFirst { it.id == nodeId }
+        if (idx == -1) return
+        val targetIdx = if (moveUp) idx + 1 else idx - 1
+        if (targetIdx !in list.indices) return
+        pushSnapshot()
+        val item = list.removeAt(idx)
+        list.add(targetIdx, item)
+        _uiState.update { it.copy(nodes = list) }
+    }
+
+    fun bringSelectionToFront() {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val rest = s.nodes.filterNot { it.id in ids }
+            val picked = s.nodes.filter { it.id in ids }
+            s.copy(nodes = rest + picked)
+        }
+    }
+
+    fun sendSelectionToBack() {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val rest = s.nodes.filterNot { it.id in ids }
+            val picked = s.nodes.filter { it.id in ids }
+            s.copy(nodes = picked + rest)
+        }
+    }
+
+    fun applyBooleanOp(op: BooleanOp) {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.size < 2) {
+            announce("Select 2 shapes for ${op.label}")
+            return
+        }
+        val result = VectorMath.performBooleanOp(selected[0], selected[1], op)
+        if (result == null) {
+            announce("Shapes do not form a valid ${op.label}")
+            return
+        }
+        pushSnapshot()
+        val removeIds = setOf(selected[0].id, selected[1].id)
+        _uiState.update {
+            it.copy(
+                nodes = it.nodes.filterNot { n -> n.id in removeIds } + result,
+                selectedIds = listOf(result.id)
+            )
+        }
+        announce("Applied ${op.label}")
+    }
+
+    // --- Pen Drafting Session ---
+
+    fun appendPenDraftAnchor(anchor: PathAnchor) {
+        _uiState.update { it.copy(penDraftAnchors = it.penDraftAnchors + anchor) }
+    }
+
+    fun updateLastPenDraftAnchor(updater: (PathAnchor) -> PathAnchor) {
+        _uiState.update { s ->
+            if (s.penDraftAnchors.isEmpty()) s
+            else s.copy(penDraftAnchors = s.penDraftAnchors.dropLast(1) + updater(s.penDraftAnchors.last()))
+        }
+    }
+
+    fun commitPenDraft(closed: Boolean) {
+        val draft = _uiState.value.penDraftAnchors
+        if (draft.size < 2) {
+            _uiState.update { it.copy(penDraftAnchors = emptyList()) }
+            return
+        }
+        val isCurvature = _uiState.value.activeTool == ToolId.CURVATURE_PEN
+        val finalAnchors = if (isCurvature) {
+            VectorMath.fitCatmullRomAnchors(draft.map { Offset(it.x, it.y) }, closed)
+        } else {
+            draft
+        }
+        val raw = SceneNode(
+            id = VectorMath.uid("path"),
+            name = if (closed) "Vector Path" else "Open Stroke",
+            type = NodeType.PATH,
+            x = 0f,
+            y = 0f,
+            width = 100f,
+            height = 100f,
+            fill = if (closed) FillValue(_uiState.value.activeColorHex) else FillValue("transparent"),
+            strokeHex = if (closed) "transparent" else _uiState.value.activeColorHex,
+            strokeWidth = if (closed) 0f else 3f,
+            anchors = finalAnchors,
+            closed = closed
+        )
+        val normalized = VectorMath.normalizeNodeFromAnchors(raw)
+        addNode(normalized)
+        _uiState.update { it.copy(penDraftAnchors = emptyList()) }
+        announce(if (closed) "Closed path created" else "Open path committed")
+    }
+
+    fun cancelPenDraft() {
+        _uiState.update { it.copy(penDraftAnchors = emptyList()) }
+    }
+
+    fun sampleColorFromNode(node: SceneNode) {
+        val sampledHex = node.fill.gradient?.stops?.firstOrNull()?.colorHex ?: node.fill.solidHex
+        if (_uiState.value.selectedIds.isNotEmpty()) {
+            updateSelectedNode { it.copy(fill = FillValue(sampledHex)) }
+        }
+        _uiState.update { it.copy(activeColorHex = sampledHex, activeTool = ToolId.SELECT) }
+        announce("Sampled $sampledHex")
+    }
+
+    // --- Motion & Keyframes ---
+
+    fun setTimelineScrub(timeMs: Long) {
+        val clamped = timeMs.coerceIn(0L, _uiState.value.motion.durationMs)
+        _uiState.update { it.copy(motion = it.motion.copy(currentTimeMs = clamped)) }
+    }
+
+    fun toggleTimelinePocketVisible() {
+        _uiState.update { it.copy(showTimelinePocket = !it.showTimelinePocket) }
+    }
+
+    fun setMotionParams(durationMs: Long? = null, bpm: Int? = null, beatSnap: Boolean? = null, cutOnMotion: Boolean? = null) {
+        _uiState.update { s ->
+            s.copy(
+                motion = s.motion.copy(
+                    durationMs = durationMs ?: s.motion.durationMs,
+                    bpm = bpm ?: s.motion.bpm,
+                    beatSnap = beatSnap ?: s.motion.beatSnap,
+                    cutOnMotion = cutOnMotion ?: s.motion.cutOnMotion
+                )
+            )
+        }
+    }
+
+    fun togglePlayback() {
+        val nextPlaying = !_uiState.value.motion.isPlaying
+        _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
+        playbackJob?.cancel()
+        if (nextPlaying) {
+            playbackJob = viewModelScope.launch {
+                var lastTick = System.currentTimeMillis()
+                while (_uiState.value.motion.isPlaying) {
+                    val m = _uiState.value.motion
+                    val stepDelay = if (m.cutOnMotion) 83L else 16L
+                    delay(stepDelay)
+                    val now = System.currentTimeMillis()
+                    val delta = now - lastTick
+                    lastTick = now
+                    val nextT = m.currentTimeMs + delta
+                    val wrapped = if (nextT >= m.durationMs) {
+                        if (m.loop) 0L else m.durationMs
+                    } else nextT
+                    _uiState.update { s ->
+                        val stop = !m.loop && nextT >= m.durationMs
+                        s.copy(motion = s.motion.copy(currentTimeMs = wrapped, isPlaying = !stop))
+                    }
+                }
+            }
+        }
+    }
+
+    fun addKeyframeAtCurrentTime(property: KeyframeProperty? = null, easing: EasingType = EasingType.EXPO_OUT) {
+        val s = _uiState.value
+        val t = if (s.motion.beatSnap && s.motion.bpm > 0) {
+            val beatMs = (60000f / s.motion.bpm).roundToInt().coerceAtLeast(100)
+            ((s.motion.currentTimeMs.toFloat() / beatMs).roundToInt() * beatMs).toLong()
+        } else s.motion.currentTimeMs
+
+        if (s.selectedIds.isEmpty()) {
+            announce("Select a layer first")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id !in cur.selectedIds) n
+                    else {
+                        val props = if (property != null) listOf(property) else listOf(KeyframeProperty.X, KeyframeProperty.Y, KeyframeProperty.SCALE, KeyframeProperty.ROTATION, KeyframeProperty.OPACITY)
+                        val tracks = n.keyframes.toMutableMap()
+                        props.forEach { p ->
+                            val list = (tracks[p] ?: emptyList()).filterNot { abs(it.timeMs - t) < 30L }.toMutableList()
+                            val valNum = when (p) {
+                                KeyframeProperty.X -> n.x
+                                KeyframeProperty.Y -> n.y
+                                KeyframeProperty.SCALE -> 1f
+                                KeyframeProperty.ROTATION -> n.rotation
+                                KeyframeProperty.OPACITY -> n.opacity
+                                KeyframeProperty.MORPH -> 1f
+                            }
+                            val morphPts = if (p == KeyframeProperty.MORPH) VectorMath.nodeToAnchors(n).first else null
+                            list.add(Keyframe(VectorMath.uid("kf"), t, valNum, easing, morphPts))
+                            tracks[p] = list.sortedBy { it.timeMs }
+                        }
+                        n.copy(keyframes = tracks)
+                    }
+                }
+            )
+        }
+        announce("Keyframe set at ${(t / 100f).roundToInt() / 10f}s")
+    }
+
+    fun applyKineticPresetToSelected(preset: MotionEngine.KineticPresetId) {
+        if (_uiState.value.selectedIds.isEmpty()) {
+            announce("Select a layer to apply ${preset.label}")
+            return
+        }
+        updateSelectedNode { MotionEngine.applyKineticPreset(it, preset) }
+        announce("Applied ${preset.label}")
+    }
+
+    fun applyBreathingSpringToSelected() {
+        if (_uiState.value.selectedIds.isEmpty()) {
+            announce("Select a layer to apply Breathing Spring")
+            return
+        }
+        updateSelectedNode { MotionEngine.applySpringBreathingPreset(it) }
+        announce("Applied Breathing Spring")
+    }
+
+    fun toggleEffectAtomOnSelected(atom: MotionAtomType) {
+        if (_uiState.value.selectedIds.isEmpty()) {
+            announce("Select a layer for ${atom.title}")
+            return
+        }
+        updateSelectedNode { n ->
+            val next = if (atom in n.effects) n.effects - atom else n.effects + atom
+            n.copy(effects = next)
+        }
+        announce("Toggled ${atom.title}")
+    }
+
+    // --- Catalogue & Editable Block Bench ---
+
+    fun setCatalogueSearch(q: String) = _uiState.update { it.copy(catalogueSearch = q) }
+    fun setCatalogueBrandFilter(b: BrandId?) = _uiState.update { it.copy(catalogueBrandFilter = b, catalogueCategoryFilter = null) }
+    fun setCatalogueCategoryFilter(c: String?) = _uiState.update { it.copy(catalogueCategoryFilter = c) }
+
+    fun setBenchStageWidth(width: Int?) = _uiState.update { it.copy(benchStageWidth = width) }
+    fun selectBenchBlock(id: String?) = _uiState.update { it.copy(selectedBenchBlockId = id) }
+
+    fun openItemInBench(item: CatalogueItem, navigateToBench: Boolean = true) {
+        val style = CatalogueRepository.defaultStyleFor(item)
+        val newBlock = StudioBlock(id = VectorMath.uid("blk"), itemId = item.id, style = style)
+        _uiState.update { s ->
+            s.copy(
+                benchBlocks = listOf(newBlock) + s.benchBlocks,
+                selectedBenchBlockId = newBlock.id,
+                destination = if (navigateToBench) StudioDestination.BENCH else s.destination
+            )
+        }
+        announce("Opened ${item.name} in Bench")
+    }
+
+    fun patchBenchBlockStyle(blockId: String, updater: (BlockStyle) -> BlockStyle) {
+        _uiState.update { s ->
+            s.copy(
+                benchBlocks = s.benchBlocks.map { blk ->
+                    if (blk.id == blockId) blk.copy(style = updater(blk.style)) else blk
+                }
+            )
+        }
+    }
+
+    fun duplicateBenchBlock(blockId: String) {
+        _uiState.update { s ->
+            val src = s.benchBlocks.find { it.id == blockId } ?: return@update s
+            val copy = src.copy(id = VectorMath.uid("blk"))
+            val idx = s.benchBlocks.indexOf(src)
+            val next = s.benchBlocks.toMutableList().apply { add(idx + 1, copy) }
+            s.copy(benchBlocks = next, selectedBenchBlockId = copy.id)
+        }
+    }
+
+    fun moveBenchBlock(blockId: String, up: Boolean) {
+        _uiState.update { s ->
+            val list = s.benchBlocks.toMutableList()
+            val idx = list.indexOfFirst { it.id == blockId }
+            if (idx == -1) return@update s
+            val target = if (up) idx - 1 else idx + 1
+            if (target !in list.indices) return@update s
+            val moved = list.removeAt(idx)
+            list.add(target, moved)
+            s.copy(benchBlocks = list)
+        }
+    }
+
+    fun removeBenchBlock(blockId: String) {
+        _uiState.update { s ->
+            val next = s.benchBlocks.filterNot { it.id == blockId }
+            val nextSel = if (s.selectedBenchBlockId == blockId) next.firstOrNull()?.id else s.selectedBenchBlockId
+            s.copy(benchBlocks = next, selectedBenchBlockId = nextSel)
+        }
+    }
+
+    fun dropCatalogueItemOnCanvas(item: CatalogueItem, customStyle: BlockStyle? = null) {
+        val ab = _uiState.value.artboard
+        val style = customStyle ?: CatalogueRepository.defaultStyleFor(item)
+        val w = (item.frame?.coerceIn(220, 340) ?: 280).toFloat()
+        val h = if (item.kind == "atom") 132f else 196f
+        val node = SceneNode(
+            id = VectorMath.uid("cmp"),
+            name = style.title.ifBlank { item.name },
+            type = NodeType.COMPONENT,
+            x = (ab.x + ab.width / 2f - w / 2f).roundToInt().toFloat(),
+            y = (ab.y + ab.height / 2f - h / 2f).roundToInt().toFloat(),
+            width = w,
+            height = h,
+            fill = FillValue(style.surfaceHex),
+            strokeHex = style.accentHex,
+            strokeWidth = style.border.toFloat(),
+            cornerRadius = style.radius.toFloat(),
+            blockItemId = item.id,
+            blockStyle = style,
+            tokenBound = false
+        )
+        addNode(node)
+        _uiState.update {
+            it.copy(
+                destination = StudioDestination.CANVAS,
+                activeSheet = null
+            )
+        }
+        announce("Dropped ${item.name} onto Canvas")
+    }
+
+    fun promoteBenchBlockToCanvas(block: StudioBlock) {
+        val item = _uiState.value.catalogueItems.find { it.id == block.itemId } ?: return
+        dropCatalogueItemOnCanvas(item, block.style)
+    }
+
+    // --- Figma Bridge & Plugins ---
+
+    fun importFigmaOrSvg(rawText: String): Int {
+        val trimmed = rawText.trim()
+        val imported = when {
+            trimmed.startsWith("<") -> FigmaBridge.importSvgString(trimmed)
+            trimmed.startsWith("{") || trimmed.startsWith("[") -> FigmaBridge.importFigmaJson(trimmed)
+            else -> emptyList()
+        }
+        if (imported.isNotEmpty()) {
+            addNodes(imported, "Imported ${imported.size} vector(s)")
+        } else {
+            announce("Could not parse Figma JSON or SVG")
+        }
+        return imported.size
+    }
+
+    fun fetchPluginFromUrl(url: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isFetchingPlugin = true) }
+            val result = FigmaBridge.importFromUrl(url)
+            _uiState.update { s ->
+                val updatedPlugins = if (result.plugin != null) listOf(result.plugin) + s.installedPlugins else s.installedPlugins
+                s.copy(isFetchingPlugin = false, installedPlugins = updatedPlugins)
+            }
+            if (result.importedNodes.isNotEmpty()) {
+                addNodes(result.importedNodes, "Imported ${result.importedNodes.size} node(s) from URL")
+            } else if (result.plugin != null) {
+                announce("Installed plugin: ${result.plugin.name}")
+            } else {
+                announce(result.error ?: "Import failed")
+            }
+        }
+    }
+
+    fun runInstalledPlugin(plugin: InstalledPlugin) {
+        val s = _uiState.value
+        val result = FigmaBridge.executePluginScript(plugin.codeJs ?: plugin.rawPayload.orEmpty(), s.artboard, s.tokens)
+        addNodes(result.nodes, result.message)
+    }
+
+    fun removeInstalledPlugin(pluginId: String) {
+        _uiState.update { s -> s.copy(installedPlugins = s.installedPlugins.filterNot { it.id == pluginId }) }
+    }
+}
