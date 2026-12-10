@@ -1,0 +1,818 @@
+package com.example.inkstudio.engine
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import com.example.inkstudio.model.AnchorMode
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BooleanOp
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.PathAnchor
+import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SmartGuide
+import com.example.inkstudio.model.ToolId
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+object VectorMath {
+
+    fun uid(prefix: String = "node"): String =
+        "${prefix}_${UUID.randomUUID().toString().take(7)}"
+
+    fun clamp(value: Float, minVal: Float, maxVal: Float): Float =
+        max(minVal, min(maxVal, value))
+
+    fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+    fun degToRad(deg: Float): Double = deg * PI / 180.0
+
+    fun isStraightSegment(a: PathAnchor, b: PathAnchor): Boolean =
+        abs(a.outX - a.x) <= 0.05f &&
+            abs(a.outY - a.y) <= 0.05f &&
+            abs(b.inX - b.x) <= 0.05f &&
+            abs(b.inY - b.y) <= 0.05f
+
+    private data class RoundedCornerItem(
+        val rounded: Boolean,
+        val pIn: Offset,
+        val pOut: Offset,
+        val anchor: PathAnchor
+    )
+
+    fun buildComposePath(
+        anchors: List<PathAnchor>,
+        closed: Boolean,
+        cornerRadius: Float = 0f
+    ): Path {
+        val path = Path()
+        if (anchors.isEmpty()) return path
+        val n = anchors.size
+
+        if (closed && cornerRadius > 0.5f && n >= 3) {
+            val cornerPts = anchors.mapIndexed { i, curr ->
+                val prev = anchors[(i - 1 + n) % n]
+                val next = anchors[(i + 1) % n]
+                val straightIn = isStraightSegment(prev, curr)
+                val straightOut = isStraightSegment(curr, next)
+                if (!straightIn || !straightOut) {
+                    RoundedCornerItem(false, Offset(curr.x, curr.y), Offset(curr.x, curr.y), curr)
+                } else {
+                    val vPrevX = prev.x - curr.x
+                    val vPrevY = prev.y - curr.y
+                    val vNextX = next.x - curr.x
+                    val vNextY = next.y - curr.y
+                    val lenPrev = hypot(vPrevX, vPrevY)
+                    val lenNext = hypot(vNextX, vNextY)
+                    if (lenPrev < 1f || lenNext < 1f) {
+                        RoundedCornerItem(false, Offset(curr.x, curr.y), Offset(curr.x, curr.y), curr)
+                    } else {
+                        val r = min(cornerRadius, min(lenPrev * 0.45f, lenNext * 0.45f))
+                        RoundedCornerItem(
+                            rounded = true,
+                            pIn = Offset(curr.x + (vPrevX / lenPrev) * r, curr.y + (vPrevY / lenPrev) * r),
+                            pOut = Offset(curr.x + (vNextX / lenNext) * r, curr.y + (vNextY / lenNext) * r),
+                            anchor = curr
+                        )
+                    }
+                }
+            }
+
+            path.moveTo(cornerPts[0].pIn.x, cornerPts[0].pIn.y)
+            for (i in 0 until n) {
+                val currItem = cornerPts[i]
+                val nextItem = cornerPts[(i + 1) % n]
+                if (currItem.rounded) {
+                    path.quadraticTo(
+                        currItem.anchor.x,
+                        currItem.anchor.y,
+                        currItem.pOut.x,
+                        currItem.pOut.y
+                    )
+                }
+                val curr = currItem.anchor
+                val next = nextItem.anchor
+                if (isStraightSegment(curr, next)) {
+                    path.lineTo(nextItem.pIn.x, nextItem.pIn.y)
+                } else {
+                    path.cubicTo(
+                        curr.outX,
+                        curr.outY,
+                        next.inX,
+                        next.inY,
+                        nextItem.pIn.x,
+                        nextItem.pIn.y
+                    )
+                }
+            }
+            path.close()
+            return path
+        }
+
+        val first = anchors[0]
+        path.moveTo(first.x, first.y)
+        for (i in 1 until n) {
+            val prev = anchors[i - 1]
+            val curr = anchors[i]
+            if (!isStraightSegment(prev, curr)) {
+                path.cubicTo(prev.outX, prev.outY, curr.inX, curr.inY, curr.x, curr.y)
+            } else {
+                path.lineTo(curr.x, curr.y)
+            }
+        }
+        if (closed && n > 1) {
+            val last = anchors[n - 1]
+            if (!isStraightSegment(last, first)) {
+                path.cubicTo(last.outX, last.outY, first.inX, first.inY, first.x, first.y)
+            }
+            path.close()
+        }
+        return path
+    }
+
+    fun buildRegularPolygonAnchors(w: Float, h: Float, sidesInput: Int): List<PathAnchor> {
+        val sides = sidesInput.coerceIn(3, 24)
+        val rx = max(1f, w) / 2f
+        val ry = max(1f, h) / 2f
+        return (0 until sides).map { i ->
+            val angle = (i.toDouble() / sides) * PI * 2.0 - PI / 2.0
+            val px = (rx + cos(angle) * rx).toFloat()
+            val py = (ry + sin(angle) * ry).toFloat()
+            PathAnchor(uid("a"), px, py, px, py, px, py, AnchorMode.CORNER)
+        }
+    }
+
+    fun getPolygonSidesHandleLocal(node: SceneNode): Offset {
+        val rx = max(12f, node.width) / 2f
+        val ry = max(12f, node.height) / 2f
+        val angle = -PI / 4.0
+        return Offset(
+            (rx + cos(angle) * rx * 0.72).toFloat(),
+            (ry + sin(angle) * ry * 0.72).toFloat()
+        )
+    }
+
+    fun generateBlobAnchors(w: Float, h: Float, lobes: Int = 6, seed: Float = 1.7f): List<PathAnchor> {
+        val rx = max(2f, w) / 2f
+        val ry = max(2f, h) / 2f
+        val pts = (0 until lobes).map { i ->
+            val a = (i.toDouble() / lobes) * PI * 2.0
+            val wave = 0.78 + 0.22 * sin(a * 2.0 + seed) * cos(a * 3.0 - seed * 0.5)
+            Offset((rx + cos(a) * rx * wave).toFloat(), (ry + sin(a) * ry * wave).toFloat())
+        }
+        return fitCatmullRomAnchors(pts, closed = true)
+    }
+
+    fun fitCatmullRomAnchors(
+        points: List<Offset>,
+        closed: Boolean,
+        tension: Float = 0.28f
+    ): List<PathAnchor> {
+        val n = points.size
+        if (n == 0) return emptyList()
+        if (n == 1) {
+            val p = points[0]
+            return listOf(PathAnchor(uid("a"), p.x, p.y, p.x, p.y, p.x, p.y, AnchorMode.SMOOTH))
+        }
+        return points.mapIndexed { i, p ->
+            val prev = points[(i - 1 + n) % n]
+            val next = points[(i + 1) % n]
+            if (!closed && (i == 0 || i == n - 1)) {
+                val neighbor = if (i == 0) next else prev
+                val dx = (neighbor.x - p.x) * tension
+                val dy = (neighbor.y - p.y) * tension
+                PathAnchor(
+                    id = uid("a"),
+                    x = p.x,
+                    y = p.y,
+                    inX = if (i == 0) p.x else p.x + dx,
+                    inY = if (i == 0) p.y else p.y + dy,
+                    outX = if (i == 0) p.x + dx else p.x,
+                    outY = if (i == 0) p.y + dy else p.y,
+                    mode = AnchorMode.SMOOTH
+                )
+            } else {
+                val dx = (next.x - prev.x) * tension
+                val dy = (next.y - prev.y) * tension
+                PathAnchor(
+                    id = uid("a"),
+                    x = p.x,
+                    y = p.y,
+                    inX = p.x - dx,
+                    inY = p.y - dy,
+                    outX = p.x + dx,
+                    outY = p.y + dy,
+                    mode = AnchorMode.SMOOTH
+                )
+            }
+        }
+    }
+
+    fun nodeToAnchors(node: SceneNode): Pair<List<PathAnchor>, Boolean> {
+        val existing = node.anchors
+        if (!existing.isNullOrEmpty()) {
+            return existing to node.closed
+        }
+        val w = max(1f, node.width)
+        val h = max(1f, node.height)
+        return when (node.type) {
+            NodeType.ELLIPSE -> {
+                val rx = w / 2f
+                val ry = h / 2f
+                val k = 0.55228475f
+                val kx = rx * k
+                val ky = ry * k
+                listOf(
+                    PathAnchor(uid("a"), rx, 0f, rx - kx, 0f, rx + kx, 0f, AnchorMode.SYMMETRIC),
+                    PathAnchor(uid("a"), w, ry, w, ry - ky, w, ry + ky, AnchorMode.SYMMETRIC),
+                    PathAnchor(uid("a"), rx, h, rx + kx, h, rx - kx, h, AnchorMode.SYMMETRIC),
+                    PathAnchor(uid("a"), 0f, ry, 0f, ry + ky, 0f, ry - ky, AnchorMode.SYMMETRIC)
+                ) to true
+            }
+            NodeType.LINE -> listOf(
+                PathAnchor(uid("a"), 0f, h / 2f, 0f, h / 2f, 0f, h / 2f, AnchorMode.CORNER),
+                PathAnchor(uid("a"), w, h / 2f, w, h / 2f, w, h / 2f, AnchorMode.CORNER)
+            ) to false
+            NodeType.POLYGON -> buildRegularPolygonAnchors(w, h, node.sides) to true
+            NodeType.STAR -> {
+                val pts = max(3, node.pointsCount)
+                val innerRatio = clamp(node.innerRadius, 0.15f, 0.9f)
+                val rx = w / 2f
+                val ry = h / 2f
+                val list = (0 until pts * 2).map { i ->
+                    val rFactor = if (i % 2 == 0) 1f else innerRatio
+                    val angle = (i.toDouble() / (pts * 2)) * PI * 2.0 - PI / 2.0
+                    val px = (rx + cos(angle) * rx * rFactor).toFloat()
+                    val py = (ry + sin(angle) * ry * rFactor).toFloat()
+                    PathAnchor(uid("a"), px, py, px, py, px, py, AnchorMode.CORNER)
+                }
+                list to true
+            }
+            NodeType.BLOB -> generateBlobAnchors(w, h, 7) to true
+            else -> listOf(
+                PathAnchor(uid("a"), 0f, 0f, 0f, 0f, 0f, 0f, AnchorMode.CORNER),
+                PathAnchor(uid("a"), w, 0f, w, 0f, w, 0f, AnchorMode.CORNER),
+                PathAnchor(uid("a"), w, h, w, h, w, h, AnchorMode.CORNER),
+                PathAnchor(uid("a"), 0f, h, 0f, h, 0f, h, AnchorMode.CORNER)
+            ) to true
+        }
+    }
+
+    fun toggleAnchorCornerSmooth(
+        anchors: List<PathAnchor>,
+        idx: Int,
+        closed: Boolean
+    ): List<PathAnchor> {
+        val n = anchors.size
+        if (idx !in 0 until n) return anchors
+        val curr = anchors[idx]
+        val hasHandles = abs(curr.inX - curr.x) > 1f ||
+            abs(curr.inY - curr.y) > 1f ||
+            abs(curr.outX - curr.x) > 1f ||
+            abs(curr.outY - curr.y) > 1f
+
+        return anchors.mapIndexed { i, a ->
+            if (i != idx) a
+            else if (a.mode != AnchorMode.CORNER || hasHandles) {
+                a.copy(inX = a.x, inY = a.y, outX = a.x, outY = a.y, mode = AnchorMode.CORNER)
+            } else {
+                val prev = anchors[(i - 1 + n) % n]
+                val next = anchors[(i + 1) % n]
+                val dx = when {
+                    !closed && i == 0 -> next.x - a.x
+                    !closed && i == n - 1 -> a.x - prev.x
+                    else -> next.x - prev.x
+                } * 0.24f
+                val dy = when {
+                    !closed && i == 0 -> next.y - a.y
+                    !closed && i == n - 1 -> a.y - prev.y
+                    else -> next.y - prev.y
+                } * 0.24f
+                a.copy(
+                    inX = a.x - dx,
+                    inY = a.y - dy,
+                    outX = a.x + dx,
+                    outY = a.y + dy,
+                    mode = AnchorMode.SYMMETRIC
+                )
+            }
+        }
+    }
+
+    fun insertAnchorAtSegment(
+        anchors: List<PathAnchor>,
+        segIdx: Int,
+        closed: Boolean
+    ): List<PathAnchor> {
+        if (anchors.size < 2) return anchors
+        val nextIdx = (segIdx + 1) % anchors.size
+        if (!closed && segIdx >= anchors.size - 1) return anchors
+
+        val p0 = anchors[segIdx]
+        val p3 = anchors[nextIdx]
+        val t = 0.5f
+
+        val q0x = lerp(p0.x, p0.outX, t)
+        val q0y = lerp(p0.y, p0.outY, t)
+        val q1x = lerp(p0.outX, p3.inX, t)
+        val q1y = lerp(p0.outY, p3.inY, t)
+        val q2x = lerp(p3.inX, p3.x, t)
+        val q2y = lerp(p3.inY, p3.y, t)
+
+        val r0x = lerp(q0x, q1x, t)
+        val r0y = lerp(q0y, q1y, t)
+        val r1x = lerp(q1x, q2x, t)
+        val r1y = lerp(q1y, q2y, t)
+
+        val mx = lerp(r0x, r1x, t)
+        val my = lerp(r0y, r1y, t)
+
+        val updated = anchors.toMutableList()
+        updated[segIdx] = updated[segIdx].copy(outX = q0x, outY = q0y)
+        updated[nextIdx] = updated[nextIdx].copy(inX = q2x, inY = q2y)
+        updated.add(
+            segIdx + 1,
+            PathAnchor(uid("a"), mx, my, r0x, r0y, r1x, r1y, AnchorMode.SMOOTH)
+        )
+        return updated
+    }
+
+    private fun sampleCubic(p0: Offset, p1: Offset, p2: Offset, p3: Offset, steps: Int = 12): List<Offset> {
+        return (0 until steps).map { i ->
+            val t = i.toFloat() / steps
+            val mt = 1f - t
+            val mt2 = mt * mt
+            val t2 = t * t
+            Offset(
+                x = mt2 * mt * p0.x + 3f * mt2 * t * p1.x + 3f * mt * t2 * p2.x + t2 * t * p3.x,
+                y = mt2 * mt * p0.y + 3f * mt2 * t * p1.y + 3f * mt * t2 * p2.y + t2 * t * p3.y
+            )
+        }
+    }
+
+    fun normalizeNodeFromAnchors(node: SceneNode): SceneNode {
+        val list = node.anchors
+        if (list.isNullOrEmpty()) return node
+        val n = list.size
+        val closed = node.closed
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+
+        fun include(px: Float, py: Float) {
+            if (px < minX) minX = px
+            if (py < minY) minY = py
+            if (px > maxX) maxX = px
+            if (py > maxY) maxY = py
+        }
+
+        for (i in 0 until n) {
+            val curr = list[i]
+            include(curr.x, curr.y)
+            if (i < n - 1 || closed) {
+                val next = list[(i + 1) % n]
+                if (!isStraightSegment(curr, next)) {
+                    sampleCubic(
+                        Offset(curr.x, curr.y),
+                        Offset(curr.outX, curr.outY),
+                        Offset(next.inX, next.inY),
+                        Offset(next.x, next.y),
+                        16
+                    ).forEach { include(it.x, it.y) }
+                }
+            }
+        }
+        if (!minX.isFinite()) return node
+        val nextW = max(4f, maxX - minX)
+        val nextH = max(4f, maxY - minY)
+        val shifted = list.map { a ->
+            a.copy(
+                x = a.x - minX,
+                y = a.y - minY,
+                inX = a.inX - minX,
+                inY = a.inY - minY,
+                outX = a.outX - minX,
+                outY = a.outY - minY
+            )
+        }
+        return node.copy(
+            x = node.x + minX,
+            y = node.y + minY,
+            width = nextW,
+            height = nextH,
+            anchors = shifted
+        )
+    }
+
+    fun localToWorld(node: SceneNode, pt: Offset): Offset {
+        val cx = node.width / 2f
+        val cy = node.height / 2f
+        val sx = (pt.x - cx) * node.scaleX
+        val sy = (pt.y - cy) * node.scaleY
+        val rad = degToRad(node.rotation)
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        return Offset(
+            x = node.x + cx + sx * c - sy * s,
+            y = node.y + cy + sx * s + sy * c
+        )
+    }
+
+    fun worldToLocal(node: SceneNode, world: Offset): Offset {
+        val cx = node.width / 2f
+        val cy = node.height / 2f
+        val dx = world.x - (node.x + cx)
+        val dy = world.y - (node.y + cy)
+        val rad = degToRad(-node.rotation)
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        val rx = dx * c - dy * s
+        val ry = dx * s + dy * c
+        return Offset(
+            x = rx / (if (abs(node.scaleX) < 1e-4f) 1f else node.scaleX) + cx,
+            y = ry / (if (abs(node.scaleY) < 1e-4f) 1f else node.scaleY) + cy
+        )
+    }
+
+    private fun nodeToWorldPolygon(node: SceneNode): List<Offset> {
+        val (anchors, closed) = nodeToAnchors(node)
+        if (!closed || anchors.size < 2) return emptyList()
+        val poly = mutableListOf<Offset>()
+        for (i in anchors.indices) {
+            val curr = anchors[i]
+            val next = anchors[(i + 1) % anchors.size]
+            if (isStraightSegment(curr, next)) {
+                poly.add(localToWorld(node, Offset(curr.x, curr.y)))
+            } else {
+                sampleCubic(
+                    Offset(curr.x, curr.y),
+                    Offset(curr.outX, curr.outY),
+                    Offset(next.inX, next.inY),
+                    Offset(next.x, next.y),
+                    12
+                ).forEach { poly.add(localToWorld(node, it)) }
+            }
+        }
+        return if (signedArea(poly) < 0f) poly.reversed() else poly
+    }
+
+    private fun signedArea(poly: List<Offset>): Float {
+        var area = 0f
+        for (i in poly.indices) {
+            val a = poly[i]
+            val b = poly[(i + 1) % poly.size]
+            area += a.x * b.y - b.x * a.y
+        }
+        return area / 2f
+    }
+
+    private fun pointInPolygon(pt: Offset, poly: List<Offset>): Boolean {
+        var inside = false
+        var j = poly.size - 1
+        for (i in poly.indices) {
+            val xi = poly[i].x
+            val yi = poly[i].y
+            val xj = poly[j].x
+            val yj = poly[j].y
+            val intersect = (yi > pt.y) != (yj > pt.y) &&
+                pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-9f) + xi
+            if (intersect) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
+    private data class Seg(val ax: Float, val ay: Float, val bx: Float, val by: Float)
+
+    private fun segmentIntersectionT(a: Seg, b: Seg): Pair<Float, Float>? {
+        val dax = a.bx - a.ax
+        val day = a.by - a.ay
+        val dbx = b.bx - b.ax
+        val dby = b.by - b.ay
+        val denom = dax * dby - day * dbx
+        if (abs(denom) < 1e-7f) return null
+        val qpx = b.ax - a.ax
+        val qpy = b.ay - a.ay
+        val ta = (qpx * dby - qpy * dbx) / denom
+        val tb = (qpx * day - qpy * dax) / denom
+        return if (ta in -1e-4f..1.0001f && tb in -1e-4f..1.0001f) {
+            clamp(ta, 0f, 1f) to clamp(tb, 0f, 1f)
+        } else null
+    }
+
+    private fun splitSegments(primary: List<Seg>, other: List<Seg>): List<Seg> {
+        val out = mutableListOf<Seg>()
+        for (s in primary) {
+            val ts = mutableListOf(0f, 1f)
+            for (o in other) {
+                val hit = segmentIntersectionT(s, o)
+                if (hit != null && hit.first > 1e-4f && hit.first < 1f - 1e-4f) {
+                    ts.add(hit.first)
+                }
+            }
+            ts.sort()
+            val unique = mutableListOf(ts[0])
+            for (i in 1 until ts.size) {
+                if (ts[i] - unique.last() > 1e-4f) unique.add(ts[i])
+            }
+            for (i in 0 until unique.size - 1) {
+                val t0 = unique[i]
+                val t1 = unique[i + 1]
+                val ax = lerp(s.ax, s.bx, t0)
+                val ay = lerp(s.ay, s.by, t0)
+                val bx = lerp(s.ax, s.bx, t1)
+                val by = lerp(s.ay, s.by, t1)
+                if (hypot(bx - ax, by - ay) > 1e-3f) out.add(Seg(ax, ay, bx, by))
+            }
+        }
+        return out
+    }
+
+    private fun evalBool(inA: Boolean, inB: Boolean, op: BooleanOp): Boolean = when (op) {
+        BooleanOp.UNION -> inA || inB
+        BooleanOp.SUBTRACT -> inA && !inB
+        BooleanOp.INTERSECT -> inA && inB
+        BooleanOp.EXCLUDE -> inA != inB
+    }
+
+    fun performBooleanOp(nodeA: SceneNode, nodeB: SceneNode, op: BooleanOp): SceneNode? {
+        val polyA = nodeToWorldPolygon(nodeA)
+        val polyB = nodeToWorldPolygon(nodeB)
+        if (polyA.size < 3 || polyB.size < 3) return null
+
+        val segsA = polyA.mapIndexed { i, p -> Seg(p.x, p.y, polyA[(i + 1) % polyA.size].x, polyA[(i + 1) % polyA.size].y) }
+        val segsB = polyB.mapIndexed { i, p -> Seg(p.x, p.y, polyB[(i + 1) % polyB.size].x, polyB[(i + 1) % polyB.size].y) }
+        val allSegs = splitSegments(segsA, segsB) + splitSegments(segsB, segsA)
+
+        val kept = mutableListOf<Seg>()
+        for (s in allSegs) {
+            val mx = (s.ax + s.bx) / 2f
+            val my = (s.ay + s.by) / 2f
+            val dx = s.bx - s.ax
+            val dy = s.by - s.ay
+            val len = hypot(dx, dy)
+            if (len < 1e-4f) continue
+            val nx = (-dy / len) * 0.15f
+            val ny = (dx / len) * 0.15f
+            val leftPt = Offset(mx + nx, my + ny)
+            val rightPt = Offset(mx - nx, my - ny)
+            val leftRes = evalBool(pointInPolygon(leftPt, polyA), pointInPolygon(leftPt, polyB), op)
+            val rightRes = evalBool(pointInPolygon(rightPt, polyA), pointInPolygon(rightPt, polyB), op)
+            if (leftRes != rightRes) {
+                val directed = if (leftRes) s else Seg(s.bx, s.by, s.ax, s.ay)
+                val dup = kept.any { k ->
+                    (hypot(k.ax - directed.ax, k.ay - directed.ay) < 0.2f &&
+                        hypot(k.bx - directed.bx, k.by - directed.by) < 0.2f) ||
+                        (hypot(k.ax - directed.bx, k.ay - directed.by) < 0.2f &&
+                            hypot(k.bx - directed.ax, k.by - directed.ay) < 0.2f)
+                }
+                if (!dup) kept.add(directed)
+            }
+        }
+        if (kept.size < 3) return null
+
+        val used = BooleanArray(kept.size)
+        val loops = mutableListOf<List<Offset>>()
+        for (i in kept.indices) {
+            if (used[i]) continue
+            used[i] = true
+            val loop = mutableListOf(Offset(kept[i].ax, kept[i].ay), Offset(kept[i].bx, kept[i].by))
+            var guard = 0
+            while (guard++ < kept.size + 2) {
+                val tail = loop.last()
+                if (hypot(tail.x - loop.first().x, tail.y - loop.first().y) < 0.8f && loop.size > 3) {
+                    loop.removeAt(loop.lastIndex)
+                    break
+                }
+                var bestIdx = -1
+                var bestDist = 1.5f
+                for (j in kept.indices) {
+                    if (used[j]) continue
+                    val d = hypot(kept[j].ax - tail.x, kept[j].ay - tail.y)
+                    if (d < bestDist) {
+                        bestDist = d
+                        bestIdx = j
+                    }
+                }
+                if (bestIdx == -1) break
+                used[bestIdx] = true
+                loop.add(Offset(kept[bestIdx].bx, kept[bestIdx].by))
+            }
+            if (loop.size >= 3) loops.add(loop)
+        }
+        if (loops.isEmpty()) return null
+
+        val rawLoop = simplifyPolygon(loops.maxBy { abs(signedArea(it)) }, 0.35f)
+        val minX = rawLoop.minOf { it.x }
+        val minY = rawLoop.minOf { it.y }
+        val maxX = rawLoop.maxOf { it.x }
+        val maxY = rawLoop.maxOf { it.y }
+        val w = max(4f, maxX - minX)
+        val h = max(4f, maxY - minY)
+        val anchors = rawLoop.map { p ->
+            val lx = p.x - minX
+            val ly = p.y - minY
+            PathAnchor(uid("a"), lx, ly, lx, ly, lx, ly, AnchorMode.CORNER)
+        }
+        return nodeA.copy(
+            id = uid("path"),
+            name = "${op.label} Path",
+            type = NodeType.PATH,
+            x = minX,
+            y = minY,
+            width = w,
+            height = h,
+            rotation = 0f,
+            scaleX = 1f,
+            scaleY = 1f,
+            anchors = anchors,
+            closed = true,
+            keyframes = emptyMap()
+        )
+    }
+
+    private fun simplifyPolygon(pts: List<Offset>, tolerance: Float): List<Offset> {
+        if (pts.size <= 4) return pts
+        val out = mutableListOf<Offset>()
+        for (i in pts.indices) {
+            val prev = pts[(i - 1 + pts.size) % pts.size]
+            val curr = pts[i]
+            val next = pts[(i + 1) % pts.size]
+            val dx = next.x - prev.x
+            val dy = next.y - prev.y
+            val len = hypot(dx, dy)
+            if (len < 1e-4f) continue
+            val dist = abs((curr.x - prev.x) * dy - (curr.y - prev.y) * dx) / len
+            if (dist > tolerance) out.add(curr)
+        }
+        return if (out.size >= 3) out else pts
+    }
+
+    data class SnapResult(
+        val x: Float,
+        val y: Float,
+        val guides: List<SmartGuide>,
+        val snappedLabel: String?
+    )
+
+    private data class Candidate(val value: Float, val pos: Float, val label: String, val minSpan: Float, val maxSpan: Float)
+
+    fun computeSnap(
+        targetX: Float,
+        targetY: Float,
+        targetW: Float,
+        targetH: Float,
+        otherNodes: List<SceneNode>,
+        artboard: Artboard,
+        tool: ToolId,
+        snapToGrid: Boolean,
+        snapToPixel: Boolean,
+        smartGuides: Boolean,
+        gridSpacing: Float = 8f
+    ): SnapResult {
+        var x = targetX
+        var y = targetY
+        val guides = mutableListOf<SmartGuide>()
+        var snappedLabel: String? = null
+        val threshold = 6f
+
+        if ((tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN || tool == ToolId.DIRECT_SELECT) && smartGuides) {
+            var bestDist = 9f
+            var hit: Offset? = null
+            for (n in otherNodes) {
+                if (!n.visible) continue
+                val (anchors, _) = nodeToAnchors(n)
+                for (a in anchors) {
+                    val wp = localToWorld(n, Offset(a.x, a.y))
+                    val d = hypot(wp.x - x, wp.y - y)
+                    if (d < bestDist) {
+                        bestDist = d
+                        hit = wp
+                    }
+                }
+            }
+            if (hit != null) {
+                return SnapResult(
+                    x = hit.x,
+                    y = hit.y,
+                    guides = listOf(
+                        SmartGuide("anchor-snap", true, hit.x, hit.y - 12f, hit.y + 12f, "Anchor")
+                    ),
+                    snappedLabel = "Snapped to Anchor"
+                )
+            }
+        }
+
+        if (smartGuides) {
+            val tl = x
+            val tc = x + targetW / 2f
+            val tr = x + targetW
+            val tt = y
+            val tm = y + targetH / 2f
+            val tb = y + targetH
+
+            val candX = mutableListOf(
+                Candidate(artboard.x + artboard.width / 2f, artboard.x + artboard.width / 2f, "Artboard Center", artboard.y, artboard.y + artboard.height),
+                Candidate(artboard.x, artboard.x, "Artboard Left", artboard.y, artboard.y + artboard.height),
+                Candidate(artboard.x + artboard.width, artboard.x + artboard.width, "Artboard Right", artboard.y, artboard.y + artboard.height)
+            )
+            val candY = mutableListOf(
+                Candidate(artboard.y + artboard.height / 2f, artboard.y + artboard.height / 2f, "Artboard Middle", artboard.x, artboard.x + artboard.width),
+                Candidate(artboard.y, artboard.y, "Artboard Top", artboard.x, artboard.x + artboard.width),
+                Candidate(artboard.y + artboard.height, artboard.y + artboard.height, "Artboard Bottom", artboard.x, artboard.x + artboard.width)
+            )
+
+            for (n in otherNodes) {
+                if (!n.visible) continue
+                val minY = min(tt, n.y)
+                val maxY = max(tb, n.y + n.height)
+                val minX = min(tl, n.x)
+                val maxX = max(tr, n.x + n.width)
+                candX.add(Candidate(n.x, n.x, "Edge", minY, maxY))
+                candX.add(Candidate(n.x + n.width / 2f, n.x + n.width / 2f, "Center", minY, maxY))
+                candX.add(Candidate(n.x + n.width, n.x + n.width, "Edge", minY, maxY))
+                candY.add(Candidate(n.y, n.y, "Edge", minX, maxX))
+                candY.add(Candidate(n.y + n.height / 2f, n.y + n.height / 2f, "Middle", minX, maxX))
+                candY.add(Candidate(n.y + n.height, n.y + n.height, "Edge", minX, maxX))
+            }
+
+            var bestDx = threshold
+            var offsetX = 0f
+            var guideX: SmartGuide? = null
+            for (c in candX) {
+                for ((edgeVal, edgeName) in listOf(tl to "L", tc to "C", tr to "R")) {
+                    val diff = c.value - edgeVal
+                    if (abs(diff) < abs(bestDx)) {
+                        bestDx = diff
+                        offsetX = diff
+                        guideX = SmartGuide("gx-${c.pos}", true, c.pos, c.minSpan, c.maxSpan, "${c.label} ($edgeName)")
+                    }
+                }
+            }
+
+            var bestDy = threshold
+            var offsetY = 0f
+            var guideY: SmartGuide? = null
+            for (c in candY) {
+                for ((edgeVal, edgeName) in listOf(tt to "T", tm to "M", tb to "B")) {
+                    val diff = c.value - edgeVal
+                    if (abs(diff) < abs(bestDy)) {
+                        bestDy = diff
+                        offsetY = diff
+                        guideY = SmartGuide("gy-${c.pos}", false, c.pos, c.minSpan, c.maxSpan, "${c.label} ($edgeName)")
+                    }
+                }
+            }
+
+            if (guideX != null) {
+                x += offsetX
+                guides.add(guideX)
+                snappedLabel = guideX.label
+            }
+            if (guideY != null) {
+                y += offsetY
+                guides.add(guideY)
+                snappedLabel = guideY.label
+            }
+
+            val sortedX = otherNodes.filter { it.visible }.sortedBy { it.x }
+            for (i in 0 until sortedX.size - 1) {
+                val a = sortedX[i]
+                val b = sortedX[i + 1]
+                val gap = b.x - (a.x + a.width)
+                if (gap > 4f && gap < 160f) {
+                    val expectedRightX = b.x + b.width + gap
+                    if (abs(x - expectedRightX) < threshold && guideX == null) {
+                        x = expectedRightX
+                        guides.add(
+                            SmartGuide("eq-gap-x", false, y + targetH / 2f, b.x + b.width, x, "${gap.roundToInt()}pt")
+                        )
+                        snappedLabel = "Equal spacing · ${gap.roundToInt()}pt"
+                    }
+                }
+            }
+        }
+
+        if (snapToGrid) {
+            if (guides.none { it.isVertical }) x = (x / gridSpacing).roundToInt() * gridSpacing
+            if (guides.none { !it.isVertical }) y = (y / gridSpacing).roundToInt() * gridSpacing
+        }
+        if (snapToPixel) {
+            x = x.roundToInt().toFloat()
+            y = y.roundToInt().toFloat()
+        }
+
+        return SnapResult(x, y, guides, snappedLabel)
+    }
+
+    fun snapAngle15(deg: Float): Float {
+        val snapped = (deg / 15f).roundToInt() * 15f
+        return if (abs(deg - snapped) <= 5f) snapped else (deg * 10f).roundToInt() / 10f
+    }
+}
