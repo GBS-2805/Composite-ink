@@ -1,0 +1,32 @@
+name: bootstrap-wrapper
+
+# One-time job: the GitHub connector cannot upload a 43 KB binary,
+# so this fetches the official wrapper jar from the Gradle 8.11.1
+# distribution. Delete this file once the jar is committed.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  wrapper:
+    if: ${{ hashFiles('gradle/wrapper/gradle-wrapper.jar') == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add wrapper jar
+        run: |
+          curl -fsSLo /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -p /tmp/gradle.zip gradle-8.11.1/lib/plugins/gradle-wrapper-main-8.11.1.jar > /tmp/main.jar
+          unzip -p /tmp/main.jar gradle-wrapper.jar > gradle/wrapper/gradle-wrapper.jar
+          chmod +x gradlew
+          ls -l gradle/wrapper/gradle-wrapper.jar gradlew
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle/wrapper/gradle-wrapper.jar gradlew
+          git commit -m "build: add Gradle 8.11.1 wrapper jar"
+          git push
