@@ -195,6 +195,7 @@ private fun SheetInnerContent(
             SheetTab.MOTION -> MotionTabContent(
                 state = state,
                 onSetMotionParams = vm::setMotionParams,
+                onSetMotionLoop = vm::setMotionLoop,
                 onAddKeyframe = vm::addKeyframeAtCurrentTime,
                 onApplyKineticPreset = vm::applyKineticPresetToSelected,
                 onApplyBreathingSpring = vm::applyBreathingSpringToSelected,

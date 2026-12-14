@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.ui.sheets.BoardsSheetContent
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.viewmodel.StudioUiState
 
@@ -87,10 +88,17 @@ fun StudioTopBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
+    onOpenBoard: (String) -> Unit,
+    onCreateBoard: () -> Unit,
+    onRenameBoard: (String, String) -> Unit,
+    onDuplicateBoard: (String) -> Unit,
+    onDeleteBoard: (String) -> Unit,
+    onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showArtboards by remember { mutableStateOf(false) }
+    var showBoards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     // On a phone the name pill would push the More menu off the right edge.
     val compactTopBar = LocalConfiguration.current.screenWidthDp < 480
@@ -234,6 +242,12 @@ fun StudioTopBar(
                                 onClick = { showMoreMenu = false; onRedo() }
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Dashboard, contentDescription = null) },
+                                text = { Text("Boards") },
+                                onClick = { showMoreMenu = false; showBoards = true },
+                                modifier = Modifier.testTag("top_menu_boards")
+                            )
+                            DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
                                 text = { Text("Save project") },
                                 onClick = { showMoreMenu = false; onSave() },
@@ -286,6 +300,24 @@ fun StudioTopBar(
                     }
                 }
             }
+        }
+    }
+
+    if (showBoards) {
+        ModalBottomSheet(
+            onDismissRequest = { showBoards = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            BoardsSheetContent(
+                state = state,
+                onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
+                onCreateBoard = onCreateBoard,
+                onRenameBoard = onRenameBoard,
+                onDuplicateBoard = onDuplicateBoard,
+                onDeleteBoard = onDeleteBoard,
+                onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) }
+            )
         }
     }
 

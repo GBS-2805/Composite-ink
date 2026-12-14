@@ -53,9 +53,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.MotionSnapshot
+import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.GridMode
@@ -474,6 +478,20 @@ fun ShareTabContent(
     val summary = "${state.artboard.name} · ${state.artboard.width.toInt()} × ${state.artboard.height.toInt()}\n" +
         "${state.nodes.size} layers · ${state.artboards.size} artboards\n" +
         "Tokens: ${state.tokens.name} · ${state.tokens.primaryHex} / ${state.tokens.accentHex}"
+    val boardLink = remember(
+        state.nodes, state.artboards, state.activeArtboardId, state.tokens, state.motion
+    ) {
+        BoardLink.encode(
+            ProjectSnapshot(
+                nodes = state.nodes,
+                artboards = state.artboards,
+                activeArtboardId = state.activeArtboardId,
+                tokens = state.tokens,
+                groups = state.groups,
+                motion = MotionSnapshot.from(state.motion)
+            )
+        )
+    }
     LazyColumn(
         modifier = Modifier.heightIn(max = 480.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -482,7 +500,7 @@ fun ShareTabContent(
             ShellHeader(
                 kicker = "SHARE",
                 title = "Send the board.",
-                subtitle = "PNG and SVG share through the native export sheet; code shares through Motion."
+                subtitle = "Poster, PNG and SVG share through the native export sheet; the link carries a copy."
             )
         }
         item {
@@ -522,8 +540,29 @@ fun ShareTabContent(
             Text("Motion Studio copies or shares the generated code. No second exporter.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            ShellSection("BOARD LINK", "NOT NATIVE")
-            Text("A hosted board link needs the web host and the board hash encoder. Native has neither, so this tab does not create a fake link. Use PNG, SVG, ZIP or code.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ShellSection("BOARD LINK", "SHARED COPY")
+            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    boardLink,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(9.dp)
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(boardLink))
+                    onAnnounce("Board link copied")
+                },
+                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("share_copy_link")
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.size(5.dp))
+                Text("Copy board link")
+            }
+            Text("Open it in this app to make a copy for this phone. Edits made to the copy do not change the original board.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

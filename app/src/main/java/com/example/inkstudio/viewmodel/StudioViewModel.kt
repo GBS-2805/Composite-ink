@@ -6,11 +6,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.inkstudio.data.ArtboardScene
+import com.example.inkstudio.data.BoardFile
+import com.example.inkstudio.data.BoardIndex
+import com.example.inkstudio.data.BoardLink
+import com.example.inkstudio.data.BoardMeta
+import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.LayerTree
+import com.example.inkstudio.data.LoadedBoard
+import com.example.inkstudio.data.MotionSnapshot
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.data.SvgImport
@@ -57,7 +64,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -71,6 +81,8 @@ data class StudioUiState(
     val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
         .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
     val groups: List<LayerGroup> = emptyList(),
+    val boards: List<BoardMeta> = emptyList(),
+    val activeBoardId: String = "",
     val selectedIds: List<String> = emptyList(),
     val activeTool: ToolId = ToolId.SELECT,
     val lastPrimarySelectTool: ToolId = ToolId.SELECT,
@@ -119,21 +131,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val redoStack = ArrayDeque<EditorSnapshot>()
     private var playbackJob: Job? = null
     private var announcementJob: Job? = null
+    private val boardIo = Mutex()
+    private val deletedBoardIds = ConcurrentHashMap.newKeySet<String>()
 
     init {
         viewModelScope.launch {
             val context = getApplication<Application>()
-            val saved = withContext(Dispatchers.IO) { ProjectStore.load(context) }
-            if (saved != null) {
-                _uiState.update { s ->
-                    s.copy(
-                        nodes = saved.nodes,
-                        artboards = saved.artboards,
-                        activeArtboardId = saved.activeArtboardId,
-                        tokens = saved.tokens,
-                        groups = saved.groups
-                    )
-                }
+            val loaded = withContext(Dispatchers.IO) {
+                BoardStore.loadOrCreate(context, snapshotOf(_uiState.value))
+            }
+            _uiState.update { s ->
+                s.copy(
+                    nodes = loaded.file.project.nodes,
+                    artboards = loaded.file.project.artboards,
+                    activeArtboardId = loaded.file.project.activeArtboardId,
+                    tokens = loaded.file.project.tokens,
+                    groups = loaded.file.project.groups,
+                    motion = loaded.file.project.motion.toState(),
+                    boards = loaded.index.boards,
+                    activeBoardId = loaded.file.id
+                )
             }
             val (brands, items) = withContext(Dispatchers.IO) {
                 CatalogueRepository.loadBrands(context) to CatalogueRepository.loadItems(context)
@@ -148,22 +165,67 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             _uiState
-                .map { snapshotOf(it) }
+                .map {
+                    PersistRequest(
+                        boardId = it.activeBoardId,
+                        name = boardNameOf(it),
+                        project = snapshotOf(it)
+                    )
+                }
                 .distinctUntilChanged()
-                .collectLatest { snapshot ->
+                .collectLatest { request ->
                     delay(250L)
-                    withContext(Dispatchers.IO) { ProjectStore.save(context, snapshot) }
+                    withContext(Dispatchers.IO) { boardIo.withLock { persistLocked(context, request) } }
                 }
         }
     }
+
+    private data class PersistRequest(
+        val boardId: String,
+        val name: String,
+        val project: ProjectSnapshot
+    )
 
     private fun snapshotOf(state: StudioUiState) = ProjectSnapshot(
         nodes = state.nodes,
         artboards = state.artboards,
         activeArtboardId = state.activeArtboardId,
         tokens = state.tokens,
-        groups = state.groups
+        groups = state.groups,
+        motion = MotionSnapshot.from(state.motion)
     )
+
+    private fun boardNameOf(state: StudioUiState): String =
+        state.boards.firstOrNull { it.id == state.activeBoardId }?.name
+            ?.takeIf { it.isNotBlank() }
+            ?: state.artboards.firstOrNull()?.name
+            ?: "My first board"
+
+    private fun persistLocked(context: Application, request: PersistRequest) {
+        if (request.boardId.isBlank() || request.boardId in deletedBoardIds) return
+        val now = System.currentTimeMillis()
+        val file = BoardFile(
+            id = request.boardId,
+            name = request.name,
+            savedAt = now,
+            project = request.project
+        )
+        if (!BoardStore.saveBoard(context, file)) return
+        val old = BoardStore.readIndex(context)
+        val current = old?.boards?.firstOrNull { it.id == file.id }
+        val meta = BoardStore.metaOf(file).copy(createdAt = current?.createdAt ?: now)
+        val boards = old?.boards?.map { if (it.id == file.id) meta else it }
+            ?: listOf(meta)
+        BoardStore.writeIndex(context, BoardIndex(boards = boards, activeId = file.id))
+        // Keep the old autosave path readable for one more release.
+        ProjectStore.save(context, request.project)
+    }
+
+    private suspend fun persistState(state: StudioUiState) {
+        val context = getApplication<Application>()
+        val request = PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state))
+        withContext(Dispatchers.IO) { boardIo.withLock { persistLocked(context, request) } }
+    }
 
     fun setDestination(dest: StudioDestination) {
         _uiState.update { it.copy(destination = dest, editingTextNodeId = null) }
@@ -602,12 +664,329 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Added $name icon")
     }
 
-    /** Writes the same snapshot the debounced autosave uses. */
+    /** Writes the active named board, then keeps the old project.json backup. */
     fun saveNow() {
-        val snapshot = snapshotOf(_uiState.value)
+        val state = _uiState.value
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { ProjectStore.save(getApplication(), snapshot) }
+            persistState(state)
             announce("Project saved")
+        }
+    }
+
+    // --- Named board files ---
+
+    private fun uniqueBoardName(base: String, boards: List<BoardMeta>): String {
+        val stem = base.trim().ifBlank { "Untitled board" }.take(56)
+        if (boards.none { it.name.equals(stem, ignoreCase = true) }) return stem
+        var n = 2
+        while (boards.any { it.name.equals("$stem $n", ignoreCase = true) }) n++
+        return "$stem $n"
+    }
+
+    private fun blankProject(state: StudioUiState, name: String): ProjectSnapshot {
+        val artboard = Artboard(
+            id = VectorMath.uid("ab"),
+            name = name,
+            width = 1080f,
+            height = 1080f,
+            backgroundHex = "transparent",
+            group = "Canvas & Print",
+            tags = listOf("canvas", "poster")
+        )
+        return ProjectSnapshot(
+            nodes = emptyList(),
+            artboards = listOf(artboard),
+            activeArtboardId = artboard.id,
+            tokens = state.tokens,
+            groups = emptyList(),
+            motion = MotionSnapshot(
+                durationMs = state.motion.durationMs,
+                bpm = state.motion.bpm,
+                beatSnap = state.motion.beatSnap,
+                cutOnMotion = state.motion.cutOnMotion,
+                loop = state.motion.loop
+            )
+        )
+    }
+
+    private fun applyBoard(file: BoardFile, boards: List<BoardMeta>, message: String) {
+        playbackJob?.cancel()
+        playbackJob = null
+        undoStack.clear()
+        redoStack.clear()
+        val project = file.project
+        val activeId = project.activeArtboardId
+            .takeIf { id -> project.artboards.any { it.id == id } }
+            ?: project.artboards.firstOrNull()?.id
+            ?: ""
+        _uiState.update { s ->
+            s.copy(
+                nodes = project.nodes,
+                artboards = project.artboards,
+                activeArtboardId = activeId,
+                tokens = project.tokens,
+                groups = project.groups,
+                motion = project.motion.toState(),
+                boards = boards,
+                activeBoardId = file.id,
+                selectedIds = emptyList(),
+                activeSheet = null,
+                editingTextNodeId = null,
+                canUndo = false,
+                canRedo = false
+            )
+        }
+        announce(message)
+    }
+
+    fun openBoard(id: String) {
+        val state = _uiState.value
+        if (id.isBlank() || id == state.activeBoardId) return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val file = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    persistLocked(
+                        context,
+                        PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state))
+                    )
+                    BoardStore.loadBoard(context, id)
+                }
+            }
+            if (file == null) {
+                announce("Board file not found")
+                return@launch
+            }
+            val boards = withContext(Dispatchers.IO) {
+                val meta = BoardStore.metaOf(file)
+                val next = state.boards.map { if (it.id == meta.id) meta else it }
+                BoardStore.writeIndex(context, BoardIndex(next, meta.id))
+                next
+            }
+            deletedBoardIds.remove(file.id)
+            applyBoard(file, boards, "Opened ${file.name}")
+        }
+    }
+
+    fun createBoard() {
+        val state = _uiState.value
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val name = uniqueBoardName("Untitled board", state.boards)
+            val project = blankProject(state, name)
+            val now = System.currentTimeMillis()
+            val file = BoardFile(
+                id = VectorMath.uid("board"),
+                name = name,
+                savedAt = now,
+                project = project
+            )
+            val boards = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    persistLocked(
+                        context,
+                        PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state))
+                    )
+                    BoardStore.saveBoard(context, file)
+                    val meta = BoardStore.metaOf(file).copy(createdAt = now)
+                    val next = state.boards + meta
+                    BoardStore.writeIndex(context, BoardIndex(next, file.id))
+                    next
+                }
+            }
+            deletedBoardIds.remove(file.id)
+            applyBoard(file, boards, "New board started")
+        }
+    }
+
+    fun renameBoard(id: String, rawName: String) {
+        val name = rawName.trim().take(60)
+        if (name.isBlank()) return
+        val state = _uiState.value
+        if (state.boards.none { it.id == id }) return
+        val nextBoards = state.boards.map { if (it.id == id) it.copy(name = name) else it }
+        _uiState.update { s ->
+            s.copy(
+                boards = nextBoards,
+                artboards = if (id == s.activeBoardId) {
+                    s.artboards.mapIndexed { index, board -> if (index == 0) board.copy(name = name) else board }
+                } else s.artboards
+            )
+        }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    if (id == _uiState.value.activeBoardId) {
+                        persistLocked(
+                            context,
+                            PersistRequest(id, name, snapshotOf(_uiState.value))
+                        )
+                    } else {
+                        BoardStore.renameBoard(context, id, name)
+                        val index = BoardStore.readIndex(context) ?: return@withLock
+                        val next = index.boards.map { if (it.id == id) it.copy(name = name) else it }
+                        BoardStore.writeIndex(context, index.copy(boards = next))
+                    }
+                }
+            }
+            announce("Board renamed")
+        }
+    }
+
+    fun duplicateBoard(id: String) {
+        val state = _uiState.value
+        val source = state.boards.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val sourceProject = if (id == state.activeBoardId) {
+                snapshotOf(state)
+            } else {
+                withContext(Dispatchers.IO) { BoardStore.loadBoard(context, id)?.project }
+            }
+            if (sourceProject == null) {
+                announce("Board file not found")
+                return@launch
+            }
+            val name = uniqueBoardName("${source.name} copy", state.boards)
+            val copyProject = sourceProject.copy(
+                artboards = sourceProject.artboards.mapIndexed { index, board ->
+                    if (index == 0) board.copy(name = name) else board
+                }
+            )
+            val now = System.currentTimeMillis()
+            val copy = BoardFile(
+                id = VectorMath.uid("board"),
+                name = name,
+                savedAt = now,
+                project = copyProject
+            )
+            val boards = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    BoardStore.saveBoard(context, copy)
+                    val meta = BoardStore.metaOf(copy).copy(createdAt = now)
+                    val next = state.boards + meta
+                    BoardStore.writeIndex(context, BoardIndex(next, state.activeBoardId))
+                    next
+                }
+            }
+            deletedBoardIds.remove(copy.id)
+            _uiState.update { it.copy(boards = boards) }
+            announce("Duplicated ${source.name}")
+        }
+    }
+
+    fun deleteBoard(id: String) {
+        val state = _uiState.value
+        val target = state.boards.firstOrNull { it.id == id } ?: return
+        val deletingActive = id == state.activeBoardId
+        val remaining = state.boards.filterNot { it.id == id }
+        deletedBoardIds.add(id)
+
+        if (!deletingActive) {
+            // Delete only this row. Do not write the other board files: the active
+            // board may have unsaved edits, and its next autosave will keep them.
+            _uiState.update { it.copy(boards = remaining) }
+            viewModelScope.launch {
+                val context = getApplication<Application>()
+                withContext(Dispatchers.IO) {
+                    boardIo.withLock {
+                        BoardStore.deleteBoard(context, id)
+                        BoardStore.writeIndex(context, BoardIndex(remaining, state.activeBoardId))
+                    }
+                }
+                announce("Deleted ${target.name}")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val loaded = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    BoardStore.deleteBoard(context, id)
+                    if (remaining.isEmpty()) {
+                        val name = "My first board"
+                        val project = blankProject(state, name)
+                        val now = System.currentTimeMillis()
+                        val file = BoardFile(
+                            id = VectorMath.uid("board"),
+                            name = name,
+                            savedAt = now,
+                            project = project
+                        )
+                        BoardStore.saveBoard(context, file)
+                        val index = BoardIndex(listOf(BoardStore.metaOf(file).copy(createdAt = now)), file.id)
+                        BoardStore.writeIndex(context, index)
+                        LoadedBoard(index, file)
+                    } else {
+                        val nextFile = remaining.firstNotNullOfOrNull { BoardStore.loadBoard(context, it.id) }
+                        if (nextFile == null) {
+                            val nextMeta = remaining.first()
+                            val file = BoardFile(
+                                id = nextMeta.id,
+                                name = nextMeta.name,
+                                savedAt = System.currentTimeMillis(),
+                                project = blankProject(state, nextMeta.name)
+                            )
+                            BoardStore.saveBoard(context, file)
+                            val index = BoardIndex(remaining, file.id)
+                            BoardStore.writeIndex(context, index)
+                            LoadedBoard(index, file)
+                        } else {
+                            val meta = BoardStore.metaOf(nextFile)
+                            val boards = remaining.map { if (it.id == meta.id) meta else it }
+                            val index = BoardIndex(boards, meta.id)
+                            BoardStore.writeIndex(context, index)
+                            LoadedBoard(index, nextFile)
+                        }
+                    }
+                }
+            }
+            applyBoard(loaded.file, loaded.index.boards, "Deleted ${target.name}")
+        }
+    }
+
+    fun openBoardLink(raw: String?) {
+        val project = BoardLink.decode(raw)
+        if (project == null) {
+            announce("That board link is not valid")
+            return
+        }
+        val state = _uiState.value
+        val baseName = project.artboards.firstOrNull()?.name?.trim().orEmpty()
+            .ifBlank { "Shared board" }
+        val name = uniqueBoardName("$baseName (link)", state.boards)
+        val sharedProject = project.copy(
+            artboards = project.artboards.mapIndexed { index, board ->
+                if (index == 0) board.copy(name = name) else board
+            },
+            activeArtboardId = project.artboards.firstOrNull()?.id ?: project.activeArtboardId
+        )
+        val now = System.currentTimeMillis()
+        val file = BoardFile(
+            id = VectorMath.uid("board"),
+            name = name,
+            savedAt = now,
+            project = sharedProject
+        )
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val boards = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    persistLocked(
+                        context,
+                        PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state))
+                    )
+                    BoardStore.saveBoard(context, file)
+                    val meta = BoardStore.metaOf(file).copy(createdAt = now)
+                    val next = state.boards + meta
+                    BoardStore.writeIndex(context, BoardIndex(next, file.id))
+                    next
+                }
+            }
+            deletedBoardIds.remove(file.id)
+            applyBoard(file, boards, "Opened shared board")
         }
     }
 
@@ -637,7 +1016,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             addNode(node)
             openSheet(null)
             announce("Added image to canvas")
-            withContext(Dispatchers.IO) { ProjectStore.save(context, snapshotOf(_uiState.value)) }
+            persistState(_uiState.value)
         }
     }
 
@@ -978,6 +1357,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
             )
         }
+    }
+
+    fun setMotionLoop(loop: Boolean) {
+        _uiState.update { it.copy(motion = it.motion.copy(loop = loop)) }
     }
 
     fun togglePlayback() {

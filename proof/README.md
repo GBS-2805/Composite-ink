@@ -1,8 +1,39 @@
 # Phase 0–8 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 42 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 48 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 8 — named boards, board link, poster, motion restart
+
+Each board has its own file under `files/boards/`; the index is beside them. The final three boards are `Link study`, `Launch board` and `Loop study`. `board-files.txt` is the actual `adb` output for the index and the three board files.
+
+| Shot or file | What it shows |
+|---|---|
+| `phase8/board-list-final-three.png` | The final Boards sheet: `3 boards · each name is a file on this phone`, with `Link study`, `Launch board` (active, check mark) and `Loop study`. |
+| `phase8/board-rename-dialog-before.png` | Rename dialog with the old name `Untitled board 2` in the field and `Save name` ready. The same flow renamed it to `Poster study` and later `Link study`. |
+| `phase8/board-duplicate-final.png` | After Duplicate on `Link study`: four boards, with `Link study copy` at the top. |
+| `phase8/board-delete-confirm-final.png` | Delete asks first: `Delete board?`, `Delete “Link study copy”? This cannot be undone.`, `Keep board` and `Delete`. |
+| `phase8/board-delete-done-final.png` | After confirming Delete: the copy is gone, three boards remain, and `Launch board` is still active. |
+| `phase8/share-board-link.png` | Share sheet with the real `motionlab://board#board=...` link and `Copy board link`; the tab says `SHARED COPY`, not `NOT NATIVE`. |
+| `phase8/board-link-dialog.png` | Boards → Open board link with a pasted link ready for `Open`. |
+| `phase8/board-link-opened.png` | The link opened as a new board (`Launch board (link)`) with the real 10 layers, 2 artboards and the copied motion. |
+| `phase8/board-link-deeplink-opened.png` | A cold-start `motionlab://board#board=...` intent opened `Deep link board (link)` as a new board. |
+| `phase8/poster-1080x1350.png` | The actual poster PNG: 1080×1350, dark `#0D0D0F` field, the board fitted and centred, and the `INK STUDIO` word mark with the orange dot. |
+| `phase8/poster-share-sheet.png` | Android share sheet opened by `Share poster` for `launch-board-poster-1080x1350.png`. |
+| `phase8/motion-before.png` | Motion sheet before the restart: the board had Loop on and 2.4 s selected. |
+| `phase8/motion-set.png` | Motion sheet after choosing 4.0 s and switching Loop off, with the playhead at about 1.1 s. |
+| `phase8/motion-after-restart.png` | Canvas after force-stop and relaunch: `PLAYHEAD 1.1s` is still on the timeline. |
+| `phase8/motion-after-restart-settings.png` | Motion sheet after the restart: `4.0s` is still selected, `Loop timeline` is still off, and `EASING & KEYFRAMES (1.1s)` proves the playhead survived. |
+| `phase8/board-files.txt` | On-device index and per-board names, save times, artboards, node counts and motion values. `Link study` holds `durationMs 4000`, `currentTimeMs 1060`, `loop false`. |
+
+Round-trip checks:
+
+- `BoardStoreTest` writes and reads a `BoardFile` and asserts the name, id, artboards and motion survive; it also checks the index keeps its active id.
+- `BoardLinkTest` encodes a native board with a keyframed node and motion, decodes it, and checks the keyframe value and all motion fields; a second test opens a web-shaped `#board=` hash; a third rejects bad input.
+- The emulator proof above shows the active board staying `Launch board` after deleting the inactive `Link study copy`. The earlier delete bug (writing the active snapshot under every remaining file and changing the active id) was fixed in `deleteBoard` before the final build.
+
+Cloud sync is not built. The web `boardCloud.ts` needs Firebase Auth (anonymous plus Google popup/redirect), a Firestore project with security rules for `users/{uid}/boards/{boardId}` and the board index, network access and an account/session. It also skips Firebase when `inApp()` is true. A native build would need a Firebase Android app, a Google client id, Auth and Firestore rules; the phone cannot reuse the web session. The request says to stop at the server requirement, so there is no fake sync, no sign-in and no auto-pin.
 
 ## Phase 7 — shell tabs and save/export/share menu
 
