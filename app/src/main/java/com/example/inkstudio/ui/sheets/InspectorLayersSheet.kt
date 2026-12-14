@@ -1,8 +1,12 @@
 package com.example.inkstudio.ui.sheets
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,16 +32,38 @@ import androidx.compose.material.icons.rounded.AlignVerticalCenter
 import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.ChangeHistory
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.HorizontalDistribute
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.VerticalDistribute
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,26 +74,35 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.GridMode
+import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.LinearGradientFill
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
@@ -351,102 +386,364 @@ fun InspectorTabContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun LayersTabContent(
     state: StudioUiState,
-    onSelectNode: (String) -> Unit,
-    onReorder: (String, Boolean) -> Unit,
-    onToggleVisible: (String) -> Unit,
-    onToggleLocked: (String) -> Unit,
+    onSelectLayer: (LayerTarget) -> Unit,
+    onSelectOnly: (LayerTarget) -> Unit,
+    onToggleGroupCollapsed: (String) -> Unit,
+    onToggleVisible: (LayerTarget) -> Unit,
+    onToggleLocked: (LayerTarget) -> Unit,
+    onMoveLayer: (String, Int) -> Unit,
+    onRename: (LayerTarget, String) -> Unit,
+    onSetOpacity: (LayerTarget, Float) -> Unit,
+    onSetBlend: (LayerTarget, BlendModeType) -> Unit,
     onDuplicateSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     onGroupSelected: () -> Unit,
     onUngroupSelected: () -> Unit
 ) {
-    val topFirst = state.nodes.asReversed()
-    var layerQuery by remember { mutableStateOf("") }
-    val filtered = topFirst.filter { node ->
-        layerQuery.isBlank() ||
-            node.name.contains(layerQuery, ignoreCase = true) ||
-            node.type.name.contains(layerQuery, ignoreCase = true)
+    val activeNodes = state.nodes.filter {
+        it.artboardId == state.activeArtboardId || it.artboardId.isBlank()
     }
+    var layerQuery by remember { mutableStateOf("") }
+    var renamingKey by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var menuKey by remember { mutableStateOf<String?>(null) }
+    var opacityTarget by remember { mutableStateOf<LayerTree.Row?>(null) }
+    var opacityValue by remember { mutableStateOf(1f) }
+    var blendTarget by remember { mutableStateOf<LayerTree.Row?>(null) }
+    val visibleRows = LayerTree.build(activeNodes, state.groups, layerQuery)
+    val rowHeightPx = with(LocalDensity.current) { 62.dp.toPx() }
+
+    fun groupNodes(row: LayerTree.Row): List<SceneNode> {
+        val gid = row.group?.id ?: return emptyList()
+        val ids = LayerTree.descendantNodeIds(activeNodes, state.groups, gid)
+        return activeNodes.filter { it.id in ids }
+    }
+
+    fun saveRename(row: LayerTree.Row) {
+        val name = renameText.trim()
+        if (name.isNotEmpty()) onRename(row.target, name)
+        renamingKey = null
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("LAYERS (${state.nodes.size})", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-            if (state.selectedIds.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onDuplicateSelected, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onDeleteSelected, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("LAYERS (${activeNodes.size})", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                if (state.selectedIds.isNotEmpty()) {
+                    Text("${state.selectedIds.size} selected", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onGroupSelected, enabled = state.selectedIds.size >= 2, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Rounded.Folder, contentDescription = "Group selected", modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onUngroupSelected, enabled = state.selectedIds.any { id -> activeNodes.any { it.id == id && it.groupId != null } }, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = "Ungroup selected", modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onDuplicateSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onDeleteSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
-                onClick = onGroupSelected,
-                enabled = state.selectedIds.size >= 2,
-                modifier = Modifier.weight(1f)
-            ) { Text("Group", fontSize = 10.sp) }
-            OutlinedButton(
-                onClick = onUngroupSelected,
-                enabled = state.nodes.any { it.id in state.selectedIds && it.groupId != null },
-                modifier = Modifier.weight(1f)
-            ) { Text("Ungroup", fontSize = 10.sp) }
-        }
         OutlinedTextField(
             value = layerQuery,
-            onValueChange = { layerQuery = it },
+            onValueChange = {
+                layerQuery = it
+                renamingKey = null
+                menuKey = null
+            },
             placeholder = { Text("Search layers", fontSize = 12.sp) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("layer_search")
         )
-        LazyColumn(modifier = Modifier.height(330.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (filtered.isEmpty()) {
-                item { Text("No layers match \"$layerQuery\"", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (visibleRows.isEmpty()) {
+                item {
+                    Text(
+                        if (layerQuery.isBlank()) "No layers on this artboard" else "No layers match \"$layerQuery\"",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            items(filtered, key = { it.id }) { node ->
-                val isSel = node.id in state.selectedIds
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                        .clickable { onSelectNode(node.id) }
-                        .testTag("layer_row_${node.id}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            items(visibleRows, key = { it.key }) { row ->
+                val node = row.node
+                val group = row.group
+                val descendants = groupNodes(row)
+                val isGroup = group != null
+                val isSel = if (isGroup) descendants.isNotEmpty() && descendants.all { it.id in state.selectedIds }
+                else node?.id in state.selectedIds
+                val allVisible = if (isGroup) descendants.all { it.visible } else node?.visible == true
+                val allLocked = if (isGroup) descendants.all { it.locked } else node?.locked == true
+                val indent = (row.depth * 16).dp
+                val canDrag = node != null && !node.locked && layerQuery.isBlank()
+                val dragModifier = if (!canDrag) Modifier else Modifier.pointerInput(node!!.id, visibleRows) {
+                    var dy = 0f
+                    detectDragGestures(
+                        onDragStart = { dy = 0f },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dy += amount.y
+                        },
+                        onDragEnd = {
+                            val delta = (dy / rowHeightPx).roundToInt()
+                            if (delta != 0) onMoveLayer(node.id, delta)
+                            dy = 0f
+                        },
+                        onDragCancel = { dy = 0f }
+                    )
+                }
+
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                            .testTag(if (isGroup) "layer_group_${group!!.id}" else "layer_row_${node!!.id}")
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(node.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(
-                                node.type.name + if (node.groupId != null) " · GROUP" else "",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { onSelectLayer(row.target) },
+                                    onLongClick = {
+                                        onSelectOnly(row.target)
+                                        menuKey = row.key
+                                    }
+                                )
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Spacer(Modifier.width(indent))
+                            if (isGroup) {
+                                IconButton(
+                                    onClick = { onToggleGroupCollapsed(group!!.id) },
+                                    modifier = Modifier.size(30.dp).testTag("layer_group_toggle_${group.id}")
+                                ) {
+                                    Icon(
+                                        if (row.collapsed) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = if (row.collapsed) "Expand group" else "Collapse group",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Icon(
+                                    if (row.collapsed) Icons.Rounded.Folder else Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.DragHandle,
+                                    contentDescription = if (canDrag) "Drag layer" else "Layer locked",
+                                    modifier = Modifier.size(30.dp).then(dragModifier).testTag("layer_drag_${node!!.id}"),
+                                    tint = if (canDrag) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                )
+                                Icon(
+                                    layerTypeIcon(node.type),
+                                    contentDescription = node.type.name,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (renamingKey == row.key) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        BasicTextField(
+                                            value = renameText,
+                                            onValueChange = { renameText = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
+                                                .padding(6.dp)
+                                                .testTag("layer_rename_field")
+                                        )
+                                        IconButton(onClick = { saveRename(row) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Rounded.Check, contentDescription = "Save name", modifier = Modifier.size(17.dp))
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        group?.name ?: node?.name.orEmpty(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        if (isGroup) "GROUP · ${descendants.size} LAYERS" else "${node!!.type.name} · ${(node.opacity * 100).roundToInt()}% · ${node.blendMode.label}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onToggleVisible(row.target) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    if (allVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    contentDescription = if (allVisible) "Hide ${group?.name ?: node?.name}" else "Show ${group?.name ?: node?.name}",
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onToggleLocked(row.target) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    if (allLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    contentDescription = if (allLocked) "Unlock ${group?.name ?: node?.name}" else "Lock ${group?.name ?: node?.name}",
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
                         }
-                        IconButton(onClick = { onReorder(node.id, true) }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Bring forward", modifier = Modifier.size(16.dp))
-                        }
-                        IconButton(onClick = { onReorder(node.id, false) }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Send backward", modifier = Modifier.size(16.dp))
-                        }
-                        IconButton(onClick = { onToggleVisible(node.id) }, modifier = Modifier.size(38.dp)) {
-                            Icon(if (node.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
-                        }
-                        IconButton(onClick = { onToggleLocked(node.id) }, modifier = Modifier.size(38.dp)) {
-                            Icon(if (node.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen, contentDescription = "Toggle lock", modifier = Modifier.size(16.dp))
-                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = menuKey == row.key,
+                        onDismissRequest = { menuKey = null }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (isGroup) "Rename group" else "Rename") },
+                            onClick = {
+                                renamingKey = row.key
+                                renameText = group?.name ?: node?.name.orEmpty()
+                                menuKey = null
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isGroup) "Duplicate group" else "Duplicate") },
+                            onClick = {
+                                menuKey = null
+                                onSelectOnly(row.target)
+                                onDuplicateSelected()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Opacity…") },
+                            onClick = {
+                                opacityTarget = row
+                                opacityValue = node?.opacity ?: 1f
+                                menuKey = null
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Blend mode…") },
+                            onClick = {
+                                blendTarget = row
+                                menuKey = null
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (allVisible) "Hide" else "Show") },
+                            onClick = {
+                                menuKey = null
+                                onToggleVisible(row.target)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (allLocked) "Unlock" else "Lock") },
+                            onClick = {
+                                menuKey = null
+                                onToggleLocked(row.target)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            onClick = {
+                                menuKey = null
+                                onSelectOnly(row.target)
+                                onDeleteSelected()
+                            }
+                        )
                     }
                 }
             }
         }
     }
+
+    if (opacityTarget != null) {
+        AlertDialog(
+            onDismissRequest = { opacityTarget = null },
+            title = { Text("Layer opacity") },
+            text = {
+                Column {
+                    Text("${(opacityValue * 100).roundToInt()}%", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Slider(
+                        value = opacityValue,
+                        onValueChange = { opacityValue = it },
+                        valueRange = 0.05f..1f
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetOpacity(opacityTarget!!.target, opacityValue)
+                    opacityTarget = null
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { opacityTarget = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (blendTarget != null) {
+        val target = blendTarget!!
+        AlertDialog(
+            onDismissRequest = { blendTarget = null },
+            title = { Text("Blend mode") },
+            text = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BlendModeType.entries.forEach { mode ->
+                        FilterChip(
+                            selected = (target.node?.blendMode ?: BlendModeType.NORMAL) == mode,
+                            onClick = {
+                                onSetBlend(target.target, mode)
+                                blendTarget = null
+                            },
+                            label = { Text(mode.label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { blendTarget = null }) { Text("Close") } }
+        )
+    }
+}
+
+private fun layerTypeIcon(type: NodeType): ImageVector = when (type) {
+    NodeType.ELLIPSE -> Icons.Rounded.Circle
+    NodeType.LINE -> Icons.Rounded.HorizontalRule
+    NodeType.POLYGON -> Icons.Rounded.ChangeHistory
+    NodeType.STAR -> Icons.Rounded.Star
+    NodeType.BLOB -> Icons.Rounded.BlurOn
+    NodeType.CARD -> Icons.Rounded.ViewAgenda
+    NodeType.TEXT -> Icons.Rounded.TextFields
+    NodeType.PATH -> Icons.Rounded.Gesture
+    NodeType.IMAGE -> Icons.Rounded.Image
+    NodeType.COMPONENT -> Icons.Rounded.Widgets
+    else -> Icons.Rounded.CropSquare
 }

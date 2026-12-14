@@ -1,8 +1,28 @@
-# Phase 0–2 proof
+# Phase 0–3 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 15 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 26 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 3 — layers
+
+| Shot | What it shows |
+|---|---|
+| `phase3-reorder-before.png` | Layers (2) in the old order: Star above Rectangle, with the star in front on the canvas. |
+| `phase3-reorder-after.png` | The Star grip was dragged below Rectangle. The list order and the canvas stack both changed: Rectangle now covers the star's overlap. |
+| `phase3-hidden.png` / `phase3-shown.png` | The eye on Star hides it, then shows it again. The row icon and the canvas change. |
+| `phase3-locked.png` | Rectangle locked: the lock is closed and its drag grip is dimmed. |
+| `phase3-locked-drag.png` | After a canvas drag on the locked rectangle, it stays in place. |
+| `phase3-group-expanded.png` | Rectangle and Star grouped as Group 1, with both children indented under the group row. |
+| `phase3-group-collapsed.png` | The same group collapsed: only the Group 1 row remains. |
+| `phase3-search.png` | Search text filters the list to Group 1 and Star; Rectangle is gone. |
+| `phase3-menu.png` | The long-press menu: Rename, Duplicate, Opacity…, Blend mode…, Hide, Lock, Delete. |
+| `phase3-duplicate.png` | Star Copy added at the top; the header shows 3 layers and 1 selected. |
+| `phase3-deleted.png` | Star Copy deleted; the list is back to Group 1 with its two children. |
+| `phase3-rename.png` | Rectangle renamed in place to Card Back. |
+| `phase3-per-layer.png` | Card Back at 61% opacity and Multiply blend; Star stays at 100% Normal. |
+
+The search shot includes a floating system accessibility overlay from the emulator; the search field, the Group 1 row and the filtered Star row are still visible.
 
 ## Phase 2 — vector parity
 
@@ -40,4 +60,4 @@ The boolean pairs were selected with a marquee and each operation ran from the S
 - **Desktop:** Laptop 1280×800, Desktop 1440×900.
 - **Canvas & Print:** Square 512×512, Poster 1080×1080, Story 1080×1920, Feed post 1080×1350, A4 print 595×842, Banner 1500×500.
 
-The rules are also checked without the UI in `app/src/test/java/com/example/inkstudio/ArtboardSceneTest.kt`: 12/4 preset counts, tags, add-to-the-right with unique names, delete refuses the last board, every node gets an owner, fit bounds, and frame intersection. The Phase 2 maths is checked in `VectorMathTest.kt`: insert anchor, toggle smooth/corner, normalize the node box, local-to-world with scale and rotation, grid snap, pixel snap, and the artboard centre guide.
+The rules are also checked without the UI in `app/src/test/java/com/example/inkstudio/ArtboardSceneTest.kt`: 12/4 preset counts, tags, add-to-the-right with unique names, delete refuses the last board, every node gets an owner, fit bounds, and frame intersection. The Phase 2 maths is checked in `VectorMathTest.kt`: insert anchor, toggle smooth/corner, normalize the node box, local-to-world with scale and rotation, grid snap, pixel snap, and the artboard centre guide. The Phase 3 layer tree is checked in `LayerTreeTest.kt`: top-first order, group indentation, collapse, nested groups, search, reorder, whole-group nesting, ungroup and pruning.
