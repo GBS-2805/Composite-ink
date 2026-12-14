@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.theme.StudioColors
@@ -99,6 +100,7 @@ fun CornerThermalWheelsOverlay(
     activeLeftAsset: LeftWheelAsset,
     activeTool: ToolId,
     themeDark: Boolean,
+    palette: WheelPalette = WheelPalette.THERMAL,
     isDrawerOpen: Boolean,
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
@@ -142,6 +144,7 @@ fun CornerThermalWheelsOverlay(
             items = leftItems,
             activeIndex = LeftWheelAsset.entries.indexOf(activeLeftAsset),
             themeDark = themeDark,
+            palette = palette,
             enableDoubleTap = false,
             accentBadge = isDrawerOpen,
             testTagPrefix = "left_wheel",
@@ -162,6 +165,7 @@ fun CornerThermalWheelsOverlay(
             items = rightItems,
             activeIndex = activeRightIndex,
             themeDark = themeDark,
+            palette = palette,
             enableDoubleTap = true,
             accentBadge = false,
             testTagPrefix = "right_wheel",
@@ -181,6 +185,7 @@ private fun CornerArcWheel(
     items: List<WheelItemUi>,
     activeIndex: Int,
     themeDark: Boolean,
+    palette: WheelPalette,
     enableDoubleTap: Boolean,
     accentBadge: Boolean,
     testTagPrefix: String,
@@ -208,12 +213,20 @@ private fun CornerArcWheel(
         )
     }
 
-    val agslModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val isGoo = palette == WheelPalette.GOO
+    val agslModifier = if (!isGoo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val shader = remember { RuntimeShader(THERMAL_METABALL_AGSL) }
         Modifier.graphicsLayer {
             renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
         }
     } else Modifier
+    val crestGlow = if (isGoo) Color(0xFFFFD6E8) else StudioColors.ThermalGold
+    val crestGlowInner = if (isGoo) Color(0xFFC9A6E8) else StudioColors.PrimaryOrange
+    val orbGlow = if (isGoo) Color(0xFFF2A6C8) else StudioColors.PrimaryOrange
+    val orbGlowInner = if (isGoo) Color(0xFF8B5CF6) else StudioColors.ThermalCobalt
+    val crestFill = if (isGoo) Color(0xFFB46BD8) else StudioColors.PrimaryOrange
+    val crestBorder = if (isGoo) Color(0xFFF6D9FF) else StudioColors.ThermalGold
+    val labelAccent = if (isGoo) Color(0xFFD67AB8) else StudioColors.PrimaryOrange
 
     Box(
         modifier = modifier
@@ -255,8 +268,8 @@ private fun CornerArcWheel(
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(
-                            if (isCrest) StudioColors.ThermalGold else StudioColors.PrimaryOrange,
-                            if (isCrest) StudioColors.PrimaryOrange.copy(alpha = 0.7f) else StudioColors.ThermalCobalt.copy(alpha = 0.45f),
+                            if (isCrest) crestGlow else orbGlow,
+                            if (isCrest) crestGlowInner.copy(alpha = 0.7f) else orbGlowInner.copy(alpha = 0.45f),
                             Color.Transparent
                         ),
                         center = pos,
@@ -301,12 +314,12 @@ private fun CornerArcWheel(
                     .shadow(if (isCrest) 8.dp else 2.dp, CircleShape)
                     .clip(CircleShape)
                     .background(
-                        if (isCrest) StudioColors.PrimaryOrange
+                        if (isCrest) crestFill
                         else if (themeDark) StudioColors.StudioDarkSurface2 else StudioColors.StudioLightSurface
                     )
                     .border(
                         width = if (isCrest) 2.dp else 1.dp,
-                        color = if (isCrest) StudioColors.ThermalGold else MaterialTheme.colorScheme.outline,
+                        color = if (isCrest) crestBorder else MaterialTheme.colorScheme.outline,
                         shape = CircleShape
                     )
                     .then(tapModifier)
@@ -330,14 +343,14 @@ private fun CornerArcWheel(
             modifier = Modifier
                 .align(if (isLeft) Alignment.BottomStart else Alignment.BottomEnd)
                 .padding(8.dp)
-                .border(1.dp, if (accentBadge) StudioColors.PrimaryOrange else MaterialTheme.colorScheme.outline, CircleShape)
+                .border(1.dp, if (accentBadge) labelAccent else MaterialTheme.colorScheme.outline, CircleShape)
         ) {
             Text(
                 text = title.uppercase(),
                 fontSize = 9.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
-                color = if (accentBadge) StudioColors.PrimaryOrange else MaterialTheme.colorScheme.onSurface,
+                color = if (accentBadge) labelAccent else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }

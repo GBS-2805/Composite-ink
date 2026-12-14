@@ -110,7 +110,8 @@ private fun SheetInnerContent(
             SheetTab.IMPORT -> ImportTabContent(
                 state = state,
                 onOpenImages = { vm.openSheet(SheetTab.IMAGES) },
-                onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) }
+                onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) },
+                onImportDocument = vm::importDocumentUri
             )
             SheetTab.COLORS -> ColorsTabContent(
                 state = state,
@@ -122,6 +123,9 @@ private fun SheetInnerContent(
             SheetTab.STYLES -> StylesTabContent(
                 state = state,
                 onApplyTokens = vm::applyTokens,
+                onSaveStyleSet = vm::saveStyleSet,
+                onApplyStyleSet = vm::applyStyleSet,
+                onDeleteStyleSet = vm::deleteStyleSet,
                 onOpenKits = { vm.openSheet(SheetTab.KITS) },
                 onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
                 onAnnounce = vm::announce
@@ -224,6 +228,7 @@ private fun SheetInnerContent(
             SheetTab.SETTINGS -> SettingsTabContent(
                 state = state,
                 onToggleTheme = vm::toggleTheme,
+                onSetWheelPalette = vm::setWheelPalette,
                 onSetGridMode = vm::setGridMode,
                 onSetSnapGrid = vm::setSnapToGrid,
                 onSetSnapPixel = vm::setSnapToPixel,

@@ -1,5 +1,7 @@
 package com.example.inkstudio.ui.sheets
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,7 @@ import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.MotionSnapshot
 import com.example.inkstudio.data.ProjectSnapshot
+import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.GridMode
@@ -123,9 +127,13 @@ private fun LinkRow(title: String, subtitle: String, button: String, onClick: ()
 fun ImportTabContent(
     state: StudioUiState,
     onOpenImages: () -> Unit,
-    onOpenPlugins: () -> Unit
+    onOpenPlugins: () -> Unit,
+    onImportDocument: (String) -> Unit
 ) {
     val images = state.nodes.count { it.type == NodeType.IMAGE }
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { onImportDocument(it.toString()) }
+    }
     LazyColumn(
         modifier = Modifier.heightIn(max = 480.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -134,7 +142,36 @@ fun ImportTabContent(
             ShellHeader(
                 kicker = "IMPORT",
                 title = "Bring a file in.",
-                subtitle = "Photos, SVG vectors and JSON layers land on the active board."
+                subtitle = "Photos, SVG vectors, PDF attachments and JSON layers land on the active board."
+            )
+        }
+        item {
+            ShellSection("DOCUMENTS", "PDF · AI · PSD")
+            Button(
+                onClick = {
+                    documentPicker.launch(
+                        arrayOf(
+                            "application/pdf",
+                            "application/postscript",
+                            "application/illustrator",
+                            "image/vnd.adobe.photoshop",
+                            "image/x-photoshop",
+                            "application/octet-stream",
+                            "*/*"
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("import_document_picker")
+            ) {
+                Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Choose PDF, AI or PSD")
+            }
+            Text(
+                "PDF and PDF-compatible AI open as a flat first-page image with the Android PDF renderer. " +
+                    "PSD needs a Photoshop layer decoder; Android has none, so use a PNG composite.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         item {
@@ -274,11 +311,16 @@ fun ColorsTabContent(
 fun StylesTabContent(
     state: StudioUiState,
     onApplyTokens: (DesignTokens) -> Unit,
+    onSaveStyleSet: (String) -> Unit,
+    onApplyStyleSet: (String) -> Unit,
+    onDeleteStyleSet: (String) -> Unit,
     onOpenKits: () -> Unit,
     onOpenInspector: () -> Unit,
     onAnnounce: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    var styleName by remember { mutableStateOf("") }
+    val selectedBlock = state.nodes.firstOrNull { it.id in state.selectedIds && it.blockStyle != null }
     val textStyles = state.nodes
         .filter { it.type == NodeType.TEXT && !it.text.isNullOrBlank() }
         .map { Triple(it.fontFamily, it.fontSize, it.fontWeight) }
@@ -363,7 +405,71 @@ fun StylesTabContent(
                 OutlinedButton(onClick = onOpenKits, modifier = Modifier.weight(1f).height(44.dp).testTag("styles_open_kits")) { Text("Kits palettes", fontSize = 11.sp) }
                 OutlinedButton(onClick = onOpenInspector, modifier = Modifier.weight(1f).height(44.dp).testTag("styles_open_inspector")) { Text("Inspector type", fontSize = 11.sp) }
             }
-            Text("Native has no saved style-set store; the saved palettes are the four Kits colour systems.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            ShellSection("SAVED STYLE SETS", "${state.styleSets.size} SETS")
+            Text(
+                if (selectedBlock == null) {
+                    "No component block selected. Save the board tokens, or select a block to save its full style."
+                } else {
+                    "${selectedBlock.name} will be saved with the board tokens. Apply the set to another block later."
+                },
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = styleName,
+                onValueChange = { styleName = it.take(48) },
+                placeholder = { Text(selectedBlock?.blockStyle?.title ?: state.tokens.name) },
+                label = { Text("Style set name", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("styles_set_name")
+            )
+            Button(
+                onClick = {
+                    if (styleName.isNotBlank()) {
+                        onSaveStyleSet(styleName)
+                        styleName = ""
+                    }
+                },
+                enabled = styleName.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("styles_save_set")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.size(5.dp))
+                Text(if (selectedBlock == null) "Save board tokens" else "Save block style", fontSize = 11.sp)
+            }
+        }
+        items(state.styleSets, key = { it.id }) { set ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().testTag("styles_set_${set.id}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(set.name, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(
+                            if (set.blockStyle == null) "Board tokens" else "Block + board tokens",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { onApplyStyleSet(set.id) },
+                        modifier = Modifier.height(38.dp).testTag("styles_apply_set_${set.id}")
+                    ) { Text("Apply", fontSize = 10.sp) }
+                    TextButton(
+                        onClick = { onDeleteStyleSet(set.id) },
+                        modifier = Modifier.height(38.dp).testTag("styles_delete_set_${set.id}")
+                    ) { Text("Delete", fontSize = 10.sp) }
+                }
+            }
         }
     }
 }
@@ -634,6 +740,7 @@ fun StatesTabContent(
 fun SettingsTabContent(
     state: StudioUiState,
     onToggleTheme: () -> Unit,
+    onSetWheelPalette: (WheelPalette) -> Unit,
     onSetGridMode: (GridMode) -> Unit,
     onSetSnapGrid: (Boolean) -> Unit,
     onSetSnapPixel: (Boolean) -> Unit,
@@ -662,6 +769,29 @@ fun SettingsTabContent(
                 Text("Dark theme", fontSize = 12.sp)
                 Switch(checked = state.themeDark, onCheckedChange = { onToggleTheme() }, modifier = Modifier.testTag("settings_theme"))
             }
+        }
+        item {
+            ShellSection("WHEEL PALETTE", state.wheelPalette.name)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WheelPalette.entries.forEach { palette ->
+                    FilterChip(
+                        selected = state.wheelPalette == palette,
+                        onClick = { onSetWheelPalette(palette) },
+                        label = {
+                            Text(
+                                if (palette == WheelPalette.GOO) "Goo · pink / violet" else "Thermal · orange / blue",
+                                fontSize = 10.sp
+                            )
+                        },
+                        modifier = Modifier.testTag("settings_wheel_${palette.name.lowercase()}")
+                    )
+                }
+            }
+            Text(
+                "The left and right corner wheels change together. Thermal is the default; Goo uses the web's pink to violet palette.",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item {
             ShellSection("GRID", "BOARD")
@@ -697,7 +827,6 @@ fun SettingsTabContent(
                     Text(where, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Native wheels are fixed thermal. Wheel palette settings do not exist here.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
