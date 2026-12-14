@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,10 +147,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     selectedBenchBlockId = starterBench.firstOrNull()?.id
                 )
             }
-            _uiState.collectLatest { s ->
-                delay(250L)
-                withContext(Dispatchers.IO) { ProjectStore.save(context, snapshotOf(s)) }
-            }
+            _uiState
+                .map { snapshotOf(it) }
+                .distinctUntilChanged()
+                .collectLatest { snapshot ->
+                    delay(250L)
+                    withContext(Dispatchers.IO) { ProjectStore.save(context, snapshot) }
+                }
         }
     }
 
@@ -911,7 +916,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setTimelineScrub(timeMs: Long) {
         val clamped = timeMs.coerceIn(0L, _uiState.value.motion.durationMs)
-        _uiState.update { it.copy(motion = it.motion.copy(currentTimeMs = clamped)) }
+        // Scrubbing takes over from playback. It changes only the preview clock, never the scene.
+        playbackJob?.cancel()
+        playbackJob = null
+        _uiState.update {
+            it.copy(
+                motion = it.motion.copy(
+                    currentTimeMs = clamped,
+                    isPlaying = false
+                )
+            )
+        }
     }
 
     fun toggleTimelinePocketVisible() {

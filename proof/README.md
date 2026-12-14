@@ -1,8 +1,23 @@
-# Phase 0–4 proof
+# Phase 0–6 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 33 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 38 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 6 — timeline parity
+
+The pocket now has the web timeline's core behaviour: a nine-tick ruler, a visible draggable playhead with a timecode, tap-to-seek and drag-to-scrub on the ruler, and one expandable track row per keyframed node. Each row shows the node name, its colour and its keyframe diamonds at their times; the selected node's diamonds also sit on the ruler. `Tracks N` opens the rows. Scrubbing stops playback and writes only `MotionState.currentTimeMs`; autosave now drops equal `ProjectSnapshot`s, so the scene file is untouched.
+
+`First board` carries Split Rise plus Elastic Pop: Y 184→148 at 0–650 ms, opacity 0→1 at 0–480 ms, scale 0.4→1 at 0–750 ms and rotation −12°→0° at 0–850 ms. `Muted Pebble Blob` carries scale 0.97→1.05→0.97. Those are the two rows in the shots.
+
+| Shot | What it shows |
+|---|---|
+| `phase6/tracks.png` | Tracks 2 expanded at 0.4 s. `Muted Pebble Blob` and the selected `First board` each have a lane, playhead and keyframe diamonds; `First board` shows five diamonds from 0.0 s to 0.9 s, and the ruler shows the selected node's diamonds too. |
+| `phase6/playhead-mid.png` | After dragging the playhead from near the start to 1.2 s (the middle). Timecode, ruler needle and both lane needles all read 1.2 s, and the preview is at the end of `First board`'s scale/rotation intro. |
+| `phase6/playhead-near-zero.png` | After dragging back to 0.1 s. The playhead and timecode are at the start and the `MY DESIGN SYSTEM` heading is gone from the preview (its opacity is near zero), while the other nodes stay put. |
+| `phase6/ruler-tap.png` | A tap at 75% of the ruler seeks to 1.8 s. The playhead, both lane needles and the timecode all move there, and the heading is back at its final position. |
+
+The saved scene did not change: `project.json` SHA-256 was `0ec0eef584834838606f607be0f483276cbbb9a8115ab70d074ae54ccdeaa248` before the ruler tap, after the tap, after the drag and after the drag back. `TimelineMathTest` adds five unit tests for the fraction/time round-trip, clamping, beat snap, animated-node filtering and timecode format.
 
 ## Phase 5 — real block rendering
 

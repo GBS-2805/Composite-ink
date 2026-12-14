@@ -38,6 +38,12 @@
 - **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 33/33 tests. Emulator proof: one dropped sample per family on the board with its icon (`proof/phase5/*.png`), plus Blocks tab top/mid/end and the `Search 584 Catalogue blocks...` header. The board is fit to both frames, so the cards are small in the shots; each is the real renderer. The app stayed up through the flow.
 - **Left:** none in Phase 5.
 
+## Phase 6 — timeline parity — DONE
+
+- **Done:** `TimelinePocket` now has a nine-tick ruler with 0–duration labels, tap-to-seek and drag-to-scrub, a visible playhead with a timecode, and an expandable `Tracks N` lane for every keyframed node. Each row shows the node colour/name and its keyframe diamonds at their times, with its own playhead; tapping a lane seeks. The scrub maths is in `engine/TimelineMath.kt`, including beat snap at the existing BPM. `setTimelineScrub` stops playback and changes only `MotionState.currentTimeMs`; autosave now filters equal `ProjectSnapshot`s through `distinctUntilChanged`, so scrubbing cannot write a scene. The preview already reads `MotionEngine.evaluateNodeAtTime(currentTimeMs)`. Existing easing, keyframes, presets, stagger, playback and GSAP/Lottie export are unchanged. The pocket sits above the corner wheels so both remain usable.
+- **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 38/38 tests (five new `TimelineMathTest` cases: fraction/time round-trip, clamping, beat snap, animated-node filtering and timecode). Emulator proof in `proof/phase6/`: `tracks.png` (two rows and their diamonds), `playhead-mid.png` (dragged to 1.2 s), `playhead-near-zero.png` (dragged to 0.1 s; heading preview hidden) and `ruler-tap.png` (tap seeks to 1.8 s). `project.json` hashed identically before the tap, after it and after both drags, so scrubbing changed no saved scene.
+- **Left:** none in Phase 6.
+
 ## Gap check 2026-12-14
 
 Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on `main` (`1781b0a`). Web = `src/ink`; native = `ink-native/app/src/main/java/com/example/inkstudio`. No source file was changed in this turn; no build or commit was run.
