@@ -441,6 +441,7 @@ fun FigmaTabContent(
 fun MotionTabContent(
     state: StudioUiState,
     onSetMotionParams: (Long?, Int?, Boolean?, Boolean?) -> Unit,
+    onSetMotionLoop: (Boolean) -> Unit,
     onAddKeyframe: (KeyframeProperty?, EasingType) -> Unit,
     onApplyKineticPreset: (MotionEngine.KineticPresetId) -> Unit,
     onApplyBreathingSpring: () -> Unit,
@@ -471,6 +472,14 @@ fun MotionTabContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Cut-on-Motion (12fps Stepped)", fontSize = 13.sp)
                 Switch(checked = state.motion.cutOnMotion, onCheckedChange = { onSetMotionParams(null, null, null, it) })
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Loop timeline", fontSize = 13.sp)
+                Switch(
+                    checked = state.motion.loop,
+                    onCheckedChange = onSetMotionLoop,
+                    modifier = Modifier.testTag("motion_loop")
+                )
             }
         }
 

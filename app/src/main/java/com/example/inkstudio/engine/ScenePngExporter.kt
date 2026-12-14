@@ -47,6 +47,9 @@ import kotlin.math.roundToInt
  */
 object ScenePngExporter {
 
+    const val POSTER_WIDTH = 1080
+    const val POSTER_HEIGHT = 1350
+
     data class Rendered(val name: String, val bytes: ByteArray)
 
     fun loadImages(context: Context, nodes: List<SceneNode>, artboard: Artboard): Map<String, Bitmap> {
@@ -131,6 +134,100 @@ object ScenePngExporter {
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
         bitmap.recycle()
         return Rendered(SvgExporter.pngFileName(artboard, safeScale), output.toByteArray())
+    }
+
+    /**
+     * The web poster: a fixed 4:5 field, the active artboard fitted and
+     * centred, its own background kept, and a small native word mark added.
+     * The board renderer is the same one used by PNG and SVG export.
+     */
+    fun renderPoster(
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        themeDark: Boolean,
+        timeMs: Long,
+        textMeasurer: TextMeasurer,
+        images: Map<String, Bitmap>
+    ): Rendered {
+        val bitmap = Bitmap.createBitmap(POSTER_WIDTH, POSTER_HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap.asImageBitmap())
+        val dark = if (themeDark) Color(0xFF0D0D0F) else Color(0xFFF7F7F8)
+        val markInk = if (themeDark) Color(0xFFF2EEE6) else Color(0xFF121211)
+        val accent = Color(0xFFEB631B)
+        val fit = min(
+            POSTER_WIDTH / artboard.width.coerceAtLeast(1f),
+            POSTER_HEIGHT / artboard.height.coerceAtLeast(1f)
+        )
+        val offX = (POSTER_WIDTH - artboard.width * fit) / 2f
+        val offY = (POSTER_HEIGHT - artboard.height * fit) / 2f
+
+        CanvasDrawScope().draw(
+            density = Density(1f),
+            layoutDirection = LayoutDirection.Ltr,
+            canvas = canvas,
+            size = Size(POSTER_WIDTH.toFloat(), POSTER_HEIGHT.toFloat())
+        ) {
+            drawRect(color = dark, size = Size(POSTER_WIDTH.toFloat(), POSTER_HEIGHT.toFloat()))
+            withTransform({
+                translate(offX, offY)
+                scale(fit, fit, pivot = Offset.Zero)
+                translate(-artboard.x, -artboard.y)
+            }) {
+                clipRect(
+                    left = artboard.x,
+                    top = artboard.y,
+                    right = artboard.x + artboard.width,
+                    bottom = artboard.y + artboard.height
+                ) {
+                    if (
+                        artboard.backgroundHex.isNotBlank() &&
+                        !artboard.backgroundHex.equals("transparent", true)
+                    ) {
+                        drawRect(
+                            color = parseHexColor(artboard.backgroundHex, Color.White),
+                            topLeft = Offset(artboard.x, artboard.y),
+                            size = Size(artboard.width, artboard.height)
+                        )
+                    }
+                    nodes.forEachIndexed { index, node ->
+                        val owner = node.artboardId.ifBlank { artboard.id }
+                        if (owner != artboard.id || !node.visible) return@forEachIndexed
+                        val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
+                        with(CanvasRenderer) {
+                            drawSceneNode(node, eval, textMeasurer, themeDark = false)
+                        }
+                        if (node.type == NodeType.IMAGE) {
+                            images[node.id]?.let { image -> drawImageNode(node, eval, image) }
+                        } else if (node.type == NodeType.COMPONENT) {
+                            drawComponentFallback(node, eval, textMeasurer)
+                        }
+                    }
+                }
+            }
+
+            val mark = textMeasurer.measure(
+                AnnotatedString("INK STUDIO"),
+                TextStyle(
+                    color = markInk,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace
+                )
+            )
+            val markX = POSTER_WIDTH - 36f - mark.size.width
+            val markY = POSTER_HEIGHT - 36f - mark.size.height
+            drawCircle(color = accent, radius = 6f, center = Offset(markX - 20f, markY + mark.size.height / 2f))
+            drawText(mark, topLeft = Offset(markX, markY))
+        }
+
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+        val slug = artboard.name.lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+            .ifBlank { "poster" }
+        return Rendered("$slug-poster-1080x1350.png", output.toByteArray())
     }
 
     private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawImageNode(

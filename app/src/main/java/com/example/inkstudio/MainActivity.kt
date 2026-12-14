@@ -24,7 +24,11 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +69,16 @@ fun InkStudioApp(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val isExpanded = widthClass == WindowWidthSizeClass.Expanded
+    val initialBoardLink = (androidx.compose.ui.platform.LocalContext.current as? MainActivity)
+        ?.intent?.dataString
+    var boardLinkHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(initialBoardLink, state.activeBoardId) {
+        // Wait for the on-device board list before opening a cold-start link.
+        if (!boardLinkHandled && !initialBoardLink.isNullOrBlank() && state.activeBoardId.isNotBlank()) {
+            boardLinkHandled = true
+            vm.openBoardLink(initialBoardLink)
+        }
+    }
 
     if (state.destination != StudioDestination.CANVAS && state.activeSheet == null) {
         BackHandler {
@@ -185,6 +199,12 @@ fun InkStudioApp(
                 onUndo = vm::undo,
                 onRedo = vm::redo,
                 onSave = vm::saveNow,
+                onOpenBoard = vm::openBoard,
+                onCreateBoard = vm::createBoard,
+                onRenameBoard = vm::renameBoard,
+                onDuplicateBoard = vm::duplicateBoard,
+                onDeleteBoard = vm::deleteBoard,
+                onOpenBoardLink = vm::openBoardLink,
                 onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
