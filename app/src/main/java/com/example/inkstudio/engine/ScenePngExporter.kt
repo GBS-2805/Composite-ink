@@ -1,0 +1,232 @@
+package com.example.inkstudio.engine
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.canvas.CanvasRenderer
+import com.example.inkstudio.ui.theme.parseHexColor
+import java.io.ByteArrayOutputStream
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Raster export through the same CanvasRenderer that draws the editor. Text,
+ * vector paths, gradients and blend modes therefore keep their on-canvas look.
+ * Images are drawn after the vector plate because the editor shows them as a
+ * Compose overlay.
+ */
+object ScenePngExporter {
+
+    data class Rendered(val name: String, val bytes: ByteArray)
+
+    fun loadImages(context: Context, nodes: List<SceneNode>, artboard: Artboard): Map<String, Bitmap> {
+        val result = HashMap<String, Bitmap>()
+        nodes.forEach { node ->
+            val owner = node.artboardId.ifBlank { artboard.id }
+            if (owner != artboard.id || node.type != NodeType.IMAGE) return@forEach
+            val uriString = node.imageUri ?: return@forEach
+            val bitmap = runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uriString))?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            }.getOrNull()
+            if (bitmap != null) result[node.id] = bitmap
+        }
+        return result
+    }
+
+    fun render(
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        scale: Int,
+        includeBackground: Boolean,
+        timeMs: Long,
+        textMeasurer: TextMeasurer,
+        images: Map<String, Bitmap>
+    ): Rendered {
+        val safeScale = scale.coerceIn(1, 4)
+        val width = (artboard.width * safeScale).roundToInt().coerceAtLeast(1)
+        val height = (artboard.height * safeScale).roundToInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap.asImageBitmap())
+
+        CanvasDrawScope().draw(
+            density = Density(1f),
+            layoutDirection = LayoutDirection.Ltr,
+            canvas = canvas,
+            size = Size(width.toFloat(), height.toFloat())
+        ) {
+            if (includeBackground) {
+                val background = if (
+                    artboard.backgroundHex.isBlank() ||
+                    artboard.backgroundHex.equals("transparent", true)
+                ) {
+                    Color.White
+                } else {
+                    parseHexColor(artboard.backgroundHex, Color.White)
+                }
+                drawRect(color = background, size = Size(width.toFloat(), height.toFloat()))
+            }
+
+            withTransform({
+                scale(safeScale.toFloat(), safeScale.toFloat(), pivot = Offset.Zero)
+                translate(-artboard.x, -artboard.y)
+            }) {
+                clipRect(
+                    left = artboard.x,
+                    top = artboard.y,
+                    right = artboard.x + artboard.width,
+                    bottom = artboard.y + artboard.height
+                ) {
+                    nodes.forEachIndexed { index, node ->
+                        val owner = node.artboardId.ifBlank { artboard.id }
+                        if (owner != artboard.id || !node.visible) return@forEachIndexed
+                        val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
+                        with(CanvasRenderer) {
+                            drawSceneNode(node, eval, textMeasurer, themeDark = false)
+                        }
+                        if (node.type == NodeType.IMAGE) {
+                            images[node.id]?.let { image ->
+                                drawImageNode(node, eval, image)
+                            }
+                        } else if (node.type == NodeType.COMPONENT) {
+                            drawComponentFallback(node, eval, textMeasurer)
+                        }
+                    }
+                }
+            }
+        }
+
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+        return Rendered(SvgExporter.pngFileName(artboard, safeScale), output.toByteArray())
+    }
+
+    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawImageNode(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        bitmap: Bitmap
+    ) {
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        withTransform({
+            translate(eval.x, eval.y)
+            rotate(eval.rotation, pivot = Offset(w / 2f, h / 2f))
+            scale(eval.scaleX, eval.scaleY, pivot = Offset(w / 2f, h / 2f))
+        }) {
+            val radius = node.cornerRadius.coerceAtLeast(0f)
+            val clip = Path().apply {
+                addRoundRect(RoundRect(Rect(0f, 0f, w, h), CornerRadius(radius, radius)))
+            }
+            clipPath(clip) {
+                val imageW = bitmap.width.toFloat().coerceAtLeast(1f)
+                val imageH = bitmap.height.toFloat().coerceAtLeast(1f)
+                val factor = if (node.imageFit == "fit") {
+                    min(w / imageW, h / imageH)
+                } else {
+                    max(w / imageW, h / imageH)
+                }
+                val drawW = max(1f, imageW * factor)
+                val drawH = max(1f, imageH * factor)
+                drawImage(
+                    image = bitmap.asImageBitmap(),
+                    dstOffset = IntOffset(
+                        ((w - drawW) / 2f).roundToInt(),
+                        ((h - drawH) / 2f).roundToInt()
+                    ),
+                    dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                    alpha = eval.opacity.coerceIn(0f, 1f),
+                    filterQuality = FilterQuality.High,
+                    blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode)
+                )
+            }
+        }
+    }
+
+    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawComponentFallback(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        textMeasurer: TextMeasurer
+    ) {
+        val style = node.blockStyle ?: return
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val background = parseHexColor(style.bgHex, Color.Transparent)
+        val ink = parseHexColor(style.inkHex, Color(0xFF141417))
+        val accent = parseHexColor(style.accentHex, Color(0xFFEB631B))
+        val family = when (style.font.id) {
+            "serif" -> FontFamily.Serif
+            "mono" -> FontFamily.Monospace
+            else -> FontFamily.SansSerif
+        }
+        withTransform({
+            translate(eval.x, eval.y)
+            rotate(eval.rotation, pivot = Offset(w / 2f, h / 2f))
+            scale(eval.scaleX, eval.scaleY, pivot = Offset(w / 2f, h / 2f))
+        }) {
+            drawRoundRect(
+                color = background.copy(alpha = background.alpha * eval.opacity),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(style.radius.toFloat(), style.radius.toFloat())
+            )
+            val titleSize = style.size.coerceIn(10, 40).toFloat()
+            textMeasurer.measure(
+                AnnotatedString(style.title),
+                TextStyle(
+                    color = ink.copy(alpha = eval.opacity),
+                    fontSize = titleSize.sp,
+                    fontWeight = if (style.weight >= 600) FontWeight.SemiBold else FontWeight.Normal,
+                    fontFamily = family
+                )
+            ).let { drawText(it, topLeft = Offset(14f, 16f)) }
+            textMeasurer.measure(
+                AnnotatedString(style.body),
+                TextStyle(
+                    color = ink.copy(alpha = 0.72f * eval.opacity),
+                    fontSize = 11.sp,
+                    fontFamily = family
+                )
+            ).let { drawText(it, topLeft = Offset(14f, 18f + titleSize * 1.3f)) }
+            textMeasurer.measure(
+                AnnotatedString("EXPORT"),
+                TextStyle(
+                    color = accent.copy(alpha = eval.opacity),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            ).let { drawText(it, topLeft = Offset(14f, max(38f + titleSize, h - 24f))) }
+        }
+    }
+}

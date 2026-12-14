@@ -93,7 +93,8 @@ enum class SheetTab {
     FIGMA,
     INSPECTOR,
     LAYERS,
-    MOTION
+    MOTION,
+    EXPORT
 }
 
 enum class AnchorMode {
