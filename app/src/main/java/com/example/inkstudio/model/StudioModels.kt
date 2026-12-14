@@ -82,19 +82,27 @@ enum class LeftWheelAsset(val tab: SheetTab, val label: String) {
     KITS(SheetTab.KITS, "Kits"),
     BLOCKS(SheetTab.BLOCKS, "Blocks"),
     IMAGES(SheetTab.IMAGES, "Images"),
+    ICONS(SheetTab.ICONS, "Icons"),
     FIGMA(SheetTab.FIGMA, "Plug-ins")
 }
 
 enum class SheetTab {
+    IMPORT,
+    INSPECTOR,
+    COLORS,
     SHAPES,
+    STYLES,
     KITS,
     BLOCKS,
     IMAGES,
+    EXPORT,
+    ICONS,
     FIGMA,
-    INSPECTOR,
-    LAYERS,
     MOTION,
-    EXPORT
+    LAYERS,
+    SHARE,
+    STATES,
+    SETTINGS
 }
 
 enum class AnchorMode {

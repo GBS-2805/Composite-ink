@@ -577,6 +577,40 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         openSheet(null)
     }
 
+    /** Drops a web Icons mark as a real path on the active board. */
+    fun insertIconPath(name: String, anchors: List<PathAnchor>) {
+        if (anchors.isEmpty()) return
+        val state = _uiState.value
+        val ab = state.artboard
+        val node = SceneNode(
+            id = VectorMath.uid("icon"),
+            name = name,
+            type = NodeType.PATH,
+            x = ab.x + ab.width / 2f - 48f,
+            y = ab.y + ab.height / 2f - 48f,
+            width = 96f,
+            height = 96f,
+            fill = FillValue("transparent"),
+            strokeHex = state.activeColorHex,
+            strokeWidth = 8f,
+            closed = false,
+            anchors = anchors,
+            anchorsModified = true
+        )
+        addNode(node)
+        openSheet(null)
+        announce("Added $name icon")
+    }
+
+    /** Writes the same snapshot the debounced autosave uses. */
+    fun saveNow() {
+        val snapshot = snapshotOf(_uiState.value)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { ProjectStore.save(getApplication(), snapshot) }
+            announce("Project saved")
+        }
+    }
+
     fun insertImageUri(uriString: String) {
         viewModelScope.launch {
             val context = getApplication<Application>()

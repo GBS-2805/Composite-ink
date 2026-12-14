@@ -66,16 +66,26 @@ private fun SheetInnerContent(
     state: StudioUiState,
     vm: StudioViewModel
 ) {
+    // Web order first: Import, Inspector, Colors, Shapes, Styles, Kits, Images,
+    // Export, Icons, Plug-ins, Motion, Layers, Share, States, Settings.
+    // Blocks is the native-only tab and stays after Kits.
     val tabs = listOf(
+        SheetTab.IMPORT to "Import",
+        SheetTab.INSPECTOR to "Inspector",
+        SheetTab.COLORS to "Colors",
         SheetTab.SHAPES to "Shapes",
+        SheetTab.STYLES to "Styles",
         SheetTab.KITS to "Kits",
         SheetTab.BLOCKS to "Blocks",
         SheetTab.IMAGES to "Images",
+        SheetTab.EXPORT to "Export",
+        SheetTab.ICONS to "Icons",
         SheetTab.FIGMA to "Plug-ins",
-        SheetTab.INSPECTOR to "Inspector",
-        SheetTab.LAYERS to "Layers",
         SheetTab.MOTION to "Motion",
-        SheetTab.EXPORT to "Export"
+        SheetTab.LAYERS to "Layers",
+        SheetTab.SHARE to "Share",
+        SheetTab.STATES to "States",
+        SheetTab.SETTINGS to "Settings"
     )
 
     Column(
@@ -97,6 +107,25 @@ private fun SheetInnerContent(
         Spacer(Modifier.height(10.dp))
 
         when (activeTab) {
+            SheetTab.IMPORT -> ImportTabContent(
+                state = state,
+                onOpenImages = { vm.openSheet(SheetTab.IMAGES) },
+                onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) }
+            )
+            SheetTab.COLORS -> ColorsTabContent(
+                state = state,
+                onApplyTokens = vm::applyTokens,
+                onOpenKits = { vm.openSheet(SheetTab.KITS) },
+                onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+                onOpenBench = { vm.setDestination(com.example.inkstudio.model.StudioDestination.BENCH) }
+            )
+            SheetTab.STYLES -> StylesTabContent(
+                state = state,
+                onApplyTokens = vm::applyTokens,
+                onOpenKits = { vm.openSheet(SheetTab.KITS) },
+                onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+                onAnnounce = vm::announce
+            )
             SheetTab.SHAPES -> ShapesTabContent(
                 state = state,
                 onSelectTool = {
@@ -174,6 +203,32 @@ private fun SheetInnerContent(
             SheetTab.EXPORT -> ExportTabContent(
                 state = state,
                 onAnnounce = vm::announce
+            )
+            SheetTab.ICONS -> IconsTabContent(
+                onInsertIcon = vm::insertIconPath
+            )
+            SheetTab.SHARE -> ShareTabContent(
+                state = state,
+                onOpenExport = { vm.openSheet(SheetTab.EXPORT) },
+                onOpenMotion = { vm.openSheet(SheetTab.MOTION) },
+                onAnnounce = vm::announce
+            )
+            SheetTab.STATES -> StatesTabContent(
+                state = state,
+                onOpenShapes = { vm.openSheet(SheetTab.SHAPES) },
+                onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
+                onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) },
+                onOpenShare = { vm.openSheet(SheetTab.SHARE) }
+            )
+            SheetTab.SETTINGS -> SettingsTabContent(
+                state = state,
+                onToggleTheme = vm::toggleTheme,
+                onSetGridMode = vm::setGridMode,
+                onSetSnapGrid = vm::setSnapToGrid,
+                onSetSnapPixel = vm::setSnapToPixel,
+                onSetSmartGuides = vm::setSmartGuidesEnabled,
+                onToggleTimeline = vm::toggleTimelinePocketVisible,
+                onOpenMotion = { vm.openSheet(SheetTab.MOTION) }
             )
         }
         Spacer(Modifier.height(14.dp))
