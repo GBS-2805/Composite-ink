@@ -308,7 +308,14 @@ fun VectorCanvasView(
                                             onSelectNodes(listOf(hit.id))
                                             onStartTextEdit(hit.id)
                                         } else {
-                                            val nextSel = if (hit.id in st0.selectedIds) st0.selectedIds else listOf(hit.id)
+                                            val groupIds = hit.groupId?.let { gid ->
+                                                st0.nodes.filter { it.groupId == gid }.map { it.id }
+                                            } ?: emptyList()
+                                            val nextSel = when {
+                                                groupIds.isNotEmpty() -> groupIds
+                                                hit.id in st0.selectedIds -> st0.selectedIds
+                                                else -> listOf(hit.id)
+                                            }
                                             onSelectNodes(nextSel)
                                             dragMode = DragMode.MOVE_NODE
                                             initialNodesMap = st0.nodes.filter { it.id in nextSel }.associateBy { it.id }
@@ -617,7 +624,7 @@ fun VectorCanvasView(
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
-                            UriImageLayer(uriString = node.imageUri, modifier = Modifier.fillMaxSize())
+                            UriImageLayer(uriString = node.imageUri, fit = node.imageFit, modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -710,7 +717,7 @@ private fun createShapeNode(state: StudioUiState, x: Float, y: Float, w: Float, 
 }
 
 @Composable
-private fun UriImageLayer(uriString: String, modifier: Modifier = Modifier) {
+private fun UriImageLayer(uriString: String, fit: String = "fill", modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val bmp by produceState<ImageBitmap?>(initialValue = null, uriString) {
         value = withContext(Dispatchers.IO) {
@@ -725,7 +732,12 @@ private fun UriImageLayer(uriString: String, modifier: Modifier = Modifier) {
         }
     }
     if (bmp != null) {
-        Image(bitmap = bmp!!, contentDescription = "Canvas image", contentScale = ContentScale.Crop, modifier = modifier)
+        Image(
+            bitmap = bmp!!,
+            contentDescription = "Canvas image",
+            contentScale = if (fit == "fit") ContentScale.Fit else ContentScale.Crop,
+            modifier = modifier
+        )
     } else {
         Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Text("IMG", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

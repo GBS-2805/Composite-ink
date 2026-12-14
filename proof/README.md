@@ -1,8 +1,25 @@
-# Phase 1 proof
+# Phase 0–2 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 7 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 15 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 2 — vector parity
+
+| Shot | What it shows |
+|---|---|
+| `phase2-shapes.png` | Every drawing tool on one Desktop (1440×900) board: rectangle, ellipse, line, polygon, star, blob, card, text and a closed pen path. The polygon is selected, so its gold sides handle is visible. |
+| `phase2-polygon-sides.png` | The gold polygon sides handle dragged on the canvas. The polygon changed from a 6-sided hexagon to a 3-sided triangle, still selected with its rotation and sides handles. |
+| `phase2-rotate.png` | A rectangle turned with the rotation stalk and handle; the selection chrome follows the new angle. |
+| `phase2-boolean-union.png` | Union: two overlapping rectangles become one L-shaped path. |
+| `phase2-boolean-subtract.png` | Subtract: the overlap is cut out of the first rectangle. The union result is still visible above it. |
+| `phase2-boolean-intersect.png` | Intersect: only the small shared rectangle remains. Union and Subtract are still above. |
+| `phase2-boolean-exclude.png` | Exclude: only the non-overlapping ring remains. All four boolean results are visible together. |
+| `phase2-snap.png` | Inspector → Canvas Grid & Snapping: grid mode Dots, Snap to Grid (8pt) ON, Snap to Pixel ON, Smart Guides & Spacing ON. |
+
+The boolean pairs were selected with a marquee and each operation ran from the Shapes sheet. The proofs were taken after closing the sheet, except `phase2-snap.png`, which stays open to show the switches.
+
+## Phase 1 proof
 
 | Shot | What it shows |
 |---|---|
@@ -23,4 +40,4 @@ All shots are from the installed debug APK, driven by `adb`.
 - **Desktop:** Laptop 1280×800, Desktop 1440×900.
 - **Canvas & Print:** Square 512×512, Poster 1080×1080, Story 1080×1920, Feed post 1080×1350, A4 print 595×842, Banner 1500×500.
 
-The rules are also checked without the UI in `app/src/test/java/com/example/inkstudio/ArtboardSceneTest.kt`: 12/4 preset counts, tags, add-to-the-right with unique names, delete refuses the last board, every node gets an owner, fit bounds, and frame intersection.
+The rules are also checked without the UI in `app/src/test/java/com/example/inkstudio/ArtboardSceneTest.kt`: 12/4 preset counts, tags, add-to-the-right with unique names, delete refuses the last board, every node gets an owner, fit bounds, and frame intersection. The Phase 2 maths is checked in `VectorMathTest.kt`: insert anchor, toggle smooth/corner, normalize the node box, local-to-world with scale and rotation, grid snap, pixel snap, and the artboard centre guide.

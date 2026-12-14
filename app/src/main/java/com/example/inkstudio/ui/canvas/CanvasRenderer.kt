@@ -273,7 +273,9 @@ object CanvasRenderer {
                     val txtColor = parseHexColor(node.textColorHex, solidColor)
                     val fam = when (node.fontFamily) {
                         "Serif" -> FontFamily.Serif
-                        "Mono" -> FontFamily.Monospace
+                        "Mono", "Monospace" -> FontFamily.Monospace
+                        "Cursive" -> FontFamily.Cursive
+                        "Default" -> FontFamily.Default
                         else -> FontFamily.SansSerif
                     }
                     val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else FontWeight.Normal
