@@ -11,6 +11,7 @@ import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.BooleanOp
@@ -368,12 +369,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectNodes(ids: List<String>) {
-        _uiState.update { it.copy(selectedIds = ids, editingTextNodeId = null) }
+        _uiState.update { s ->
+            val groups = ids.mapNotNull { id -> s.nodes.firstOrNull { it.id == id }?.groupId }.toSet()
+            val grouped = if (groups.isEmpty()) emptyList() else {
+                s.nodes.filter { it.groupId != null && it.groupId in groups }.map { it.id }
+            }
+            s.copy(selectedIds = (ids + grouped).distinct(), editingTextNodeId = null)
+        }
     }
 
     fun toggleSelectNode(id: String) {
         _uiState.update { s ->
-            val next = if (id in s.selectedIds) s.selectedIds - id else s.selectedIds + id
+            val node = s.nodes.firstOrNull { it.id == id } ?: return@update s
+            val ids = node.groupId?.let { gid -> s.nodes.filter { it.groupId == gid }.map { it.id } } ?: listOf(id)
+            val next = if (id in s.selectedIds) s.selectedIds - ids.toSet() else (s.selectedIds + ids).distinct()
             s.copy(selectedIds = next, editingTextNodeId = null)
         }
     }
@@ -490,6 +499,96 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         announce("Duplicated selection")
+    }
+
+    fun groupSelected() {
+        val s = _uiState.value
+        if (s.selectedIds.size < 2) {
+            announce("Select 2+ layers to group")
+            return
+        }
+        pushSnapshot()
+        val gid = VectorMath.uid("grp")
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { if (it.id in st.selectedIds) it.copy(groupId = gid) else it })
+        }
+        announce("Grouped ${s.selectedIds.size} layers")
+    }
+
+    fun ungroupSelected() {
+        val s = _uiState.value
+        if (s.nodes.none { it.id in s.selectedIds && it.groupId != null }) return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { if (it.id in st.selectedIds) it.copy(groupId = null) else it })
+        }
+        announce("Ungrouped layers")
+    }
+
+    fun alignSelection(mode: AlignMode) {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.isEmpty()) return
+        val frame = if (selected.size == 1) {
+            val ab = s.artboard
+            floatArrayOf(ab.x, ab.y, ab.width, ab.height)
+        } else {
+            val left = selected.minOf { it.x }
+            val top = selected.minOf { it.y }
+            floatArrayOf(
+                left,
+                top,
+                selected.maxOf { it.x + it.width } - left,
+                selected.maxOf { it.y + it.height } - top
+            )
+        }
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                if (n.id !in st.selectedIds) n
+                else when (mode) {
+                    AlignMode.LEFT -> n.copy(x = frame[0])
+                    AlignMode.CENTER_X -> n.copy(x = frame[0] + (frame[2] - n.width) / 2f)
+                    AlignMode.RIGHT -> n.copy(x = frame[0] + frame[2] - n.width)
+                    AlignMode.TOP -> n.copy(y = frame[1])
+                    AlignMode.CENTER_Y -> n.copy(y = frame[1] + (frame[3] - n.height) / 2f)
+                    AlignMode.BOTTOM -> n.copy(y = frame[1] + frame[3] - n.height)
+                }
+            })
+        }
+        announce("${mode.label} aligned")
+    }
+
+    fun distributeSelection(horizontal: Boolean) {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.size < 3) {
+            announce("Select 3+ layers to distribute")
+            return
+        }
+        pushSnapshot()
+        val sorted = selected.sortedBy { if (horizontal) it.x + it.width / 2f else it.y + it.height / 2f }
+        val start = if (horizontal) sorted.first().x else sorted.first().y
+        val end = if (horizontal) sorted.last().x + sorted.last().width
+        else sorted.last().y + sorted.last().height
+        val total = if (horizontal) sorted.sumOf { it.width.toDouble() }.toFloat()
+        else sorted.sumOf { it.height.toDouble() }.toFloat()
+        val gap = (end - start - total) / (sorted.size - 1)
+        var cursor = start
+        val positions = mutableMapOf<String, Float>()
+        sorted.forEachIndexed { index, node ->
+            if (index != sorted.lastIndex) {
+                positions[node.id] = cursor
+                cursor += (if (horizontal) node.width else node.height) + gap
+            }
+        }
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                val pos = positions[n.id] ?: return@map n
+                if (horizontal) n.copy(x = pos) else n.copy(y = pos)
+            })
+        }
+        announce(if (horizontal) "Distributed horizontally" else "Distributed vertically")
     }
 
     fun reorderLayer(nodeId: String, moveUp: Boolean) {
