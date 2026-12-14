@@ -1,0 +1,50 @@
+package com.example.inkstudio.data
+
+import android.content.Context
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/** The two wheel palettes the web offers. Thermal is the native default. */
+@Serializable
+enum class WheelPalette {
+    GOO,
+    THERMAL
+}
+
+@Serializable
+data class AppSettings(
+    val wheelPalette: WheelPalette = WheelPalette.THERMAL
+)
+
+/** Small app-level preference store. It is separate from the saved boards. */
+object AppSettingsStore {
+    const val FILE_NAME = "app-settings.json"
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encode(settings: AppSettings): String =
+        json.encodeToString(AppSettings.serializer(), settings)
+
+    fun decode(raw: String): AppSettings? =
+        runCatching { json.decodeFromString(AppSettings.serializer(), raw) }.getOrNull()
+
+    fun load(context: Context): AppSettings {
+        val target = File(context.filesDir, FILE_NAME)
+        if (!target.exists()) return AppSettings()
+        return runCatching { target.readText() }.getOrNull()?.let(::decode) ?: AppSettings()
+    }
+
+    fun save(context: Context, settings: AppSettings): Boolean {
+        val target = File(context.filesDir, FILE_NAME)
+        val tmp = File(context.filesDir, "$FILE_NAME.tmp")
+        return runCatching {
+            tmp.writeText(encode(settings))
+            if (target.exists()) target.delete()
+            tmp.renameTo(target)
+        }.getOrDefault(false)
+    }
+}
