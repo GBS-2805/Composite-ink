@@ -90,9 +90,30 @@ The final sheet shows 16 tabs: the 15 web tabs in web order, plus the native Blo
 - **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 48/48 tests, 0 failures. New `BoardLinkTest` covers native round-trip (including keyframes and motion), web-shaped `#board=` links and invalid links. New `BoardStoreTest` covers a named board file round-trip (name + motion) and the index active id. On the installed debug APK: three named boards (`Link study`, `Launch board`, `Loop study`); rename from `Untitled board 2` to `Poster study` and later `Link study`; duplicate made `Link study copy`; delete showed the confirm dialog and removed the copy while keeping the active board; a link copied from Share opened as `Launch board (link)`; a cold-start `motionlab://board` intent opened `Deep link board (link)`; the poster is a real 1080×1350 PNG with the mark; motion was set to 4.0 s with Loop off, playhead about 1.1 s, then force-stopped and relaunched — the playhead, duration and Loop state were still there. Proof is in `proof/phase8/`.
 - **Not native now:** cloud board sync, Google sign-in, poster auto-pin and the web-hosted board URL/embed. These need the Firebase project, accounts and a web host. The native board link carries a local copy and is not a hosted URL. Web `.motionlab.json` board-file import/export is also not exposed; the native store uses app-private named files instead. PDF/AI/PSD import, saved style sets and the wheel-palette setting remain outside the board-link/board-file scope as listed in the earlier gap check.
 
+## Four smaller gaps — DONE
+
+I read the web source before I built each one:
+
+- `styleStore.ts` stores named `DesignTokens` in localStorage and replaces a set with the same name. The Styles UI applies the tokens to the board.
+- `wheelSettings.ts` stores `WheelPalette = 'goo' | 'heat'`; the web Settings sheet shows a Goo card and a Thermal card.
+- `htmlExport.ts` captures live DOM markup and computed CSS, then downloads HTML, CSS and a ZIP.
+- `fileImport.ts` reads PDF with `pdfjs-dist`, accepts AI only when it is PDF-compatible, and uses `ag-psd` for PSD layers.
+
+**1. Saved style sets.** `data/StyleSetStore.kt` writes `files/style-sets.json`. A set stores the board tokens and, when a component block is selected, that block's real `BlockStyle`; the same name replaces the old set. The Styles panel has a name field, Save, Apply and Delete. Apply uses the block style on a selected component block, or the tokens when there is no block-style target. This covers the web token sets and the requested reuse on a second block. Proof: a set named `Button blueprint` saved from the `Button` block and applied to `Tabs`; `Tabs` then saved with `style.title=Button` and `accent=#4F46E5`.
+
+**2. Wheel palette.** `data/AppSettingsStore.kt` writes `files/app-settings.json` with `WheelPalette.GOO` or `THERMAL`. Settings has a `WHEEL PALETTE` section with both choices. `CornerThermalWheelsOverlay` now gets the palette from state; Goo draws pink/violet glow, crest and label colours, while Thermal keeps the old orange/blue shader. Thermal is still the default. Proof: Thermal start, Goo selected in Settings, Goo wheels on the canvas, and Goo still active after a force-stop and relaunch.
+
+**3. Block HTML/CSS export.** `engine/BlockHtmlExporter.kt` writes a standalone HTML5 card and a separate CSS file from the selected component block's real `BlockStyle` and Catalogue record. HTML and CSS share the same rules; HTML text is escaped and hex colours are validated. The Export sheet has a `BLOCK HTML / CSS` section with Export, Open HTML and Open CSS. This is a real static block export, not the web's live-DOM capture, because native has no DOM. Proof: `ml-button.html` and `ml-button.css` opened in the app; the HTML shows the real `BEUI · NAVIGATION`, title, body, accent and CTA.
+
+**4. PDF, AI and PSD import.** `engine/DocumentImporter.kt` copies the chosen URI to a seekable cache file and uses the platform `PdfRenderer` to render page 1 at up to 1400 px, then saves a PNG under `files/images/` and adds a flat `NodeType.IMAGE` layer. PDF and AI both require `%PDF-`; an AI file without PDF compatibility gets a clear message. PSD is rejected with the reason that Android has no built-in PSD layer decoder and that a PNG composite is needed. No PSD parsing is faked. The Import tab has a real `Choose PDF, AI or PSD` picker. Proof: PDF and AI page 1 imported as image layers; PSD rejected with the exact reason and no new layer.
+
+**Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 55/55 tests, 0 failures. New tests: `BlockHtmlExporterTest` (real colours, title, body, embedded CSS, escaped HTML, safe base), `StyleSetStoreTest` (set round-trip, invalid JSON, settings wheel round-trip). On the installed debug APK: the saved style set applied to a second block; Thermal to Goo changed both wheels and survived a cold restart; block HTML and CSS opened and shared; PDF and PDF-compatible AI imported; PSD was rejected with its library reason. Proof and the pulled files are in `proof/gaps/`; the index is `proof/gaps/README.md`.
+
+**Not built because it needs a parser or a different input:** editable PDF/AI vector extraction (would need a PDF vector parser), full PSD layers (would need `ag-psd` or another PSD parser plus a native layer model), and a one-to-one React DOM capture (native has no DOM; it exports a real static card). None of these is faked.
+
 ## Gap check 2026-12-14
 
-> This is the read-only snapshot taken before the board close above. Its named-board, board-link, poster and motion items are now closed in that section; cloud remains server-dependent. The rest of the snapshot is kept for history.
+> This is the read-only snapshot taken before the board close and the four-gap close above. Its named-board, board-link, poster, motion, style-set, wheel-palette, HTML/CSS and PDF/AI/PSD items are now closed in those sections; cloud remains server-dependent. The rest of the snapshot is kept for history.
 
 Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on `main` (`1781b0a`). Web = `src/ink`; native = `ink-native/app/src/main/java/com/example/inkstudio`. No source file was changed in this turn; no build or commit was run.
 

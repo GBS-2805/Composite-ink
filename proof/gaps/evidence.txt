@@ -1,0 +1,14 @@
+Gap proof evidence (pulled from the installed debug APK)
+Wheel palette stored: GOO
+
+Saved style set: Button blueprint | blockStyle.title=Button | accent=#4F46E5 | tokens=Obsidian Cream
+Board node Button: style.title=Button | accent=#4F46E5 | body=A button with a subtle spring press, variants and si
+Board node Tabs: style.title=Button | accent=#4F46E5 | body=A button with a subtle spring press, variants and si
+
+Imported layer: PDF page 1 | image=document-1797280959564.png | 281x363
+Imported layer: PDF page 1 | image=document-1797280987798.png | 281x363
+Imported layer: AI page 1 | image=document-1797281021219.png | 281x363
+
+Exported file: ml-button.html | 2109 bytes
+Exported file: ml-button.css | 1604 bytes
+Tests: 55 passed, 0 failures, 0 errors (assembleDebug testDebugUnitTest)

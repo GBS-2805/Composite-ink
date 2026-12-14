@@ -1,10 +1,14 @@
 package com.example.inkstudio.viewmodel
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.inkstudio.data.AppSettings
+import com.example.inkstudio.data.AppSettingsStore
 import com.example.inkstudio.data.ArtboardScene
 import com.example.inkstudio.data.BoardFile
 import com.example.inkstudio.data.BoardIndex
@@ -20,7 +24,11 @@ import com.example.inkstudio.data.LoadedBoard
 import com.example.inkstudio.data.MotionSnapshot
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.data.ProjectStore
+import com.example.inkstudio.data.SavedStyleSet
+import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
+import com.example.inkstudio.data.WheelPalette
+import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -116,7 +124,9 @@ data class StudioUiState(
     // Figma plugins
     val installedPlugins: List<InstalledPlugin> = emptyList(),
     val isFetchingPlugin: Boolean = false,
-    val svgError: String? = null
+    val svgError: String? = null,
+    val wheelPalette: WheelPalette = WheelPalette.THERMAL,
+    val styleSets: List<SavedStyleSet> = emptyList()
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -150,6 +160,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     motion = loaded.file.project.motion.toState(),
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
+                )
+            }
+            val appSettings = withContext(Dispatchers.IO) { AppSettingsStore.load(context) }
+            val styleSets = withContext(Dispatchers.IO) { StyleSetStore.load(context) }
+            _uiState.update {
+                it.copy(
+                    wheelPalette = appSettings.wheelPalette,
+                    styleSets = styleSets
                 )
             }
             val (brands, items) = withContext(Dispatchers.IO) {
@@ -472,6 +490,69 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         announce("Applied ${tokens.name} tokens")
+    }
+
+    fun setWheelPalette(palette: WheelPalette) {
+        _uiState.update { it.copy(wheelPalette = palette) }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            withContext(Dispatchers.IO) {
+                AppSettingsStore.save(context, AppSettings(wheelPalette = palette))
+            }
+        }
+        announce(if (palette == WheelPalette.GOO) "Wheel palette: Goo" else "Wheel palette: Thermal")
+    }
+
+    /** Saves the selected component block style and the current board tokens. */
+    fun saveStyleSet(rawName: String) {
+        val name = rawName.trim().take(48)
+        if (name.isBlank()) return
+        val state = _uiState.value
+        val selectedBlock = state.nodes.firstOrNull { it.id in state.selectedIds && it.blockStyle != null }
+        val set = SavedStyleSet(
+            id = VectorMath.uid("style"),
+            name = name,
+            savedAt = System.currentTimeMillis(),
+            tokens = state.tokens,
+            blockStyle = selectedBlock?.blockStyle
+        )
+        val next = (listOf(set) + state.styleSets.filterNot { it.name.equals(name, ignoreCase = true) })
+            .take(24)
+        _uiState.update { it.copy(styleSets = next) }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            withContext(Dispatchers.IO) { StyleSetStore.save(context, next) }
+        }
+        announce(if (selectedBlock == null) "Saved token style $name" else "Saved ${selectedBlock.name} style as $name")
+    }
+
+    fun applyStyleSet(id: String) {
+        val state = _uiState.value
+        val set = state.styleSets.firstOrNull { it.id == id } ?: return
+        val target = state.nodes.firstOrNull { it.id in state.selectedIds && it.blockStyle != null }
+        if (target != null && set.blockStyle != null) {
+            pushSnapshot()
+            val style = set.blockStyle
+            _uiState.update { s ->
+                s.copy(nodes = s.nodes.map { if (it.id == target.id) it.copy(blockStyle = style) else it })
+            }
+            announce("Applied ${set.name} to ${target.name}")
+        } else {
+            applyTokens(set.tokens)
+            announce("Applied ${set.name} board tokens")
+        }
+    }
+
+    fun deleteStyleSet(id: String) {
+        val state = _uiState.value
+        val set = state.styleSets.firstOrNull { it.id == id } ?: return
+        val next = state.styleSets.filterNot { it.id == id }
+        _uiState.update { it.copy(styleSets = next) }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            withContext(Dispatchers.IO) { StyleSetStore.save(context, next) }
+        }
+        announce("Deleted style ${set.name}")
     }
 
     fun selectNodes(ids: List<String>) {
@@ -1018,6 +1099,70 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Added image to canvas")
             persistState(_uiState.value)
         }
+    }
+
+    /** PDF and PDF-compatible AI pages become flat image layers. PSD is rejected with a clear reason. */
+    fun importDocumentUri(uriString: String) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val uri = Uri.parse(uriString)
+            val displayName = withContext(Dispatchers.IO) { queryDocumentName(context, uri) }
+            val result = withContext(Dispatchers.IO) {
+                runCatching { DocumentImporter.import(context, uri, displayName) }
+            }
+            val document = result.getOrNull()
+            if (document == null) {
+                announce(result.exceptionOrNull()?.message ?: "Could not import that document")
+                return@launch
+            }
+            val ab = _uiState.value.artboard
+            var width = minOf(360f, ab.width * 0.72f)
+            var height = width / (document.width.toFloat() / document.height.coerceAtLeast(1))
+            val maxHeight = ab.height * 0.72f
+            if (height > maxHeight) {
+                height = maxHeight
+                width = height * (document.width.toFloat() / document.height.coerceAtLeast(1))
+            }
+            val sourceName = if (document.source == "ai") "AI page 1" else "PDF page 1"
+            addNode(
+                SceneNode(
+                    id = VectorMath.uid("doc"),
+                    name = sourceName,
+                    type = NodeType.IMAGE,
+                    x = ab.x + (ab.width - width) / 2f,
+                    y = ab.y + (ab.height - height) / 2f,
+                    width = width,
+                    height = height,
+                    fill = FillValue("transparent"),
+                    imageUri = document.uri
+                )
+            )
+            openSheet(null)
+            announce(
+                "Imported ${if (document.source == "ai") "AI" else "PDF"} page 1 of ${document.pages}" +
+                    " as a flat image"
+            )
+            persistState(_uiState.value)
+        }
+    }
+
+    private fun queryDocumentName(context: Context, uri: Uri): String {
+        val resolver = context.contentResolver
+        val queried = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        val name = queried?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: "document"
+        if (name.substringAfterLast('.', "").lowercase() in setOf("pdf", "ai", "psd")) return name
+        val extension = when (runCatching { resolver.getType(uri) }.getOrNull()?.lowercase()) {
+            "application/postscript", "application/illustrator" -> "ai"
+            "image/vnd.adobe.photoshop" -> "psd"
+            else -> "pdf"
+        }
+        return "$name.$extension"
     }
 
     fun importSvgUri(uriString: String) {

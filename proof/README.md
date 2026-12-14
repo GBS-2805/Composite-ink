@@ -1,8 +1,20 @@
-# Phase 0–8 proof
+# Phase 0–8 and gap-close proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 48 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 55 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Gap close — four smaller gaps
+
+The four items left after Phase 8 are now in: saved style sets, the wheel-palette setting, block HTML/CSS export, and PDF/AI/PSD import. The wheel default remains Thermal. The real import support is PDF and PDF-compatible AI as flat page images; PSD is rejected with its library reason, not faked. Full evidence, files and shots are in `gaps/`.
+
+| Shot or file | What it shows |
+|---|---|
+| `gaps/05-style-set-saved.png`, `gaps/06-style-set-applied.png`, `gaps/07-style-set-applied-canvas.png` | `Button blueprint` saved from one block, applied to `Tabs`; the second block renders the saved style. |
+| `gaps/01-wheel-thermal.png`, `gaps/02-wheel-goo.png`, `gaps/03-wheel-goo-after-restart.png`, `gaps/04-settings-goo.png` | Thermal start, Goo palette in Settings, pink/violet wheels, and the setting after a cold restart. |
+| `gaps/09-html-opened.png`, `gaps/10-css-opened.png`, `gaps/ml-button.html`, `gaps/ml-button.css` | The exported block HTML and CSS opened, plus the actual files. |
+| `gaps/12-pdf-imported.png`, `gaps/13-ai-imported.png`, `gaps/14-psd-rejected.png` | PDF and AI imported as flat page images; PSD rejected with the PSD-decoder reason. |
+| `gaps/evidence.txt`, `gaps/style-sets.json`, `gaps/app-settings.json`, `gaps/board-state.json` | Device evidence for the saved set, applied second block, wheel setting and imported layers. |
 
 ## Phase 8 — named boards, board link, poster, motion restart
 

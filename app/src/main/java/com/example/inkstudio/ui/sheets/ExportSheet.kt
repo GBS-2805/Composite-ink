@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.inkstudio.data.ExportFiles
+import com.example.inkstudio.engine.BlockHtmlExporter
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.viewmodel.StudioUiState
 import java.io.File
@@ -89,6 +90,9 @@ fun ExportTabContent(
     val textMeasurer = remember(fontResolver) {
         TextMeasurer(fontResolver, exportDensity, LayoutDirection.Ltr)
     }
+    val selectedBlock = state.nodes.firstOrNull {
+        it.id in state.selectedIds && it.blockStyle != null
+    }
 
     var format by remember { mutableStateOf(ExportFormat.PNG) }
     var scale by remember { mutableStateOf(2) }
@@ -109,6 +113,12 @@ fun ExportTabContent(
     var showPosterPreview by remember { mutableStateOf(false) }
     var codeTitle by remember { mutableStateOf<String?>(null) }
     var codeBody by remember { mutableStateOf("") }
+    var lastHtml by remember { mutableStateOf<String?>(null) }
+    var lastCss by remember { mutableStateOf<String?>(null) }
+    var lastHtmlBase by remember { mutableStateOf("") }
+    var lastHtmlFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var showHtmlPreview by remember { mutableStateOf(false) }
+    var showCssPreview by remember { mutableStateOf(false) }
 
     fun startExport(block: suspend () -> Unit) {
         if (busy) return
@@ -191,6 +201,34 @@ fun ExportTabContent(
                 error = "No app can open the share sheet."
             } else {
                 onAnnounce("Exported ${file.name}")
+            }
+        }
+    }
+
+    fun exportBlockHtml() {
+        val block = selectedBlock
+        if (block == null) {
+            error = "Select a component block first."
+            return
+        }
+        if (busy) return
+        startExport {
+            val item = state.catalogueItems.firstOrNull { it.id == block.blockItemId }
+            val files = BlockHtmlExporter.build(block, item)
+            val written = withContext(Dispatchers.IO) {
+                listOf(
+                    ExportFiles.write(context, "${files.base}.html", files.html.toByteArray(Charsets.UTF_8)),
+                    ExportFiles.write(context, "${files.base}.css", files.css.toByteArray(Charsets.UTF_8))
+                )
+            }
+            lastHtml = files.html
+            lastCss = files.css
+            lastHtmlBase = files.base
+            lastHtmlFiles = written
+            if (!ExportFiles.share(context, written, "*/*", "Share block HTML/CSS")) {
+                error = "HTML and CSS were written, but no app can open the share sheet."
+            } else {
+                onAnnounce("Exported ${files.base}.html and ${files.base}.css")
             }
         }
     }
@@ -430,6 +468,63 @@ fun ExportTabContent(
 
         item {
             Text(
+                "BLOCK HTML / CSS",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        selectedBlock?.blockStyle?.title ?: selectedBlock?.name ?: "No component block selected",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (selectedBlock == null) {
+                            "Select a component block on the canvas. Native builds real HTML and CSS from the block style; it does not capture a web DOM."
+                        } else {
+                            "Standalone HTML5 card plus a separate CSS file from this block's real style values."
+                        },
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Button(
+                onClick = { exportBlockHtml() },
+                enabled = !busy && selectedBlock != null,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_block_html_button")
+            ) {
+                Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Export block HTML + CSS")
+            }
+            if (lastHtml != null && lastCss != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showHtmlPreview = true },
+                        modifier = Modifier.weight(1f).height(42.dp).testTag("export_html_preview_button")
+                    ) { Text("Open HTML", fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = { showCssPreview = true },
+                        modifier = Modifier.weight(1f).height(42.dp).testTag("export_css_preview_button")
+                    ) { Text("Open CSS", fontSize = 11.sp) }
+                }
+                Text(
+                    "$lastHtmlBase.html · $lastHtmlBase.css",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            Text(
                 "ALL ARTBOARDS",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -560,6 +655,65 @@ fun ExportTabContent(
                 }) { Text("Share") }
             },
             dismissButton = { TextButton(onClick = { showPngPreview = false }) { Text("Close") } }
+        )
+    }
+
+    if (showHtmlPreview && lastHtml != null) {
+        val html = lastHtml ?: ""
+        AlertDialog(
+            onDismissRequest = { showHtmlPreview = false },
+            title = { Text("$lastHtmlBase.html") },
+            text = {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            setBackgroundColor(android.graphics.Color.WHITE)
+                            settings.builtInZoomControls = true
+                            settings.displayZoomControls = false
+                            settings.javaScriptEnabled = false
+                            loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(420.dp)
+                        .testTag("export_html_preview")
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (lastHtmlFiles.isNotEmpty()) {
+                        ExportFiles.share(context, lastHtmlFiles, "*/*", "Share block HTML/CSS")
+                    }
+                }) { Text("Share files") }
+            },
+            dismissButton = { TextButton(onClick = { showHtmlPreview = false }) { Text("Close") } }
+        )
+    }
+
+    if (showCssPreview && lastCss != null) {
+        AlertDialog(
+            onDismissRequest = { showCssPreview = false },
+            title = { Text("$lastHtmlBase.css") },
+            text = {
+                LazyColumn(modifier = Modifier.height(360.dp)) {
+                    item {
+                        Text(
+                            lastCss ?: "",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            modifier = Modifier.testTag("export_css_preview")
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(lastCss ?: ""))
+                    showCssPreview = false
+                }) { Text("Copy CSS") }
+            },
+            dismissButton = { TextButton(onClick = { showCssPreview = false }) { Text("Close") } }
         )
     }
 

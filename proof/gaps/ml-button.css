@@ -1,0 +1,66 @@
+/* Motion Lab static block export. The same CSS is embedded in the HTML. */
+:root {
+  --ml-bg: #18181B;
+  --ml-surface: #27272A;
+  --ml-ink: #FAFAFA;
+  --ml-accent: #4F46E5;
+  --ml-size: 15px;
+  --ml-radius: 12px;
+  --ml-space: 20px;
+}
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: #F7F7F8;
+  color: var(--ml-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ml-block {
+  width: min(100%, 280px);
+  box-sizing: border-box;
+  padding: 28px 24px;
+  background: var(--ml-bg);
+  color: var(--ml-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  border: 1px solid var(--ml-surface);
+  border-radius: var(--ml-radius);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.45);
+}
+.ml-kicker {
+  color: var(--ml-accent);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ml-title {
+  margin: 14px 0 0;
+  color: var(--ml-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+.ml-body {
+  margin: 12px 0 0;
+  color: var(--ml-ink);
+  opacity: 0.76;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ml-cta {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 14px;
+  color: var(--ml-bg);
+  background: var(--ml-accent);
+  border: 1px solid var(--ml-surface);
+  border-radius: calc(var(--ml-radius) * 0.75);
+  font-size: 12px;
+  font-weight: 700;
+}
