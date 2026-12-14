@@ -1,0 +1,19 @@
+# Named board files on the emulator
+
+$ run-as com.aistudio.inkstudio.mlabkx ls files/boards
+b488a2f9c651f4e15.json
+board_1de919a.json
+board_1def954.json
+index.json
+
+$ cat files/boards/index.json
+{"boards":[{"id":"b488a2f9c651f4e15","name":"Launch board","createdAt":1797278594478,"savedAt":1797278594478,"width":390.0,"height":700.0,"artboardCount":2},{"id":"board_1def954","name":"Loop study","createdAt":1797278132431,"savedAt":1797278132431,"width":1080.0,"height":1080.0,"artboardCount":1},{"id":"board_1de919a","name":"Link study","createdAt":1797278594475,"savedAt":1797278693509,"width":390.0,"height":700.0,"artboardCount":2}],"activeId":"b488a2f9c651f4e15"}
+
+$ inspect files/boards/b488a2f9c651f4e15.json
+{'id': 'b488a2f9c651f4e15', 'name': 'Launch board', 'savedAt': 1797279051135, 'artboards': ['Launch board', 'iPhone'], 'nodes': 10, 'motion': {'durationMs': 2400, 'currentTimeMs': 0, 'bpm': 120, 'beatSnap': False, 'cutOnMotion': False, 'loop': True}}
+
+$ inspect files/boards/board_1def954.json
+{'id': 'board_1def954', 'name': 'Loop study', 'savedAt': 1797278142214, 'artboards': ['Loop study'], 'nodes': 0, 'motion': {'durationMs': 2400, 'currentTimeMs': 0, 'bpm': 120, 'beatSnap': False, 'cutOnMotion': False, 'loop': True}}
+
+$ inspect files/boards/board_1de919a.json
+{'id': 'board_1de919a', 'name': 'Link study', 'savedAt': 1797278993777, 'artboards': ['Link study', 'iPhone'], 'nodes': 10, 'motion': {'durationMs': 4000, 'currentTimeMs': 1060, 'bpm': 120, 'beatSnap': False, 'cutOnMotion': False, 'loop': False}}

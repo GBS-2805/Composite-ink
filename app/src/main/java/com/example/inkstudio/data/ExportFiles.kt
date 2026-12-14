@@ -110,6 +110,27 @@ object ExportFiles {
         }
     }
 
+    suspend fun posterFile(
+        context: Context,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        themeDark: Boolean,
+        timeMs: Long,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer
+    ): File {
+        val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
+        val rendered = ScenePngExporter.renderPoster(
+            artboard = artboard,
+            nodes = nodes,
+            themeDark = themeDark,
+            timeMs = timeMs,
+            textMeasurer = textMeasurer,
+            images = images
+        )
+        images.values.forEach { it.recycle() }
+        return withContext(Dispatchers.IO) { write(context, rendered.name, rendered.bytes) }
+    }
+
     suspend fun svgFiles(
         context: Context,
         artboards: List<Artboard>,

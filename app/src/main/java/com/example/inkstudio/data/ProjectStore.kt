@@ -4,10 +4,44 @@ import android.content.Context
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
+import com.example.inkstudio.model.MotionState
 import com.example.inkstudio.model.SceneNode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+
+/** The persistent half of the timeline. Playback is never restored as running. */
+@Serializable
+data class MotionSnapshot(
+    val durationMs: Long = 2400L,
+    val currentTimeMs: Long = 0L,
+    val bpm: Int = 120,
+    val beatSnap: Boolean = false,
+    val cutOnMotion: Boolean = false,
+    val loop: Boolean = true
+) {
+    fun toState(): MotionState = MotionState(
+        isPlaying = false,
+        currentTimeMs = currentTimeMs.coerceIn(0L, durationMs.coerceAtLeast(1L)),
+        durationMs = durationMs.coerceAtLeast(1L),
+        bpm = bpm,
+        beatSnap = beatSnap,
+        cutOnMotion = cutOnMotion,
+        loop = loop
+    )
+
+    companion object {
+        fun from(state: MotionState): MotionSnapshot = MotionSnapshot(
+            durationMs = state.durationMs,
+            // Do not write the moving playhead on every frame; a paused frame is saved.
+            currentTimeMs = if (state.isPlaying) 0L else state.currentTimeMs,
+            bpm = state.bpm,
+            beatSnap = state.beatSnap,
+            cutOnMotion = state.cutOnMotion,
+            loop = state.loop
+        )
+    }
+}
 
 /** The part of the editor that must survive a cold start. */
 @Serializable
@@ -16,7 +50,8 @@ data class ProjectSnapshot(
     val artboards: List<Artboard>,
     val activeArtboardId: String,
     val tokens: DesignTokens,
-    val groups: List<LayerGroup> = emptyList()
+    val groups: List<LayerGroup> = emptyList(),
+    val motion: MotionSnapshot = MotionSnapshot()
 )
 
 object ProjectStore {

@@ -103,6 +103,10 @@ fun ExportTabContent(
     var lastSvgFile by remember { mutableStateOf<File?>(null) }
     var showPngPreview by remember { mutableStateOf(false) }
     var showSvgPreview by remember { mutableStateOf(false) }
+    var lastPosterBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var lastPosterName by remember { mutableStateOf("") }
+    var lastPosterFile by remember { mutableStateOf<File?>(null) }
+    var showPosterPreview by remember { mutableStateOf(false) }
     var codeTitle by remember { mutableStateOf<String?>(null) }
     var codeBody by remember { mutableStateOf("") }
 
@@ -143,6 +147,28 @@ fun ExportTabContent(
                 error = "No app can open the share sheet."
             } else {
                 onAnnounce(if (allBoards) "Exported ${files.size} PNGs" else "Exported ${activeFile.name}")
+            }
+        }
+    }
+
+    fun sharePoster() {
+        if (busy) return
+        startExport {
+            val file = ExportFiles.posterFile(
+                context = context,
+                artboard = state.artboard,
+                nodes = state.nodes,
+                themeDark = state.themeDark,
+                timeMs = state.motion.currentTimeMs,
+                textMeasurer = textMeasurer
+            )
+            lastPosterBytes = withContext(Dispatchers.IO) { file.readBytes() }
+            lastPosterName = file.name
+            lastPosterFile = file
+            if (!ExportFiles.share(context, listOf(file), "image/png", "Share poster")) {
+                error = "No app can open the share sheet."
+            } else {
+                onAnnounce("Exported ${file.name}")
             }
         }
     }
@@ -206,6 +232,43 @@ fun ExportTabContent(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        item {
+            Text(
+                "POSTER SHARE",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("1080 × 1350 poster", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "The board is fitted and centred on a 4:5 field, with the Ink Studio mark. Shares as one PNG.",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Button(
+                onClick = { sharePoster() },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_poster_button")
+            ) {
+                ExportButtonIcon(busy)
+                Text(if (busy) "Rendering poster…" else "Share poster")
+            }
+            if (lastPosterBytes != null) {
+                OutlinedButton(
+                    onClick = { showPosterPreview = true },
+                    modifier = Modifier.fillMaxWidth().height(42.dp).testTag("export_poster_preview_button")
+                ) { Text("Preview poster", fontSize = 11.sp) }
+            }
         }
 
         item {
@@ -428,6 +491,41 @@ fun ExportTabContent(
                 )
             }
         }
+    }
+
+    if (showPosterPreview && lastPosterBytes != null) {
+        val bitmap = remember(lastPosterBytes) {
+            BitmapFactory.decodeByteArray(lastPosterBytes, 0, lastPosterBytes!!.size)?.asImageBitmap()
+        }
+        AlertDialog(
+            onDismissRequest = { showPosterPreview = false },
+            title = { Text(lastPosterName.ifBlank { "Poster" }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PNG · ${lastPosterBytes!!.size / 1024} KB · 1080 × 1350", fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Poster preview",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(420.dp)
+                                .background(Color(0xFFF7F7F8))
+                                .testTag("export_poster_preview")
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    lastPosterFile?.let {
+                        ExportFiles.share(context, listOf(it), "image/png", "Share poster")
+                    }
+                }) { Text("Share") }
+            },
+            dismissButton = { TextButton(onClick = { showPosterPreview = false }) { Text("Close") } }
+        )
     }
 
     if (showPngPreview && lastPngBytes != null) {
