@@ -1,8 +1,44 @@
-# Phase 0–6 proof
+# Phase 0–8 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 38 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 42 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 8 — PNG, SVG and ZIP export
+
+The Export sheet has the web labels `PNG`, `SVG`, `GSAP` and `Lottie`, plus the all-board ZIP. The active board was `My first board` (390×700, four nodes). PNG and SVG were exported at 2x with the board background on unless a row says otherwise. The motion code paths were not changed: GSAP and Lottie still come from `MotionEngine.exportGsapCode` and `exportLottieJson` and use `timeline.ts` / `animation.json`.
+
+| Shot or file | What it shows |
+|---|---|
+| `phase8/export-sheet.png` | Export sheet: `PNG`, `SVG`, `GSAP`, `Lottie`; active board 390×700 with four nodes; `PNG SIZE` 1x/2x/3x; Background switch; `Export PNG`; `Export all boards as PNGs (2 files)`; all-board ZIP action. |
+| `phase8/png-on-emulator.png` | The exported `my-first-board-390x700@2x.png` decoded and opened in the app's viewer: filename, `PNG · 31 KB`, orange kicker, cream card and grey blob. |
+| `phase8/my-first-board-390x700@2x.png` | The actual 780×1400 RGBA file pulled from the app cache. Kicker pixel is `(235, 99, 27, 255)` = `#EB631B`; the white background is `(255, 255, 255, 255)`. |
+| `phase8/share-sheet.png` | Android share sheet opened by `Export PNG`, with the image thumbnail and share targets. |
+| `phase8/svg-on-emulator.png` | `my-first-board-board.svg` opened in the in-app WebView viewer. The whole board fits: orange `M Y   D E S I G N   S Y S T E M` kicker with its spaces, cream card, grey blob. |
+| `phase8/svg-share.png` | Share sheet opened by `Export SVG` for `my-first-board-board.svg`. |
+| `phase8/my-first-board-board.svg` | The actual SVG: `<text>` with `font-family`, `font-size`, `font-weight` and `xml:space="preserve"`; path for the blob; rectangle for the card and background. |
+| `phase8/all-pngs-share.png` | `Export all boards as PNGs` shares `Sharing 2 images` for the two artboards. |
+| `phase8/zip-share.png` | All-board ZIP share sheet: `Sharing 1 file`, `inkstudio-all-boards.zip`. |
+| `phase8/zip-contents.txt` | ZIP entries and byte sizes. |
+| `phase8/inkstudio-all-boards.zip` | The actual archive: one PNG and one SVG per artboard. |
+
+ZIP contents at 2x:
+
+```
+my-first-board-390x700@2x.png   32615 bytes
+iphone-393x852@2x.png           35691 bytes
+my-first-board-board.svg         1845 bytes
+iphone-board.svg                 9853 bytes
+```
+
+The iPhone SVG contains one base64 image URI and three `<text>` elements, so the image and text survive as real SVG content, not a bitmap wrapper.
+
+Round-trip checks:
+
+- `ExportRoundTripTest` parses the exported SVG DOM, reads the `transform` on the node group and applies `translate`/`rotate`/`scale` matrices. The result matches `VectorMath.localToWorld` at the node's top-left and bottom-right within 0.02 px.
+- The same test checks the rect fill `#EB631B`, text family/size/weight/colour, preserved spaces, an image `data:image/png;base64,...` URI and ZIP entry order.
+- PNG dimensions from the emulator: 390×700 at 1x, 780×1400 at 2x, 1170×2100 at 3x. A background-off export has `(0, 0, 0, 0)` in the corner; the background-on file has opaque white.
+- The exported PNG kicker colour `(235, 99, 27)` matches the SVG `fill="#EB631B"` and the canvas.
 
 ## Phase 6 — timeline parity
 

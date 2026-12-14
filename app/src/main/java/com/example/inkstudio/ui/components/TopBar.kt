@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
@@ -227,6 +228,11 @@ fun StudioTopBar(
                                 leadingIcon = { Icon(Icons.Rounded.Animation, contentDescription = null) },
                                 text = { Text("Motion Studio") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
+                                text = { Text("Export") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.EXPORT) }
                             )
                             DropdownMenuItem(
                                 text = { Text(if (state.showTimelinePocket) "Hide Timeline Pocket" else "Show Timeline Pocket") },
