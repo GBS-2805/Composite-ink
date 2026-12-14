@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +128,9 @@ fun VectorCanvasView(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val worldScale = density.density
     val latestState by rememberUpdatedState(state)
+    var fittedBoardId by remember { mutableStateOf("") }
 
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
@@ -134,8 +138,9 @@ fun VectorCanvasView(
     var lastTapPos by remember { mutableStateOf(Offset.Zero) }
 
     fun screenToWorld(screen: Offset, vp: CanvasViewport): Offset {
-        val sx = (screen.x - vp.panX) / vp.zoom
-        val sy = (screen.y - vp.panY) / vp.zoom
+        val scale = vp.zoom * worldScale
+        val sx = (screen.x - vp.panX) / scale
+        val sy = (screen.y - vp.panY) / scale
         if (abs(vp.rotation) < 0.01f) return Offset(sx, sy)
         val rad = -VectorMath.degToRad(vp.rotation)
         val c = cos(rad).toFloat()
@@ -155,7 +160,8 @@ fun VectorCanvasView(
             rx = world.x * c - world.y * s
             ry = world.x * s + world.y * c
         }
-        return Offset(rx * vp.zoom + vp.panX, ry * vp.zoom + vp.panY)
+        val scale = vp.zoom * worldScale
+        return Offset(rx * scale + vp.panX, ry * scale + vp.panY)
     }
 
     fun hitNode(nodes: List<SceneNode>, worldPt: Offset): SceneNode? {
@@ -170,7 +176,29 @@ fun VectorCanvasView(
         return null
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val renderScale = state.viewport.zoom * worldScale
+        LaunchedEffect(state.activeArtboardId, constraints.maxWidth, constraints.maxHeight) {
+            if (fittedBoardId == state.activeArtboardId || constraints.maxWidth <= 0 || constraints.maxHeight <= 0) {
+                return@LaunchedEffect
+            }
+            val board = state.artboard
+            val side = with(density) { 14.dp.toPx() }
+            val top = with(density) { 120.dp.toPx() }
+            val bottom = with(density) { 34.dp.toPx() }
+            val availableW = constraints.maxWidth - side * 2f
+            val availableH = constraints.maxHeight - top - bottom
+            if (availableW <= 0f || availableH <= 0f) return@LaunchedEffect
+            val zoom = min(
+                availableW / (board.width * worldScale),
+                availableH / (board.height * worldScale)
+            ).coerceIn(0.1f, 2.5f)
+            val panX = side + (availableW - board.width * worldScale * zoom) / 2f - board.x * worldScale * zoom
+            // Top-align under the header. Centring a short board leaves a large empty band.
+            val panY = top - board.y * worldScale * zoom
+            onViewportChange(CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
+            fittedBoardId = state.activeArtboardId
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -537,14 +565,20 @@ fun VectorCanvasView(
                 }
         ) {
             with(CanvasRenderer) {
-                drawInfiniteGrid(state.gridMode, state.viewport, state.themeDark)
+                drawInfiniteGrid(state.gridMode, state.viewport.copy(zoom = renderScale), state.themeDark)
                 withTransform({
                     translate(left = state.viewport.panX, top = state.viewport.panY)
-                    scale(scaleX = state.viewport.zoom, scaleY = state.viewport.zoom, pivot = Offset.Zero)
+                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
                     rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
                 }) {
                     state.artboards.forEach { board ->
-                        drawArtboard(board, state.themeDark, textMeasurer)
+                        drawArtboard(
+                            artboard = board,
+                            themeDark = state.themeDark,
+                            textMeasurer = textMeasurer,
+                            fontScale = worldScale,
+                            showLabel = constraints.maxWidth > with(density) { 600.dp.toPx() } && board.id == state.activeArtboardId
+                        )
                     }
                     state.artboards.forEach { board ->
                         clipRect(
@@ -557,7 +591,7 @@ fun VectorCanvasView(
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
                                     val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark)
+                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, worldScale)
                                 }
                             }
                         }
@@ -568,18 +602,18 @@ fun VectorCanvasView(
                         topLeft = Offset(activeBoard.x, activeBoard.y),
                         size = Size(activeBoard.width, activeBoard.height),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
-                        style = Stroke(width = 2f / state.viewport.zoom)
+                        style = Stroke(width = 2f / renderScale)
                     )
-                    drawSmartGuides(state.liveGuides, state.viewport.zoom, textMeasurer)
-                    drawPenDraftOverlay(state.penDraftAnchors, state.viewport.zoom)
+                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, worldScale)
+                    drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
                     marqueeRect?.let { r ->
                         drawRect(StudioColors.ThermalCyan.copy(alpha = 0.14f), Offset(r.left, r.top), Size(r.width, r.height))
-                        drawRect(StudioColors.ThermalCyan, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.5f / state.viewport.zoom))
+                        drawRect(StudioColors.ThermalCyan, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.5f / renderScale))
                     }
                     draftShapeRect?.let { r ->
                         drawRect(parseHexColor(state.activeColorHex).copy(alpha = 0.25f), Offset(r.left, r.top), Size(r.width, r.height))
-                        drawRect(StudioColors.PrimaryOrange, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.8f / state.viewport.zoom))
+                        drawRect(StudioColors.PrimaryOrange, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.8f / renderScale))
                     }
                 }
             }
@@ -588,8 +622,8 @@ fun VectorCanvasView(
         // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
         state.artboards.forEach { board ->
             val boardTopLeft = worldToScreen(Offset(board.x, board.y), state.viewport)
-            val boardWidthDp = with(density) { (board.width * state.viewport.zoom).toDp() }
-            val boardHeightDp = with(density) { (board.height * state.viewport.zoom).toDp() }
+            val boardWidthDp = with(density) { (board.width * renderScale).toDp() }
+            val boardHeightDp = with(density) { (board.height * renderScale).toDp() }
             Box(
                 modifier = Modifier
                     .offset { IntOffset(boardTopLeft.x.roundToInt(), boardTopLeft.y.roundToInt()) }
@@ -604,8 +638,8 @@ fun VectorCanvasView(
                     val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
                     val screenTopLeft = worldToScreen(Offset(eval.x, eval.y), state.viewport)
                     val relative = screenTopLeft - boardTopLeft
-                    val widthDp = with(density) { (node.width * state.viewport.zoom * eval.scaleX).toDp() }
-                    val heightDp = with(density) { (node.height * state.viewport.zoom * eval.scaleY).toDp() }
+                    val widthDp = with(density) { (node.width * renderScale * eval.scaleX).toDp() }
+                    val heightDp = with(density) { (node.height * renderScale * eval.scaleY).toDp() }
 
                     Box(
                         modifier = Modifier
@@ -650,13 +684,13 @@ fun VectorCanvasView(
             with(CanvasRenderer) {
                 withTransform({
                     translate(left = state.viewport.panX, top = state.viewport.panY)
-                    scale(scaleX = state.viewport.zoom, scaleY = state.viewport.zoom, pivot = Offset.Zero)
+                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
                     rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
                 }) {
                     state.nodes.forEachIndexed { idx, node ->
                         if (node.id in state.selectedIds) {
                             val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                            drawSelectionAndHandles(node, eval, state.activeTool, state.viewport.zoom)
+                            drawSelectionAndHandles(node, eval, state.activeTool, renderScale)
                         }
                     }
                 }
@@ -680,12 +714,12 @@ fun VectorCanvasView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${state.penDraftAnchors.size} pts", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = onCancelPenDraft, modifier = Modifier.height(40.dp)) { Text("Cancel", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onCancelPenDraft, modifier = Modifier.height(48.dp)) { Text("Cancel", fontSize = 11.sp) }
                     if (state.penDraftAnchors.size >= 2) {
-                        OutlinedButton(onClick = { onCommitPenDraft(false) }, modifier = Modifier.height(40.dp)) { Text("Open", fontSize = 11.sp) }
+                        OutlinedButton(onClick = { onCommitPenDraft(false) }, modifier = Modifier.height(48.dp)) { Text("Open", fontSize = 11.sp) }
                     }
                     if (state.penDraftAnchors.size >= 3) {
-                        Button(onClick = { onCommitPenDraft(true) }, modifier = Modifier.height(40.dp)) { Text("Close Path", fontSize = 11.sp) }
+                        Button(onClick = { onCommitPenDraft(true) }, modifier = Modifier.height(48.dp)) { Text("Close Path", fontSize = 11.sp) }
                     }
                 }
             }

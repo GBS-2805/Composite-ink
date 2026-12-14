@@ -126,7 +126,7 @@ private fun LinkRow(title: String, subtitle: String, button: String, onClick: ()
                 Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = onClick, modifier = Modifier.height(42.dp).testTag(tag)) {
+            OutlinedButton(onClick = onClick, modifier = Modifier.height(48.dp).testTag(tag)) {
                 Text(button, fontSize = 11.sp)
             }
         }
@@ -279,8 +279,11 @@ fun ColorsTabContent(
         }
         item {
             ShellSection("COLOR SYSTEMS", state.tokens.name.uppercase())
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(KitsRepository.COLOR_SYSTEMS) { system ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                KitsRepository.COLOR_SYSTEMS.forEach { system ->
                     FilterChip(
                         selected = state.tokens.name == system.name,
                         onClick = { onApplyTokens(system) },
@@ -319,16 +322,16 @@ fun ColorsTabContent(
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = onOpenInspector, modifier = Modifier.weight(1f).height(44.dp).testTag("colors_open_inspector")) {
+                OutlinedButton(onClick = onOpenInspector, modifier = Modifier.weight(1f).height(48.dp).testTag("colors_open_inspector")) {
                     Text("Edit in Inspector", fontSize = 11.sp)
                 }
-                OutlinedButton(onClick = onOpenKits, modifier = Modifier.weight(1f).height(44.dp).testTag("colors_open_kits")) {
+                OutlinedButton(onClick = onOpenKits, modifier = Modifier.weight(1f).height(48.dp).testTag("colors_open_kits")) {
                     Text("Open Kits", fontSize = 11.sp)
                 }
             }
         }
         item {
-            OutlinedButton(onClick = onOpenBench, modifier = Modifier.fillMaxWidth().height(44.dp).testTag("colors_open_bench")) {
+            OutlinedButton(onClick = onOpenBench, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("colors_open_bench")) {
                 Text("Edit block colors in Bench", fontSize = 11.sp)
             }
             Text(
@@ -426,18 +429,18 @@ fun StylesTabContent(
                     ).joinToString("\n") { "  --${it.first}: ${it.second};" } + "\n}"
                     clipboard.setText(AnnotatedString(css))
                     onAnnounce("Style tokens copied")
-                }, modifier = Modifier.weight(1f).height(46.dp).testTag("styles_copy_tokens")) {
+                }, modifier = Modifier.weight(1f).height(48.dp).testTag("styles_copy_tokens")) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.size(5.dp))
                     Text("Copy tokens", fontSize = 11.sp)
                 }
-                Button(onClick = { onApplyTokens(state.tokens) }, modifier = Modifier.weight(1f).height(46.dp).testTag("styles_apply_tokens")) {
+                Button(onClick = { onApplyTokens(state.tokens) }, modifier = Modifier.weight(1f).height(48.dp).testTag("styles_apply_tokens")) {
                     Text("Apply tokens", fontSize = 11.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = onOpenKits, modifier = Modifier.weight(1f).height(44.dp).testTag("styles_open_kits")) { Text("Kits palettes", fontSize = 11.sp) }
-                OutlinedButton(onClick = onOpenInspector, modifier = Modifier.weight(1f).height(44.dp).testTag("styles_open_inspector")) { Text("Inspector type", fontSize = 11.sp) }
+                OutlinedButton(onClick = onOpenKits, modifier = Modifier.weight(1f).height(48.dp).testTag("styles_open_kits")) { Text("Kits palettes", fontSize = 11.sp) }
+                OutlinedButton(onClick = onOpenInspector, modifier = Modifier.weight(1f).height(48.dp).testTag("styles_open_inspector")) { Text("Inspector type", fontSize = 11.sp) }
             }
         }
         item {
@@ -467,7 +470,7 @@ fun StylesTabContent(
                     }
                 },
                 enabled = styleName.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("styles_save_set")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("styles_save_set")
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.size(5.dp))
@@ -496,11 +499,11 @@ fun StylesTabContent(
                     }
                     OutlinedButton(
                         onClick = { onApplyStyleSet(set.id) },
-                        modifier = Modifier.height(38.dp).testTag("styles_apply_set_${set.id}")
+                        modifier = Modifier.height(48.dp).testTag("styles_apply_set_${set.id}")
                     ) { Text("Apply", fontSize = 10.sp) }
                     TextButton(
                         onClick = { onDeleteStyleSet(set.id) },
-                        modifier = Modifier.height(38.dp).testTag("styles_delete_set_${set.id}")
+                        modifier = Modifier.height(48.dp).testTag("styles_delete_set_${set.id}")
                     ) { Text("Delete", fontSize = 10.sp) }
                 }
             }
@@ -544,8 +547,11 @@ fun IconsTabContent(
             )
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(categories) { c ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                categories.forEach { c ->
                     FilterChip(
                         selected = category == c,
                         onClick = { category = c },
@@ -657,7 +663,7 @@ fun ShareTabContent(
                 Spacer(Modifier.size(6.dp))
                 Text("Share PNG or SVG")
             }
-            OutlinedButton(onClick = onOpenMotion, modifier = Modifier.fillMaxWidth().height(46.dp).testTag("share_open_motion")) {
+            OutlinedButton(onClick = onOpenMotion, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_open_motion")) {
                 Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(6.dp))
                 Text("Share GSAP or Lottie code")
@@ -665,7 +671,7 @@ fun ShareTabContent(
             OutlinedButton(onClick = {
                 clipboard.setText(AnnotatedString(summary))
                 onAnnounce("Board summary copied")
-            }, modifier = Modifier.fillMaxWidth().height(44.dp).testTag("share_copy_summary")) {
+            }, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_copy_summary")) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.size(5.dp))
                 Text("Copy board summary")
@@ -696,7 +702,7 @@ fun ShareTabContent(
                     clipboard.setText(AnnotatedString(boardLink))
                     onAnnounce("Board link copied")
                 },
-                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("share_copy_link")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_copy_link")
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.size(5.dp))
@@ -733,7 +739,7 @@ fun StatesTabContent(
                     Text("EMPTY", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
                     Text(if (boardNodes == 0) "No layers yet" else "Board has $boardNodes layers", fontWeight = FontWeight.SemiBold)
                     Text(if (boardNodes == 0) "Draw a shape or drop a block to start." else "The active board has real content.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onOpenShapes, modifier = Modifier.height(40.dp).testTag("state_empty_action")) { Text(if (boardNodes == 0) "Draw a shape" else "Open Shapes", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onOpenShapes, modifier = Modifier.height(48.dp).testTag("state_empty_action")) { Text(if (boardNodes == 0) "Draw a shape" else "Open Shapes", fontSize = 11.sp) }
                 }
             }
         }
@@ -743,7 +749,7 @@ fun StatesTabContent(
                     Text("SAVED", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
                     Text("Autosave is on", fontWeight = FontWeight.SemiBold)
                     Text("project.json writes 250 ms after a change. ${state.nodes.size} layers in the scene.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onOpenLayers, modifier = Modifier.height(40.dp).testTag("state_saved_action")) { Text("Open Layers", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onOpenLayers, modifier = Modifier.height(48.dp).testTag("state_saved_action")) { Text("Open Layers", fontSize = 11.sp) }
                 }
             }
         }
@@ -753,7 +759,7 @@ fun StatesTabContent(
                     Text("LOCAL / OFFLINE", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
                     Text("Changes stay on this device", fontWeight = FontWeight.SemiBold)
                     Text("Native has no cloud read. Autosave and export work without a network.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onOpenShare, modifier = Modifier.height(40.dp).testTag("state_local_action")) { Text("Open Share", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onOpenShare, modifier = Modifier.height(48.dp).testTag("state_local_action")) { Text("Open Share", fontSize = 11.sp) }
                 }
             }
         }
@@ -763,7 +769,7 @@ fun StatesTabContent(
                     Text("ERROR", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
                     Text(if (state.svgError == null) "No import error" else "An import needs attention", fontWeight = FontWeight.SemiBold)
                     Text(state.svgError ?: "The last SVG import completed cleanly.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onOpenPlugins, modifier = Modifier.height(40.dp).testTag("state_error_action")) { Text("Open Plug-ins", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onOpenPlugins, modifier = Modifier.height(48.dp).testTag("state_error_action")) { Text("Open Plug-ins", fontSize = 11.sp) }
                 }
             }
         }
@@ -849,7 +855,7 @@ fun SettingsTabContent(
         item {
             ShellSection("TIMELINE", if (state.showTimelinePocket) "VISIBLE" else "HIDDEN")
             SettingToggle("Timeline pocket", state.showTimelinePocket, { onToggleTimeline() }, "settings_timeline")
-            OutlinedButton(onClick = onOpenMotion, modifier = Modifier.fillMaxWidth().height(42.dp).testTag("settings_open_motion")) {
+            OutlinedButton(onClick = onOpenMotion, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_motion")) {
                 Text("Open Motion", fontSize = 11.sp)
             }
         }

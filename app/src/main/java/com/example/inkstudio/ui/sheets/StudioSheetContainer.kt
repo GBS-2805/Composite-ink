@@ -2,14 +2,18 @@ package com.example.inkstudio.ui.sheets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -46,25 +50,29 @@ fun StudioSheetOverlay(
             shadowElevation = 8.dp,
             modifier = modifier.padding(top = 72.dp, end = 12.dp, bottom = 12.dp)
         ) {
-            SheetInnerContent(activeTab = activeTab, state = state, vm = vm)
+            SheetInnerContent(activeTab = activeTab, state = state, vm = vm, isExpandedPane = true)
         }
     } else {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { vm.openSheet(null) },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
-            SheetInnerContent(activeTab = activeTab, state = state, vm = vm)
+            SheetInnerContent(activeTab = activeTab, state = state, vm = vm, isExpandedPane = false)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SheetInnerContent(
     activeTab: SheetTab,
     state: StudioUiState,
-    vm: StudioViewModel
+    vm: StudioViewModel,
+    isExpandedPane: Boolean
 ) {
     // Web order first: Import, Inspector, Colors, Shapes, Styles, Kits, Images,
     // Export, Icons, Plug-ins, Motion, Layers, Share, States, Settings.
@@ -91,21 +99,26 @@ private fun SheetInnerContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .fillMaxHeight(if (isExpandedPane) 1f else 0.72f)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(tabs) { (tab, label) ->
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tabs.forEach { (tab, label) ->
                 FilterChip(
                     selected = activeTab == tab,
                     onClick = { vm.openSheet(tab) },
-                    label = { Text(label, fontSize = 11.sp) },
+                    label = { Text(label, fontSize = 10.sp) },
                     modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
 
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (activeTab) {
             SheetTab.IMPORT -> ImportTabContent(
                 state = state,
@@ -239,6 +252,7 @@ private fun SheetInnerContent(
                 onOpenMotion = { vm.openSheet(SheetTab.MOTION) }
             )
         }
-        Spacer(Modifier.height(14.dp))
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }

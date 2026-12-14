@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,11 +133,11 @@ fun StudioTopBar(
                     val selected = state.destination == dest
                     Box(
                         modifier = Modifier
-                            .height(38.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                             .clickable { onDestinationChange(dest) }
-                            .padding(horizontal = 11.dp)
+                            .padding(horizontal = 9.dp)
                             .testTag(tag),
                         contentAlignment = Alignment.Center
                     ) {
@@ -168,7 +169,7 @@ fun StudioTopBar(
                     if (state.selectedIds.isNotEmpty()) {
                         IconButton(
                             onClick = onDeleteSelected,
-                            modifier = Modifier.size(44.dp).testTag("top_delete_button")
+                            modifier = Modifier.size(48.dp).testTag("top_delete_button")
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete selected", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
                         }
@@ -177,7 +178,7 @@ fun StudioTopBar(
                     if (!(compactTopBar && state.selectedIds.isNotEmpty())) {
                         Row(
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .clickable { showArtboards = true }
                                 .padding(horizontal = 8.dp)
@@ -200,7 +201,7 @@ fun StudioTopBar(
 
                     IconButton(
                         onClick = { onToggleSheet(SheetTab.INSPECTOR) },
-                        modifier = Modifier.size(44.dp).testTag("top_inspector_button")
+                        modifier = Modifier.size(48.dp).testTag("top_inspector_button")
                     ) {
                         Icon(
                             Icons.Rounded.Tune,
@@ -213,7 +214,7 @@ fun StudioTopBar(
 
                 IconButton(
                     onClick = onToggleTheme,
-                    modifier = Modifier.size(44.dp).testTag("top_theme_button")
+                    modifier = Modifier.size(48.dp).testTag("top_theme_button")
                 ) {
                     Icon(
                         if (state.themeDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
@@ -226,7 +227,7 @@ fun StudioTopBar(
                     Box {
                         IconButton(
                             onClick = { showMoreMenu = true },
-                            modifier = Modifier.size(44.dp).testTag("top_more_button")
+                            modifier = Modifier.size(48.dp).testTag("top_more_button")
                         ) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = "More tools", modifier = Modifier.size(19.dp))
                         }
@@ -338,6 +339,7 @@ fun StudioTopBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ArtboardsSheetContent(
     state: StudioUiState,
@@ -468,16 +470,19 @@ private fun ArtboardsSheetContent(
                 )
             }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(presets, key = { it.id }) { preset ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    presets.forEach { preset ->
                         FilterChip(
                             selected = false,
                             onClick = { onAddArtboard(preset) },
                             label = {
-                                Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(preset.name, fontSize = 11.sp)
                                     Text(
-                                        "${preset.width.toInt()}×${preset.height.toInt()}",
+                                        " ${preset.width.toInt()}×${preset.height.toInt()}",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 8.sp
                                     )

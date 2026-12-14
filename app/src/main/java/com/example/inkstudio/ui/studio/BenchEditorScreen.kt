@@ -3,23 +3,26 @@ package com.example.inkstudio.ui.studio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,7 +70,7 @@ import kotlin.math.roundToInt
 
 private val PRESET_SWATCHES = listOf("#18181B", "#F4EFE6", "#FFFFFF", "#EB631B", "#2563EB", "#8B5CF6", "#FF5C39", "#10B981")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BenchEditorScreen(
     state: StudioUiState,
@@ -89,22 +92,21 @@ fun BenchEditorScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(top = 68.dp)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 72.dp)
     ) {
-        // Stage width toolbar
-        Row(
+        // Stage width toolbar. The chips wrap instead of hiding a width under
+        // the Add Block button on a 393 dp phone.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val widths = listOf(null to "Block", 375 to "375", 768 to "768", 1280 to "1280")
-                items(widths) { (w, label) ->
+                widths.forEach { (w, label) ->
                     FilterChip(
                         selected = state.benchStageWidth == w,
                         onClick = { onStageWidthChange(w) },
@@ -113,10 +115,9 @@ fun BenchEditorScreen(
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = { showPickerDialog = true },
-                modifier = Modifier.height(48.dp).testTag("bench_add_block_button")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("bench_add_block_button")
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -154,12 +155,20 @@ fun BenchEditorScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${item?.brand?.displayName() ?: "Block"} · ${frameWidth}dp stage",
+                                    text = "${item?.brand?.displayName() ?: "Block"} · ${frameWidth}dp",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
-                                Text(block.style.title.ifBlank { item?.name ?: "Block" }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    block.style.title.ifBlank { item?.name ?: "Block" },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { onMoveBlock(block.id, true) }, modifier = Modifier.size(48.dp)) {
@@ -177,21 +186,26 @@ fun BenchEditorScreen(
                             }
                         }
 
-                        // 1:1 Stage box with horizontal scroll (zero shrink scaling)
-                        Box(
+                        // Preview the stage at 1:1 only while it fits the card. A
+                        // 600/768/1280 stage would clip its headline on a 393 dp phone.
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .horizontalScroll(rememberScrollState())
-                                .padding(12.dp)
                         ) {
-                            EditableBlockRenderer(
-                                item = item,
-                                style = block.style,
-                                interactive = true,
-                                modifier = Modifier.width(frameWidth.dp)
-                            )
+                            val previewWidth = minOf(frameWidth.dp, maxWidth - 24.dp).coerceAtLeast(240.dp)
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EditableBlockRenderer(
+                                    item = item,
+                                    style = block.style,
+                                    interactive = true,
+                                    modifier = Modifier.width(previewWidth)
+                                )
+                            }
                         }
 
                         Button(
@@ -307,7 +321,7 @@ private fun TokenBreakdownEditor(
                     val selected = style.accentHex.equals(hex, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(parseHexColor(hex))
                             .border(if (selected) 2.5.dp else 1.dp, MaterialTheme.colorScheme.onSurface, CircleShape)

@@ -110,7 +110,7 @@ data class StudioUiState(
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
     val motion: MotionState = MotionState(),
-    val showTimelinePocket: Boolean = true,
+    val showTimelinePocket: Boolean = false,
     val editingTextNodeId: String? = null,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
     val canUndo: Boolean = false,
@@ -394,14 +394,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val targetY = if (targets.isNotEmpty()) targets.minOf { it.y } else (boards?.y ?: 0f)
         val targetW = if (targets.isNotEmpty()) (targets.maxOf { it.x + it.width } - targetX) else (boards?.width ?: 390f)
         val targetH = if (targets.isNotEmpty()) (targets.maxOf { it.y + it.height } - targetY) else (boards?.height ?: 700f)
-        // The canvas is full-screen pixels, not dp. Fit inside a generous view box.
-        val viewW = 900f
-        val viewH = 1400f
-        val zoom = VectorMath.clamp(minOf(viewW / max(60f, targetW), viewH / max(60f, targetH)), 0.1f, 2.5f)
+        // Board units are dp. Fit under the top bar and above the home bar.
+        val metrics = getApplication<Application>().resources.displayMetrics
+        val density = metrics.density
+        val screenW = metrics.widthPixels.toFloat()
+        val screenH = metrics.heightPixels.toFloat()
+        val side = 14f * density
+        val top = 120f * density
+        val bottom = 48f * density
+        val zoom = VectorMath.clamp(
+            minOf(
+                (screenW - side * 2f) / max(60f, targetW * density),
+                (screenH - top - bottom) / max(60f, targetH * density)
+            ),
+            0.1f,
+            2.5f
+        )
+        val renderScale = zoom * density
         val cx = targetX + targetW / 2f
         val cy = targetY + targetH / 2f
-        val panX = viewW / 2f - cx * zoom
-        val panY = viewH / 2f - cy * zoom
+        val panX = screenW / 2f - cx * renderScale
+        val panY = top + (screenH - top - bottom) / 2f - cy * renderScale
         _uiState.update {
             it.copy(viewport = CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
         }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -136,7 +137,7 @@ fun CornerThermalWheelsOverlay(
         else -> 0
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().navigationBarsPadding()) {
         // LEFT WHEEL — ASSETS (Strict: ZERO double-tap handler)
         CornerArcWheel(
             isLeft = true,
@@ -155,7 +156,7 @@ fun CornerThermalWheelsOverlay(
             onDoubleTapIndex = { /* Intentionally disabled per user requirement */ },
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 6.dp, bottom = 10.dp)
+                .padding(start = 6.dp, bottom = 36.dp)
         )
 
         // RIGHT WHEEL — TOOLS (Single-tap selects, Double-tap toggles sub-modes)
@@ -173,7 +174,7 @@ fun CornerThermalWheelsOverlay(
             onDoubleTapIndex = { idx -> onRightToolDoubleTap(idx) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 6.dp, bottom = 10.dp)
+                .padding(end = 6.dp, bottom = 36.dp)
         )
     }
 }
@@ -196,12 +197,13 @@ private fun CornerArcWheel(
     val wheelSizeDp = 196.dp
     val density = LocalDensity.current
     val wheelPx = with(density) { wheelSizeDp.toPx() }
-    val center = remember(isLeft, wheelPx) {
-        if (isLeft) Offset(26f, wheelPx - 26f) else Offset(wheelPx - 26f, wheelPx - 26f)
-    }
-    val orbitRadius = wheelPx * 0.62f
-    val slotStepDeg = 27f
-    val crestAngleDeg = if (isLeft) -45f else -135f
+    // A complete ring keeps every 48 dp orb inside the wheel box and apart from
+    // its neighbours. The web wheel is a circular gooey control; the ring keeps
+    // that shape without letting targets slide under the home bar.
+    val center = remember(wheelPx) { Offset(wheelPx / 2f, wheelPx / 2f) }
+    val orbitRadius = wheelPx * 0.33f
+    val slotStepDeg = 360f / items.size.coerceAtLeast(1)
+    val crestAngleDeg = if (isLeft) -135f else -45f
     val rotationOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -341,8 +343,7 @@ private fun CornerArcWheel(
             shape = CircleShape,
             color = if (themeDark) StudioColors.StudioDarkSurface else StudioColors.StudioLightSurface,
             modifier = Modifier
-                .align(if (isLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(8.dp)
+                .align(Alignment.Center)
                 .border(1.dp, if (accentBadge) labelAccent else MaterialTheme.colorScheme.outline, CircleShape)
         ) {
             Text(
