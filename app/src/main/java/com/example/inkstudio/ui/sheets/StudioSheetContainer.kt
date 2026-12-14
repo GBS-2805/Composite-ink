@@ -155,6 +155,8 @@ private fun SheetInnerContent(
             SheetTab.IMAGES -> ImagesTabContent(
                 onPickImageUri = vm::insertImageUri,
                 onPickSvgUri = vm::importSvgUri,
+                onImportDocument = vm::importDocumentUri,
+                lastImportReport = state.lastImportReport,
                 svgError = state.svgError,
                 onClearSvgError = vm::clearSvgError
             )

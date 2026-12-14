@@ -68,11 +68,22 @@ import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.NodeType
+
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlin.math.roundToInt
+
+internal val DOCUMENT_MIME_TYPES = arrayOf(
+    "application/pdf",
+    "application/postscript",
+    "application/illustrator",
+    "image/vnd.adobe.photoshop",
+    "image/x-photoshop",
+    "application/octet-stream",
+    "*/*"
+)
 
 private val SHELL_SWATCHES = listOf(
     "#EB631B", "#2563EB", "#F59E0B", "#10B981", "#8B5CF6", "#F4EFE6", "#18181B", "#EF4444"
@@ -122,6 +133,36 @@ private fun LinkRow(title: String, subtitle: String, button: String, onClick: ()
     }
 }
 
+@Composable
+fun ImportReportCard(report: com.example.inkstudio.engine.imports.ImportReport) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (report.error != null) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        modifier = Modifier.fillMaxWidth().testTag("import_report_card")
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                report.headline,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (report.error != null) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag(if (report.error != null) "import_report_error" else "import_report")
+            )
+            report.notes.forEach { note ->
+                Text(
+                    "• $note",
+                    fontSize = 10.sp,
+                    color = if (report.error != null) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 /** Import is a hub: the real photo/SVG pickers stay in Images and the JSON/SVG mapper stays in Plug-ins. */
 @Composable
 fun ImportTabContent(
@@ -149,17 +190,7 @@ fun ImportTabContent(
             ShellSection("DOCUMENTS", "PDF · AI · PSD")
             Button(
                 onClick = {
-                    documentPicker.launch(
-                        arrayOf(
-                            "application/pdf",
-                            "application/postscript",
-                            "application/illustrator",
-                            "image/vnd.adobe.photoshop",
-                            "image/x-photoshop",
-                            "application/octet-stream",
-                            "*/*"
-                        )
-                    )
+                    documentPicker.launch(DOCUMENT_MIME_TYPES)
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("import_document_picker")
             ) {
@@ -168,11 +199,14 @@ fun ImportTabContent(
                 Text("Choose PDF, AI or PSD")
             }
             Text(
-                "PDF and PDF-compatible AI open as a flat first-page image with the Android PDF renderer. " +
-                    "PSD needs a Photoshop layer decoder; Android has none, so use a PNG composite.",
+                "PSD layers open as grouped image nodes with opacity, blend mode and visibility. " +
+                    "PDF-compatible AI opens as editable vector paths and artboards. PDF stays a flat page image.",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        state.lastImportReport?.let { report ->
+            item { ImportReportCard(report) }
         }
         item {
             Surface(

@@ -21,14 +21,12 @@ data class ImportedDocument(
 )
 
 /**
- * Imports the document kinds Android can read without a third-party library.
+ * Flat PDF page importer. PDF stays an honest page-1 image because only
+ * PDF-compatible Illustrator files go through the vector parser
+ * (`IllustratorImporter`) and layered PSD files go through `PsdImporter`.
  *
- * PDF and PDF-compatible Illustrator files are rasterised to a PNG preview of
- * page 0 with the platform PdfRenderer. This keeps the content honest: native
- * has no editable PDF/AI vector extractor, so the result is an image layer.
- *
- * PSD needs a Photoshop layer decoder. Android has none built in, so this
- * importer rejects PSD instead of pretending to read it.
+ * If a PSD reaches this object by mistake, it is rejected instead of being
+ * pretending to be a page image.
  */
 object DocumentImporter {
 
