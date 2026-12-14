@@ -116,7 +116,7 @@ object ScenePngExporter {
                         if (owner != artboard.id || !node.visible) return@forEachIndexed
                         val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
                         with(CanvasRenderer) {
-                            drawSceneNode(node, eval, textMeasurer, themeDark = false)
+                            drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
                         }
                         if (node.type == NodeType.IMAGE) {
                             images[node.id]?.let { image ->
@@ -194,7 +194,7 @@ object ScenePngExporter {
                         if (owner != artboard.id || !node.visible) return@forEachIndexed
                         val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
                         with(CanvasRenderer) {
-                            drawSceneNode(node, eval, textMeasurer, themeDark = false)
+                            drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
                         }
                         if (node.type == NodeType.IMAGE) {
                             images[node.id]?.let { image -> drawImageNode(node, eval, image) }

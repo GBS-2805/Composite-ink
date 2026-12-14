@@ -5,11 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -82,8 +84,10 @@ fun BoardsSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 560.dp)
+            .navigationBarsPadding()
             .padding(horizontal = 18.dp)
             .testTag("boards_sheet"),
+        contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -188,7 +192,7 @@ fun BoardsSheetContent(
         item {
             OutlinedButton(
                 onClick = onCreateBoard,
-                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("board_new")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("board_new")
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(6.dp))
@@ -198,7 +202,7 @@ fun BoardsSheetContent(
         item {
             OutlinedButton(
                 onClick = { linkOpen = true },
-                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("board_open_link")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("board_open_link")
             ) {
                 Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(6.dp))

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -159,8 +160,11 @@ fun KitsTabContent(
         item {
             Text("DESIGN TOKENS & COLOR SYSTEMS", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(KitsRepository.COLOR_SYSTEMS) { tok ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                KitsRepository.COLOR_SYSTEMS.forEach { tok ->
                     FilterChip(
                         selected = state.tokens.name == tok.name,
                         onClick = { onApplyTokens(tok) },
@@ -170,8 +174,11 @@ fun KitsTabContent(
             }
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(KitCategory.entries) { c ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                KitCategory.entries.forEach { c ->
                     FilterChip(
                         selected = catFilter == c,
                         onClick = { catFilter = c },
@@ -199,7 +206,7 @@ fun KitsTabContent(
                         Text(kit.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Text(kit.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Button(onClick = { onInsertKit(kit) }, modifier = Modifier.height(44.dp)) {
+                    Button(onClick = { onInsertKit(kit) }, modifier = Modifier.height(48.dp)) {
                         Text("Drop")
                     }
                 }
@@ -245,8 +252,8 @@ fun BlocksQuickTabContent(
                             Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { onEditInBench(item) }, modifier = Modifier.height(44.dp)) { Text("Bench", fontSize = 11.sp) }
-                            Button(onClick = { onDropBlock(item) }, modifier = Modifier.height(44.dp)) {
+                            OutlinedButton(onClick = { onEditInBench(item) }, modifier = Modifier.height(48.dp)) { Text("Bench", fontSize = 11.sp) }
+                            Button(onClick = { onDropBlock(item) }, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Rounded.AddToQueue, contentDescription = null, modifier = Modifier.size(15.dp))
                             }
                         }
@@ -283,7 +290,7 @@ fun ImagesTabContent(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("ANDROID PHOTO PICKER (ZERO PERMISSION)", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -525,7 +532,7 @@ fun MotionTabContent(
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 KeyframeProperty.entries.forEach { prop ->
-                    OutlinedButton(onClick = { onAddKeyframe(prop, selectedEasing) }, modifier = Modifier.height(44.dp)) {
+                    OutlinedButton(onClick = { onAddKeyframe(prop, selectedEasing) }, modifier = Modifier.height(48.dp)) {
                         Text("+ ${prop.name}", fontSize = 11.sp)
                     }
                 }
@@ -536,11 +543,11 @@ fun MotionTabContent(
             Text("KINETIC PRESETS & MOTION ATOMS", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MotionEngine.KineticPresetId.entries.forEach { preset ->
-                    Button(onClick = { onApplyKineticPreset(preset) }, modifier = Modifier.height(44.dp)) {
+                    Button(onClick = { onApplyKineticPreset(preset) }, modifier = Modifier.height(48.dp)) {
                         Text(preset.label, fontSize = 11.sp)
                     }
                 }
-                OutlinedButton(onClick = onApplyBreathingSpring, modifier = Modifier.height(44.dp)) {
+                OutlinedButton(onClick = onApplyBreathingSpring, modifier = Modifier.height(48.dp)) {
                     Text("Breathing Spring", fontSize = 11.sp)
                 }
             }
