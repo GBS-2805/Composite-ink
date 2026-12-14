@@ -1,0 +1,4 @@
+%!PS-Adobe-3.0
+%%BoundingBox: 0 0 400 240
+newpath 20 20 moveto 200 20 lineto 200 120 lineto closepath fill
+showpage

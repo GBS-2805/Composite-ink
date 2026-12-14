@@ -22,13 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
@@ -258,6 +261,8 @@ fun BlocksQuickTabContent(
 fun ImagesTabContent(
     onPickImageUri: (String) -> Unit,
     onPickSvgUri: (String) -> Unit,
+    onImportDocument: (String) -> Unit,
+    lastImportReport: com.example.inkstudio.engine.imports.ImportReport?,
     svgError: String?,
     onClearSvgError: () -> Unit
 ) {
@@ -271,8 +276,16 @@ fun ImagesTabContent(
             onPickSvgUri(uri.toString())
         }
     }
+    val documentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            onImportDocument(uri.toString())
+        }
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text("ANDROID PHOTO PICKER (ZERO PERMISSION)", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         Button(
             onClick = {
@@ -314,6 +327,25 @@ fun ImagesTabContent(
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Text("PSD OR ILLUSTRATOR FILE", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        OutlinedButton(
+            onClick = { documentLauncher.launch(DOCUMENT_MIME_TYPES) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("pick_document_button")
+        ) {
+            Icon(Icons.Rounded.Layers, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Choose PSD or AI File")
+        }
+        Text(
+            text = "PSD layers stay separate. PDF-compatible AI paths become editable vectors on their own artboards.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        lastImportReport?.let { ImportReportCard(it) }
         if (svgError != null) {
             Text(
                 text = svgError,

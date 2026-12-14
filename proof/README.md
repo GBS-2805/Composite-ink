@@ -1,12 +1,23 @@
 # Phase 0–8 and gap-close proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 55 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 61 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## PSD and Illustrator layer/vector import
+
+PSD layers now open as separate image nodes in their Photoshop groups, with opacity, blend mode and visibility. PDF-compatible AI files open as native vector paths on one board per artboard. The old flat AI page path and the PSD rejection are gone; PDF remains a flat page image. Full evidence is in `import/`.
+
+| Shot or file | What it shows |
+|---|---|
+| `import/psd-layer-stack.png` | `three-layers.psd` on the phone: `Red block` at 100% Normal, the `Shapes` group with `Blue overlay` at 50% Multiply, and `Hidden note` at 100% Screen with its eye off. |
+| `import/ai-vector-paths.png` | `three-paths.ai` on a new 400 × 240 artboard: red, green and blue paths selected as separate vector nodes with their fills. |
+| `import/unreadable-file-error.png` | A raw PostScript `.ai` rejected by name: no PDF-compatible vector data; re-save with Create PDF Compatible File or export SVG. |
+| `import/README.md` | Fixtures, exact test assertions and the remaining limits. |
 
 ## Gap close — four smaller gaps
 
-The four items left after Phase 8 are now in: saved style sets, the wheel-palette setting, block HTML/CSS export, and PDF/AI/PSD import. The wheel default remains Thermal. The real import support is PDF and PDF-compatible AI as flat page images; PSD is rejected with its library reason, not faked. Full evidence, files and shots are in `gaps/`.
+The four items left after Phase 8 are now in: saved style sets, the wheel-palette setting, block HTML/CSS export, and PDF/AI/PSD import. The wheel default remains Thermal. This section records the earlier flat AI page and PSD rejection; the later `PSD and Illustrator layer/vector import` section above replaces both with real layered/vector imports. Full evidence, files and shots are in `gaps/`.
 
 | Shot or file | What it shows |
 |---|---|

@@ -4,7 +4,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -45,7 +44,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -55,7 +56,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -63,6 +63,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.MotionEngine
@@ -610,6 +611,7 @@ fun VectorCanvasView(
                         modifier = Modifier
                             .offset { IntOffset(relative.x.roundToInt(), relative.y.roundToInt()) }
                             .size(widthDp, heightDp)
+                            .graphicsLayer { rotationZ = eval.rotation }
                             .clip(RoundedCornerShape((node.cornerRadius * state.viewport.zoom).dp))
                     ) {
                         if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
@@ -630,7 +632,13 @@ fun VectorCanvasView(
                                     }
                             )
                         } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
-                            UriImageLayer(uriString = node.imageUri, fit = node.imageFit, modifier = Modifier.fillMaxSize())
+                            UriImageLayer(
+                                uriString = node.imageUri,
+                                fit = node.imageFit,
+                                alpha = eval.opacity,
+                                blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode),
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }
@@ -741,7 +749,13 @@ private fun createShapeNode(state: StudioUiState, x: Float, y: Float, w: Float, 
 }
 
 @Composable
-private fun UriImageLayer(uriString: String, fit: String = "fill", modifier: Modifier = Modifier) {
+private fun UriImageLayer(
+    uriString: String,
+    fit: String = "fill",
+    alpha: Float = 1f,
+    blendMode: BlendMode = BlendMode.SrcOver,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val bmp by produceState<ImageBitmap?>(initialValue = null, uriString) {
         value = withContext(Dispatchers.IO) {
@@ -756,12 +770,29 @@ private fun UriImageLayer(uriString: String, fit: String = "fill", modifier: Mod
         }
     }
     if (bmp != null) {
-        Image(
-            bitmap = bmp!!,
-            contentDescription = "Canvas image",
-            contentScale = if (fit == "fit") ContentScale.Fit else ContentScale.Crop,
-            modifier = modifier
-        )
+        val image = bmp!!
+        Canvas(modifier = modifier) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
+            val scale = if (fit == "fit") {
+                min(size.width / image.width, size.height / image.height)
+            } else {
+                max(size.width / image.width, size.height / image.height)
+            }
+            val drawWidth = image.width * scale
+            val drawHeight = image.height * scale
+            val left = (size.width - drawWidth) / 2f
+            val top = (size.height - drawHeight) / 2f
+            drawImage(
+                image = image,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(image.width, image.height),
+                dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                dstSize = IntSize(drawWidth.roundToInt(), drawHeight.roundToInt()),
+                alpha = alpha,
+                blendMode = blendMode,
+                filterQuality = FilterQuality.High
+            )
+        }
     } else {
         Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Text("IMG", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
