@@ -268,6 +268,7 @@ data class LayerTarget(
 )
 
 /** Metadata for a layer group. Nodes point at the group with [SceneNode.groupId]. */
+@Serializable
 data class LayerGroup(
     val id: String,
     val name: String,
