@@ -30,3 +30,129 @@
 - **Added:** an SVG file picker (`OpenDocument`, `image/svg+xml`) beside the photo picker. It reads the file, runs it through `FigmaBridge.importSvgString`, centres the paths on the active artboard, and shows "That file is not a valid SVG." for a bad file. Picked photos are copied into app storage, and the scene is saved to `project.json` and loaded on start, so a saved image survives a cold start. Selection handles now draw above the image overlay, so an image has the same corner resize handles and rotation stalk as a vector shape.
 - **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 30/30 tests (7 artboard, 8 vector maths, 11 layer tree, 1 project store round-trip, 3 SVG file checks). Emulator proof: SVG picked from Downloads with 3 separate path layers; photo enlarged with visible handles; force-stop and relaunch still shows the resized image and the SVG paths; invalid SVG shows the red error. Shots are in `proof/phase4-*.png`.
 - **Left:** none.
+
+## Gap check 2026-12-14
+
+Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on `main` (`1781b0a`). Web = `src/ink`; native = `ink-native/app/src/main/java/com/example/inkstudio`. No source file was changed in this turn; no build or commit was run.
+
+### Phase 5 — blocks and icons
+
+**Already in native**
+
+- **Kits panel:** 8 kits in 5 categories (Hero, Metrics, Pricing, Controls, Shapes), plus All as a filter — `data/KitsRepository.kt` (`KitCategory`, `KitDefinition`, `KIT_CATALOG`), drawn and inserted by `ui/sheets/AssetsMotionSheet.kt` (`KitsTabContent`) and `StudioViewModel.insertKit`. The kits are `ind-hero`, `ind-split`, `ind-metrics`, `ind-pricing`, `ind-command`, `ind-tabs`, `shape-starburst`, `shape-blob`. Web `services/kitsData.ts` (`KIT_CATALOG`) has the same 8, so no kit is native-only.
+- **584 catalogue records and 4 sources:** `assets/catalogue_items.json`, `data/CatalogueRepository.kt`, `ui/sheets/AssetsMotionSheet.kt` (`BlocksQuickTabContent`), and the Add Block picker in `ui/studio/BenchEditorScreen.kt` (`state.catalogueItems.size` is 584). Sources are beUI, React Bits, blocks.so and Bencho (`BrandId` in `model/StudioModels.kt`).
+- **Bench editor:** `ui/studio/BenchEditorScreen.kt` (`BenchEditorScreen`, `TokenBreakdownEditor`) has three stage widths (375, 768, 1280), add/remove/move/duplicate of bench blocks, the token editor, and `onPromoteToCanvas`.
+- **Block style controls:** `model/StudioModels.kt` (`BlockStyle`, `BlockFont`, `BlockShadow`, `BlockIconName`) provides title, body, background, surface, ink, accent, font, size, weight, tracking, radius, border, shadow, icon, show-icon and poster preset. There are 3 fonts (Sans, Serif, Mono), 3 shadows (None, Soft, Lifted) and 8 icon names: Sparkles, Zap, Layers, Arrow, Play, Heart, Star, Pointer. `ui/studio/EditableBlockRenderer.kt` (`blockIconVector`) maps the 8 names to Material icons.
+- **Live native widgets:** `ui/studio/BenchoInteractiveWidgets.kt` (`BenchoHeatWordBlock`, `BenchoDragBallBlock`, `BenchoLiquidToggleBlock`, `BenchoLikeAndSliderBlock`, `BenchoSignatureBlock`) and `ui/studio/EditableBlockRenderer.kt` (`SpringButtonBlock`, `SpringTabsBlock`, `AnimatedTextBlock`, `TelemetryMetricBlock`, `AgentActivityBlock`, `StructuredSurfaceBlock`).
+
+**Missing from native**
+
+- **584 blocks in the Kits panel.** Web shows 584 blocks from 4 sources in Kits — `components/StudioSheet.tsx` (meta: `584 BLOCKS / 4 SOURCES`) and `components/LabCatalogue.tsx` (mounts the 584 installed components). Native Kits shows only the 8 shared `KIT_CATALOG` kits, so all 584 are absent from the panel. The 584 records do exist in native's Blocks tab and Catalogue, so this is a Kits-panel gap, not missing data.
+- **Real block kinds.** Web mounts each of the 584 components. Native has only 10 dedicated widgets — heat-word, drag-ball, liquid-toggle, signature, like/slider, animated text, button/CTA, tabs/dock/navigation, chart/metric/stat, agent/chat. The other 574 component kinds have no native widget of their own; when an id/category does not match one of the 10 branches it falls through to the generic `StructuredSurfaceBlock`. The 10 are the `Bencho*`, `Spring*`, `AnimatedTextBlock`, `TelemetryMetricBlock` and `AgentActivityBlock` functions named above.
+- **198 of 205 icons have no native match, and there is no Icons tab.** Web has 205 vector marks in 11 sets — `services/iconCatalog.ts`; its sheet reports `205 MARKS / 11 SETS` in `components/StudioSheet.tsx`. Native exposes only the 8 Material names above. Seven match web ids exactly (`sparkles`, `zap`, `layers`, `arrow-right`, `play`, `heart`, `star`); `pointer` has no exact web id (closest `mouse-pointer`). So 198 of the 205 have no matching native icon.
+- **Per-block props, atoms, source and CSS.** Web edits each block's own props, atoms and source in `components/LabInspector.tsx` and `components/StudioSheet.tsx` (`BenchoPropRow`, atom edits). Native gives every catalogue item the same `BlockStyle` schema and token editor; it has no per-block props, atoms or source editor.
+
+**In native but not in the web editor**
+
+- **Dedicated full-screen Bench destination:** `StudioDestination.BENCH` and `ui/studio/BenchEditorScreen.kt`, with fixed 375/768/1280 stages and a "Drop Edited Block onto Canvas" action. Web's bench lives inside the Kits block detail (`LabCatalogue`/`LabInspector`); it has no separate destination.
+- **Separate Blocks tab:** `SheetTab.BLOCKS` and `BlocksQuickTabContent` list all 584 records as a drop grid. Web has no Blocks tab; Kits is the 584 surface.
+- **One shared style-token set for every catalogue item:** `BlockStyle` with 3 fonts, 3 shadows and 8 icons. Web keeps each block's own styles and does not offer this shared 3-font/8-icon override.
+- **Generic fallback:** `StructuredSurfaceBlock` can draw any catalogue record as a simple card. Web has no equivalent because it always mounts the real component.
+
+### Phase 6 — motion
+
+**Already in native**
+
+- **Five easing curves:** `engine/MotionEngine.kt` (`evalEasing`) — Expo Out, Quint Out, Overshoot, Spring, Elastic. These match `services/motionEngine.ts` (`evalEasing`).
+- **Keyframes per property:** `engine/MotionEngine.kt` (`sampleTrack`, `evaluateNodeAtTime`) and `model/StudioModels.kt` (`Keyframe`, `KeyframeProperty`) support X, Y, Scale, Rotation, Opacity and Morph, with path-anchor interpolation.
+- **Spring and kinetic presets:** `applySpringBreathingPreset` and `applyKineticPreset` (`SPLIT_RISE`, `THERMAL_PULSE`, `ELASTIC_POP`, `WAVE_STAGGER`), exposed as buttons in `ui/sheets/AssetsMotionSheet.kt` (`MotionTabContent`). Web has the same four presets in `services/motionEngine.ts`.
+- **Stagger:** `evaluateNodeAtTime` offsets each node by `staggerMs * indexInScene`; the presets set 45ms or 60ms. Web has the same rule.
+- **GSAP and Lottie export:** `exportGsapCode` and `exportLottieJson` in `engine/MotionEngine.kt`, shown in `MotionTabContent` with Copy/Share. Web has the same two exporters in `services/motionEngine.ts`.
+- **Preview playback:** `StudioViewModel.togglePlayback` runs a 16ms/83ms tick; `ui/canvas/VectorCanvasView.kt` calls `MotionEngine.evaluateNodeAtTime` while drawing. Web also previews on the canvas.
+- **Timeline basics:** `ui/components/TimelinePocket.kt` (`TimelinePocketAndHistory`) has play/pause, a scrub slider, add-keyframe, up to five keyframe-time chips and undo/redo. `MotionTabContent` edits duration, BPM, beat snap, cut-on-motion and loop.
+
+**Missing from native**
+
+- **Track rows per object.** Web `components/TimelinePocket.tsx` expands to one row per layer with its own keyframe lane and seeks on tap. Native `TimelinePocket` has no rows; it shows the selected node's unique times as up to five chips.
+- **Playhead and ruler.** Web has a ticked ruler, a needle with a thumb, a progress fill and keyframe diamonds on the ruler. Native has only the Material slider thumb; no separate playhead or ticks.
+- **Ruler and per-track scrubbing.** Web drags the ruler or a track lane to scrub, with beat snap (`scrubFromClientX`). Native scrubs only through the slider; no per-track scrub and no beat-snapped drag.
+- **Add and remove a keyframe at the playhead.** Web's diamond both adds and removes all property keys at the current time (`toggleDiamondAtPlayhead`); the Motion sheet also has per-property add buttons. Native only adds (`onAddKeyframe`); it has no remove-at-playhead action.
+- **Per-property timeline lanes.** Web `components/StudioSheet.tsx` (Motion, `allTracks`) shows Position, Scale, Opacity, Rotation and Morph lanes with a playhead. Native `MotionTabContent` has add buttons per property but no lanes.
+- **Separate in/out easing per keyframe — not a web feature.** Web `types.ts` (`Keyframe`) has one `easing` field; native `model/StudioModels.kt` has the same. Both apply the incoming keyframe's single curve. There is no in/out pair to port.
+- **Timeline zoom — not a web feature.** `components/TimelinePocket.tsx` has a fixed-width ruler and no zoom state; native has none either. Only canvas zoom exists (`VectorCanvas.tsx`, `VectorCanvasView.kt`). Do not count timeline zoom as a missing native feature.
+
+**In native but not in the web editor**
+
+- **Compact keyframe chips and history in one pocket:** native `TimelinePocketAndHistory` shows the first five keyframe times and keeps Undo/Redo in the same floating pocket. Web has expanded rows in `TimelinePocket` and puts history elsewhere.
+- **Android share sheet for code:** `MotionTabContent` opens `Intent.ACTION_SEND` for GSAP/Lottie with Copy/Share. Web downloads the generated code instead.
+- **Native code-preview dialog:** `MotionTabContent` shows the generated code in an `AlertDialog` with Copy and Share. Web uses an export-output panel and a file download.
+
+### Phase 7 — shell
+
+**Already in native**
+
+- **Two gooey wheels:** `ui/components/GooeyToolWheel.kt` (`CornerThermalWheelsOverlay`, `CornerArcWheel`) has five left asset slots and four right tool slots, drag rotation, tap selection and double-tap sub-modes. Web has the same wheel mechanics in `components/GooeyToolWheel.tsx` and `App.tsx` (`leftWheelItems`, `rightWheelItems`).
+- **Right tools:** Select/Direct Select, Pen/Curvature Pen, Text, Picker — native `ToolId` and `rightItems`; web `rightWheelItems` has Select, Pen, Text and Color Picker.
+- **Core top bar:** board/artboard menu, delete selection, Inspector, theme and overflow — native `ui/components/TopBar.kt` (`StudioTopBar`); web `components/TopBar.tsx` (`boardMenuOpen`, `moreMenuOpen`).
+- **Shared sheets:** Shapes, Kits, Images, Plug-ins, Inspector, Layers and Motion exist in both. Native `ui/sheets/StudioSheetContainer.kt` (`SheetInnerContent`) and web `components/StudioSheet.tsx` both render them as one tabbed sheet.
+
+**Missing from native**
+
+- **Eight web tabs:** Import, Colors (only when a Bencho block is selected), Styles, Export, Icons, Share, States and Settings. They are in the web tab list in `components/StudioSheet.tsx`; native's list has none of them.
+- **Web menu actions:** Save, Save as…, Fit Board, Grid Mode, Layers, Motion & Export, Export poster, Export SVG, Save board file, Open board file, Wheel settings, Self-test and Google sign-in — `components/TopBar.tsx`. Native's overflow has Undo, Redo, Layers, Motion Studio, Show/Hide Timeline Pocket, Duplicate Selection and Zoom to Fit / Selection — `ui/components/TopBar.kt`.
+- **Icons wheel slot:** web's left wheel is Shapes, Kits, Images, Icons, Plug-ins (`App.tsx`). Native's left wheel is Shapes, Kits, Blocks, Images, Plug-ins (`GooeyToolWheel.kt`). Native has no Icons slot.
+- **Web's Export and Share sheets:** native has no Export or Share tab; its code export lives inside Motion. Web's Export tab covers poster, SVG, GSAP, Lottie and board file; its Share tab covers poster share and the board link (`StudioSheet.tsx`).
+
+**Order the sheets and tabs open in**
+
+- **Native:** left wheel opens Shapes, Kits, Blocks, Images, Plug-ins in that order; right wheel arms Select/Direct, Pen/Curve, Text, Picker; top-bar More opens Layers or Motion Studio; tapping the timeline time opens Motion. The sheet strip is fixed as Shapes, Kits, Blocks, Images, Plug-ins, Inspector, Layers, Motion.
+- **Web:** left wheel opens Shapes, Kits, Images, Icons, Plug-ins in that order; right wheel arms Select/Direct, Pen, Text, Picker; top-bar More opens Layers or Motion & Export, then Export poster, Export SVG, Save board file, Open board file, Wheel settings, Self-test, Theme and Sign in. The sheet strip is fixed as Import, Edit Item/Board, Colors (conditional), Shapes, Styles, Kits, Images, Export, Icons, Plug-ins, Motion, Layers, Share, States, Settings.
+
+**In native but not in the web editor**
+
+- **Canvas / Bench / Catalogue destinations:** `ui/components/TopBar.kt` and `StudioDestination` switch the whole app between the canvas, the full-screen Bench and the Catalogue. Web has no equivalent destination switcher; Kits and the block detail live inside the editor sheet.
+- **Blocks tab:** native has a separate Blocks tab; web has no Blocks tab.
+- **Artboards sheet:** native `ArtboardsSheetContent` lists every board and adds from 12 presets, deletes a board and fits all. Web's top-bar board menu switches the 12 `ARTBOARD_PRESETS`; its multi-board delete is per board on the Boards screen, not an artboard sheet.
+- **Show/Hide Timeline Pocket:** native has a menu item for it; web's timeline strip is always present (hidden only while the sheet is open on small screens).
+- **Expanded sheet pane:** native `StudioSheetOverlay` has an `isExpandedPane` side panel for tablets; web uses a portal sheet at all sizes.
+- **Undo/Redo in the overflow menu:** native has them in `StudioTopBar`; web relies on keyboard shortcuts and the timeline pocket, not top-bar menu rows.
+
+### Phase 8 — save and export
+
+**Already in native**
+
+- **Autosave to `project.json`:** `viewmodel/StudioViewModel.kt` collects UI state with a 250ms debounce and calls `ProjectStore.save(context, snapshotOf(s))`; `data/ProjectStore.kt` (`encode`, `decode`, `save`, `load`) writes the file atomically to app storage.
+- **Saved content:** `data/ProjectStore.kt` (`ProjectSnapshot`) stores nodes, artboards, active artboard id, tokens and layer groups. This survives a cold start.
+- **Code export and share:** `ui/sheets/AssetsMotionSheet.kt` (`MotionTabContent`) calls `MotionEngine.exportGsapCode`/`exportLottieJson` and shares the text with `Intent.ACTION_SEND`.
+- **Figma plugin export:** `engine/FigmaBridge.kt` (`exportFigmaPluginPackage`) and `ui/sheets/AssetsMotionSheet.kt` (`FigmaTabContent`) build a manifest + `code.ts` and share it. Web also has this in `services/figmaBridge.ts`, so it is not a native-only feature.
+- **Artboard and layer management:** `ui/components/TopBar.kt` (`ArtboardsSheetContent`) adds, switches and deletes artboards; `ui/sheets/InspectorLayersSheet.kt` renames, duplicates and deletes layers.
+
+**Missing from native**
+
+- **Named board file save and open.** Web `services/boardFile.ts` (`downloadBoardFile`, `parseBoardEnvelope`, `buildBoardEnvelope`, `boardFileName`) writes and validates a `.motionlab.json` envelope; `App.tsx` (`handleSaveBoardFile`, `handleOpenBoardFile`) wires it. Native has no user-facing save/open and no file picker for a project.
+- **Save as / duplicate board.** Web `App.tsx` (`handleSaveAs`) clones the board under a new name and opens the copy; `components/TopBar.tsx` exposes "Save as…". Native has no board duplicate. Only layers can be duplicated.
+- **Rename and delete board.** Web `services/boardCloud.ts` (`renameBoard`, `deleteBoard`) plus `App.tsx` (`handleRenameBoard`, `handleDeleteBoard`) and the Boards screen do this. Native has no board list or project-level name; deleting an artboard is not deleting the project.
+- **Cloud sync, Google sign-in and multi-board.** Web `services/boardCloud.ts` (`save`, `load`, `listBoards`, `upsertBoard`, `ensureIndex`, `signIn`, `signOut`) keeps a local snapshot and syncs a Firestore document. Native has one local `project.json` and no account or board index.
+- **Share board link.** Web `services/boardLink.ts` (`encodeBoard`, `decodeBoard`) and `components/StudioSheet.tsx` (`SharedLink`) put the board JSON in the URL hash with copy actions. Native has no board link.
+- **Share poster.** Web `App.tsx` (`handleSharePoster`) and `services/posterExport.ts` (`exportPosterBlob`) use the system share sheet with a PNG file. Native shares code text only.
+- **PNG export.** Web `services/posterExport.ts` (`exportPoster`, `renderPosterBlob`) renders a fixed 1080×1350 poster and downloads it; this is also the source for share. Native has no PNG export.
+- **SVG export.** Web `services/posterExport.ts` (`exportSvg`) clones the board SVG, removes editor chrome, converts card subtitles to text and downloads a real `.svg`. Native has no SVG export.
+- **HTML/CSS/ZIP block export.** Web `services/htmlExport.ts` exports a self-contained block page, CSS and zip. Native has no equivalent.
+- **Motion settings in `project.json`.** Web board files and cloud snapshots include `motion` (`App.tsx` `handleSaveNow`: `durationMs`, `loop`, `cutOnMotion`). Native `ProjectSnapshot` has no `MotionState` at all, so duration, BPM, beat snap, loop, cut-on-motion and playhead are lost on restart. Keyframes on nodes do survive.
+- **Export/Share UI.** Native has no Export or Share tab. Its only export surface is the Motion tab's GSAP/Lottie buttons and the Figma tab's plugin package.
+
+**In native but not in the web editor**
+
+- **App-private `project.json` autosave:** native writes to `context.filesDir` with a temp file and rename (`ProjectStore.save`). Web uses `localStorage` plus Firestore (`boardCloud.ts`), not an app-private file.
+- **Android share intents for code:** native shares GSAP, Lottie and the Figma plugin text through `Intent.ACTION_SEND` (`MotionTabContent`, `FigmaTabContent`). Web downloads those generated files.
+- **Artboard-level delete:** native can delete one artboard from the artboards sheet while keeping the project. Web's delete path is per board (`deleteBoard`); its board menu only switches presets.
+
+### Real work left, smallest first
+
+1. **Save `MotionState` in `project.json`** — rebuild of the existing save path (`ProjectSnapshot`, `ProjectStore`, `StudioViewModel`); one data class change plus load/save.
+2. **Add the Icons tab with the 205 marks** — genuine gap; native has no icon library or Icons sheet.
+3. **Add web-style timeline tracks, playhead and ruler scrub** — rebuild of the existing `TimelinePocket`; the engine and preview playback already exist. Do not add in/out easing or timeline zoom: neither is in the web source.
+4. **Add Export and Share sheets plus board file save/open** — genuine gap; native has code export/share only (GSAP, Lottie, Figma) and no PNG, SVG or board file. This covers PNG, SVG, board file and poster share.
+5. **Expose all 584 blocks in Kits and replace the generic fallback with real block renderers** — rebuild of the existing Kits/Bench renderer. The list part is small; the renderer part is the largest engineering item.
+6. **Add board rename, duplicate, delete and cloud/multi-board** — genuine gap; native has one `project.json` and no board list.
+
