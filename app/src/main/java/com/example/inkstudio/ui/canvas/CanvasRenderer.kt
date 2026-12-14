@@ -270,7 +270,9 @@ object CanvasRenderer {
                     }
                 }
                 NodeType.TEXT -> {
-                    val txtColor = parseHexColor(node.textColorHex, solidColor)
+                    // A text node with no explicit ink uses its fill. parseHexColor(null)
+                    // is transparent, so resolve the fallback here instead.
+                    val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
                     val fam = when (node.fontFamily) {
                         "Serif" -> FontFamily.Serif
                         "Mono", "Monospace" -> FontFamily.Monospace

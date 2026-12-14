@@ -74,7 +74,8 @@ private fun SheetInnerContent(
         SheetTab.FIGMA to "Plug-ins",
         SheetTab.INSPECTOR to "Inspector",
         SheetTab.LAYERS to "Layers",
-        SheetTab.MOTION to "Motion"
+        SheetTab.MOTION to "Motion",
+        SheetTab.EXPORT to "Export"
     )
 
     Column(
@@ -169,6 +170,10 @@ private fun SheetInnerContent(
                 onApplyKineticPreset = vm::applyKineticPresetToSelected,
                 onApplyBreathingSpring = vm::applyBreathingSpringToSelected,
                 onToggleEffectAtom = vm::toggleEffectAtomOnSelected
+            )
+            SheetTab.EXPORT -> ExportTabContent(
+                state = state,
+                onAnnounce = vm::announce
             )
         }
         Spacer(Modifier.height(14.dp))
