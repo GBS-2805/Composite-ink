@@ -102,6 +102,15 @@ enum class AnchorMode {
     SYMMETRIC
 }
 
+enum class AlignMode(val label: String) {
+    LEFT("Left"),
+    CENTER_X("Center X"),
+    RIGHT("Right"),
+    TOP("Top"),
+    CENTER_Y("Center Y"),
+    BOTTOM("Bottom")
+}
+
 @Serializable
 data class PathAnchor(
     val id: String,
@@ -195,7 +204,11 @@ data class SceneNode(
     val keyframes: Map<KeyframeProperty, List<Keyframe>> = emptyMap(),
     val staggerMs: Long = 0L,
     /** Id of the artboard that owns this node. Blank is treated as the active artboard. */
-    val artboardId: String = ""
+    val artboardId: String = "",
+    /** Image paint: "fill" crops to fill the frame, "fit" shows the whole image. */
+    val imageFit: String = "fill",
+    /** Shared id for grouped layers. Null means the layer is not grouped. */
+    val groupId: String? = null
 )
 
 @Serializable

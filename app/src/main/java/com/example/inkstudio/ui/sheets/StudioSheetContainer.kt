@@ -139,7 +139,9 @@ private fun SheetInnerContent(
                 onSetSnapGrid = vm::setSnapToGrid,
                 onSetSnapPixel = vm::setSnapToPixel,
                 onSetSmartGuides = vm::setSmartGuidesEnabled,
-                onSelectArtboard = vm::setArtboard
+                onSelectArtboard = vm::setArtboard,
+                onAlign = vm::alignSelection,
+                onDistribute = vm::distributeSelection
             )
             SheetTab.LAYERS -> LayersTabContent(
                 state = state,
@@ -156,7 +158,9 @@ private fun SheetInnerContent(
                     }
                 },
                 onDuplicateSelected = vm::duplicateSelected,
-                onDeleteSelected = vm::deleteSelected
+                onDeleteSelected = vm::deleteSelected,
+                onGroupSelected = vm::groupSelected,
+                onUngroupSelected = vm::ungroupSelected
             )
             SheetTab.MOTION -> MotionTabContent(
                 state = state,

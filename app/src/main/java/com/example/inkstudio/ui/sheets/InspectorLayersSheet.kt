@@ -20,12 +20,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AlignHorizontalCenter
+import androidx.compose.material.icons.rounded.AlignHorizontalLeft
+import androidx.compose.material.icons.rounded.AlignHorizontalRight
+import androidx.compose.material.icons.rounded.AlignVerticalBottom
+import androidx.compose.material.icons.rounded.AlignVerticalCenter
+import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.HorizontalDistribute
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VerticalDistribute
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -40,6 +49,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.FillValue
@@ -76,7 +90,9 @@ fun InspectorTabContent(
     onSetSnapGrid: (Boolean) -> Unit,
     onSetSnapPixel: (Boolean) -> Unit,
     onSetSmartGuides: (Boolean) -> Unit,
-    onSelectArtboard: (Artboard) -> Unit
+    onSelectArtboard: (Artboard) -> Unit,
+    onAlign: (AlignMode) -> Unit,
+    onDistribute: (Boolean) -> Unit
 ) {
     val selected = state.nodes.find { it.id == state.selectedIds.firstOrNull() }
 
@@ -122,6 +138,56 @@ fun InspectorTabContent(
                 }
             }
 
+            val gradient = selected.fill.gradient
+            if (gradient != null) {
+                item {
+                    Text("GRADIENT EDIT", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("Angle: ${gradient.angle.roundToInt()}°", fontSize = 12.sp)
+                    Slider(
+                        value = gradient.angle,
+                        onValueChange = { v ->
+                            onUpdateSelected(false) { n ->
+                                n.copy(fill = n.fill.copy(gradient = n.fill.gradient?.copy(angle = v)))
+                            }
+                        },
+                        valueRange = 0f..360f
+                    )
+                    listOf(0 to "START", 1 to "END").forEach { (idx, label) ->
+                        Text(label, fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(INSPECTOR_SWATCHES) { hex ->
+                                val active = gradient.stops.getOrNull(idx)?.colorHex.equals(hex, true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(parseHexColor(hex))
+                                        .border(
+                                            width = if (active) 3.dp else 1.dp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            onUpdateSelected(true) { n ->
+                                                val g = n.fill.gradient
+                                                if (g == null) n else {
+                                                    val stops = g.stops.toMutableList()
+                                                    if (idx < stops.size) {
+                                                        stops[idx] = stops[idx].copy(colorHex = hex)
+                                                    } else {
+                                                        stops.add(GradientStop(if (idx == 0) 0f else 1f, hex))
+                                                    }
+                                                    n.copy(fill = n.fill.copy(gradient = g.copy(stops = stops)))
+                                                }
+                                            }
+                                        }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Text("Opacity: ${(selected.opacity * 100).roundToInt()}% · Radius: ${selected.cornerRadius.roundToInt()}dp · Rot: ${selected.rotation.roundToInt()}°", fontSize = 12.sp)
                 Slider(
@@ -155,14 +221,33 @@ fun InspectorTabContent(
                         onValueChange = { v -> onUpdateSelected(false) { it.copy(fontSize = v) } },
                         valueRange = 10f..64f
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Sans", "Serif", "Mono").forEach { fam ->
+                    Text("Font Family", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("Sans", "Serif", "Mono", "Cursive", "Default")) { fam ->
                             FilterChip(
                                 selected = selected.fontFamily == fam,
                                 onClick = { onUpdateSelected(true) { it.copy(fontFamily = fam) } },
                                 label = { Text(fam) }
                             )
                         }
+                    }
+                }
+            }
+
+            if (selected.type == NodeType.IMAGE) {
+                item {
+                    Text("IMAGE CROP", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = selected.imageFit != "fit",
+                            onClick = { onUpdateSelected(true) { it.copy(imageFit = "fill") } },
+                            label = { Text("Fill frame", fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = selected.imageFit == "fit",
+                            onClick = { onUpdateSelected(true) { it.copy(imageFit = "fit") } },
+                            label = { Text("Fit image", fontSize = 11.sp) }
+                        )
                     }
                 }
             }
@@ -203,6 +288,31 @@ fun InspectorTabContent(
                     OutlinedButton(onClick = onSendBack, modifier = Modifier.weight(1f)) { Text("Back", fontSize = 11.sp) }
                     OutlinedButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("Dup", fontSize = 11.sp) }
                     Button(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("Del", fontSize = 11.sp) }
+                }
+            }
+
+            item {
+                Text("ALIGN & DISTRIBUTE", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val alignIcons = listOf(
+                        Triple(AlignMode.LEFT, "Align left", Icons.Rounded.AlignHorizontalLeft),
+                        Triple(AlignMode.CENTER_X, "Align center horizontally", Icons.Rounded.AlignHorizontalCenter),
+                        Triple(AlignMode.RIGHT, "Align right", Icons.Rounded.AlignHorizontalRight),
+                        Triple(AlignMode.TOP, "Align top", Icons.Rounded.AlignVerticalTop),
+                        Triple(AlignMode.CENTER_Y, "Align center vertically", Icons.Rounded.AlignVerticalCenter),
+                        Triple(AlignMode.BOTTOM, "Align bottom", Icons.Rounded.AlignVerticalBottom)
+                    )
+                    alignIcons.forEach { (mode, desc, icon) ->
+                        IconButton(onClick = { onAlign(mode) }) {
+                            Icon(icon, contentDescription = desc, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    IconButton(onClick = { onDistribute(true) }, enabled = state.selectedIds.size >= 3) {
+                        Icon(Icons.Rounded.HorizontalDistribute, contentDescription = "Distribute horizontally", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = { onDistribute(false) }, enabled = state.selectedIds.size >= 3) {
+                        Icon(Icons.Rounded.VerticalDistribute, contentDescription = "Distribute vertically", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -249,9 +359,17 @@ fun LayersTabContent(
     onToggleVisible: (String) -> Unit,
     onToggleLocked: (String) -> Unit,
     onDuplicateSelected: () -> Unit,
-    onDeleteSelected: () -> Unit
+    onDeleteSelected: () -> Unit,
+    onGroupSelected: () -> Unit,
+    onUngroupSelected: () -> Unit
 ) {
     val topFirst = state.nodes.asReversed()
+    var layerQuery by remember { mutableStateOf("") }
+    val filtered = topFirst.filter { node ->
+        layerQuery.isBlank() ||
+            node.name.contains(layerQuery, ignoreCase = true) ||
+            node.type.name.contains(layerQuery, ignoreCase = true)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("LAYERS (${state.nodes.size})", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -266,8 +384,31 @@ fun LayersTabContent(
                 }
             }
         }
-        LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(topFirst, key = { it.id }) { node ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = onGroupSelected,
+                enabled = state.selectedIds.size >= 2,
+                modifier = Modifier.weight(1f)
+            ) { Text("Group", fontSize = 10.sp) }
+            OutlinedButton(
+                onClick = onUngroupSelected,
+                enabled = state.nodes.any { it.id in state.selectedIds && it.groupId != null },
+                modifier = Modifier.weight(1f)
+            ) { Text("Ungroup", fontSize = 10.sp) }
+        }
+        OutlinedTextField(
+            value = layerQuery,
+            onValueChange = { layerQuery = it },
+            placeholder = { Text("Search layers", fontSize = 12.sp) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("layer_search")
+        )
+        LazyColumn(modifier = Modifier.height(330.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (filtered.isEmpty()) {
+                item { Text("No layers match \"$layerQuery\"", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            items(filtered, key = { it.id }) { node ->
                 val isSel = node.id in state.selectedIds
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -284,7 +425,12 @@ fun LayersTabContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(node.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(node.type.name, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                node.type.name + if (node.groupId != null) " · GROUP" else "",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = { onReorder(node.id, true) }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Rounded.ArrowUpward, contentDescription = "Bring forward", modifier = Modifier.size(16.dp))
