@@ -256,18 +256,29 @@ fun BlocksQuickTabContent(
 
 @Composable
 fun ImagesTabContent(
-    onPickImageUri: (String) -> Unit
+    onPickImageUri: (String) -> Unit,
+    onPickSvgUri: (String) -> Unit,
+    svgError: String?,
+    onClearSvgError: () -> Unit
 ) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val photoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             onPickImageUri(uri.toString())
+        }
+    }
+    val svgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            onPickSvgUri(uri.toString())
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("ANDROID PHOTO PICKER (ZERO PERMISSION)", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         Button(
-            onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onClick = {
+                onClearSvgError()
+                photoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
@@ -282,6 +293,36 @@ fun ImagesTabContent(
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Text("SVG FILE IMPORT", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        OutlinedButton(
+            onClick = {
+                onClearSvgError()
+                svgLauncher.launch(arrayOf("image/svg+xml"))
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("pick_svg_button")
+        ) {
+            Icon(Icons.Rounded.Code, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Choose SVG File")
+        }
+        Text(
+            text = "The SVG opens as separate editable vector paths, not as a flat picture.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (svgError != null) {
+            Text(
+                text = svgError,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("svg_import_error")
+            )
+        }
     }
 }
 

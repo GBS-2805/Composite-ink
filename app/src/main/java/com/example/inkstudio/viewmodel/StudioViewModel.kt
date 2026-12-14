@@ -1,14 +1,19 @@
 package com.example.inkstudio.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.inkstudio.data.ArtboardScene
 import com.example.inkstudio.data.CatalogueRepository
+import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.LayerTree
+import com.example.inkstudio.data.ProjectSnapshot
+import com.example.inkstudio.data.ProjectStore
+import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -47,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,7 +101,8 @@ data class StudioUiState(
     val benchStageWidth: Int? = null, // null = Block intrinsic, 375, 768, 1280
     // Figma plugins
     val installedPlugins: List<InstalledPlugin> = emptyList(),
-    val isFetchingPlugin: Boolean = false
+    val isFetchingPlugin: Boolean = false,
+    val svgError: String? = null
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -114,6 +121,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             val context = getApplication<Application>()
+            val saved = withContext(Dispatchers.IO) { ProjectStore.load(context) }
+            if (saved != null) {
+                _uiState.update { s ->
+                    s.copy(
+                        nodes = saved.nodes,
+                        artboards = saved.artboards,
+                        activeArtboardId = saved.activeArtboardId,
+                        tokens = saved.tokens,
+                        groups = saved.groups
+                    )
+                }
+            }
             val (brands, items) = withContext(Dispatchers.IO) {
                 CatalogueRepository.loadBrands(context) to CatalogueRepository.loadItems(context)
             }
@@ -126,8 +145,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     selectedBenchBlockId = starterBench.firstOrNull()?.id
                 )
             }
+            _uiState.collectLatest { s ->
+                delay(250L)
+                withContext(Dispatchers.IO) { ProjectStore.save(context, snapshotOf(s)) }
+            }
         }
     }
+
+    private fun snapshotOf(state: StudioUiState) = ProjectSnapshot(
+        nodes = state.nodes,
+        artboards = state.artboards,
+        activeArtboardId = state.activeArtboardId,
+        tokens = state.tokens,
+        groups = state.groups
+    )
 
     fun setDestination(dest: StudioDestination) {
         _uiState.update { it.copy(destination = dest, editingTextNodeId = null) }
@@ -542,22 +573,73 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun insertImageUri(uriString: String) {
-        val ab = _uiState.value.artboard
-        val node = SceneNode(
-            id = VectorMath.uid("img"),
-            name = "Photo Layer",
-            type = NodeType.IMAGE,
-            x = ab.x + ab.width / 2f - 110f,
-            y = ab.y + ab.height / 2f - 85f,
-            width = 220f,
-            height = 170f,
-            fill = FillValue("#27272A"),
-            cornerRadius = _uiState.value.tokens.radius,
-            imageUri = uriString
-        )
-        addNode(node)
-        openSheet(null)
-        announce("Added image to canvas")
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val localUri = withContext(Dispatchers.IO) {
+                ImageStore.copyToAppStorage(context, uriString)
+            }
+            if (localUri == null) {
+                announce("Could not read that image")
+                return@launch
+            }
+            val ab = _uiState.value.artboard
+            val node = SceneNode(
+                id = VectorMath.uid("img"),
+                name = "Photo Layer",
+                type = NodeType.IMAGE,
+                x = ab.x + ab.width / 2f - 110f,
+                y = ab.y + ab.height / 2f - 85f,
+                width = 220f,
+                height = 170f,
+                fill = FillValue("#27272A"),
+                cornerRadius = _uiState.value.tokens.radius,
+                imageUri = localUri
+            )
+            addNode(node)
+            openSheet(null)
+            announce("Added image to canvas")
+            withContext(Dispatchers.IO) { ProjectStore.save(context, snapshotOf(_uiState.value)) }
+        }
+    }
+
+    fun importSvgUri(uriString: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(svgError = null) }
+            val context = getApplication<Application>()
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(uriString))
+                        ?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.getOrNull()
+            }
+            if (text.isNullOrBlank() || !SvgImport.looksLikeSvg(text)) {
+                _uiState.update { it.copy(svgError = "That file is not a valid SVG.") }
+                return@launch
+            }
+            val created = runCatching { FigmaBridge.importSvgString(text) }.getOrDefault(emptyList())
+            if (created.isEmpty()) {
+                _uiState.update { it.copy(svgError = "That file is not a valid SVG.") }
+                return@launch
+            }
+            val ab = _uiState.value.artboard
+            val shift = SvgImport.centerShift(
+                left = created.minOf { it.x },
+                top = created.minOf { it.y },
+                right = created.maxOf { it.x + it.width },
+                bottom = created.maxOf { it.y + it.height },
+                artboardX = ab.x,
+                artboardY = ab.y,
+                artboardWidth = ab.width,
+                artboardHeight = ab.height
+            )
+            val placed = created.map { it.copy(x = it.x + shift.dx, y = it.y + shift.dy) }
+            addNodes(placed, "Imported ${placed.size} SVG shapes")
+            _uiState.update { it.copy(activeSheet = null, svgError = null) }
+        }
+    }
+
+    fun clearSvgError() {
+        _uiState.update { if (it.svgError == null) it else it.copy(svgError = null) }
     }
 
     fun deleteSelected() {
