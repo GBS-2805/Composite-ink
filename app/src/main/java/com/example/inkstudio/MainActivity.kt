@@ -109,6 +109,7 @@ fun InkStudioApp(
                                 onAddKeyframe = { vm.addKeyframeAtCurrentTime() },
                                 onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
                                 onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
+                                onSelectNode = { id -> vm.selectNodes(listOf(id)) },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
 
