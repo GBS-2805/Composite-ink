@@ -30,8 +30,12 @@ import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.PsdImporter
 import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.engine.imports.ImportReport
+import com.example.inkstudio.engine.imports.ImportedArtwork
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockStyle
@@ -125,6 +129,7 @@ data class StudioUiState(
     val installedPlugins: List<InstalledPlugin> = emptyList(),
     val isFetchingPlugin: Boolean = false,
     val svgError: String? = null,
+    val lastImportReport: ImportReport? = null,
     val wheelPalette: WheelPalette = WheelPalette.THERMAL,
     val styleSets: List<SavedStyleSet> = emptyList()
 ) {
@@ -1101,49 +1106,125 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** PDF and PDF-compatible AI pages become flat image layers. PSD is rejected with a clear reason. */
+    /**
+     * PSD and PDF-compatible AI are real imports: PSD layers become grouped image
+     * nodes and AI pages become native boards with editable vector paths. PDF keeps
+     * its honest one-page image import until the PDF path itself is vectorised.
+     */
     fun importDocumentUri(uriString: String) {
         viewModelScope.launch {
             val context = getApplication<Application>()
             val uri = Uri.parse(uriString)
+            val current = _uiState.value
             val displayName = withContext(Dispatchers.IO) { queryDocumentName(context, uri) }
-            val result = withContext(Dispatchers.IO) {
-                runCatching { DocumentImporter.import(context, uri, displayName) }
+            val lower = displayName.lowercase()
+            val kind = when {
+                lower.endsWith(".psd") -> "PSD"
+                lower.endsWith(".ai") -> "AI"
+                else -> "PDF"
             }
-            val document = result.getOrNull()
-            if (document == null) {
-                announce(result.exceptionOrNull()?.message ?: "Could not import that document")
+            _uiState.update { it.copy(lastImportReport = null) }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    when {
+                        lower.endsWith(".psd") -> PsdImporter.import(
+                            context,
+                            uri,
+                            displayName,
+                            current.artboard
+                        )
+
+                        lower.endsWith(".ai") -> IllustratorImporter.import(
+                            context,
+                            uri,
+                            displayName,
+                            current.artboards
+                        )
+
+                        else -> flatPdfArtwork(context, uri, displayName, current)
+                    }
+                }
+            }
+            val artwork = result.getOrNull()
+            if (artwork == null) {
+                val message = result.exceptionOrNull()?.message ?: "Could not import that $kind file."
+                _uiState.update {
+                    it.copy(lastImportReport = ImportReport(fileName = displayName, kind = kind, error = message))
+                }
+                announce(message)
                 return@launch
             }
-            val ab = _uiState.value.artboard
-            var width = minOf(360f, ab.width * 0.72f)
-            var height = width / (document.width.toFloat() / document.height.coerceAtLeast(1))
-            val maxHeight = ab.height * 0.72f
-            if (height > maxHeight) {
-                height = maxHeight
-                width = height * (document.width.toFloat() / document.height.coerceAtLeast(1))
+            if (artwork.report.error != null || artwork.report.imported <= 0) {
+                val message = artwork.report.error ?: "No usable $kind content was found."
+                _uiState.update {
+                    it.copy(lastImportReport = artwork.report.copy(error = message))
+                }
+                announce(message)
+                return@launch
             }
-            val sourceName = if (document.source == "ai") "AI page 1" else "PDF page 1"
-            addNode(
-                SceneNode(
-                    id = VectorMath.uid("doc"),
-                    name = sourceName,
-                    type = NodeType.IMAGE,
-                    x = ab.x + (ab.width - width) / 2f,
-                    y = ab.y + (ab.height - height) / 2f,
-                    width = width,
-                    height = height,
-                    fill = FillValue("transparent"),
-                    imageUri = document.uri
+            mergeImported(artwork)
+        }
+    }
+
+    private fun flatPdfArtwork(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        state: StudioUiState
+    ): ImportedArtwork {
+        val document = DocumentImporter.import(context, uri, displayName)
+        val ab = state.artboard
+        var width = minOf(360f, ab.width * 0.72f)
+        var height = width / (document.width.toFloat() / document.height.coerceAtLeast(1))
+        val maxHeight = ab.height * 0.72f
+        if (height > maxHeight) {
+            height = maxHeight
+            width = height * (document.width.toFloat() / document.height.coerceAtLeast(1))
+        }
+        val node = SceneNode(
+            id = VectorMath.uid("doc"),
+            name = "PDF page 1",
+            type = NodeType.IMAGE,
+            x = ab.x + (ab.width - width) / 2f,
+            y = ab.y + (ab.height - height) / 2f,
+            width = width,
+            height = height,
+            fill = FillValue("transparent"),
+            imageUri = document.uri,
+            artboardId = ab.id
+        )
+        return ImportedArtwork(
+            nodes = listOf(node),
+            report = ImportReport(
+                fileName = displayName,
+                kind = "PDF",
+                imported = 1,
+                notes = listOf(
+                    "PDF page 1 of ${document.pages} opened as a flat image. " +
+                        "Illustrator AI and layered PSD files use the vector/layer importers."
                 )
             )
-            openSheet(null)
-            announce(
-                "Imported ${if (document.source == "ai") "AI" else "PDF"} page 1 of ${document.pages}" +
-                    " as a flat image"
+        )
+    }
+
+    private suspend fun mergeImported(artwork: ImportedArtwork) {
+        pushSnapshot()
+        _uiState.update { s ->
+            val nodes = s.nodes + artwork.nodes
+            s.copy(
+                nodes = nodes,
+                artboards = s.artboards + artwork.artboards,
+                groups = LayerTree.pruneGroups(s.groups + artwork.groups, nodes),
+                activeArtboardId = artwork.artboards.firstOrNull()?.id ?: s.activeArtboardId,
+                selectedIds = artwork.nodes.map { it.id },
+                activeSheet = null,
+                editingTextNodeId = null,
+                lastImportReport = artwork.report
             )
-            persistState(_uiState.value)
         }
+        if (artwork.artboards.isNotEmpty()) zoomToFitOrSelection()
+        announce(artwork.report.headline)
+        persistState(_uiState.value)
     }
 
     private fun queryDocumentName(context: Context, uri: Uri): String {
