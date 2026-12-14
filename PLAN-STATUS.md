@@ -44,6 +44,33 @@
 - **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 38/38 tests (five new `TimelineMathTest` cases: fraction/time round-trip, clamping, beat snap, animated-node filtering and timecode). Emulator proof in `proof/phase6/`: `tracks.png` (two rows and their diamonds), `playhead-mid.png` (dragged to 1.2 s), `playhead-near-zero.png` (dragged to 0.1 s; heading preview hidden) and `ruler-tap.png` (tap seeks to 1.8 s). `project.json` hashed identically before the tap, after it and after both drags, so scrubbing changed no saved scene.
 - **Left:** none in Phase 6.
 
+## Phase 7 — shell — DONE
+
+The web sheet has eight tabs that native did not expose. This table lists them in the web order, what each does in the web, the nearest native screen that already covers part of it, and the native version built below. This mapping was written before the Phase 7 code.
+
+| Web tab | What the web does | Nearest native today | Native version |
+|---|---|---|---|
+| **Import** | Picks JSON, SVG, PDF, AI or PSD files, or maps pasted JSON/SVG, and lands the result on the board. | `ImagesTabContent` has the Android photo picker and the SVG file picker; `FigmaTabContent` imports pasted Figma JSON/SVG. | An Import hub that links to Images and Plug-ins; it does not add a second picker. |
+| **Colors** | Appears when a Bencho block is selected; edits that block's color props, swatches and palette. | `InspectorTabContent` edits fill, stroke, gradient and opacity; Kits has the colour systems; the Bench editor edits block styles. | A Colors panel with the board palette, the selected node's ink/fill and links to Inspector and Kits. |
+| **Styles** | Shows colour tokens, a gradient, real text type steps, saved style sets, copy tokens and apply. | Kits has the colour systems and `applyTokens`; Inspector has the type, fill and gradient fields. Native has no saved style-set store. | A Styles panel that reads the board's real tokens, type steps and gradient, applies the existing tokens and links to Kits and Inspector. Saved sets are not claimed. |
+| **Export** | Poster, SVG, GSAP, Lottie and board file. | `ExportTabContent` already has PNG, SVG, GSAP, Lottie and ZIP. | The new tab opens the existing Export sheet instead of a copy. Board-file output is not native yet. |
+| **Icons** | Browses the 205 monoline marks and drops one as a real vector path. | `WebIcons` already loads the same 205 records, but there was no browser. | An Icons browser that filters by category and name and inserts a real path node from the icon anchors. |
+| **Share** | Shares the poster and shows a board link plus embed code. | `ExportTabContent` shares PNG/SVG; `MotionTabContent` shares GSAP/Lottie code. Native has no hosted board link. | A Share hub that opens Export and Motion and copies a local board summary. The hosted board link is not claimed. |
+| **States** | Shows four UI states: empty, loading, offline and error, using real board/cloud/link reads. | The canvas shows the empty board; autosave writes `project.json`; the SVG picker has a real error. | A States panel with real board layer count, autosave copy, a local/offline card and the current import error. It does not fake a cloud read. |
+| **Settings** | Theme, wheel palette, grid mode, three snap rules and shortcuts. | Top bar toggles the theme; Inspector sets grid and snap; Motion sets the timeline. | A Settings panel with the existing theme, grid, snap, guide and timeline controls plus the shortcut list. Native wheels are fixed thermal, so there is no wheel-palette setting. |
+
+The final sheet shows 16 tabs: the 15 web tabs in web order, plus the native Blocks tab after Kits. All eight web tabs that were missing are now reachable. Export opens the existing `ExportTabContent`; Import, Colors, Styles and Share link to the screens above where the real work already lives, so there is no second picker, token editor or file sharer.
+
+- **Added:** `SheetTab.IMPORT`, `COLORS`, `STYLES`, `ICONS`, `SHARE`, `STATES` and `SETTINGS`; tab branches in `StudioSheetContainer.kt`; the new panels in `ShellTabs.kt`; a sixth left-wheel slot for Icons; Save/Export/Share board/Share code in the top-bar More menu.
+- **Icons:** reads the same 205 `WebIcons` records as the web, filters by category and name, and drops a tapped mark as a real `NodeType.PATH` with the icon anchors, transparent fill and the active stroke colour. It is not a picture or a fake preview.
+- **Menu:** Save project calls `ProjectStore.save` with the same snapshot as autosave and announces `Project saved`; Export opens the existing Export tab; Share board opens Share; Share code opens Motion. Undo, Redo, Layers, Motion Studio, timeline and zoom entries stay.
+- **Small screens:** on a phone the artboard name becomes a dashboard icon, and the name button hides while a selection is active, so the More menu stays inside the screen. The name is still on the artboard sheet and in landscape.
+- **Native-only surfaces kept:** Canvas/Bench/Catalogue switcher, Blocks tab, artboard sheet and the six-slot asset wheel.
+
+**Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 42/42 tests. On the final installed debug APK, all eight tab headers opened: Import, Colors, Styles, Export, Icons, Share, States, Settings. The More menu opened in portrait and landscape with Save project, Export, Share board and Share code; Save showed `Project saved` and rewrote `files/project.json`; Share board opened the Share tab; Share code opened Motion. Tapping Arrow Right in Icons inserted an orange vector path and raised the layer count from 9 to 10. Proof is in `proof/phase7/`.
+
+**Not native, and why:** saved style-set store (no native store; Kits palettes and token apply are the real path); hosted board link and embed code (native has no web host or board-hash encoder); board-file save/open (still an open Phase 8 gap); PDF, AI and PSD import (native has the Android image picker, SVG picker and Figma JSON/SVG paste, but no parser for those three formats); wheel-palette setting (native wheels are fixed thermal). None of these is faked.
+
 ## Phase 8 — export — DONE
 
 - **Already there:** autosave to app-private `project.json` with a cold-start load; GSAP and Lottie export in `MotionEngine.exportGsapCode`/`exportLottieJson` with Copy/Share dialogs in `MotionTabContent`; Figma plugin package export; artboard add/switch/delete. I read the web export source first: `src/ink/services/posterExport.ts` (fixed 1080×1350 poster, SVG clone, `slug()` names like `slug-board.svg`) and `src/ink/components/StudioSheet.tsx` (the `Poster`, `SVG`, `GSAP`, `Lottie` labels and `timeline.ts`/`animation.json`).

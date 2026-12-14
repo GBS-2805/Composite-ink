@@ -4,6 +4,25 @@ Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.ink
 Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 42 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
 
+## Phase 7 — shell tabs and save/export/share menu
+
+The final APK shows 16 tabs. The 15 web tabs are in web order, with the native Blocks tab after Kits. The eight web tabs that were missing are Import, Colors, Styles, Export, Icons, Share, States and Settings. Export links to the existing Export sheet; the other seven are new panels in the same sheet. The More menu has Save project, Export, Share board and Share code, plus the existing Undo, Redo, Layers, Motion Studio, timeline and zoom entries.
+
+| Shot | What it shows |
+|---|---|
+| `phase7/import.png` | Import hub: links to the native Images picker and the Plug-ins JSON/SVG importer. It does not claim PDF, AI or PSD. |
+| `phase7/colors.png` | Colors panel: board palette, the selected node's ink/fill and links to Inspector and Kits. |
+| `phase7/styles.png` | Styles panel: real board tokens, gradient, text steps from real layers, Copy tokens, Apply tokens and links to Kits/Inspector. Saved sets are stated as not native. |
+| `phase7/export.png` | Export tab: the existing Export sheet with PNG, SVG, GSAP, Lottie and all-board ZIP. |
+| `phase7/icons.png` | Icons tab: 205 marks, search field, category chips and real vector previews. |
+| `phase7/share.png` | Share tab: Share PNG/SVG opens Export, Share GSAP/Lottie opens Motion, Copy board summary, and the hosted-link limitation. |
+| `phase7/states.png` | States tab: real empty, saved, local/offline and import-error cards. It does not fake a cloud read. |
+| `phase7/settings.png` | Settings tab: dark theme, grid mode, snap rules, smart guides, timeline pocket, shortcuts and the missing wheel-palette note. |
+| `phase7/menu-portrait.png` | Portrait More menu on the final APK: Save project, Export, Share board, Share code, Layers (10), Motion Studio, Hide Timeline Pocket, Zoom to Fit / Selection. |
+| `phase7/menu.png` | Landscape More menu with Save project, Export, Share board and Share code. |
+
+Tap checks: Save project showed the `Project saved` announcement and rewrote `files/project.json`; Share board opened the SHARE header; Share code opened Motion. Tapping Arrow Right in Icons added a real orange path before the final tab shots, so the board has 10 nodes in them.
+
 ## Phase 8 — PNG, SVG and ZIP export
 
 The Export sheet has the web labels `PNG`, `SVG`, `GSAP` and `Lottie`, plus the all-board ZIP. The active board was `My first board` (390×700, four nodes). PNG and SVG were exported at 2x with the board background on unless a row says otherwise. The motion code paths were not changed: GSAP and Lottie still come from `MotionEngine.exportGsapCode` and `exportLottieJson` and use `timeline.ts` / `animation.json`.

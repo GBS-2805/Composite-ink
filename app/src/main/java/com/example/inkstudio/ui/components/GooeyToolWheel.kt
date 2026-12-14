@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.ViewInAr
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -110,6 +111,7 @@ fun CornerThermalWheelsOverlay(
             WheelItemUi("kits", "Kits", Icons.Rounded.ViewInAr),
             WheelItemUi("blocks", "Blocks", Icons.Rounded.AutoAwesome),
             WheelItemUi("images", "Images", Icons.Rounded.Image),
+            WheelItemUi("icons", "Icons", Icons.Rounded.Widgets),
             WheelItemUi("figma", "Plug-ins", Icons.Rounded.Extension)
         )
     }
