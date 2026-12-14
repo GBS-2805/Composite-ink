@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -31,6 +33,8 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,11 +86,14 @@ fun StudioTopBar(
     onZoomFit: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onSave: () -> Unit,
     onToggleTimelinePocket: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showArtboards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    // On a phone the name pill would push the More menu off the right edge.
+    val compactTopBar = LocalConfiguration.current.screenWidthDp < 480
 
     Row(
         modifier = modifier
@@ -158,22 +166,28 @@ fun StudioTopBar(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .height(44.dp)
-                            .clip(CircleShape)
-                            .clickable { showArtboards = true }
-                            .padding(horizontal = 8.dp)
-                            .testTag("artboard_menu_button"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = state.artboard.name.take(9),
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1
-                        )
-                        Icon(Icons.Rounded.ExpandMore, contentDescription = "Artboards", modifier = Modifier.size(15.dp))
+                    if (!(compactTopBar && state.selectedIds.isNotEmpty())) {
+                        Row(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(CircleShape)
+                                .clickable { showArtboards = true }
+                                .padding(horizontal = 8.dp)
+                                .testTag("artboard_menu_button"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (compactTopBar) {
+                                Icon(Icons.Rounded.Dashboard, contentDescription = "Artboards", modifier = Modifier.size(18.dp))
+                            } else {
+                                Text(
+                                    text = state.artboard.name.take(9),
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1
+                                )
+                            }
+                            Icon(Icons.Rounded.ExpandMore, contentDescription = "Artboards", modifier = Modifier.size(15.dp))
+                        }
                     }
 
                     IconButton(
@@ -220,6 +234,31 @@ fun StudioTopBar(
                                 onClick = { showMoreMenu = false; onRedo() }
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
+                                text = { Text("Save project") },
+                                onClick = { showMoreMenu = false; onSave() },
+                                modifier = Modifier.testTag("top_menu_save")
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
+                                text = { Text("Export") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.EXPORT) },
+                                modifier = Modifier.testTag("top_menu_export")
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                                text = { Text("Share board") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.SHARE) },
+                                modifier = Modifier.testTag("top_menu_share")
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Code, contentDescription = null) },
+                                text = { Text("Share code") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) },
+                                modifier = Modifier.testTag("top_menu_share_code")
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
                                 text = { Text("Layers (${state.nodes.size})") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.LAYERS) }
@@ -228,11 +267,6 @@ fun StudioTopBar(
                                 leadingIcon = { Icon(Icons.Rounded.Animation, contentDescription = null) },
                                 text = { Text("Motion Studio") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
-                                text = { Text("Export") },
-                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.EXPORT) }
                             )
                             DropdownMenuItem(
                                 text = { Text(if (state.showTimelinePocket) "Hide Timeline Pocket" else "Show Timeline Pocket") },

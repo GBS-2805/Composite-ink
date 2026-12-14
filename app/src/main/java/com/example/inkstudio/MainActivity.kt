@@ -184,6 +184,7 @@ fun InkStudioApp(
                 onZoomFit = vm::zoomToFitOrSelection,
                 onUndo = vm::undo,
                 onRedo = vm::redo,
+                onSave = vm::saveNow,
                 onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
