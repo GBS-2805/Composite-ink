@@ -257,7 +257,22 @@ data class EditorSnapshot(
     val selectedIds: List<String>,
     val artboards: List<Artboard>,
     val activeArtboardId: String,
-    val tokens: DesignTokens
+    val tokens: DesignTokens,
+    val groups: List<LayerGroup> = emptyList()
+)
+
+/** A layer row target: either one group or one scene node. */
+data class LayerTarget(
+    val groupId: String? = null,
+    val nodeId: String? = null
+)
+
+/** Metadata for a layer group. Nodes point at the group with [SceneNode.groupId]. */
+data class LayerGroup(
+    val id: String,
+    val name: String,
+    val parentGroupId: String? = null,
+    val collapsed: Boolean = false
 )
 
 data class MotionState(
