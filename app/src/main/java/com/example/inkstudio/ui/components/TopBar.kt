@@ -5,18 +5,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -26,11 +33,17 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,20 +65,25 @@ import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.viewmodel.StudioUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudioTopBar(
     state: StudioUiState,
     onDestinationChange: (StudioDestination) -> Unit,
-    onSelectArtboard: (Artboard) -> Unit,
+    onSwitchArtboard: (String) -> Unit,
+    onAddArtboard: (Artboard) -> Unit,
+    onDeleteArtboard: (String) -> Unit,
     onDeleteSelected: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSheet: (SheetTab) -> Unit,
     onDuplicateSelected: () -> Unit,
     onZoomFit: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onToggleTimelinePocket: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showBoardMenu by remember { mutableStateOf(false) }
+    var showArtboards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
 
     Row(
@@ -139,35 +157,22 @@ fun StudioTopBar(
                         }
                     }
 
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .clip(CircleShape)
-                                .clickable { showBoardMenu = true }
-                                .padding(horizontal = 8.dp)
-                                .testTag("artboard_menu_button"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = state.artboard.name.take(9),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1
-                            )
-                            Icon(Icons.Rounded.ExpandMore, contentDescription = "Artboards", modifier = Modifier.size(15.dp))
-                        }
-                        DropdownMenu(expanded = showBoardMenu, onDismissRequest = { showBoardMenu = false }) {
-                            KitsRepository.ARTBOARD_PRESETS.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = { Text("${preset.name} (${preset.width.toInt()}×${preset.height.toInt()})") },
-                                    onClick = {
-                                        onSelectArtboard(preset)
-                                        showBoardMenu = false
-                                    }
-                                )
-                            }
-                        }
+                    Row(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .clickable { showArtboards = true }
+                            .padding(horizontal = 8.dp)
+                            .testTag("artboard_menu_button"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = state.artboard.name.take(9),
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1
+                        )
+                        Icon(Icons.Rounded.ExpandMore, contentDescription = "Artboards", modifier = Modifier.size(15.dp))
                     }
 
                     IconButton(
@@ -204,6 +209,16 @@ fun StudioTopBar(
                         }
                         DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
                             DropdownMenuItem(
+                                text = { Text("Undo") },
+                                enabled = state.canUndo,
+                                onClick = { showMoreMenu = false; onUndo() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Redo") },
+                                enabled = state.canRedo,
+                                onClick = { showMoreMenu = false; onRedo() }
+                            )
+                            DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
                                 text = { Text("Layers (${state.nodes.size})") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.LAYERS) }
@@ -228,6 +243,176 @@ fun StudioTopBar(
                                 onClick = { showMoreMenu = false; onZoomFit() }
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showArtboards) {
+        ModalBottomSheet(
+            onDismissRequest = { showArtboards = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            ArtboardsSheetContent(
+                state = state,
+                onSwitchArtboard = onSwitchArtboard,
+                onAddArtboard = onAddArtboard,
+                onDeleteArtboard = onDeleteArtboard,
+                onFit = onZoomFit
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtboardsSheetContent(
+    state: StudioUiState,
+    onSwitchArtboard: (String) -> Unit,
+    onAddArtboard: (Artboard) -> Unit,
+    onDeleteArtboard: (String) -> Unit,
+    onFit: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 580.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    "ARTBOARDS",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${state.artboards.size} boards · tap to switch",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = onFit) {
+                        Text("FIT ALL", fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
+        items(state.artboards, key = { it.id }) { board ->
+            val active = board.id == state.activeArtboardId
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .clickable { onSwitchArtboard(board.id) }
+                    .testTag("artboard_row_${board.id}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            board.name,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${board.width.toInt()}×${board.height.toInt()} · ${board.group.uppercase()}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (board.tags.isNotEmpty()) {
+                            Text(
+                                board.tags.joinToString("  ") { "#$it" },
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    if (active) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = "Active artboard",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onDeleteArtboard(board.id) },
+                        enabled = state.artboards.size > 1
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete ${board.name}",
+                            tint = if (state.artboards.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "ADD ARTBOARD · 12 PRESETS",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        KitsRepository.ARTBOARD_GROUPS.forEach { (group, presets) ->
+            item {
+                Text(
+                    group.uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(presets, key = { it.id }) { preset ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { onAddArtboard(preset) },
+                            label = {
+                                Column {
+                                    Text(preset.name, fontSize = 11.sp)
+                                    Text(
+                                        "${preset.width.toInt()}×${preset.height.toInt()}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 8.sp
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("add_artboard_${preset.id}")
+                        )
                     }
                 }
             }

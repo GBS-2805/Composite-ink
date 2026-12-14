@@ -1,0 +1,102 @@
+package com.example.inkstudio
+
+import com.example.inkstudio.data.ArtboardScene
+import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.SceneNode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ArtboardSceneTest {
+
+    private fun node(id: String, x: Float = 0f, y: Float = 0f, w: Float = 100f, h: Float = 100f, owner: String = "") =
+        SceneNode(id = id, name = id, type = NodeType.RECT, x = x, y = y, width = w, height = h, artboardId = owner)
+
+    @Test
+    fun twelvePresetsInFourGroups() {
+        assertEquals(12, KitsRepository.ARTBOARD_PRESETS.size)
+        assertEquals(listOf("Phone", "Tablet", "Desktop", "Canvas & Print"), KitsRepository.ARTBOARD_GROUPS.map { it.first })
+        assertEquals(3, KitsRepository.ARTBOARD_GROUPS[0].second.size)
+        assertEquals(1, KitsRepository.ARTBOARD_GROUPS[1].second.size)
+        assertEquals(2, KitsRepository.ARTBOARD_GROUPS[2].second.size)
+        assertEquals(6, KitsRepository.ARTBOARD_GROUPS[3].second.size)
+        assertEquals(12, KitsRepository.ARTBOARD_GROUPS.sumOf { it.second.size })
+    }
+
+    @Test
+    fun everyPresetHasAGroupAndTags() {
+        KitsRepository.ARTBOARD_PRESETS.forEach { preset ->
+            assertTrue("${preset.name} needs a group", preset.group.isNotBlank())
+            assertTrue("${preset.name} needs tags", preset.tags.isNotEmpty())
+            val group = KitsRepository.ARTBOARD_GROUPS.find { it.first == preset.group }
+            assertTrue("${preset.name} is in its group list", group?.second?.contains(preset) == true)
+        }
+    }
+
+    @Test
+    fun addPlacesBoardToTheRightAndKeepsNamesUnique() {
+        val first = KitsRepository.ARTBOARD_PRESETS[0]
+        val ipad = KitsRepository.ARTBOARD_PRESETS[3]
+        val added = ArtboardScene.add(listOf(first), ipad, "new-1")
+        assertEquals(2, added.size)
+        assertEquals(first.x + first.width + ArtboardScene.GAP, added[1].x)
+        assertEquals(0f, added[1].y)
+        assertEquals("new-1", added[1].id)
+        assertEquals("iPad", added[1].name)
+        assertEquals(listOf("tablet", "ipad"), added[1].tags)
+
+        val second = ArtboardScene.add(added, ipad, "new-2")
+        assertEquals("iPad 2", second.last().name)
+        assertEquals(added[1].x + added[1].width + ArtboardScene.GAP, second.last().x)
+    }
+
+    @Test
+    fun deleteRemovesBoardButNeverTheLastOne() {
+        val a = KitsRepository.ARTBOARD_PRESETS[0]
+        val b = KitsRepository.ARTBOARD_PRESETS[1]
+        val two = listOf(a, b)
+        assertTrue(ArtboardScene.canDelete(two))
+        assertEquals(listOf(b), ArtboardScene.delete(two, a.id))
+
+        val one = listOf(a)
+        assertFalse(ArtboardScene.canDelete(one))
+        assertSame(one, ArtboardScene.delete(one, a.id))
+    }
+
+    @Test
+    fun everyNodeGetsAnOwnerAndKeepsAnExistingOne() {
+        val nodes = listOf(node("a"), node("b"), node("c", owner = "ab-other"))
+        val owned = ArtboardScene.assign(nodes, "ab-active")
+        assertEquals("ab-active", owned[0].artboardId)
+        assertEquals("ab-active", owned[1].artboardId)
+        assertEquals("ab-other", owned[2].artboardId)
+        assertEquals(listOf("a", "b"), ArtboardScene.owned(owned, "ab-active").map { it.id })
+        assertEquals(listOf("c"), ArtboardScene.owned(owned, "ab-other").map { it.id })
+    }
+
+    @Test
+    fun fitBoundsCoverEveryBoard() {
+        val a = Artboard("a", "A", 0f, 0f, 390f, 700f)
+        val b = Artboard("b", "B", 470f, 0f, 512f, 512f)
+        val bounds = ArtboardScene.bounds(listOf(a, b))!!
+        assertEquals(0f, bounds.x)
+        assertEquals(0f, bounds.y)
+        assertEquals(982f, bounds.width)
+        assertEquals(700f, bounds.height)
+        assertEquals(982f, bounds.right)
+        assertEquals(700f, bounds.bottom)
+    }
+
+    @Test
+    fun contentOutsideTheFrameDoesNotIntersectIt() {
+        val board = Artboard("a", "A", 0f, 0f, 390f, 700f)
+        assertTrue(ArtboardScene.intersects(node("in", x = 100f, y = 100f), board))
+        assertTrue(ArtboardScene.intersects(node("edge", x = -50f, y = 100f), board))
+        assertFalse(ArtboardScene.intersects(node("left", x = -100f, y = 100f, w = 100f), board))
+        assertFalse(ArtboardScene.intersects(node("below", x = 100f, y = 700f), board))
+    }
+}

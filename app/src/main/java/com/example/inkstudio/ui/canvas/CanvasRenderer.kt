@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -134,16 +135,26 @@ object CanvasRenderer {
             cornerRadius = CornerRadius(10f, 10f),
             style = Stroke(width = 1.5f)
         )
-        drawText(
-            textMeasurer = textMeasurer,
-            text = "${artboard.name} · ${artboard.width.toInt()}×${artboard.height.toInt()}",
-            topLeft = Offset(artboard.x, artboard.y - 20f),
-            style = TextStyle(
-                color = if (themeDark) Color(0x88F4EFE6) else Color(0x8813151A),
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace
-            )
+        val tagText = artboard.tags.take(2).joinToString(" · ") { it.uppercase() }
+        val label = buildString {
+            append(artboard.name)
+            append(" · ")
+            append(artboard.width.toInt())
+            append("×")
+            append(artboard.height.toInt())
+            if (tagText.isNotBlank()) {
+                append(" · ")
+                append(tagText)
+            }
+        }
+        val labelStyle = TextStyle(
+            color = if (themeDark) Color(0x88F4EFE6) else Color(0x8813151A),
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
         )
+        // Measure without the canvas width: an off-screen board would otherwise ask for a negative width.
+        val labelLayout = textMeasurer.measure(AnnotatedString(label), style = labelStyle)
+        drawText(labelLayout, topLeft = Offset(artboard.x, artboard.y - 20f))
     }
 
     fun DrawScope.drawSceneNode(

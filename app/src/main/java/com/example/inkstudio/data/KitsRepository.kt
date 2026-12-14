@@ -50,10 +50,27 @@ object KitsRepository {
         STARTER_TOKENS
     )
 
+    /** Phone (3), Tablet (1), Desktop (2), Canvas & Print (6) — 12 presets in 4 groups. */
     val ARTBOARD_PRESETS = listOf(
-        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent"),
-        Artboard("ab-square", "Square 512x512", 0f, 0f, 512f, 512f, "transparent"),
-        Artboard("ab-desktop", "Desktop 1024x640", 0f, 0f, 1024f, 640f, "transparent")
+        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent", "Phone", listOf("phone", "board")),
+        Artboard("ab-iphone", "iPhone", 0f, 0f, 393f, 852f, "transparent", "Phone", listOf("phone", "iphone")),
+        Artboard("ab-flip", "Flip", 0f, 0f, 412f, 915f, "transparent", "Phone", listOf("phone", "fold")),
+        Artboard("ab-ipad", "iPad", 0f, 0f, 820f, 1180f, "transparent", "Tablet", listOf("tablet", "ipad")),
+        Artboard("ab-laptop", "Laptop", 0f, 0f, 1280f, 800f, "transparent", "Desktop", listOf("desktop", "laptop")),
+        Artboard("ab-desktop", "Desktop", 0f, 0f, 1440f, 900f, "transparent", "Desktop", listOf("desktop", "web")),
+        Artboard("ab-square", "Square", 0f, 0f, 512f, 512f, "transparent", "Canvas & Print", listOf("canvas", "square")),
+        Artboard("ab-poster", "Poster", 0f, 0f, 1080f, 1080f, "transparent", "Canvas & Print", listOf("print", "poster")),
+        Artboard("ab-story", "Story", 0f, 0f, 1080f, 1920f, "transparent", "Canvas & Print", listOf("social", "story")),
+        Artboard("ab-feed", "Feed post", 0f, 0f, 1080f, 1350f, "transparent", "Canvas & Print", listOf("social", "feed")),
+        Artboard("ab-a4", "A4 print", 0f, 0f, 595f, 842f, "transparent", "Canvas & Print", listOf("print", "a4")),
+        Artboard("ab-banner", "Banner", 0f, 0f, 1500f, 500f, "transparent", "Canvas & Print", listOf("web", "banner"))
+    )
+
+    val ARTBOARD_GROUPS: List<Pair<String, List<Artboard>>> = listOf(
+        "Phone" to ARTBOARD_PRESETS.filter { it.group == "Phone" },
+        "Tablet" to ARTBOARD_PRESETS.filter { it.group == "Tablet" },
+        "Desktop" to ARTBOARD_PRESETS.filter { it.group == "Desktop" },
+        "Canvas & Print" to ARTBOARD_PRESETS.filter { it.group == "Canvas & Print" }
     )
 
     private fun isDarkSurface(hex: String): Boolean {

@@ -173,12 +173,16 @@ fun InkStudioApp(
             StudioTopBar(
                 state = state,
                 onDestinationChange = vm::setDestination,
-                onSelectArtboard = vm::setArtboard,
+                onSwitchArtboard = vm::selectArtboard,
+                onAddArtboard = vm::addArtboard,
+                onDeleteArtboard = vm::deleteArtboard,
                 onDeleteSelected = vm::deleteSelected,
                 onToggleTheme = vm::toggleTheme,
                 onToggleSheet = vm::toggleSheet,
                 onDuplicateSelected = vm::duplicateSelected,
                 onZoomFit = vm::zoomToFitOrSelection,
+                onUndo = vm::undo,
+                onRedo = vm::redo,
                 onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
                 modifier = Modifier.align(Alignment.TopCenter)
             )

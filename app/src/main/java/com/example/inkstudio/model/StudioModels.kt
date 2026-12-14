@@ -193,7 +193,9 @@ data class SceneNode(
     val blockStyle: BlockStyle? = null,
     val effects: List<MotionAtomType> = emptyList(),
     val keyframes: Map<KeyframeProperty, List<Keyframe>> = emptyMap(),
-    val staggerMs: Long = 0L
+    val staggerMs: Long = 0L,
+    /** Id of the artboard that owns this node. Blank is treated as the active artboard. */
+    val artboardId: String = ""
 )
 
 @Serializable
@@ -204,7 +206,9 @@ data class Artboard(
     val y: Float = 0f,
     val width: Float = 390f,
     val height: Float = 700f,
-    val backgroundHex: String = "transparent"
+    val backgroundHex: String = "transparent",
+    val group: String = "",
+    val tags: List<String> = emptyList()
 )
 
 @Serializable
@@ -238,7 +242,8 @@ data class SmartGuide(
 data class EditorSnapshot(
     val nodes: List<SceneNode>,
     val selectedIds: List<String>,
-    val artboard: Artboard,
+    val artboards: List<Artboard>,
+    val activeArtboardId: String,
     val tokens: DesignTokens
 )
 

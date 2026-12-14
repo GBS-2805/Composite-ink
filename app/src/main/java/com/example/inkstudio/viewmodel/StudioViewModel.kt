@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.inkstudio.data.ArtboardScene
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
@@ -53,8 +54,10 @@ data class StudioUiState(
     val destination: StudioDestination = StudioDestination.CANVAS,
     val themeDark: Boolean = true,
     val tokens: DesignTokens = KitsRepository.STARTER_TOKENS,
-    val artboard: Artboard = KitsRepository.ARTBOARD_PRESETS.first(),
-    val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS),
+    val artboards: List<Artboard> = listOf(KitsRepository.ARTBOARD_PRESETS.first()),
+    val activeArtboardId: String = KitsRepository.ARTBOARD_PRESETS.first().id,
+    val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
+        .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
     val selectedIds: List<String> = emptyList(),
     val activeTool: ToolId = ToolId.SELECT,
     val lastPrimarySelectTool: ToolId = ToolId.SELECT,
@@ -88,7 +91,10 @@ data class StudioUiState(
     // Figma plugins
     val installedPlugins: List<InstalledPlugin> = emptyList(),
     val isFetchingPlugin: Boolean = false
-)
+) {
+    val artboard: Artboard
+        get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
+}
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -137,7 +143,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboard, s.tokens))
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
@@ -146,13 +152,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun undo() {
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboard, cur.tokens))
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens))
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
                 nodes = prev.nodes,
                 selectedIds = prev.selectedIds,
-                artboard = prev.artboard,
+                artboards = prev.artboards,
+                activeArtboardId = prev.activeArtboardId,
                 tokens = prev.tokens,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
@@ -165,13 +172,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun redo() {
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboard, cur.tokens))
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
                 nodes = next.nodes,
                 selectedIds = next.selectedIds,
-                artboard = next.artboard,
+                artboards = next.artboards,
+                activeArtboardId = next.activeArtboardId,
                 tokens = next.tokens,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
@@ -253,19 +261,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun zoomToFitOrSelection() {
         val s = _uiState.value
         val targets = s.nodes.filter { it.id in s.selectedIds }
-        val targetX = if (targets.isNotEmpty()) targets.minOf { it.x } else s.artboard.x
-        val targetY = if (targets.isNotEmpty()) targets.minOf { it.y } else s.artboard.y
-        val targetW = if (targets.isNotEmpty()) (targets.maxOf { it.x + it.width } - targetX) else s.artboard.width
-        val targetH = if (targets.isNotEmpty()) (targets.maxOf { it.y + it.height } - targetY) else s.artboard.height
-        val zoom = VectorMath.clamp(minOf(340f / max(60f, targetW), 520f / max(60f, targetH)), 0.5f, 2.5f)
+        val boards = ArtboardScene.bounds(s.artboards)
+        val targetX = if (targets.isNotEmpty()) targets.minOf { it.x } else (boards?.x ?: 0f)
+        val targetY = if (targets.isNotEmpty()) targets.minOf { it.y } else (boards?.y ?: 0f)
+        val targetW = if (targets.isNotEmpty()) (targets.maxOf { it.x + it.width } - targetX) else (boards?.width ?: 390f)
+        val targetH = if (targets.isNotEmpty()) (targets.maxOf { it.y + it.height } - targetY) else (boards?.height ?: 700f)
+        // The canvas is full-screen pixels, not dp. Fit inside a generous view box.
+        val viewW = 900f
+        val viewH = 1400f
+        val zoom = VectorMath.clamp(minOf(viewW / max(60f, targetW), viewH / max(60f, targetH)), 0.1f, 2.5f)
         val cx = targetX + targetW / 2f
         val cy = targetY + targetH / 2f
-        val panX = s.artboard.width / 2f - cx * zoom
-        val panY = s.artboard.height / 2f - cy * zoom
+        val panX = viewW / 2f - cx * zoom
+        val panY = viewH / 2f - cy * zoom
         _uiState.update {
             it.copy(viewport = CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
         }
-        announce(if (targets.isNotEmpty()) "Focused selection" else "Reset view")
+        announce(if (targets.isNotEmpty()) "Focused selection" else "Fit all artboards")
     }
 
     fun setGridMode(mode: GridMode) = _uiState.update { it.copy(gridMode = mode) }
@@ -275,10 +287,72 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setPolygonSides(sides: Int) = _uiState.update { it.copy(polygonSides = sides.coerceIn(3, 24)) }
     fun setLiveGuides(guides: List<SmartGuide>) = _uiState.update { it.copy(liveGuides = guides) }
 
-    fun setArtboard(artboard: Artboard) {
+    /** Applies a preset size/name/tags to the active artboard. It does not add a board. */
+    fun setArtboard(preset: Artboard) {
+        val current = _uiState.value
+        val idx = current.artboards.indexOfFirst { it.id == current.activeArtboardId }
+        if (idx < 0) return
         pushSnapshot()
-        _uiState.update { it.copy(artboard = artboard) }
-        announce("Artboard: ${artboard.name}")
+        val next = current.artboards.toMutableList()
+        val cur = next[idx]
+        next[idx] = cur.copy(
+            name = preset.name,
+            width = preset.width,
+            height = preset.height,
+            backgroundHex = preset.backgroundHex,
+            group = preset.group,
+            tags = preset.tags
+        )
+        _uiState.update { it.copy(artboards = next) }
+        announce("${preset.name} · ${preset.group}")
+    }
+
+    /** Adds a preset board to the right of the last board and makes it active. */
+    fun addArtboard(preset: Artboard) {
+        pushSnapshot()
+        _uiState.update { s ->
+            val next = ArtboardScene.add(s.artboards, preset, VectorMath.uid("ab"))
+            val added = next.last()
+            s.copy(
+                artboards = next,
+                activeArtboardId = added.id,
+                selectedIds = emptyList(),
+                editingTextNodeId = null
+            )
+        }
+        announce("Added ${preset.name} artboard")
+    }
+
+    /** Deletes a board and its layers. The last board cannot be deleted. */
+    fun deleteArtboard(id: String) {
+        val s = _uiState.value
+        if (!ArtboardScene.canDelete(s.artboards)) {
+            announce("Keep at least one artboard")
+            return
+        }
+        val target = s.artboards.find { it.id == id } ?: return
+        val idx = s.artboards.indexOfFirst { it.id == id }
+        pushSnapshot()
+        _uiState.update { cur ->
+            val left = ArtboardScene.delete(cur.artboards, id)
+            val nextActive = if (cur.activeArtboardId == id) {
+                left.getOrNull(idx.coerceAtMost(left.lastIndex))?.id ?: left.first().id
+            } else cur.activeArtboardId
+            cur.copy(
+                artboards = left,
+                activeArtboardId = nextActive,
+                nodes = cur.nodes.filterNot { it.artboardId == id },
+                selectedIds = emptyList(),
+                editingTextNodeId = null
+            )
+        }
+        announce("Deleted ${target.name} and its layers")
+    }
+
+    /** Switches the active board without changing the scene. */
+    fun selectArtboard(id: String) {
+        if (_uiState.value.artboards.none { it.id == id }) return
+        _uiState.update { it.copy(activeArtboardId = id, selectedIds = emptyList(), editingTextNodeId = null) }
     }
 
     fun applyTokens(tokens: DesignTokens) {
@@ -331,22 +405,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun addNode(node: SceneNode, selectNew: Boolean = true) {
+        val active = _uiState.value.activeArtboardId
+        val owned = ArtboardScene.assign(listOf(node), active).first()
         pushSnapshot()
         _uiState.update { s ->
             s.copy(
-                nodes = s.nodes + node,
-                selectedIds = if (selectNew) listOf(node.id) else s.selectedIds
+                nodes = s.nodes + owned,
+                selectedIds = if (selectNew) listOf(owned.id) else s.selectedIds
             )
         }
     }
 
     fun addNodes(newNodes: List<SceneNode>, label: String? = null) {
         if (newNodes.isEmpty()) return
+        val active = _uiState.value.activeArtboardId
+        val owned = ArtboardScene.assign(newNodes, active)
         pushSnapshot()
         _uiState.update { s ->
             s.copy(
-                nodes = s.nodes + newNodes,
-                selectedIds = newNodes.map { it.id }
+                nodes = s.nodes + owned,
+                selectedIds = owned.map { it.id }
             )
         }
         if (label != null) announce(label)
@@ -462,10 +540,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         pushSnapshot()
         val removeIds = setOf(selected[0].id, selected[1].id)
+        val ownedResult = result.copy(artboardId = s.activeArtboardId)
         _uiState.update {
             it.copy(
-                nodes = it.nodes.filterNot { n -> n.id in removeIds } + result,
-                selectedIds = listOf(result.id)
+                nodes = it.nodes.filterNot { n -> n.id in removeIds } + ownedResult,
+                selectedIds = listOf(ownedResult.id)
             )
         }
         announce("Applied ${op.label}")
