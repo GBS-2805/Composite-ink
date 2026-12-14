@@ -145,18 +145,15 @@ private fun SheetInnerContent(
             )
             SheetTab.LAYERS -> LayersTabContent(
                 state = state,
-                onSelectNode = { vm.selectNodes(listOf(it)) },
-                onReorder = vm::reorderLayer,
-                onToggleVisible = { id ->
-                    vm.commitLiveNodeMutation(true) { list ->
-                        list.map { if (it.id == id) it.copy(visible = !it.visible) else it }
-                    }
-                },
-                onToggleLocked = { id ->
-                    vm.commitLiveNodeMutation(true) { list ->
-                        list.map { if (it.id == id) it.copy(locked = !it.locked) else it }
-                    }
-                },
+                onSelectLayer = vm::toggleLayerSelection,
+                onSelectOnly = vm::selectOnlyLayer,
+                onToggleGroupCollapsed = vm::toggleGroupCollapsed,
+                onToggleVisible = vm::toggleLayerVisibility,
+                onToggleLocked = vm::toggleLayerLocked,
+                onMoveLayer = vm::moveLayerBy,
+                onRename = vm::renameLayer,
+                onSetOpacity = vm::setLayerOpacity,
+                onSetBlend = vm::setLayerBlendMode,
                 onDuplicateSelected = vm::duplicateSelected,
                 onDeleteSelected = vm::deleteSelected,
                 onGroupSelected = vm::groupSelected,

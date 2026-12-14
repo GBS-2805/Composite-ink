@@ -8,6 +8,7 @@ import com.example.inkstudio.data.ArtboardScene
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -27,6 +28,8 @@ import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.InstalledPlugin
 import com.example.inkstudio.model.Keyframe
 import com.example.inkstudio.model.KeyframeProperty
+import com.example.inkstudio.model.LayerGroup
+import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.MotionAtomType
 import com.example.inkstudio.model.MotionState
@@ -59,6 +62,7 @@ data class StudioUiState(
     val activeArtboardId: String = KitsRepository.ARTBOARD_PRESETS.first().id,
     val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
         .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
+    val groups: List<LayerGroup> = emptyList(),
     val selectedIds: List<String> = emptyList(),
     val activeTool: ToolId = ToolId.SELECT,
     val lastPrimarySelectTool: ToolId = ToolId.SELECT,
@@ -144,7 +148,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens))
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
@@ -153,7 +157,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun undo() {
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens))
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -162,6 +166,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 artboards = prev.artboards,
                 activeArtboardId = prev.activeArtboardId,
                 tokens = prev.tokens,
+                groups = prev.groups,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -173,7 +178,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun redo() {
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens))
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -182,6 +187,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 artboards = next.artboards,
                 activeArtboardId = next.activeArtboardId,
                 tokens = next.tokens,
+                groups = next.groups,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -339,10 +345,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val nextActive = if (cur.activeArtboardId == id) {
                 left.getOrNull(idx.coerceAtMost(left.lastIndex))?.id ?: left.first().id
             } else cur.activeArtboardId
+            val remaining = cur.nodes.filterNot { it.artboardId == id }
             cur.copy(
                 artboards = left,
                 activeArtboardId = nextActive,
-                nodes = cur.nodes.filterNot { it.artboardId == id },
+                nodes = remaining,
+                groups = LayerTree.pruneGroups(cur.groups, remaining),
                 selectedIds = emptyList(),
                 editingTextNodeId = null
             )
@@ -370,21 +378,108 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectNodes(ids: List<String>) {
         _uiState.update { s ->
-            val groups = ids.mapNotNull { id -> s.nodes.firstOrNull { it.id == id }?.groupId }.toSet()
-            val grouped = if (groups.isEmpty()) emptyList() else {
-                s.nodes.filter { it.groupId != null && it.groupId in groups }.map { it.id }
+            val expanded = ids.flatMap { id ->
+                val gid = s.nodes.firstOrNull { it.id == id }?.groupId
+                if (gid != null) LayerTree.descendantNodeIds(s.nodes, s.groups, gid).toList() else listOf(id)
             }
-            s.copy(selectedIds = (ids + grouped).distinct(), editingTextNodeId = null)
+            s.copy(selectedIds = expanded.distinct(), editingTextNodeId = null)
         }
     }
 
     fun toggleSelectNode(id: String) {
         _uiState.update { s ->
             val node = s.nodes.firstOrNull { it.id == id } ?: return@update s
-            val ids = node.groupId?.let { gid -> s.nodes.filter { it.groupId == gid }.map { it.id } } ?: listOf(id)
+            val ids = node.groupId?.let { gid -> LayerTree.descendantNodeIds(s.nodes, s.groups, gid).toList() } ?: listOf(id)
             val next = if (id in s.selectedIds) s.selectedIds - ids.toSet() else (s.selectedIds + ids).distinct()
             s.copy(selectedIds = next, editingTextNodeId = null)
         }
+    }
+
+    /** Tapping a layer row adds or removes its nodes. A group row uses all its descendants. */
+    fun toggleLayerSelection(target: LayerTarget) {
+        _uiState.update { s ->
+            val ids = targetNodeIds(target, s)
+            if (ids.isEmpty()) return@update s
+            val allSelected = ids.all { it in s.selectedIds }
+            val next = if (allSelected) s.selectedIds - ids.toSet() else (s.selectedIds + ids).distinct()
+            s.copy(selectedIds = next, editingTextNodeId = null)
+        }
+    }
+
+    fun selectOnlyLayer(target: LayerTarget) {
+        _uiState.update { s ->
+            val ids = targetNodeIds(target, s)
+            s.copy(selectedIds = ids, editingTextNodeId = null)
+        }
+    }
+
+    private fun targetNodeIds(target: LayerTarget, s: StudioUiState): List<String> =
+        target.groupId?.let { LayerTree.descendantNodeIds(s.nodes, s.groups, it).toList() }
+            ?: target.nodeId?.let { listOf(it) }
+            ?: emptyList()
+
+    fun renameLayer(target: LayerTarget, newName: String) {
+        val name = newName.trim()
+        if (name.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            if (target.groupId != null) {
+                s.copy(groups = s.groups.map { if (it.id == target.groupId) it.copy(name = name) else it })
+            } else {
+                s.copy(nodes = s.nodes.map { if (it.id == target.nodeId) it.copy(name = name) else it })
+            }
+        }
+    }
+
+    fun toggleLayerVisibility(target: LayerTarget) {
+        val ids = targetNodeIds(target, _uiState.value).toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val nextVisible = !s.nodes.filter { it.id in ids }.all { it.visible }
+            s.copy(nodes = s.nodes.map { if (it.id in ids) it.copy(visible = nextVisible) else it })
+        }
+    }
+
+    fun toggleLayerLocked(target: LayerTarget) {
+        val ids = targetNodeIds(target, _uiState.value).toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val nextLocked = !s.nodes.filter { it.id in ids }.all { it.locked }
+            s.copy(nodes = s.nodes.map { if (it.id in ids) it.copy(locked = nextLocked) else it })
+        }
+    }
+
+    fun setLayerOpacity(target: LayerTarget, value: Float) {
+        val ids = targetNodeIds(target, _uiState.value).toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id in ids) it.copy(opacity = value.coerceIn(0.05f, 1f)) else it })
+        }
+    }
+
+    fun setLayerBlendMode(target: LayerTarget, mode: com.example.inkstudio.model.BlendModeType) {
+        val ids = targetNodeIds(target, _uiState.value).toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id in ids) it.copy(blendMode = mode) else it })
+        }
+    }
+
+    /** Moves a layer by visible rows. Positive is down the Layers panel. */
+    fun moveLayerBy(nodeId: String, delta: Int) {
+        val s = _uiState.value
+        val visibleTopFirst = s.nodes
+            .filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+            .map { it.id }
+            .asReversed()
+        val next = LayerTree.moveBy(s.nodes, visibleTopFirst, nodeId, delta)
+        if (next == s.nodes) return
+        pushSnapshot()
+        _uiState.update { it.copy(nodes = next) }
     }
 
     fun setEditingTextNode(nodeId: String?) {
@@ -470,8 +565,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (ids.isEmpty()) return
         pushSnapshot()
         _uiState.update { s ->
+            val remaining = s.nodes.filterNot { it.id in ids }
             s.copy(
-                nodes = s.nodes.filterNot { it.id in ids },
+                nodes = remaining,
+                groups = LayerTree.pruneGroups(s.groups, remaining),
                 selectedIds = emptyList(),
                 editingTextNodeId = null
             )
@@ -489,7 +586,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 id = VectorMath.uid("dup"),
                 name = "${it.name} Copy",
                 x = it.x + 18f,
-                y = it.y + 18f
+                y = it.y + 18f,
+                groupId = null
             )
         }
         _uiState.update {
@@ -503,24 +601,46 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun groupSelected() {
         val s = _uiState.value
-        if (s.selectedIds.size < 2) {
+        val name = LayerTree.nextGroupName(s.groups)
+        val result = LayerTree.group(
+            nodes = s.nodes,
+            groups = s.groups,
+            selectedIds = s.selectedIds,
+            activeArtboardId = s.activeArtboardId,
+            newGroupId = VectorMath.uid("grp"),
+            newGroupName = name
+        )
+        if (result == null) {
             announce("Select 2+ layers to group")
             return
         }
         pushSnapshot()
-        val gid = VectorMath.uid("grp")
-        _uiState.update { st ->
-            st.copy(nodes = st.nodes.map { if (it.id in st.selectedIds) it.copy(groupId = gid) else it })
+        _uiState.update {
+            it.copy(
+                nodes = result.nodes,
+                groups = result.groups,
+                selectedIds = result.selectedNodeIds
+            )
         }
-        announce("Grouped ${s.selectedIds.size} layers")
+        announce("$name · ${result.selectedNodeIds.size} layers")
     }
 
     fun ungroupSelected() {
         val s = _uiState.value
-        if (s.nodes.none { it.id in s.selectedIds && it.groupId != null }) return
+        val result = LayerTree.ungroup(
+            nodes = s.nodes,
+            groups = s.groups,
+            selectedIds = s.selectedIds,
+            activeArtboardId = s.activeArtboardId
+        )
+        if (result == null) return
         pushSnapshot()
-        _uiState.update { st ->
-            st.copy(nodes = st.nodes.map { if (it.id in st.selectedIds) it.copy(groupId = null) else it })
+        _uiState.update {
+            it.copy(
+                nodes = result.nodes,
+                groups = result.groups,
+                selectedIds = result.selectedNodeIds
+            )
         }
         announce("Ungrouped layers")
     }
@@ -592,15 +712,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun reorderLayer(nodeId: String, moveUp: Boolean) {
-        val list = _uiState.value.nodes.toMutableList()
-        val idx = list.indexOfFirst { it.id == nodeId }
-        if (idx == -1) return
-        val targetIdx = if (moveUp) idx + 1 else idx - 1
-        if (targetIdx !in list.indices) return
-        pushSnapshot()
-        val item = list.removeAt(idx)
-        list.add(targetIdx, item)
-        _uiState.update { it.copy(nodes = list) }
+        moveLayerBy(nodeId, if (moveUp) -1 else 1)
+    }
+
+    fun toggleGroupCollapsed(groupId: String) {
+        _uiState.update { s ->
+            s.copy(groups = s.groups.map { if (it.id == groupId) it.copy(collapsed = !it.collapsed) else it })
+        }
     }
 
     fun bringSelectionToFront() {
