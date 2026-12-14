@@ -141,7 +141,7 @@ fun InspectorTabContent(
                     items(INSPECTOR_SWATCHES) { hex ->
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(parseHexColor(hex))
                                 .border(
@@ -194,7 +194,7 @@ fun InspectorTabContent(
                                 val active = gradient.stops.getOrNull(idx)?.colorHex.equals(hex, true)
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
                                         .background(parseHexColor(hex))
                                         .border(
@@ -442,16 +442,16 @@ fun LayersTabContent(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onGroupSelected, enabled = state.selectedIds.size >= 2, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onGroupSelected, enabled = state.selectedIds.size >= 2, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Folder, contentDescription = "Group selected", modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onUngroupSelected, enabled = state.selectedIds.any { id -> activeNodes.any { it.id == id && it.groupId != null } }, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onUngroupSelected, enabled = state.selectedIds.any { id -> activeNodes.any { it.id == id && it.groupId != null } }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = "Ungroup selected", modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onDuplicateSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onDuplicateSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onDeleteSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onDeleteSelected, enabled = state.selectedIds.isNotEmpty(), modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 }
             }
@@ -532,7 +532,7 @@ fun LayersTabContent(
                             if (isGroup) {
                                 IconButton(
                                     onClick = { onToggleGroupCollapsed(group!!.id) },
-                                    modifier = Modifier.size(30.dp).testTag("layer_group_toggle_${group.id}")
+                                    modifier = Modifier.size(48.dp).testTag("layer_group_toggle_${group.id}")
                                 ) {
                                     Icon(
                                         if (row.collapsed) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowDown,
@@ -550,7 +550,7 @@ fun LayersTabContent(
                                 Icon(
                                     Icons.Rounded.DragHandle,
                                     contentDescription = if (canDrag) "Drag layer" else "Layer locked",
-                                    modifier = Modifier.size(30.dp).then(dragModifier).testTag("layer_drag_${node!!.id}"),
+                                    modifier = Modifier.size(48.dp).then(dragModifier).testTag("layer_drag_${node!!.id}"),
                                     tint = if (canDrag) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                                 )
                                 Icon(
@@ -578,7 +578,7 @@ fun LayersTabContent(
                                                 .padding(6.dp)
                                                 .testTag("layer_rename_field")
                                         )
-                                        IconButton(onClick = { saveRename(row) }, modifier = Modifier.size(30.dp)) {
+                                        IconButton(onClick = { saveRename(row) }, modifier = Modifier.size(48.dp)) {
                                             Icon(Icons.Rounded.Check, contentDescription = "Save name", modifier = Modifier.size(17.dp))
                                         }
                                     }
@@ -602,7 +602,7 @@ fun LayersTabContent(
                             }
                             IconButton(
                                 onClick = { onToggleVisible(row.target) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     if (allVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
@@ -612,7 +612,7 @@ fun LayersTabContent(
                             }
                             IconButton(
                                 onClick = { onToggleLocked(row.target) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     if (allLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,

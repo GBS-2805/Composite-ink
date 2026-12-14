@@ -19,6 +19,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -33,6 +35,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.theme.StudioColors
+import kotlin.math.roundToInt
 import com.example.inkstudio.ui.theme.parseHexColor
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -114,7 +117,9 @@ object CanvasRenderer {
     fun DrawScope.drawArtboard(
         artboard: Artboard,
         themeDark: Boolean,
-        textMeasurer: TextMeasurer
+        textMeasurer: TextMeasurer,
+        fontScale: Float,
+        showLabel: Boolean = true
     ) {
         val borderColor = if (themeDark) Color(0x33FFFFFF) else Color(0x3313151A)
         val bgColor = if (artboard.backgroundHex.equals("transparent", true)) {
@@ -149,11 +154,17 @@ object CanvasRenderer {
         }
         val labelStyle = TextStyle(
             color = if (themeDark) Color(0x88F4EFE6) else Color(0x8813151A),
-            fontSize = 10.sp,
+            fontSize = worldSp(10f, fontScale),
             fontFamily = FontFamily.Monospace
         )
-        // Measure without the canvas width: an off-screen board would otherwise ask for a negative width.
-        val labelLayout = textMeasurer.measure(AnnotatedString(label), style = labelStyle)
+        if (!showLabel) return
+        val labelLayout = textMeasurer.measure(
+            AnnotatedString(label),
+            style = labelStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            constraints = Constraints(maxWidth = artboard.width.roundToInt().coerceAtLeast(80))
+        )
         drawText(labelLayout, topLeft = Offset(artboard.x, artboard.y - 20f))
     }
 
@@ -161,7 +172,8 @@ object CanvasRenderer {
         node: SceneNode,
         eval: MotionEngine.EvaluatedTransform,
         textMeasurer: TextMeasurer,
-        themeDark: Boolean
+        themeDark: Boolean,
+        fontScale: Float
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -285,10 +297,13 @@ object CanvasRenderer {
                         text = node.text ?: node.name,
                         style = TextStyle(
                             color = txtColor.copy(alpha = eval.opacity),
-                            fontSize = node.fontSize.coerceIn(10f, 96f).sp,
+                            fontSize = worldSp(node.fontSize.coerceIn(10f, 96f), fontScale),
                             fontWeight = fw,
                             fontFamily = fam
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = w.roundToInt().coerceAtLeast(1))
                     )
                     drawText(measured)
                 }
@@ -301,21 +316,45 @@ object CanvasRenderer {
                     }
                     var cursorY = 14f
                     node.cardEyebrow?.let { ey ->
-                        val res = textMeasurer.measure(ey, TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = 9.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold))
+                        val res = textMeasurer.measure(
+                            ey,
+                            style = TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = worldSp(9f, fontScale), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                        )
                         drawText(res, topLeft = Offset(14f, cursorY))
                         cursorY += 16f
                     }
                     node.cardTitle?.let { t ->
-                        val res = textMeasurer.measure(t, TextStyle(color = onCard.copy(alpha = eval.opacity), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                        val res = textMeasurer.measure(
+                            t,
+                            style = TextStyle(color = onCard.copy(alpha = eval.opacity), fontSize = worldSp(15f, fontScale), fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                        )
                         drawText(res, topLeft = Offset(14f, cursorY))
                         cursorY += 22f
                     }
                     node.cardSubtitle?.let { sub ->
-                        val res = textMeasurer.measure(sub.take(70), TextStyle(color = onCard.copy(alpha = 0.72f * eval.opacity), fontSize = 11.sp))
+                        val res = textMeasurer.measure(
+                            sub.take(70),
+                            style = TextStyle(color = onCard.copy(alpha = 0.72f * eval.opacity), fontSize = worldSp(11f, fontScale)),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                        )
                         drawText(res, topLeft = Offset(14f, cursorY))
                     }
                     node.cardAction?.let { act ->
-                        val res = textMeasurer.measure(act, TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace))
+                        val res = textMeasurer.measure(
+                            act,
+                            style = TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = worldSp(11f, fontScale), fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                        )
                         drawText(res, topLeft = Offset(14f, max(cursorY, h - 24f)))
                     }
                 }
@@ -338,7 +377,7 @@ object CanvasRenderer {
             }
 
             if (MotionAtomType.ASCII_MATRIX in node.effects) {
-                val res = textMeasurer.measure(":: ## // **", TextStyle(color = StudioColors.ThermalCyan.copy(alpha = 0.55f), fontSize = 10.sp, fontFamily = FontFamily.Monospace))
+                val res = textMeasurer.measure(":: ## // **", TextStyle(color = StudioColors.ThermalCyan.copy(alpha = 0.55f), fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace))
                 drawText(res, topLeft = Offset(8f, 8f))
             }
         }
@@ -404,7 +443,7 @@ object CanvasRenderer {
         }
     }
 
-    fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer) {
+    fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer, fontScale: Float) {
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f / zoom, 4f / zoom))
         guides.forEach { g ->
             val p1 = if (g.isVertical) Offset(g.position, g.start) else Offset(g.start, g.position)
@@ -421,11 +460,13 @@ object CanvasRenderer {
                     textMeasurer = textMeasurer,
                     text = lbl,
                     topLeft = Offset((p1.x + p2.x) / 2f + 4f / zoom, (p1.y + p2.y) / 2f + 4f / zoom),
-                    style = TextStyle(color = StudioColors.SmartGuidePink, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    style = TextStyle(color = StudioColors.SmartGuidePink, fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace)
                 )
             }
         }
     }
+
+    private fun worldSp(worldSize: Float, fontScale: Float) = (worldSize / fontScale.coerceAtLeast(0.1f)).sp
 
     fun DrawScope.drawPenDraftOverlay(anchors: List<PathAnchor>, zoom: Float) {
         if (anchors.isEmpty()) return

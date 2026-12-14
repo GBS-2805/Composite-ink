@@ -2,24 +2,27 @@ package com.example.inkstudio.ui.studio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddToQueue
@@ -61,7 +64,7 @@ import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.viewmodel.StudioUiState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CatalogueScreen(
     state: StudioUiState,
@@ -75,6 +78,7 @@ fun CatalogueScreen(
 ) {
     val clipboard = LocalClipboardManager.current
     var inspectingItem by remember { mutableStateOf<CatalogueItem?>(null) }
+    var categoriesExpanded by remember { mutableStateOf(false) }
 
     val filtered = remember(state.catalogueItems, state.catalogueSearch, state.catalogueBrandFilter, state.catalogueCategoryFilter) {
         val q = state.catalogueSearch.trim().lowercase()
@@ -108,7 +112,9 @@ fun CatalogueScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(top = 68.dp)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 72.dp)
     ) {
         Column(
             modifier = Modifier
@@ -137,16 +143,17 @@ fun CatalogueScreen(
                     .testTag("catalogue_search_input")
             )
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(
-                        selected = state.catalogueBrandFilter == null,
-                        onClick = { onBrandSelect(null) },
-                        label = { Text("All (${state.catalogueItems.size})") },
-                        modifier = Modifier.testTag("brand_filter_all")
-                    )
-                }
-                items(BrandId.entries) { brand ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = state.catalogueBrandFilter == null,
+                    onClick = { onBrandSelect(null) },
+                    label = { Text("All (${state.catalogueItems.size})") },
+                    modifier = Modifier.testTag("brand_filter_all")
+                )
+                BrandId.entries.forEach { brand ->
                     val count = brandCounts[brand] ?: 0
                     FilterChip(
                         selected = state.catalogueBrandFilter == brand,
@@ -158,20 +165,49 @@ fun CatalogueScreen(
             }
 
             if (categories.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
+                // Keep the category chips behind one toggle so 28 categories do
+                // not push the block list below the fold on a 393 dp phone.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = state.catalogueCategoryFilter == null,
+                        onClick = { onCategorySelect(null) },
+                        label = { Text("All Categories") }
+                    )
+                    val selectedCategory = state.catalogueCategoryFilter
+                    if (selectedCategory != null) {
                         FilterChip(
-                            selected = state.catalogueCategoryFilter == null,
+                            selected = true,
                             onClick = { onCategorySelect(null) },
-                            label = { Text("All Categories") }
+                            label = { Text(selectedCategory) }
                         )
                     }
-                    items(categories) { cat ->
-                        FilterChip(
-                            selected = state.catalogueCategoryFilter == cat,
-                            onClick = { onCategorySelect(if (state.catalogueCategoryFilter == cat) null else cat) },
-                            label = { Text(cat) }
-                        )
+                    FilterChip(
+                        selected = categoriesExpanded,
+                        onClick = { categoriesExpanded = !categoriesExpanded },
+                        label = { Text(if (categoriesExpanded) "Hide categories" else "Filter (${categories.size})") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    )
+                }
+                if (categoriesExpanded) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        categories.forEach { cat ->
+                            FilterChip(
+                                selected = state.catalogueCategoryFilter == cat,
+                                onClick = {
+                                    onCategorySelect(if (state.catalogueCategoryFilter == cat) null else cat)
+                                    categoriesExpanded = false
+                                },
+                                label = { Text(cat) }
+                            )
+                        }
                     }
                 }
             }
@@ -234,22 +270,27 @@ fun CatalogueScreen(
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        // 1:1 horizontal-scroll container (never shrink-scaled)
-                        Box(
+                        // Fit wide block stages to the card on a phone instead of
+                        // cropping their headline behind a nested horizontal scroll.
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .horizontalScroll(rememberScrollState())
-                                .padding(10.dp)
                         ) {
                             val stageW = (item.frame ?: 320).coerceIn(280, 480)
-                            EditableBlockRenderer(
-                                item = item,
-                                style = defaultStyle,
-                                interactive = true,
-                                modifier = Modifier.width(stageW.dp)
-                            )
+                            val previewWidth = minOf(stageW.dp, maxWidth - 20.dp).coerceAtLeast(240.dp)
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EditableBlockRenderer(
+                                    item = item,
+                                    style = defaultStyle,
+                                    interactive = true,
+                                    modifier = Modifier.width(previewWidth)
+                                )
+                            }
                         }
 
                         Row(

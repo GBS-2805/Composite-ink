@@ -93,7 +93,7 @@ fun TimelinePocketAndHistory(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp)
             // Keep the ruler and lanes above the corner wheels; the wheels are drawn on top.
-            .padding(bottom = 150.dp),
+            .padding(bottom = 224.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -145,7 +145,7 @@ fun TimelinePocketAndHistory(
                     ) {
                         IconButton(
                             onClick = onTogglePlay,
-                            modifier = Modifier.size(36.dp).testTag("timeline_play_button")
+                            modifier = Modifier.size(48.dp).testTag("timeline_play_button")
                         ) {
                             Icon(
                                 if (state.motion.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -157,9 +157,11 @@ fun TimelinePocketAndHistory(
 
                         Column(
                             modifier = Modifier
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable { onOpenMotionSheet() }
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                                .padding(horizontal = 5.dp),
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 "PLAYHEAD",
@@ -175,11 +177,26 @@ fun TimelinePocketAndHistory(
                             )
                         }
 
+                        IconButton(
+                            onClick = onUndo,
+                            enabled = state.canUndo,
+                            modifier = Modifier.size(48.dp).testTag("undo_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = onRedo,
+                            enabled = state.canRedo,
+                            modifier = Modifier.size(48.dp).testTag("redo_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", modifier = Modifier.size(18.dp))
+                        }
+
                         Spacer(Modifier.weight(1f))
 
                         IconButton(
                             onClick = onAddKeyframe,
-                            modifier = Modifier.size(36.dp).testTag("add_keyframe_button")
+                            modifier = Modifier.size(48.dp).testTag("add_keyframe_button")
                         ) {
                             Icon(
                                 Icons.Rounded.Diamond,
@@ -191,10 +208,11 @@ fun TimelinePocketAndHistory(
 
                         Row(
                             modifier = Modifier
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                                 .clickable { tracksExpanded = !tracksExpanded }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 10.dp)
                                 .testTag("timeline_expand_tracks"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -233,10 +251,12 @@ fun TimelinePocketAndHistory(
                             kfTimes.take(5).forEach { kt ->
                                 Box(
                                     modifier = Modifier
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                                         .clickable { onScrubTime(kt) }
-                                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                                        .padding(horizontal = 5.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(TimelineMath.formatSeconds(kt), fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                                 }
@@ -310,34 +330,6 @@ fun TimelinePocketAndHistory(
             }
         }
 
-        // Bottom Center Undo / Redo Pocket
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            shadowElevation = 4.dp,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onUndo,
-                    enabled = state.canUndo,
-                    modifier = Modifier.size(48.dp).testTag("undo_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", modifier = Modifier.size(19.dp))
-                }
-                Spacer(Modifier.width(4.dp))
-                IconButton(
-                    onClick = onRedo,
-                    enabled = state.canRedo,
-                    modifier = Modifier.size(48.dp).testTag("redo_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", modifier = Modifier.size(19.dp))
-                }
-            }
-        }
     }
 }
 
@@ -361,7 +353,7 @@ private fun TimelineRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .timelineScrubInput(duration, beatSnap, bpm, onScrubTime)
@@ -470,7 +462,7 @@ private fun TrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(rowBg)
             .padding(horizontal = 4.dp),

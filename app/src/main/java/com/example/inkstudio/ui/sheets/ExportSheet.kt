@@ -304,7 +304,7 @@ fun ExportTabContent(
             if (lastPosterBytes != null) {
                 OutlinedButton(
                     onClick = { showPosterPreview = true },
-                    modifier = Modifier.fillMaxWidth().height(42.dp).testTag("export_poster_preview_button")
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_poster_preview_button")
                 ) { Text("Preview poster", fontSize = 11.sp) }
             }
         }
@@ -393,7 +393,7 @@ fun ExportTabContent(
                     OutlinedButton(
                         onClick = { exportPng(true) },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().height(44.dp).testTag("export_all_png_button")
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_all_png_button")
                     ) {
                         Text("Export all boards as PNGs (${state.artboards.size} files)", fontSize = 12.sp)
                     }
@@ -507,11 +507,11 @@ fun ExportTabContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { showHtmlPreview = true },
-                        modifier = Modifier.weight(1f).height(42.dp).testTag("export_html_preview_button")
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("export_html_preview_button")
                     ) { Text("Open HTML", fontSize = 11.sp) }
                     OutlinedButton(
                         onClick = { showCssPreview = true },
-                        modifier = Modifier.weight(1f).height(42.dp).testTag("export_css_preview_button")
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("export_css_preview_button")
                     ) { Text("Open CSS", fontSize = 11.sp) }
                 }
                 Text(
@@ -558,7 +558,7 @@ fun ExportTabContent(
                     if (lastPngBytes != null) {
                         OutlinedButton(
                             onClick = { showPngPreview = true },
-                            modifier = Modifier.weight(1f).height(44.dp).testTag("export_png_preview_button")
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("export_png_preview_button")
                         ) {
                             Text("Preview PNG", fontSize = 11.sp)
                         }
@@ -566,7 +566,7 @@ fun ExportTabContent(
                     if (lastSvg != null) {
                         OutlinedButton(
                             onClick = { showSvgPreview = true },
-                            modifier = Modifier.weight(1f).height(44.dp).testTag("export_svg_preview_button")
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("export_svg_preview_button")
                         ) {
                             Text("Open SVG", fontSize = 11.sp)
                         }

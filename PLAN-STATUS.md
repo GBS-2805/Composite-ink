@@ -1,5 +1,15 @@
 # Plan status
 
+## Phone layout audit — 393 × 852 — DONE (latest)
+
+- **Captured:** every screen at 393 × 852 dp (1032 × 2236 px, density 420) with a board loaded. The 25 before shots are in `proof/screens/`; the same 25 names are in `proof/screens/after/`.
+- **The truth about tabs:** all 16 tabs (Import, Inspector, Colors, Shapes, Styles, Kits, Blocks, Images, Export, Icons, Plug-ins, Motion, Layers, Share, States, Settings) are tabs inside one shared `ModalBottomSheet`, not full pages. The phone sheet is 72% high, keeps the board visible at the top, has a drag handle, rounded top, scrim and swipe-down close.
+- **Fixed:** status and navigation-bar insets on canvas, Bench, Catalogue and every sheet; the wrapped tab strip and brand/category chips no longer clip labels; canvas fit follows the active artboard, uses density-correct text and hides the board label on a phone; the tool-wheel orbs are a non-overlapping ring above the home bar; the timeline pocket sits above the wheels and keeps Undo/Redo in its header; Catalogue category filters collapse behind `Filter (n)` so blocks are visible immediately; wide Bench/Catalogue previews fit the card instead of cropping a headline; explicit buttons and layer controls under 48 dp are raised to 48 dp; artboard presets wrap.
+- **Checked:** `JAVA_HOME=/tmp/jdk21 ./gradlew assembleDebug testDebugUnitTest --no-daemon` — BUILD SUCCESSFUL, 61 tests, 0 failures. The debug APK was installed on `emulator-5554` at 393 × 852 and every shot was taken from that install.
+- **Not fixed:** none known on the audited screens. 600/768/1280 block stages are previewed fitted to the card; the stage selector still controls the block's real stage size when dropped.
+
+> The phase notes below are historical. Where an older phase says a tab or feature is missing, the current build has all 16 tabs and the screens captured above are the current state.
+
 ## Phase 0 — clone and map, APK opens — DONE
 
 - **Done:** cloned `Composite-ink` (`23d97eb`) into `ink-native/`; wrote `FILE-MAP.md`; built the debug APK; installed and opened it on an Android 35 emulator.
