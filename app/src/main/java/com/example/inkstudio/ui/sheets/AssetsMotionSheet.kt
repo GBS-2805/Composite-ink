@@ -214,7 +214,7 @@ fun BlocksQuickTabContent(
     var query by remember { mutableStateOf("") }
     val filtered = remember(items, query) {
         val q = query.trim().lowercase()
-        items.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.category.lowercase().contains(q) }.take(40)
+        items.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.category.lowercase().contains(q) }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -225,7 +225,7 @@ fun BlocksQuickTabContent(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        LazyColumn(modifier = Modifier.height(340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(modifier = Modifier.height(380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered, key = { it.id }) { item ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
