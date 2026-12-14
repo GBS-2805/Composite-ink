@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -299,7 +301,8 @@ fun VectorCanvasView(
                                 }
 
                                 if (dragMode == DragMode.NONE) {
-                                    val hit = hitNode(st0.nodes, world0)
+                                    val activeNodes = st0.nodes.filter { it.artboardId == st0.activeArtboardId || it.artboardId.isBlank() }
+                                    val hit = hitNode(activeNodes, world0)
                                     if (hit != null) {
                                         if (isDoubleTap && hit.type == NodeType.TEXT) {
                                             onSelectNodes(listOf(hit.id))
@@ -373,7 +376,7 @@ fun VectorCanvasView(
                                     val deltaWorld = totalPan / curVp.zoom
                                     val leadInit = initialNodesMap.values.firstOrNull()
                                     if (leadInit != null) {
-                                        val others = curSt.nodes.filter { it.id !in initialNodesMap.keys }
+                                        val others = curSt.nodes.filter { (it.artboardId == curSt.activeArtboardId || it.artboardId.isBlank()) && it.id !in initialNodesMap.keys }
                                         val snap = VectorMath.computeSnap(
                                             targetX = leadInit.x + deltaWorld.x,
                                             targetY = leadInit.y + deltaWorld.y,
@@ -496,7 +499,8 @@ fun VectorCanvasView(
                         if (dragMode == DragMode.MARQUEE && marqueeRect != null) {
                             val r = marqueeRect!!
                             val hits = latestState.nodes.filter { n ->
-                                n.visible && !n.locked && n.x < r.right && n.x + n.width > r.left && n.y < r.bottom && n.y + n.height > r.top
+                                (n.artboardId == latestState.activeArtboardId || n.artboardId.isBlank()) &&
+                                    n.visible && !n.locked && n.x < r.right && n.x + n.width > r.left && n.y < r.bottom && n.y + n.height > r.top
                             }.map { it.id }
                             onSelectNodes(hits)
                             marqueeRect = null
@@ -528,11 +532,33 @@ fun VectorCanvasView(
                     scale(scaleX = state.viewport.zoom, scaleY = state.viewport.zoom, pivot = Offset.Zero)
                     rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
                 }) {
-                    drawArtboard(state.artboard, state.themeDark, textMeasurer)
-                    state.nodes.forEachIndexed { idx, node ->
-                        val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                        drawSceneNode(node, eval, textMeasurer, state.themeDark)
+                    state.artboards.forEach { board ->
+                        drawArtboard(board, state.themeDark, textMeasurer)
                     }
+                    state.artboards.forEach { board ->
+                        clipRect(
+                            left = board.x,
+                            top = board.y,
+                            right = board.x + board.width,
+                            bottom = board.y + board.height
+                        ) {
+                            state.nodes.forEachIndexed { idx, node ->
+                                val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                                if (owner == board.id) {
+                                    val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                                    drawSceneNode(node, eval, textMeasurer, state.themeDark)
+                                }
+                            }
+                        }
+                    }
+                    val activeBoard = state.artboard
+                    drawRoundRect(
+                        color = StudioColors.PrimaryOrange.copy(alpha = 0.85f),
+                        topLeft = Offset(activeBoard.x, activeBoard.y),
+                        size = Size(activeBoard.width, activeBoard.height),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
+                        style = Stroke(width = 2f / state.viewport.zoom)
+                    )
                     state.nodes.forEachIndexed { idx, node ->
                         if (node.id in state.selectedIds) {
                             val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
@@ -554,31 +580,46 @@ fun VectorCanvasView(
             }
         }
 
-        // Compose overlay for IMAGE & COMPONENT (Editable Catalogue Block) layers on canvas
-        state.nodes.forEachIndexed { idx, node ->
-            if (!node.visible) return@forEachIndexed
-            if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
-            val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-            val screenTopLeft = worldToScreen(Offset(eval.x, eval.y), state.viewport)
-            val widthDp = with(density) { (node.width * state.viewport.zoom * eval.scaleX).toDp() }
-            val heightDp = with(density) { (node.height * state.viewport.zoom * eval.scaleY).toDp() }
-
+        // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
+        state.artboards.forEach { board ->
+            val boardTopLeft = worldToScreen(Offset(board.x, board.y), state.viewport)
+            val boardWidthDp = with(density) { (board.width * state.viewport.zoom).toDp() }
+            val boardHeightDp = with(density) { (board.height * state.viewport.zoom).toDp() }
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(screenTopLeft.x.roundToInt(), screenTopLeft.y.roundToInt()) }
-                    .size(widthDp, heightDp)
-                    .clip(RoundedCornerShape((node.cornerRadius * state.viewport.zoom).dp))
+                    .offset { IntOffset(boardTopLeft.x.roundToInt(), boardTopLeft.y.roundToInt()) }
+                    .size(boardWidthDp, boardHeightDp)
+                    .clipToBounds()
             ) {
-                if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
-                    val catItem = state.catalogueItems.find { it.id == node.blockItemId }
-                    EditableBlockRenderer(
-                        item = catItem,
-                        style = node.blockStyle,
-                        interactive = false,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
-                    UriImageLayer(uriString = node.imageUri, modifier = Modifier.fillMaxSize())
+                state.nodes.forEachIndexed { idx, node ->
+                    if (!node.visible) return@forEachIndexed
+                    if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
+                    val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                    if (owner != board.id) return@forEachIndexed
+                    val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                    val screenTopLeft = worldToScreen(Offset(eval.x, eval.y), state.viewport)
+                    val relative = screenTopLeft - boardTopLeft
+                    val widthDp = with(density) { (node.width * state.viewport.zoom * eval.scaleX).toDp() }
+                    val heightDp = with(density) { (node.height * state.viewport.zoom * eval.scaleY).toDp() }
+
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(relative.x.roundToInt(), relative.y.roundToInt()) }
+                            .size(widthDp, heightDp)
+                            .clip(RoundedCornerShape((node.cornerRadius * state.viewport.zoom).dp))
+                    ) {
+                        if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
+                            val catItem = state.catalogueItems.find { it.id == node.blockItemId }
+                            EditableBlockRenderer(
+                                item = catItem,
+                                style = node.blockStyle,
+                                interactive = false,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
+                            UriImageLayer(uriString = node.imageUri, modifier = Modifier.fillMaxSize())
+                        }
+                    }
                 }
             }
         }

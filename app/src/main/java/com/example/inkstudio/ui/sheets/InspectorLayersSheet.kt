@@ -230,7 +230,11 @@ fun InspectorTabContent(
             Text("Artboard Size", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(KitsRepository.ARTBOARD_PRESETS) { ab ->
-                    FilterChip(selected = state.artboard.id == ab.id, onClick = { onSelectArtboard(ab) }, label = { Text(ab.name, fontSize = 11.sp) })
+                    FilterChip(
+                        selected = state.artboard.width == ab.width && state.artboard.height == ab.height,
+                        onClick = { onSelectArtboard(ab) },
+                        label = { Text(ab.name, fontSize = 11.sp) }
+                    )
                 }
             }
         }
