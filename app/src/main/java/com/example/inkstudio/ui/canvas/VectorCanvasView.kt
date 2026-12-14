@@ -566,12 +566,6 @@ fun VectorCanvasView(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
                         style = Stroke(width = 2f / state.viewport.zoom)
                     )
-                    state.nodes.forEachIndexed { idx, node ->
-                        if (node.id in state.selectedIds) {
-                            val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                            drawSelectionAndHandles(node, eval, state.activeTool, state.viewport.zoom)
-                        }
-                    }
                     drawSmartGuides(state.liveGuides, state.viewport.zoom, textMeasurer)
                     drawPenDraftOverlay(state.penDraftAnchors, state.viewport.zoom)
 
@@ -625,6 +619,24 @@ fun VectorCanvasView(
                             )
                         } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
                             UriImageLayer(uriString = node.imageUri, fit = node.imageFit, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selection chrome sits above the image/component overlays so image handles stay visible.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            with(CanvasRenderer) {
+                withTransform({
+                    translate(left = state.viewport.panX, top = state.viewport.panY)
+                    scale(scaleX = state.viewport.zoom, scaleY = state.viewport.zoom, pivot = Offset.Zero)
+                    rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
+                }) {
+                    state.nodes.forEachIndexed { idx, node ->
+                        if (node.id in state.selectedIds) {
+                            val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                            drawSelectionAndHandles(node, eval, state.activeTool, state.viewport.zoom)
                         }
                     }
                 }

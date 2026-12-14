@@ -119,7 +119,10 @@ private fun SheetInnerContent(
                 }
             )
             SheetTab.IMAGES -> ImagesTabContent(
-                onPickImageUri = vm::insertImageUri
+                onPickImageUri = vm::insertImageUri,
+                onPickSvgUri = vm::importSvgUri,
+                svgError = state.svgError,
+                onClearSvgError = vm::clearSvgError
             )
             SheetTab.FIGMA -> FigmaTabContent(
                 state = state,

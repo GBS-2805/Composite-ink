@@ -1,8 +1,21 @@
-# Phase 0–3 proof
+# Phase 0–4 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 26 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 30 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 4 — import fixes
+
+| Shot | What it shows |
+|---|---|
+| `phase4-svg-file.png` | An SVG picked with the file picker from Downloads. The three paths are separate nodes, centred on the iPhone board and selected. |
+| `phase4-svg-layers.png` | Layers (3): SVG Path, SVG Path and SVG Rect, each with its own thumbnail. |
+| `phase4-image-placed.png` | The photo placed below the SVG paths before the resize. |
+| `phase4-image-resized.png` | Photo Layer selected with its corner resize handles and rotation stalk visible above the image. The top-left handle was dragged to enlarge it. |
+| `phase4-image-restart.png` | After force-stop and relaunch, the resized image and the SVG paths are still on the iPhone board. The photo is a local copy in app storage and the project was reloaded from `project.json`. |
+| `phase4-svg-error.png` | Choosing `not-svg.svg` from Downloads shows "That file is not a valid SVG." |
+
+Fixtures: `proof/fixtures/phase4-vector.svg`, `proof/fixtures/phase4-poster.png`, `proof/fixtures/not-svg.svg`.
 
 ## Phase 3 — layers
 
