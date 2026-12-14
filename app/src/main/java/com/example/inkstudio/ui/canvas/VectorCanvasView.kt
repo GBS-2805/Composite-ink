@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,7 +48,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -611,11 +614,20 @@ fun VectorCanvasView(
                     ) {
                         if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
                             val catItem = state.catalogueItems.find { it.id == node.blockItemId }
+                            // Lay the block out at its design size, then scale the whole
+                            // layer with the canvas. Sizing the box alone clips every
+                            // family whose content is taller than the zoomed frame.
                             EditableBlockRenderer(
                                 item = catItem,
                                 style = node.blockStyle,
                                 interactive = false,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .requiredSize(node.width.dp, node.height.dp)
+                                    .graphicsLayer {
+                                        scaleX = state.viewport.zoom * eval.scaleX
+                                        scaleY = state.viewport.zoom * eval.scaleY
+                                        transformOrigin = TransformOrigin(0f, 0f)
+                                    }
                             )
                         } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
                             UriImageLayer(uriString = node.imageUri, fit = node.imageFit, modifier = Modifier.fillMaxSize())

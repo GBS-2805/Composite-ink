@@ -1,8 +1,31 @@
 # Phase 0–4 proof
 
 Device: Pixel 7 emulator, Android 15 (API 35), 1080×2400, app `com.aistudio.inkstudio.mlabkx`.
-Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 30 tests, 0 failures.
+Build: `./gradlew assembleDebug testDebugUnitTest` — exit 0, 33 tests, 0 failures.
 All shots are from the installed debug APK, driven by `adb`.
+
+## Phase 5 — real block rendering
+
+Every one of the 584 catalogue ids now maps to a native family renderer. The 11 families and their counts are TEXT 120, CONTROL 77, NAVIGATION 40, DATA 39, FORM 48, OVERLAY 20, SECTION 80, MEDIA 124, AGENT 30, TIMELINE 1 and NOT_FOUND 5. `BlockFamilyTest` loads the catalogue asset, asserts 584/584 have a non-UNKNOWN family and checks these exact counts.
+
+The board shots drop one sample per family on the active iPhone board. The carried card is deleted after each shot, so the board stays clean. The canvas is zoomed to fit both frames, so the cards are small; each shot is the real family renderer, not the generic fallback.
+
+| Shot | Family | Sample |
+|---|---|---|
+| `phase5/control.png` | CONTROL | Heat map (`bencho-heat-word`) |
+| `phase5/text.png` | TEXT | Split Text (`reactbits-split-text`) |
+| `phase5/navigation.png` | NAVIGATION | Sidebar Collapsible Sections (`blocksso-sidebar-01`) |
+| `phase5/data.png` | DATA | Table with Accordion (`blocksso-table-01`) |
+| `phase5/form.png` | FORM | Login with Email and Google (`blocksso-login-01`) |
+| `phase5/overlay.png` | OVERLAY | Dialog Confirmation (`blocksso-dialog-01`) |
+| `phase5/section.png` | SECTION | Add to Cart (`beui-add-to-cart`) |
+| `phase5/media.png` | MEDIA | Bell Sound (`beui-bell-sound`) |
+| `phase5/agent.png` | AGENT | Agent Activity (`beui-agent-activity`) |
+| `phase5/timeline.png` | TIMELINE | Timeline (`beui-timeline`) |
+| `phase5/not-found.png` | NOT_FOUND | 404 / Not Found Glitch (`beui-not-found-glitch`) |
+| `phase5/blocks-top.png`, `blocks-mid.png`, `blocks-end.png` | Blocks tab | The 584-item list at the top, in the React Bits text rows, and at the last Bencho rows. The search field reports `Search 584 Catalogue blocks...` in all three. |
+
+`BlocksQuickTabContent` used to cap the list at 40 rows with `take(40)`; that cap is gone, so the sheet scrolls the full 584 records. Icons come from the 205-mark `assets/web_icons.json` web set through `WebIcons.vector`; the family cards use `BlockIconBadge` to show the selected mark. The screenshots show the marks at canvas scale, not as a separate icon sheet.
 
 ## Phase 4 — import fixes
 
