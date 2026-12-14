@@ -387,7 +387,7 @@ private fun TokenBreakdownEditor(
                     items(BlockIconName.entries) { iconName ->
                         FilterChip(
                             selected = style.icon == iconName,
-                            onClick = { onPatchStyle { it.copy(icon = iconName) } },
+                            onClick = { onPatchStyle { it.copy(icon = iconName, iconId = iconName.webIconId()) } },
                             label = { Text(iconName.label) }
                         )
                     }
@@ -395,4 +395,10 @@ private fun TokenBreakdownEditor(
             }
         }
     }
+}
+
+private fun BlockIconName.webIconId(): String = when (this) {
+    BlockIconName.ARROW -> "arrow-right"
+    BlockIconName.POINTER -> "mouse-pointer-2"
+    else -> id
 }

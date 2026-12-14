@@ -31,6 +31,13 @@
 - **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 30/30 tests (7 artboard, 8 vector maths, 11 layer tree, 1 project store round-trip, 3 SVG file checks). Emulator proof: SVG picked from Downloads with 3 separate path layers; photo enlarged with visible handles; force-stop and relaunch still shows the resized image and the SVG paths; invalid SVG shows the red error. Shots are in `proof/phase4-*.png`.
 - **Left:** none.
 
+## Phase 5 — real block rendering — DONE
+
+- **Families:** 11 visual families cover all 584 catalogue ids — TEXT 120, CONTROL 77, NAVIGATION 40, DATA 39, FORM 48, OVERLAY 20, SECTION 80, MEDIA 124, AGENT 30, TIMELINE 1, NOT_FOUND 5. `BlockFamilyTest` asserts 584/584 map to a real family, no UNKNOWN, and these exact counts.
+- **Real rendering now:** 584/584 blocks render through a native family renderer (the 10 existing widgets are kept, 8 new family renderers are added); the generic card is no longer a fallback for any family. The Blocks tab cap was removed so its list scrolls all 584 records, and the 205 web marks (198 new) are exposed through `WebIcons.vector` and `BlockStyle.iconId`.
+- **Checked:** `./gradlew assembleDebug testDebugUnitTest` exit 0; 33/33 tests. Emulator proof: one dropped sample per family on the board with its icon (`proof/phase5/*.png`), plus Blocks tab top/mid/end and the `Search 584 Catalogue blocks...` header. The board is fit to both frames, so the cards are small in the shots; each is the real renderer. The app stayed up through the flow.
+- **Left:** none in Phase 5.
+
 ## Gap check 2026-12-14
 
 Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on `main` (`1781b0a`). Web = `src/ink`; native = `ink-native/app/src/main/java/com/example/inkstudio`. No source file was changed in this turn; no build or commit was run.

@@ -403,6 +403,7 @@ data class BlockStyle(
     val border: Int = 1,
     val shadow: BlockShadow = BlockShadow.SOFT,
     val icon: BlockIconName = BlockIconName.SPARKLES,
+    val iconId: String = "",
     val showIcon: Boolean = true,
     val posterPreset: String = ""
 )
