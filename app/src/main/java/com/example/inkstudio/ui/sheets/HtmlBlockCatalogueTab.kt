@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,6 +117,8 @@ fun HtmlBlockCatalogueTab(
     val context = LocalContext.current
     var source by remember(initialBrand) { mutableStateOf(initialBrand) }
     val pal = kitsPalette(state.themeDark)
+    var detail by remember { mutableStateOf<KitsCard?>(null) }
+    val openCard: (KitsCard) -> Unit = { detail = it }
 
     val motionLab = remember { KitsCatalogue.motionLab(context) }
     val beui = remember { KitsCatalogue.curatedSource(context, "beui") }
@@ -122,6 +126,15 @@ fun HtmlBlockCatalogueTab(
     val reactbits = remember { KitsCatalogue.curatedSource(context, "reactbits") }
     val bencho = remember { KitsCatalogue.benchoShelf(context) }
 
+    if (detail != null) {
+        KitsDetailPanel(
+            card = detail!!,
+            pal = pal,
+            onBack = { detail = null },
+            onDrop = { record -> detail = null; onDrop(record) }
+        )
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
         // Brand row: .k-brand pills. Web has five labels, in this order.
         LazyRow(
@@ -144,7 +157,7 @@ fun HtmlBlockCatalogueTab(
         }
 
         when (source) {
-            "motionlab" -> MotionLabSection(motionLab, pal, onDrop)
+            "motionlab" -> MotionLabSection(motionLab, pal, openCard)
             "bencho" -> ShelfSection(
                 cards = bencho,
                 headline = "Block Kit // bencho",
@@ -153,7 +166,7 @@ fun HtmlBlockCatalogueTab(
                 initialShelf = "inputs",
                 tagPrefix = "bencho",
                 pal = pal,
-                onDrop = onDrop
+                onCard = openCard
             )
             "reactbits" -> ShelfSection(
                 cards = reactbits,
@@ -163,7 +176,7 @@ fun HtmlBlockCatalogueTab(
                 initialShelf = "textfx",
                 tagPrefix = "reactbits",
                 pal = pal,
-                onDrop = onDrop
+                onCard = openCard
             )
             "blocksso" -> FamilySection(
                 cards = blocksso,
@@ -173,7 +186,7 @@ fun HtmlBlockCatalogueTab(
                 tagline = "81 blocks · MIT · full sections, live on the board, atoms editable",
                 tagPrefix = "blocksso",
                 pal = pal,
-                onDrop = onDrop
+                onCard = openCard
             )
             else -> FamilySection(
                 cards = beui,
@@ -183,7 +196,7 @@ fun HtmlBlockCatalogueTab(
                 tagline = "136 components · MIT · animated React, live on the board, atoms editable",
                 tagPrefix = "beui",
                 pal = pal,
-                onDrop = onDrop
+                onCard = openCard
             )
         }
     }
@@ -193,7 +206,7 @@ fun HtmlBlockCatalogueTab(
 private fun MotionLabSection(
     all: List<KitsCard>,
     pal: KitsPalette,
-    onDrop: (HtmlBlockRecord) -> Unit
+    onCard: (KitsCard) -> Unit
 ) {
     var brand by remember { mutableStateOf("all") }
     var family by remember { mutableStateOf("all") }
@@ -235,7 +248,7 @@ private fun MotionLabSection(
             }
         }
         Tagline("584 blocks · four ecosystems · tap a card to drop it", pal)
-        CardGrid(visible, pal, "motionlab_grid", onDrop)
+        CardGrid(visible, pal, "motionlab_grid", onCard)
     }
 }
 
@@ -248,7 +261,7 @@ private fun ShelfSection(
     initialShelf: String,
     tagPrefix: String,
     pal: KitsPalette,
-    onDrop: (HtmlBlockRecord) -> Unit
+    onCard: (KitsCard) -> Unit
 ) {
     var shelf by remember { mutableStateOf(initialShelf) }
     var screen by remember { mutableStateOf("all") }
@@ -274,7 +287,7 @@ private fun ShelfSection(
             }
         }
         Tagline(tagline, pal)
-        CardGrid(visible, pal, "${tagPrefix}_grid", onDrop)
+        CardGrid(visible, pal, "${tagPrefix}_grid", onCard)
     }
 }
 
@@ -287,7 +300,7 @@ private fun FamilySection(
     tagline: String,
     tagPrefix: String,
     pal: KitsPalette,
-    onDrop: (HtmlBlockRecord) -> Unit
+    onCard: (KitsCard) -> Unit
 ) {
     var family by remember { mutableStateOf("all") }
     val pills = remember(cards, families) {
@@ -307,7 +320,7 @@ private fun FamilySection(
             }
         }
         Tagline(tagline, pal)
-        CardGrid(visible, pal, "${tagPrefix}_grid", onDrop)
+        CardGrid(visible, pal, "${tagPrefix}_grid", onCard)
     }
 }
 
@@ -413,7 +426,7 @@ private fun CardGrid(
     cards: List<KitsCard>,
     pal: KitsPalette,
     tag: String,
-    onDrop: (HtmlBlockRecord) -> Unit
+    onCard: (KitsCard) -> Unit
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -426,7 +439,7 @@ private fun CardGrid(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(cards, key = { it.id }) { card ->
-            KitsCardView(card, pal, onDrop)
+            KitsCardView(card, pal, onCard)
         }
     }
 }
@@ -550,7 +563,195 @@ private fun ScreenPill(label: String, selected: Boolean, pal: KitsPalette, tag: 
 }
 
 @Composable
-private fun KitsCardView(card: KitsCard, pal: KitsPalette, onDrop: (HtmlBlockRecord) -> Unit) {
+private fun KitsDetailPanel(
+    card: KitsCard,
+    pal: KitsPalette,
+    onBack: () -> Unit,
+    onDrop: (HtmlBlockRecord) -> Unit
+) {
+    val context = LocalContext.current
+    val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(card.previewAsset).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    val site = when {
+        card.record.brand == "bencho" -> "bencho.dev"
+        card.record.brand == "reactbits" -> "reactbits.dev"
+        card.record.brand == "blocksso" -> "blocks.so"
+        card.record.brand == "beui" -> "beui.dev"
+        else -> "motionlab"
+    }
+    Column(modifier = Modifier.fillMaxSize().testTag("kit_detail_panel")) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, pal.line, RoundedCornerShape(999.dp))
+                        .clickable(onClick = onBack)
+                        .testTag("kit_detail_back"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", fontFamily = Jakarta, fontSize = 22.sp, lineHeight = 22.sp, color = pal.ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = card.name,
+                        fontFamily = Jakarta,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${card.brandLabel.uppercase()} / BLOCK DETAIL",
+                        fontFamily = Mono,
+                        fontSize = 6.6.sp,
+                        letterSpacing = 0.6.sp,
+                        color = pal.inkMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(148.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFCBCBCB))
+                    .border(1.dp, pal.line, RoundedCornerShape(16.dp))
+            ) {
+                if (preview != null) {
+                    Image(
+                        bitmap = preview!!,
+                        contentDescription = "${card.name} block preview",
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(pal.surface.copy(alpha = 0.92f))
+                        .border(1.dp, pal.lineStrong, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(site, fontFamily = Mono, fontSize = 6.4.sp, color = pal.ink, maxLines = 1)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = card.name,
+                        fontFamily = Jakarta,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pal.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = card.description.ifBlank { card.category.replace('-', ' ') },
+                        fontFamily = Jakarta,
+                        fontSize = 8.6.sp,
+                        lineHeight = 11.5.sp,
+                        color = pal.inkMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, pal.line, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                ) {
+                    Text("MIT", fontFamily = Mono, fontSize = 6.2.sp, color = pal.inkMuted, maxLines = 1)
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 11.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, pal.line, RoundedCornerShape(12.dp))
+                    .background(pal.surface)
+            ) {
+                KitInfoRow("Brand", card.brandLabel, pal)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                KitInfoRow("Category", card.category.replace('-', ' ').replaceFirstChar { it.uppercase() }, pal)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                KitInfoRow("Kind", if (card.record.brand == "bencho" || card.record.brand == "reactbits") "ATOM" else "BLOCK", pal)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                KitInfoRow("Source", card.record.id, pal)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)
+                .height(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(pal.cobalt)
+                .clickable { onDrop(card.record) }
+                .testTag("kit_detail_drop"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Drop on board",
+                fontFamily = Jakarta,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.cobaltInk,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun KitInfoRow(label: String, value: String, pal: KitsPalette) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontFamily = Jakarta, fontSize = 8.sp, color = pal.inkMuted, modifier = Modifier.weight(1f))
+        Text(
+            text = value,
+            fontFamily = Mono,
+            fontSize = 7.4.sp,
+            color = pal.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) -> Unit) {
     val context = LocalContext.current
     val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
         value = withContext(Dispatchers.IO) {
@@ -566,7 +767,7 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onDrop: (HtmlBlockRec
             .clip(shape)
             .background(pal.surface)
             .border(1.dp, pal.line, shape)
-            .clickable { onDrop(card.record) }
+            .clickable { onCard(card) }
             .testTag("html_block_card_${card.id}")
     ) {
         Box(

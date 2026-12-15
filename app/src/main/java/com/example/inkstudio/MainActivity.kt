@@ -109,6 +109,13 @@ fun InkStudioApp(
                 val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
                 bars.isAppearanceLightStatusBars = !state.themeDark
                 bars.isAppearanceLightNavigationBars = !state.themeDark
+                // Web sheets start at the top of the 393x852 viewport with no
+                // Android status bar pushing the header down.
+                if (isPhase2Sheet) {
+                    bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                } else {
+                    bars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                }
             }
         }
         Box(
