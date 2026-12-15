@@ -188,6 +188,8 @@ data class SceneNode(
     val strokeHex: String = "transparent",
     val strokeWidth: Float = 0f,
     val opacity: Float = 1f,
+    val shadowBlur: Float = 0f,
+    val shadowColorHex: String = "#000000",
     val blendMode: BlendModeType = BlendModeType.NORMAL,
     val visible: Boolean = true,
     val locked: Boolean = false,

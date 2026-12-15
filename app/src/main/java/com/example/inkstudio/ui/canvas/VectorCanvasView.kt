@@ -277,6 +277,7 @@ fun VectorCanvasView(
                                     snapToGrid = st.snapToGrid,
                                     snapToPixel = st.snapToPixel,
                                     smartGuidesEnabled = st.smartGuidesEnabled,
+                                    gridSpacing = st.gridSize,
                                     isEditingText = st.editingTextNodeId != null,
                                     isPlaying = st.motion.isPlaying,
                                     penDraftAnchors = st.penDraftAnchors
@@ -308,7 +309,7 @@ fun VectorCanvasView(
                     zoom = renderScale,
                     rotation = 0f
                 )
-                drawInfiniteGrid(state.gridMode, gridVp, state.themeDark)
+                drawInfiniteGrid(state.gridMode, gridVp, state.themeDark, state.gridSize)
                 withTransform({
                     translate(left = originX, top = originY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)

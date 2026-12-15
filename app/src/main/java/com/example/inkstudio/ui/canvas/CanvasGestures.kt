@@ -144,6 +144,7 @@ data class CanvasGestureContext(
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = false,
     val smartGuidesEnabled: Boolean = true,
+    val gridSpacing: Float = 8f,
     val isEditingText: Boolean = false,
     val isPlaying: Boolean = false,
     val penDraftAnchors: List<PathAnchor> = emptyList()
@@ -723,7 +724,8 @@ class CanvasGestureMachine {
                             tool = ctx.activeTool,
                             snapToGrid = ctx.snapToGrid,
                             snapToPixel = ctx.snapToPixel,
-                            smartGuides = ctx.smartGuidesEnabled
+                            smartGuides = ctx.smartGuidesEnabled,
+                            gridSpacing = ctx.gridSpacing
                         )
                         val finalDx = snap.x - primaryInit.x
                         val finalDy = snap.y - primaryInit.y
@@ -1093,7 +1095,8 @@ class CanvasGestureMachine {
             tool = ctx.activeTool,
             snapToGrid = ctx.snapToGrid,
             snapToPixel = ctx.snapToPixel,
-            smartGuides = ctx.smartGuidesEnabled
+            smartGuides = ctx.smartGuidesEnabled,
+            gridSpacing = ctx.gridSpacing
         )
 
     private fun isWithinDoubleTapWindow(timeMs: Long, p: CanvasPoint, last: TapRecord): Boolean =
