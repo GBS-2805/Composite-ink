@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — states</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .states{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}
+  .st{border:1px solid var(--line);border-radius:13px;background:var(--card);padding:8px;height:212px;display:flex;flex-direction:column}
+  .st .tag{font-family:'Mono';font-size:5.1px;letter-spacing:.14em;color:var(--muted)}
+  .st .art{height:86px;margin-top:6px;border-radius:9px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
+  .st b{display:block;margin-top:7px;font-size:8.8px;font-weight:750;letter-spacing:-.01em;line-height:1.1}
+  .st p{margin-top:3px;font-size:6.8px;line-height:1.4;color:var(--muted)}
+  .plus{width:26px;height:26px;border-radius:50%;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--muted)}
+  .plus svg{width:11px;height:11px}
+  .sk{position:absolute;left:10px;right:10px;display:flex;flex-direction:column;gap:5px}
+  .sk i{height:6px;border-radius:3px;background:var(--line2);display:block;opacity:.75}
+  .sk i:nth-child(2){width:70%;opacity:.55}
+  .sk i:nth-child(3){width:48%;opacity:.4}
+  .spin{position:absolute;right:9px;bottom:8px;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);border-top-color:var(--cobalt)}
+  .cloud{color:var(--muted)}
+  .cloud svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .warn{width:30px;height:30px;color:var(--accent)}
+  .warn svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .re{font-family:'Mono';font-size:5.4px;letter-spacing:.08em;color:var(--muted);position:absolute;left:9px;bottom:8px;border:1px solid var(--line2);border-radius:4px;padding:2px 4px;background:var(--bg)}
+  .st .go{margin-top:auto;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--card2);display:flex;align-items:center;justify-content:center;font-family:'Jakarta';font-size:6.6px;font-weight:700;color:var(--ink)}
+  .st .go.pri{background:var(--ink);color:var(--bg);border-color:transparent}
+  .note{margin-top:10px;border:1px dashed var(--line2);border-radius:10px;padding:7px 9px;font-family:'Mono';font-size:5.8px;letter-spacing:.05em;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>States</b><span>SYSTEM / EMPTY TO ERROR</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button class="on">Board</button><button>Shapes</button><button>Kits</button><button>Layers</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="h1">Four states, one voice.</div>
+    <div class="sub">Every panel uses these. Same frame, same copy, same weight.</div>
+
+    <div class="states">
+      <div class="st">
+        <div class="tag">EMPTY</div>
+        <div class="art" style="border-style:dashed"><div class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div></div>
+        <b>No layers yet</b>
+        <p>Draw a shape or drop a block to start the board.</p>
+        <div class="go pri">Draw a shape</div>
+      </div>
+
+      <div class="st">
+        <div class="tag">LOADING</div>
+        <div class="art">
+          <div class="sk"><i></i><i></i><i></i></div>
+          <div class="spin"></div>
+        </div>
+        <b>Loading board</b>
+        <p>Fetching 12 layers and the 1080 square.</p>
+        <div class="go">Cancel</div>
+      </div>
+
+      <div class="st">
+        <div class="tag">OFFLINE</div>
+        <div class="art">
+          <div class="cloud"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M17.5 17.5H7a4 4 0 0 1-.9-7.9"/><path d="M8.5 5.5A5 5 0 0 1 18 9a3.5 3.5 0 0 1 1.9 6.4"/></svg></div>
+          <div class="re">RETRY IN 0:08</div>
+        </div>
+        <b>You are offline</b>
+        <p>Changes stay on this phone and save when you reconnect.</p>
+        <div class="go">Retry now</div>
+      </div>
+
+      <div class="st">
+        <div class="tag">ERROR</div>
+        <div class="art">
+          <div class="warn"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9v5M12 17.2v.2"/></svg></div>
+          <div class="re">BOARD 404</div>
+        </div>
+        <b>That board did not load</b>
+        <p>It may have moved. Try again, or open your boards.</p>
+        <div class="go pri">Try again</div>
+      </div>
+    </div>
+
+    <div class="note">COPY: SHORT TITLE, ONE LINE OF HELP. NEVER BLAME THE PERSON.</div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>4 STATES · ONE SYSTEM</div><div>EMPTY · LOAD · OFF · ERR</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

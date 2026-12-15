@@ -1,0 +1,1 @@
+import{r as e}from"./smooth-scroll-CGgB6e_V.js";import{Ra as t,bt as n}from"./block-preview-LALJAYkm.js";var r=t();function i({to:t,offset:i,duration:a,children:o,className:s,...c}){let{scrollTo:l}=e(),u={offset:i,duration:a};return(0,r.jsx)(`button`,{type:`button`,onClick:()=>l(t,u),className:n(s),...c,children:o})}export{i as ScrollTo};

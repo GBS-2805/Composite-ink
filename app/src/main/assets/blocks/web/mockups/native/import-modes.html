@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — import, both modes</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('../fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1440px;height:1040px;overflow:hidden}
+  body{background:#0A0A0C;color:#F2EEE6;font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;position:relative}
+  .bg{position:absolute;inset:0;
+    background:
+      radial-gradient(45% 50% at 18% 22%,rgba(255,106,43,.10),transparent 66%),
+      radial-gradient(45% 55% at 82% 78%,rgba(226,182,246,.10),transparent 66%),
+      #0A0A0C}
+  .dots{position:absolute;inset:0;
+    background-image:radial-gradient(circle,rgba(242,238,230,.12) 1px,transparent 1.15px);
+    background-size:22px 22px;opacity:.7}
+  .grain{position:absolute;inset:0;z-index:30;pointer-events:none;opacity:.065;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay}
+
+  .head{position:absolute;left:64px;top:26px;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;width:1312px}
+  .eyebrow{font-family:'Mono';font-size:7.5px;letter-spacing:.2em;color:#8E8995;margin-bottom:12px}
+  .eyebrow b{color:#FF6A2B;font-weight:500}
+  h1{font-size:44px;line-height:1;letter-spacing:-.05em;font-weight:750}
+  h1 em{font-style:normal;color:#E2B6F6}
+  .sub{margin-top:10px;font-size:12px;line-height:1.5;color:#928D99;max-width:520px}
+  .idx{font-family:'Mono';font-size:8px;letter-spacing:.18em;color:#706B77;text-align:right;line-height:1.9}
+  .idx b{display:block;color:#D7D2DB;font-weight:500}
+
+  .phones{position:absolute;left:292px;top:126px;display:flex;gap:70px;z-index:4}
+  .p{position:relative;width:393px}
+  .p .lab{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-family:'Mono';font-size:7px;letter-spacing:.18em;color:#8C8793}
+  .p .lab b{color:#F2EEE6;font-weight:500}
+  .p img{display:block;width:393px;height:852px;border-radius:44px;box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 0 1px rgba(242,238,230,.14)}
+  .p.light img{box-shadow:0 34px 80px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.5)}
+
+  .foot{position:absolute;left:64px;right:64px;bottom:22px;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;
+    border-top:1px solid rgba(242,238,230,.12);padding-top:11px;
+    font-family:'Mono';font-size:6.6px;letter-spacing:.11em;color:#7A7581}
+  .foot b{color:#A9A4B0;font-weight:500}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="dots"></div><div class="grain"></div>
+
+  <div class="head">
+    <div>
+      <div class="eyebrow"><b>INK STUDIO</b> / NATIVE SURFACES / IMPORT</div>
+      <h1>Bring it in. <em>Both modes.</em></h1>
+      <div class="sub">Upload, pick a format or map JSON. The same import, with the same thumb-first layout.</div>
+    </div>
+    <div class="idx"><b>01 / 02</b>DARK + LIGHT<br />393 × 852</div>
+  </div>
+
+  <div class="phones">
+    <div class="p">
+      <div class="lab"><b>DARK / 01</b>INK</div>
+      <img src="../native-import-dark.png" alt="Import screen, dark mode" />
+    </div>
+    <div class="p light">
+      <div class="lab"><b>LIGHT / 02</b>PAPER</div>
+      <img src="../native-import-light.png" alt="Import screen, light mode" />
+    </div>
+  </div>
+
+  <div class="foot">
+    <div><b>IMPORT · JSON / SVG / PDF / AI / PSD</b></div>
+    <div><b>GRAIN 11% · FROST 36PX · DOTTED ICONS</b></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — settings</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px}
+  .wheel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px;display:flex;align-items:center;gap:8px;text-align:left}
+  .wheel .orb{width:32px;height:32px;border-radius:50%;flex:none;border:1px solid var(--line)}
+  .wheel .orb.goo{background:radial-gradient(circle at 36% 32%,#FFC4C8,#F6B3D4 45%,#C98FE0 72%,#638BFF)}
+  .wheel .orb.heat{background:radial-gradient(circle at 36% 32%,#FFF2B0,#FF8A3D 42%,#FB4F8F 76%,#3A2A55)}
+  .wheel b{display:block;font-size:8px;font-weight:700}
+  .wheel span{display:block;margin-top:1px;font-family:'Mono';font-size:5px;letter-spacing:.04em;color:var(--muted)}
+  .wheel.on{border-color:var(--cobalt);background:rgba(99,139,255,.12)}
+  .gridprev{height:34px;border:1px solid var(--line);border-radius:9px;margin-top:7px;background-image:radial-gradient(circle,var(--line2) .8px,transparent 1px);background-size:9px 9px;position:relative;background-color:var(--card)}
+  .gridprev:after{content:"8 PX";position:absolute;right:6px;bottom:4px;font-family:'Mono';font-size:5px;letter-spacing:.08em;color:var(--muted)}
+  .keys .row{min-height:28px}
+  .keys .row b{font-family:'Mono';font-size:6.2px;letter-spacing:.05em;color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Settings</b><span>STUDIO / PREFERENCES</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button class="on">Settings</button><button>Motion</button><button>Kits</button><button>Layers</button>
+  </div>
+
+  <div class="body">
+    <div class="seg"><button class="on">Dark</button><button>Light</button><button>System</button></div>
+
+    <div class="sec"><h2>WHEELS</h2><span>PALETTE</span></div>
+    <div class="wheels">
+      <div class="wheel on"><div class="orb goo"></div><div><b>Goo</b><span>PINK TO VIOLET</span></div></div>
+      <div class="wheel"><div class="orb heat"></div><div><b>Thermal</b><span>FLIR RAMP</span></div></div>
+    </div>
+
+    <div class="sec"><h2>GRID</h2><span>BOARD</span></div>
+    <div class="seg"><button class="on">Dots</button><button>Lines</button><button>Iso</button><button>Off</button></div>
+    <div class="gridprev"></div>
+
+    <div class="sec"><h2>SNAP</h2><span>3 RULES</span></div>
+    <div class="card" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left">Snap to grid</div><span class="val ink">8 PX</span></div>
+      <div class="row"><div class="left">Snap to pixel</div><span class="switch on"></span></div>
+      <div class="row"><div class="left">Reduced motion</div><span class="switch"></span></div>
+      <div class="row"><div class="left">Wheel haptics</div><span class="switch on"></span></div>
+    </div>
+
+    <div class="sec"><h2>SHORTCUTS</h2><span>KEYBOARD</span></div>
+    <div class="card keys" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left"><b>Undo</b></div><span class="kbd">⌘ Z</span></div>
+      <div class="row"><div class="left"><b>Redo</b></div><span class="kbd">⇧ ⌘ Z</span></div>
+      <div class="row"><div class="left"><b>Duplicate</b></div><span class="kbd">⌘ D</span></div>
+      <div class="row"><div class="left"><b>Deselect</b></div><span class="kbd">ESC</span></div>
+    </div>
+
+    <div class="sec"><h2>ABOUT</h2><span>INK STUDIO</span></div>
+    <div class="card" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left">Version</div><span class="val ink">1.4.0</span></div>
+      <div class="row"><div class="left">Build</div><span class="val">2026.12</span></div>
+      <div class="row"><div class="left">Fonts &amp; licences</div><span class="val ink">OPEN</span></div>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>SETTINGS SAVED</div><div>DARK · GOO · DOTS</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

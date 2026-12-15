@@ -1,0 +1,1 @@
+.ptc{place-items:center;display:grid;position:relative}.ptc-canvas{aspect-ratio:480/400;width:100%;max-width:480px;height:auto;color:var(--bencho-fill-on,var(--bencho-ink));cursor:pointer;touch-action:none;display:block}

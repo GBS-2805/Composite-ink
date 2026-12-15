@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — motion timeline</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .prow{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .play{height:32px;padding:0 12px 0 9px;border-radius:9px;background:var(--cobalt);color:#08102A;display:flex;align-items:center;gap:6px;font-size:8.6px;font-weight:800}
+  .play svg{width:11px;height:11px}
+  .prow .t{font-family:'Mono';font-size:6.4px;letter-spacing:.04em;color:var(--muted)}
+  .prow .t b{color:var(--ink);font-weight:500}
+  .prow .bpm{margin-left:auto;font-family:'Mono';font-size:5.9px;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+  .tl{margin-top:11px;border:1px solid var(--line);border-radius:13px;background:var(--card);padding:9px 9px 10px;position:relative}
+  .ruler{display:flex;justify-content:space-between;font-family:'Mono';font-size:5.2px;color:var(--muted);padding:0 1px 6px;margin-left:58px}
+  .trk{display:flex;align-items:center;gap:7px;height:31px;border-top:1px solid var(--line)}
+  .trk:first-of-type{border-top:0}
+  .trk .lbl{width:52px;font-family:'Mono';font-size:5.5px;letter-spacing:.06em;color:var(--muted);flex:none;display:flex;align-items:center;gap:4px}
+  .trk .lbl i{width:4px;height:4px;border-radius:50%;background:var(--lav);display:block}
+  .lane{position:relative;flex:1;height:31px;background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:25% 100%}
+  .lane .line{position:absolute;left:0;right:0;top:15px;height:1px;background:var(--line2)}
+  .kf{position:absolute;top:11px;width:9px;height:9px;background:var(--ink);transform:rotate(45deg);border-radius:1.5px}
+  .kf.past{background:var(--cobalt)}
+  .bar{position:absolute;top:11px;height:9px;border-radius:3px;background:rgba(99,139,255,.35);border:1px solid rgba(99,139,255,.6)}
+  .playhead{position:absolute;top:28px;bottom:10px;left:181px;width:1px;background:var(--accent)}
+  .playhead:before{content:"";position:absolute;top:-4px;left:-3.5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .seline{border-top:1px solid var(--line);margin-top:10px}
+  .curve{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .curve svg{width:46px;height:46px;border:1px solid var(--line);border-radius:9px;background:var(--card);flex:none}
+  .curve .ct b{display:block;font-size:8px;font-weight:700}
+  .curve .ct span{display:block;margin-top:2px;font-family:'Mono';font-size:5.6px;letter-spacing:.04em;color:var(--muted)}
+  .kfrow{display:flex;gap:6px;margin-top:8px}
+  .kfrow .f{flex:1;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:5px 7px}
+  .kfrow .f i{display:block;font-style:normal;font-family:'Mono';font-size:5.1px;letter-spacing:.1em;color:var(--muted)}
+  .kfrow .f b{display:block;margin-top:2px;font-family:'Mono';font-size:7.4px;font-weight:500}
+  .acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Timeline</b><span>MOTION / KEYFRAMES</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Shapes</button><button class="on">Motion</button><button>Layers</button><button>Kits</button>
+  </div>
+
+  <div class="body">
+    <div class="h1">Three moves, one beat.</div>
+    <div class="sub">Keyframes on the selected card. Drag a diamond to retime it.</div>
+
+    <div class="prow">
+      <button class="play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg>Play</button>
+      <span class="t"><b>0.96s</b> / 2.40s</span>
+      <span class="bpm">120 BPM · SNAP OFF</span>
+    </div>
+
+    <div class="tl">
+      <div class="ruler"><span>0.00</span><span>0.60</span><span>1.20</span><span>1.80</span><span>2.40</span></div>
+      <div class="trk"><div class="lbl"><i></i>POSITION</div><div class="lane"><div class="line"></div><span class="kf past" style="left:-1px"></span><span class="kf past" style="left:40%"></span><span class="kf" style="left:calc(100% - 8px)"></span></div></div>
+      <div class="trk"><div class="lbl"><i style="background:var(--cobalt)"></i>SCALE</div><div class="lane"><div class="line"></div><span class="kf past" style="left:-1px"></span><span class="kf past" style="left:40%"></span><span class="kf" style="left:calc(100% - 8px)"></span></div></div>
+      <div class="trk"><div class="lbl"><i style="background:var(--accent)"></i>OPACITY</div><div class="lane"><div class="line"></div><div class="bar" style="left:0;width:40%"></div><span class="kf past" style="left:calc(40% - 4px)"></span></div></div>
+      <div class="playhead"></div>
+    </div>
+
+    <div class="sec" style="margin-top:11px"><h2>EASING</h2><span>SPRING · 120</span></div>
+    <div class="curve">
+      <svg viewBox="0 0 46 46"><path d="M6 40 C 26 40, 22 8, 40 6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".75"/><circle cx="6" cy="40" r="2.4" fill="currentColor"/><circle cx="40" cy="6" r="2.4" fill="currentColor"/></svg>
+      <div class="ct"><b>Expo-out</b><span>cubic-bezier(0.22, 1, 0.36, 1)</span></div>
+      <div style="margin-left:auto" class="pills"><span class="pill on">Spring</span><span class="pill">Expo</span></div>
+    </div>
+
+    <div class="sec"><h2>KEYFRAME 02 / 03</h2><span>POSITION</span></div>
+    <div class="kfrow">
+      <div class="f"><i>TIME</i><b>0.96s</b></div>
+      <div class="f"><i>X</i><b>196</b></div>
+      <div class="f"><i>Y</i><b>284</b></div>
+      <div class="f"><i>EASE</i><b>120</b></div>
+    </div>
+
+    <div class="sec"><h2>PLAYBACK</h2><span>FRAME 01</span></div>
+    <div class="card" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left">Loop</div><span class="switch on"></span></div>
+      <div class="row"><div class="left">Speed</div><span class="val ink">1.0×</span></div>
+      <div class="row"><div class="left">Direction</div><span class="val ink">Normal</span></div>
+      <div class="row"><div class="left">Hold last frame</div><span class="switch on"></span></div>
+    </div>
+
+    <div class="acts">
+      <button class="btn">Add keyframe</button>
+      <button class="btn ink">Export GSAP</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>2.40S · 3 TRACKS</div><div>SPRING · 120 BPM</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

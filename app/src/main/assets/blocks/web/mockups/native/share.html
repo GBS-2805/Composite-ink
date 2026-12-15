@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — share</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .board{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:13px;background:var(--card);padding:9px;margin-top:9px}
+  .board .th{width:56px;height:56px;border-radius:9px;background:linear-gradient(150deg,#FFC4C8,#F6B3D4 45%,#638BFF);flex:none;border:1px solid var(--line)}
+  .board .nm{flex:1;min-width:0}
+  .board .nm b{display:block;font-size:9.5px;font-weight:750;letter-spacing:-.015em}
+  .board .nm span{display:block;margin-top:3px;font-family:'Mono';font-size:5.7px;letter-spacing:.08em;color:var(--muted)}
+  .board .chip{font-family:'Mono';font-size:5.3px;letter-spacing:.1em;color:var(--ink);border:1px solid var(--line2);border-radius:5px;padding:3px 5px;flex:none}
+  .linkbox{display:flex;align-items:center;gap:7px;margin-top:7px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:5px 6px 5px 9px}
+  .linkbox span{flex:1;font-family:'Mono';font-size:6.4px;letter-spacing:.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .linkbox button{height:26px;padding:0 10px;border-radius:7px;border:0;background:var(--cobalt);color:#08102A;font-family:'Jakarta';font-size:7px;font-weight:800;flex:none}
+  .perm{display:flex;align-items:center;justify-content:space-between;min-height:31px;border-top:1px solid var(--line);font-size:7.8px;color:var(--muted)}
+  .perm:first-child{border-top:0}
+  .perm b{font-size:8.1px;font-weight:650;color:var(--ink)}
+  .perm .val{font-family:'Mono';font-size:6px;letter-spacing:.05em;color:var(--muted)}
+  .people{display:flex;align-items:center;gap:7px}
+  .av{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#FF6A2B,#E2B6F6);border:1px solid var(--line);flex:none}
+  .av.two{background:linear-gradient(135deg,#638BFF,#3FA98A);margin-left:-10px}
+  .who b{display:block;font-size:7.8px;font-weight:650;color:var(--ink)}
+  .who span{display:block;margin-top:1px;font-family:'Mono';font-size:5.4px;letter-spacing:.05em;color:var(--muted)}
+  .code{line-height:1.6;font-size:6.6px}
+  .acts{display:grid;grid-template-columns:1.3fr 1fr;gap:7px;margin-top:9px}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Share</b><span>BOARD / LINK &amp; ACCESS</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button class="on">Export</button><button>Motion</button><button>Kits</button><button>Layers</button>
+  </div>
+
+  <div class="body">
+    <div class="h1">Send the board.</div>
+    <div class="sub">One link, view-only by default. Turn on comments when you want notes.</div>
+
+    <div class="board">
+      <div class="th"></div>
+      <div class="nm"><b>First board</b><span>1080 × 1080 · 12 LAYERS</span></div>
+      <div class="chip">LIVE</div>
+    </div>
+
+    <div class="sec"><h2>LINK</h2><span>PUBLIC URL</span></div>
+    <div class="linkbox"><span>ink.studio/b/first-board</span><button>Copy</button></div>
+
+    <div class="sec"><h2>WHO CAN OPEN IT</h2><span>VIEW ONLY</span></div>
+    <div class="card" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="perm"><b>Anyone with the link</b><span class="switch on"></span></div>
+      <div class="perm"><b>Can view</b><span class="val">NO COMMENTS</span></div>
+      <div class="perm"><b>Password</b><span class="switch"></span></div>
+      <div class="perm"><b>Show in Explore</b><span class="switch"></span></div>
+    </div>
+
+    <div class="sec"><h2>PEOPLE</h2><span>2 WITH ACCESS</span></div>
+    <div class="card" style="margin-top:7px">
+      <div class="perm" style="border-top:0"><div class="people"><div class="av"></div><div class="who"><b>Alfredo</b><span>OWNER</span></div></div><span class="val">FULL</span></div>
+      <div class="perm"><div class="people"><div class="av two"></div><div class="who"><b>Studio</b><span>VIEWER</span></div></div><span class="val">CAN VIEW</span></div>
+    </div>
+
+    <div class="sec"><h2>EMBED</h2><span>1080 × 1080</span></div>
+    <div class="code"><b>&lt;iframe</b> src="ink.studio/b/first" <b>/&gt;</b></div>
+
+    <div class="acts">
+      <button class="btn pri">Share poster</button>
+      <button class="btn">Copy link</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>LINK LIVE · VIEW ONLY</div><div>1 OWNER · 1 VIEWER</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

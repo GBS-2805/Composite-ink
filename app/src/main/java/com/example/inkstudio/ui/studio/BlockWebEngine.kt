@@ -8,8 +8,11 @@ import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -72,8 +75,15 @@ class BlockAssetClient(private val appContext: Context) : WebViewClient() {
                 notFound()
             }
         }
-        if (!path.startsWith("/assets/blocks/")) return notFound()
-        val rel = path.removePrefix("/assets/blocks/")
+        val rel = when {
+            path.startsWith("/assets/blocks/") -> path.removePrefix("/assets/blocks/")
+            // The bundled React page keeps the web build's root URLs for
+            // fonts, images, models and mockups. Map them into blocks/web/.
+            path.startsWith("/fonts/") || path.startsWith("/images/") ||
+                path.startsWith("/models/") || path.startsWith("/crowd/") ||
+                path.startsWith("/mockups/") -> "web" + path
+            else -> return notFound()
+        }
         if (rel.contains("..")) return notFound()
         return try {
             val stream = appContext.assets.open("blocks/$rel")
@@ -132,6 +142,12 @@ fun configureBlockWebView(context: Context, webView: WebView, softwareLayer: Boo
     webView.isHorizontalScrollBarEnabled = false
     if (softwareLayer) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     webView.webViewClient = BlockAssetClient(context.applicationContext)
+    webView.webChromeClient = object : WebChromeClient() {
+        override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+            Log.d("BlockWeb", "${message.message()} @${message.sourceId()}:${message.lineNumber()}")
+            return true
+        }
+    }
 }
 
 /** In-memory Compose snapshot map plus a disk cache under files/block_previews. */

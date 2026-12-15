@@ -39,6 +39,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -79,6 +80,7 @@ import com.example.inkstudio.model.PieceSpring
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
@@ -380,35 +382,72 @@ fun WebStudioPhoneSheet(
             }
 
             // .ns-tabs: 38px, padding 0 16px, border-bottom 1px line.
-            LazyRow(
-                state = tabListState,
+            // Web keeps Separate pinned at the right of the tab row, above
+            // every tab. It sits after a divider and before the close button.
+            val showSeparate = selectedNode?.htmlBlockId != null
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
-                    .testTag("sheet_tab_row"),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .height(38.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                itemsIndexed(tabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
-                    val selected = tab == activeTab
+                LazyRow(
+                    state = tabListState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .testTag("sheet_tab_row"),
+                    contentPadding = PaddingValues(start = 16.dp, end = if (showSeparate) 6.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    itemsIndexed(tabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
+                        val selected = tab == activeTab
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) pal.lav else Color.Transparent)
+                                .clickable { vm.openSheet(tab) }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 8.5.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (selected) pal.lavInk else pal.muted,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+                if (showSeparate) {
+                    Box(modifier = Modifier.size(1.dp, 18.dp).background(pal.line))
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) pal.lav else Color.Transparent)
-                            .clickable { vm.openSheet(tab) }
-                            .padding(horizontal = 9.dp),
+                            .padding(start = 6.dp, end = 8.dp)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.lav)
+                            .clickable {
+                                vm.clearAtomPick()
+                                vm.exitAtomMode()
+                                vm.announce("Separate keeps the live block whole in native")
+                            }
+                            .padding(horizontal = 10.dp)
+                            .testTag("sheet_separate"),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = label,
+                            text = "Separate",
                             fontFamily = Jakarta,
-                            fontSize = 8.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (selected) pal.lavInk else pal.muted,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF18181B),
+                            maxLines = 1
                         )
                     }
                 }
@@ -426,7 +465,7 @@ fun WebStudioPhoneSheet(
                     SheetTab.KITS -> Box(Modifier.fillMaxSize().padding(top = 15.dp)) {
                         HtmlBlockCatalogueTab(
                             state = state,
-                            initialBrand = "beui",
+                            initialBrand = "motionlab",
                             onDrop = vm::dropHtmlBlock,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -1139,30 +1178,64 @@ private fun BlockPieceCard(
             vm.setAtomCss(pick.nodeId, pick.atomId, "opacity", if (v >= 100f) null else (v / 100f).toString())
         })
         if (atom.kind == "icon") {
+            val iconContext = LocalContext.current
+            val webIcons = remember { WebIcons.entries(iconContext) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PieceLabel("swap icon", pal, width = null)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(pal.card)
+                        .clickable { vm.openSheet(SheetTab.ICONS) }
+                        .padding(horizontal = 8.dp)
+                        .testTag("swap_icon_all_libraries"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    POPULAR_ICONS.forEach { name ->
-                        val active = saved?.icon == name
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (active) accent else pal.card)
-                                .clickable {
-                                    vm.setAtomIcon(pick.nodeId, pick.atomId, if (active) null else name, fp)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = name.take(2),
-                                fontSize = 9.sp,
-                                color = if (active) Color(0xFF18181B) else pal.ink,
-                                fontFamily = Jakarta
-                            )
+                    Text(
+                        text = "All libraries",
+                        fontFamily = Jakarta,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pal.ink,
+                        maxLines = 1
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    POPULAR_ICONS.chunked(8).forEach { rowIcons ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowIcons.forEach { name ->
+                                val active = saved?.icon == name
+                                val entry = webIcons.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                                val vector = remember(entry?.id) { entry?.let { WebIcons.vector(iconContext, it.id) } }
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (active) accent else pal.card)
+                                        .clickable {
+                                            vm.setAtomIcon(pick.nodeId, pick.atomId, if (active) null else name, fp)
+                                        }
+                                        .testTag("swap_icon_${name.lowercase().replace(' ', '_')}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (vector != null) {
+                                        Icon(
+                                            vector,
+                                            contentDescription = name,
+                                            tint = if (active) Color(0xFF18181B) else pal.ink,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = name.take(2),
+                                            fontSize = 9.sp,
+                                            color = if (active) Color(0xFF18181B) else pal.ink,
+                                            fontFamily = Jakarta
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

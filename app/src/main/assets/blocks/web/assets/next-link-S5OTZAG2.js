@@ -1,0 +1,1 @@
+import{Ra as e}from"./block-preview-LALJAYkm.js";var t=e();function n({href:e,children:n,prefetch:r,replace:i,scroll:a,shallow:o,passHref:s,legacyBehavior:c,locale:l,...u}){return(0,t.jsx)(`a`,{...u,href:typeof e==`string`?e:e?.pathname??`#`,children:n})}export{n as t};

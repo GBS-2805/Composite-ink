@@ -799,11 +799,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun dropHtmlBlock(record: HtmlBlockRecord) {
         val s = _uiState.value
         val zone = HtmlBlockRules.dropZone(s.artboard, s.viewport, s.canvasWidthDp, s.canvasHeightDp)
-        val existing = s.nodes.filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+        val existing = s.nodes.filter {
+            !it.htmlBlockId.isNullOrBlank() && (it.artboardId == s.activeArtboardId || it.artboardId.isBlank())
+        }
         val node = HtmlBlockRules.buildHtmlBlockNode(record.id, record.name, s.activeArtboardId, zone, existing)
         pushSnapshot()
+        val dropZoom = minOf(s.viewport.zoom, HtmlBlockRules.DROP_ZOOM).coerceAtLeast(0.25f)
         _uiState.update { it.copy(
             nodes = it.nodes + node,
+            viewport = it.viewport.copy(zoom = dropZoom, panX = 0f, panY = 0f),
             selectedIds = listOf(node.id),
             destination = StudioDestination.CANVAS,
             activeSheet = null,
@@ -833,8 +837,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         // Web App.tsx handleNaturalSize: fit the node height to the page content.
         val target = nextNodes.firstOrNull { it.id == nodeId } ?: node
-        if (natH > 329f && natH < 4200f) {
-            val h = Math.round(natH * (target.width / 520f)).toFloat()
+        if (natH > 40f && natH < 4200f) {
+            val h = maxOf(48f, Math.round(natH * (target.width / 520f)).toFloat())
             if (abs(h - target.height) > 4f) {
                 nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(height = h) else it }
                 changedNodes = true

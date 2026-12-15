@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — vector editing</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .stage{position:relative;height:188px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;margin-top:8px}
+  .stage .grid{position:absolute;inset:0;background-image:radial-gradient(circle,var(--line2) .7px,transparent .9px);background-size:12px 12px;opacity:.7}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%}
+  .stage .hud{position:absolute;left:8px;top:8px;display:flex;gap:4px}
+  .stage .hud span{font-family:'Mono';font-size:5.4px;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2.5px 4px;background:var(--bg)}
+  .stage .hud span.on{background:var(--cobalt);color:#08102A;border-color:transparent;font-weight:500}
+  .stage .zoom{position:absolute;right:8px;bottom:7px;font-family:'Mono';font-size:5.4px;color:var(--muted)}
+  .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+  .stat div{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 8px}
+  .stat i{display:block;font-style:normal;font-family:'Mono';font-size:5.2px;letter-spacing:.1em;color:var(--muted)}
+  .stat b{display:block;margin-top:2px;font-family:'Mono';font-size:8px;font-weight:500}
+  .bool{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px}
+  .bool button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:'Mono';font-size:5.4px;letter-spacing:.06em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .bool svg{width:15px;height:15px;color:var(--ink)}
+  .bool .on{background:var(--card2);border-color:var(--line2);color:var(--ink)}
+  .acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Vector</b><span>BOARD / DIRECT SELECT</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button class="on">Board</button><button>Shapes</button><button>Kits</button><button>Layers</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="h1">Pull the vertices.</div>
+    <div class="sub">Six nodes on one closed path. Handles stay round, booleans stay live.</div>
+
+    <div class="stage">
+      <div class="grid"></div>
+      <div class="hud"><span>NODE</span><span class="on">DIRECT</span><span>PEN</span></div>
+      <div class="zoom">100%</div>
+      <svg viewBox="0 0 361 188" fill="none">
+        <path d="M64 118 C58 74 96 44 143 44 C196 44 232 62 258 92 C286 124 276 160 226 164 C176 168 138 162 104 148 C80 138 68 130 64 118 Z"
+          fill="rgba(99,139,255,.14)" stroke="#638BFF" stroke-width="1.6"/>
+        <g stroke="rgba(242,238,230,.55)" stroke-width="1">
+          <path d="M143 44 L112 18"/><path d="M258 92 L300 76"/>
+        </g>
+        <g fill="#0A0A0C" stroke="#638BFF" stroke-width="1.6">
+          <rect x="59" y="113" width="10" height="10" rx="1.5"/>
+          <rect x="138" y="39" width="10" height="10" rx="1.5"/>
+          <rect x="253" y="87" width="10" height="10" rx="1.5"/>
+          <rect x="221" y="159" width="10" height="10" rx="1.5"/>
+          <rect x="164" y="161" width="10" height="10" rx="1.5"/>
+          <rect x="99" y="143" width="10" height="10" rx="1.5"/>
+        </g>
+        <g fill="#638BFF" stroke="#0A0A0C" stroke-width="1.4">
+          <circle cx="112" cy="18" r="4.2"/><circle cx="300" cy="76" r="4.2"/>
+        </g>
+        <circle cx="143" cy="44" r="3" fill="#F2EEE6"/>
+      </svg>
+    </div>
+
+    <div class="stat">
+      <div><i>NODES</i><b>6</b></div>
+      <div><i>CURVES</i><b>3</b></div>
+      <div><i>SUBPATHS</i><b>1</b></div>
+    </div>
+
+    <div class="sec"><h2>BOOLEAN</h2><span>LIVE PATH</span></div>
+    <div class="bool">
+      <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="11" height="11" rx="2"/><rect x="9" y="9" width="11" height="11" rx="2"/></svg>UNION</button>
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="11" height="11" rx="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity=".22"/></svg>SUBTRACT</button>
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="11" height="11" rx="2" stroke-dasharray="2 2"/><rect x="9" y="9" width="11" height="11" rx="2" stroke-dasharray="2 2"/><rect x="9" y="9" width="6" height="6" fill="currentColor"/></svg>INTERSECT</button>
+      <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="11" height="11" rx="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity=".22"/><rect x="9" y="9" width="6" height="6" fill="var(--card)" stroke="none"/></svg>EXCLUDE</button>
+    </div>
+
+    <div class="sec"><h2>GEOMETRY</h2><span>PX</span></div>
+    <div class="fields">
+      <div class="field"><i>X</i><b>126</b></div>
+      <div class="field"><i>Y</i><b>184</b></div>
+      <div class="field"><i>WIDTH</i><b>212</b></div>
+      <div class="field"><i>HEIGHT</i><b>124</b></div>
+      <div class="field"><i>RADIUS</i><b>48</b></div>
+      <div class="field"><i>POINTS</i><b>6</b></div>
+    </div>
+
+    <div class="acts">
+      <button class="btn">Break apart</button>
+      <button class="btn ink">Make compound</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>6 NODES · 1 PATH</div><div>DIRECT SELECT</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — layer inspector</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .selhead{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+  .selhead .ico{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+  .selhead .ico svg{width:15px;height:15px}
+  .selhead .nm{flex:1;min-width:0}
+  .selhead .nm b{display:block;font-size:10px;font-weight:750;letter-spacing:-.015em}
+  .selhead .nm span{display:block;margin-top:2px;font-family:'Mono';font-size:5.7px;letter-spacing:.1em;color:var(--muted)}
+  .selhead .pct{font-family:'Mono';font-size:6.4px;color:var(--muted)}
+  .pins{display:flex;align-items:center;gap:12px;margin-top:9px}
+  .pinbox{position:relative;width:58px;height:40px;border:1px solid var(--line2);border-radius:6px;background:var(--card);flex:none}
+  .pinbox i{position:absolute;width:7px;height:7px;border:1px solid var(--muted);border-radius:2px;background:var(--bg)}
+  .pinbox i.on{background:var(--cobalt);border-color:var(--cobalt)}
+  .pinbox i.l{left:-4px;top:50%;margin-top:-3.5px}
+  .pinbox i.r{right:-4px;top:50%;margin-top:-3.5px}
+  .pinbox i.t{top:-4px;left:50%;margin-left:-3.5px}
+  .pinbox i.b{bottom:-4px;left:50%;margin-left:-3.5px}
+  .pins .txt{flex:1}
+  .pins .txt b{display:block;font-size:8.2px;font-weight:650}
+  .pins .txt span{display:block;margin-top:2px;font-size:7px;color:var(--muted);line-height:1.35}
+  .eff{display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);padding:7px 0}
+  .eff:first-of-type{border-top:0}
+  .eff .dot{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,rgba(226,182,246,.5),rgba(99,139,255,.35));border:1px solid var(--line);flex:none}
+  .eff .dot.heat{background:linear-gradient(135deg,#FF8A3D,#FB4F8F)}
+  .eff .nm{flex:1;min-width:0}
+  .eff .nm b{display:block;font-size:7.8px;font-weight:650}
+  .eff .nm span{display:block;margin-top:1px;font-family:'Mono';font-size:5.5px;letter-spacing:.06em;color:var(--muted)}
+  .sw{display:flex;align-items:center;gap:7px}
+  .sw i{width:16px;height:16px;border-radius:5px;border:1px solid var(--line2);display:block}
+  .sw span{font-family:'Mono';font-size:6px;letter-spacing:.06em;color:var(--muted)}
+  .grow{flex:1}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Layer inspector</b><span>INSPECTOR / BOARD</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Shapes</button><button>Kits</button><button>Images</button><button class="on">Layers</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="selhead">
+      <div class="ico"><svg class="di" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 10h16M10 10v10"/></svg></div>
+      <div class="nm"><b>Weekly report</b><span>GROUP · 4 ITEMS</span></div>
+      <div class="pct">100%</div>
+    </div>
+
+    <div class="sec" style="margin-top:0"><h2>POSITION &amp; SIZE</h2><span>FRAME 01</span></div>
+    <div class="fields">
+      <div class="field"><i>X</i><b>48</b></div>
+      <div class="field"><i>Y</i><b>96</b></div>
+      <div class="field"><i>WIDTH</i><b>297</b></div>
+      <div class="field"><i>HEIGHT</i><b>214</b></div>
+      <div class="field"><i>ROTATION</i><b>0°</b></div>
+      <div class="field"><i>RADIUS</i><b>12</b></div>
+    </div>
+
+    <div class="sec"><h2>CONSTRAINTS</h2><span>PINS</span></div>
+    <div class="card" style="margin-top:7px">
+      <div class="pins">
+        <div class="pinbox"><i class="l on"></i><i class="r"></i><i class="t on"></i><i class="b"></i></div>
+        <div class="txt"><b>Left · Top</b><span>Keep the card 48 from the left and 96 from the top. Width and height stay fixed.</span></div>
+      </div>
+      <div class="pills" style="margin-top:9px">
+        <span class="pill on">Pin left</span><span class="pill on">Pin top</span><span class="pill">Right</span><span class="pill">Bottom</span>
+      </div>
+    </div>
+
+    <div class="sec"><h2>EFFECTS</h2><span>2 ON</span></div>
+    <div class="card" style="margin-top:7px;padding-top:4px;padding-bottom:4px">
+      <div class="eff"><div class="dot"></div><div class="nm"><b>Metaball Goo</b><span>SOFT MERGE · 14PX</span></div><span class="switch on"></span></div>
+      <div class="eff"><div class="dot heat"></div><div class="nm"><b>Thermal Heat</b><span>FLIR RAMP · 8PX</span></div><span class="switch on"></span></div>
+      <div class="eff"><div class="dot" style="background:none"></div><div class="nm"><b>Drop shadow</b><span>0 / 12 / 40 · 24%</span></div><span class="switch"></span></div>
+    </div>
+
+    <div class="sec"><h2>FILL &amp; STROKE</h2><span>1 / 1</span></div>
+    <div class="card" style="margin-top:7px">
+      <div class="row" style="border-top:0;min-height:26px"><div class="left"><div class="sw"><i style="background:#F2EEE6"></i><span>#F2EEE6</span></div></div><span class="val ink">100%</span></div>
+      <div class="row" style="min-height:26px"><div class="left"><div class="sw"><i style="background:transparent;border-style:dashed"></i><span>NO STROKE</span></div></div><span class="val">0 PX</span></div>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>1 LAYER SELECTED</div><div>BOARD · FRAME 01</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

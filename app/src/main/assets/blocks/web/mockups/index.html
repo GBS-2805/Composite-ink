@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — page mockups</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+
+  :root{
+    --bg:#0B0B0E;
+    --surface:#151519;
+    --surface2:#1D1D23;
+    --ink:#F4EFE6;
+    --muted:#8B8894;
+    --line:rgba(244,239,230,.10);
+    --line2:rgba(244,239,230,.18);
+    --orange:#EB631B;
+    --cobalt:#2563EB;
+    --lav:#E3B4F5;
+    --green:#34D399;
+    --red:#F87171;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  .mono{font-family:'Mono',ui-monospace,monospace}
+
+  /* ---------- editor shell ---------- */
+  .app{
+    position:absolute;left:50%;top:50%;width:1440px;height:900px;overflow:hidden;
+    transform:translate(-50%,-50%);transform-origin:center center;background:var(--bg);
+  }
+
+  .topbar{
+    height:54px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 18px;border-bottom:1px solid var(--line);
+    background:rgba(11,11,14,.92);position:relative;z-index:20;
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px;letter-spacing:-.01em}
+  .brand .mark{
+    width:22px;height:22px;border-radius:50%;
+    background:conic-gradient(from 210deg,var(--orange),#F6B3D4,var(--lav),var(--cobalt),var(--orange));
+    box-shadow:0 0 14px rgba(235,99,27,.45);
+  }
+  .seg{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .seg button{
+    font:inherit;font-size:11px;font-weight:600;color:var(--muted);background:none;border:0;
+    padding:7px 16px;border-radius:9px;cursor:default;
+  }
+  .seg button.on{background:var(--lav);color:#2B1735}
+  .topright{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:11px}
+
+  .boardbar{
+    position:absolute;left:0;right:0;top:54px;height:52px;z-index:15;
+    display:flex;align-items:center;gap:10px;padding:0 18px;
+    background:linear-gradient(180deg,rgba(11,11,14,.92),rgba(11,11,14,0));
+    pointer-events:none;
+  }
+  .boardbar .pill{
+    display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:11px;
+    background:var(--surface);border:1px solid var(--line);font-size:11px;font-weight:600;
+    pointer-events:auto;
+  }
+  .boardbar .pill .dim{color:var(--muted);font-weight:500}
+  .iconbtn{
+    width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+    background:var(--surface);border:1px solid var(--line);color:var(--ink);
+    pointer-events:auto;
+  }
+  .iconbtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .boardbar .spacer{flex:1}
+
+  /* ---------- canvas ---------- */
+  .canvas{
+    position:absolute;inset:0;padding-top:106px;
+    background-color:var(--bg);
+    background-image:radial-gradient(circle,rgba(244,239,230,.16) 1px,transparent 1.25px);
+    background-size:22px 22px;
+    overflow:hidden;
+  }
+  .stage{position:absolute;left:54px;top:126px;display:flex;gap:54px;align-items:flex-start}
+
+  .ab{position:relative;width:280px}
+  .ab .tag{
+    position:absolute;top:-28px;left:0;height:22px;display:flex;align-items:center;gap:6px;
+    padding:0 8px;border-radius:6px;background:#26262C;border:1px solid var(--line2);
+    font-family:'Mono';font-size:9px;letter-spacing:.06em;color:#B5B2BD;
+  }
+  .ab .tag b{font-weight:600;color:var(--ink)}
+  .ab.active .tag{background:var(--orange);border-color:transparent;color:#17110D}
+  .ab.active .tag b{color:#17110D}
+  .ab .add{
+    position:absolute;top:-28px;right:0;width:22px;height:22px;border-radius:6px;
+    display:grid;place-items:center;background:#26262C;border:1px solid var(--line2);
+    color:var(--orange);font-size:14px;font-weight:600;
+  }
+
+  .phone{
+    width:280px;height:607px;border-radius:40px;position:relative;
+    background:#1A1A1F;border:1px solid rgba(244,239,230,.20);
+    box-shadow:0 36px 70px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.5);
+  }
+  .phone:after{
+    content:"";position:absolute;left:50%;top:7px;transform:translateX(-50%);
+    width:74px;height:18px;border-radius:20px;background:#05050A;z-index:6;
+  }
+  .screen{
+    position:absolute;inset:5px;border-radius:35px;overflow:hidden;
+    background:#101014;display:flex;flex-direction:column;
+  }
+  .status{
+    height:26px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;font-size:8px;font-weight:700;letter-spacing:.02em;color:var(--ink);
+    flex:none;
+  }
+  .status .dots{display:flex;gap:2px;align-items:center;font-size:6px;color:var(--ink)}
+  .status .batt{width:14px;height:6px;border:1px solid rgba(244,239,230,.7);border-radius:2px;display:inline-block;position:relative}
+  .status .batt:after{content:"";position:absolute;inset:1px;background:var(--ink);border-radius:1px}
+
+  .content{flex:1;overflow:hidden;padding:0 14px}
+  .vscroll{display:flex;flex-direction:column;gap:9px}
+
+  /* shared page atoms */
+  .eyebrow{font-family:'Mono';font-size:7px;letter-spacing:.14em;color:var(--orange);font-weight:600}
+  .appbar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 10px;flex:none}
+  .appbar .hi{font-size:8px;color:var(--muted);font-weight:500}
+  .appbar .who{font-size:15px;font-weight:700;letter-spacing:-.02em;margin-top:1px}
+  .avatar{
+    width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#F6B3D4,var(--lav));
+    display:grid;place-items:center;color:#2B1735;font-size:10px;font-weight:800;
+  }
+  .icon{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  .hero{
+    border-radius:16px;padding:12px;background:radial-gradient(120% 130% at 12% 0%,#2A201B 0%,#191920 46%,#141419 100%);
+    border:1px solid rgba(235,99,27,.22);position:relative;overflow:hidden;
+  }
+  .hero:after{content:"";position:absolute;right:-34px;top:-34px;width:110px;height:110px;border-radius:50%;
+    background:radial-gradient(circle,rgba(235,99,27,.42),transparent 68%)}
+  .hero h2{font-size:17px;line-height:1.05;letter-spacing:-.03em;font-weight:700;margin:5px 0 4px;max-width:170px}
+  .hero p{font-size:8px;color:var(--muted);font-weight:500}
+  .bar{height:5px;border-radius:99px;background:rgba(244,239,230,.10);margin:9px 0 10px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),#F59E0B);border-radius:99px}
+  .cta{
+    display:inline-flex;align-items:center;gap:5px;background:var(--orange);color:#1A0F08;
+    border:0;border-radius:8px;padding:7px 10px;font:inherit;font-size:8px;font-weight:800;
+  }
+  .ghost{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .stat{background:var(--surface2);border:1px solid var(--line);border-radius:11px;padding:8px 8px 7px}
+  .stat b{display:block;font-size:13px;letter-spacing:-.02em;font-weight:700}
+  .stat span{display:block;font-family:'Mono';font-size:6px;letter-spacing:.12em;color:var(--muted);margin-top:3px}
+  .stat em{display:block;font-size:6px;color:var(--green);font-style:normal;margin-top:2px}
+
+  .seclabel{font-family:'Mono';font-size:7px;letter-spacing:.15em;color:var(--muted);padding:2px 1px 0;font-weight:600}
+  .row{
+    display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:12px;
+    background:var(--surface2);border:1px solid var(--line);
+  }
+  .row .sq{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;
+    background:rgba(235,99,27,.13);color:var(--orange)}
+  .row .sq.b{background:rgba(37,99,235,.16);color:#7FA8FF}
+  .row .sq.g{background:rgba(52,211,153,.13);color:var(--green)}
+  .row .rt{flex:1;min-width:0}
+  .row .rt b{display:block;font-size:9.5px;font-weight:650;letter-spacing:-.01em}
+  .row .rt span{display:block;font-size:7px;color:var(--muted);margin-top:2px}
+  .row .cv{color:var(--muted);font-size:12px;line-height:1}
+
+  .banner{position:relative;border-radius:13px;overflow:hidden;height:58px;border:1px solid var(--line)}
+  .banner .bg{position:absolute;inset:0;background:
+    radial-gradient(100% 160% at 80% 10%,rgba(227,180,245,.55),transparent 55%),
+    radial-gradient(120% 160% at 10% 90%,rgba(37,99,235,.7),transparent 60%),
+    linear-gradient(120deg,#2B1B3A,#101018)}
+  .banner .txt{position:absolute;left:11px;bottom:9px}
+  .banner b{display:block;font-size:10px;font-weight:700}
+  .banner span{display:block;font-size:6.5px;color:rgba(244,239,230,.66);margin-top:2px}
+  .banner .play{
+    position:absolute;right:9px;bottom:9px;width:24px;height:24px;border-radius:50%;
+    background:rgba(244,239,230,.92);color:#111;display:grid;place-items:center;
+  }
+  .banner .play svg{width:9px;height:9px;fill:currentColor;stroke:none;margin-left:1px}
+
+  .tabbar{
+    flex:none;height:52px;display:flex;align-items:flex-start;justify-content:space-around;
+    padding:7px 8px 0;border-top:1px solid var(--line);background:rgba(16,16,20,.96);
+  }
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:6px;font-weight:600;letter-spacing:.02em}
+  .tab.on{color:var(--orange)}
+  .tab .icon{width:13px;height:13px}
+  .homebar{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:74px;height:3px;border-radius:9px;background:rgba(244,239,230,.45);z-index:7}
+
+  /* details page */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 9px;flex:none}
+  .nav .l{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:-.01em}
+  .nav .back{width:24px;height:24px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
+  .nav .back svg{width:9px;height:9px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .nav .dots{color:var(--muted);font-size:12px;letter-spacing:1px}
+
+  .heroimg{position:relative;height:126px;border-radius:15px;overflow:hidden;border:1px solid var(--line);
+    background:
+      radial-gradient(90% 120% at 20% 10%,rgba(235,99,27,.62),transparent 55%),
+      radial-gradient(120% 130% at 90% 100%,rgba(37,99,235,.55),transparent 60%),
+      linear-gradient(160deg,#2C1A12,#121218)}
+  .heroimg .big{position:absolute;left:12px;bottom:24px;font-size:34px;font-weight:800;letter-spacing:-.05em;line-height:1}
+  .heroimg .big span{font-size:10px;font-weight:600;color:rgba(244,239,230,.7);margin-left:3px;letter-spacing:0}
+  .heroimg .cap{position:absolute;left:13px;bottom:11px;font-family:'Mono';font-size:6px;letter-spacing:.14em;color:rgba(244,239,230,.65)}
+  .heroimg .badge{position:absolute;right:10px;top:10px;background:rgba(16,16,20,.72);border:1px solid var(--line2);border-radius:99px;padding:4px 8px;font-family:'Mono';font-size:6px;letter-spacing:.1em}
+
+  .route{height:104px;border-radius:14px;background:var(--surface2);border:1px solid var(--line);position:relative;overflow:hidden}
+  .route svg{position:absolute;inset:0;width:100%;height:100%}
+  .route .pin{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 3px rgba(235,99,27,.18)}
+  .para{font-size:8px;line-height:1.55;color:var(--muted)}
+  .para b{color:var(--ink);font-weight:650}
+
+  /* settings */
+  .profile{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--surface2);border:1px solid var(--line)}
+  .profile .avatar{width:36px;height:36px;font-size:12px}
+  .profile b{display:block;font-size:11px;font-weight:700}
+  .profile span{display:block;font-size:7px;color:var(--muted);margin-top:2px}
+  .profile .pill{margin-left:auto;font-family:'Mono';font-size:6px;letter-spacing:.08em;color:var(--lav);border:1px solid rgba(227,180,245,.35);border-radius:99px;padding:4px 7px}
+
+  .switch{width:26px;height:15px;border-radius:99px;background:rgba(244,239,230,.16);position:relative;flex:none}
+  .switch:after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--ink)}
+  .switch.on{background:var(--orange)}
+  .switch.on:after{left:auto;right:2px;background:#1A0F08}
+  .value{font-size:8px;color:var(--muted);font-weight:600}
+  .danger{color:var(--red)}
+
+  /* ---------- layers sheet ---------- */
+  .sheet{
+    position:absolute;right:28px;top:118px;width:332px;max-height:750px;
+    background:rgba(21,21,25,.94);border:1px solid rgba(244,239,230,.13);border-radius:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);backdrop-filter:blur(18px);
+    z-index:18;overflow:hidden;display:flex;flex-direction:column;
+  }
+  .sheet .handle{width:44px;height:3px;border-radius:9px;background:var(--lav);margin:9px auto 0;opacity:.9}
+  .tabs{
+    display:flex;align-items:center;gap:1px;padding:11px 10px 0;border-bottom:1px solid var(--line);
+    overflow:hidden;
+  }
+  .tabs span{font-family:'Mono';font-size:7.5px;letter-spacing:.03em;color:var(--muted);padding:7px 8px;white-space:nowrap;border-radius:8px 8px 0 0}
+  .tabs span.on{background:var(--lav);color:#2B1735;font-weight:600}
+  .sheet .body{padding:13px 14px 16px;overflow:auto}
+  .sheet h4{font-family:'Mono';font-size:7.5px;letter-spacing:.13em;color:var(--muted);font-weight:600;margin:0 0 8px}
+  .group{margin-bottom:12px}
+  .group .gl{font-family:'Mono';font-size:6.5px;letter-spacing:.14em;color:#6E6B78;margin-bottom:5px;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .chip{
+    border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:6px 7px;
+    display:flex;flex-direction:column;gap:1px;
+  }
+  .chip b{font-size:8px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip span{font-family:'Mono';font-size:6px;color:var(--muted)}
+  .chip.on{border-color:var(--orange);background:rgba(235,99,27,.13)}
+  .chip.on b{color:#FFD9C2}
+
+  .stackhead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 7px}
+  .stackhead h4{margin:0}
+  .stackhead .n{font-family:'Mono';font-size:6.5px;color:var(--muted)}
+  .layer{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:8px;border:1px solid transparent}
+  .layer + .layer{margin-top:2px}
+  .layer.sel{background:rgba(235,99,27,.10);border-color:rgba(235,99,27,.38)}
+  .layer .li{width:18px;height:18px;border-radius:5px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);flex:none}
+  .layer .li svg{width:8px;height:8px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .layer .ln{flex:1;min-width:0}
+  .layer b{display:block;font-size:8.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .layer span{display:block;font-family:'Mono';font-size:5.8px;color:var(--muted);margin-top:1px}
+  .layer .le{display:flex;gap:4px;color:#6E6B78}
+  .layer .le svg{width:8px;height:8px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .layer.child{margin-left:16px}
+
+  /* ---------- wheels ---------- */
+  .wheel{position:absolute;bottom:22px;width:158px;height:158px;z-index:16;pointer-events:none}
+  .wheel.left{left:22px}
+  .wheel.right{right:22px}
+  .goo{
+    position:absolute;inset:0;border-radius:50%;
+    background:
+      radial-gradient(circle at 34% 30%,rgba(246,179,212,.95),transparent 42%),
+      radial-gradient(circle at 66% 34%,rgba(227,180,245,.9),transparent 45%),
+      radial-gradient(circle at 40% 70%,rgba(185,180,230,.9),transparent 46%),
+      radial-gradient(circle at 72% 74%,rgba(37,99,235,.55),transparent 48%);
+    filter:blur(9px) saturate(1.1);
+    opacity:.9;
+  }
+  .wheel .cap{
+    position:absolute;left:0;right:0;bottom:2px;text-align:center;
+    font-family:'Mono';font-size:7px;letter-spacing:.18em;color:var(--lav);font-weight:600;
+  }
+  .orb{
+    position:absolute;width:38px;height:38px;border-radius:50%;
+    background:rgba(20,20,26,.72);border:1px solid rgba(244,239,230,.16);
+    display:grid;place-items:center;color:var(--ink);backdrop-filter:blur(4px);
+  }
+  .orb svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .orb.center{width:46px;height:46px;left:56px;top:52px;background:rgba(28,28,34,.9)}
+
+  .wheelrow{display:contents}
+
+  @media (max-width: 760px){
+    html,body{height:auto;overflow:auto}
+    .app{position:relative;left:auto;top:auto;width:100%;height:auto;min-height:100vh;overflow:visible;transform:none!important}
+    .topbar{position:sticky;top:0;height:48px;padding:0 14px;backdrop-filter:blur(14px)}
+    .seg{display:none}
+    .boardbar{position:static;height:auto;padding:10px 12px 0;background:none;flex-wrap:nowrap;overflow-x:auto}
+    .boardbar .iconbtn{display:none}
+    .boardbar .spacer{flex:1}
+    .boardbar .topright{display:none}
+    .canvas{position:static;padding:34px 0 0;overflow:visible}
+    .stage{position:static;display:flex;flex-direction:column;align-items:center;gap:40px;padding:0 12px 28px}
+    .ab{width:280px}
+    .sheet{position:static;width:calc(100% - 24px);max-height:none;margin:0 12px 18px}
+    .wheelrow{display:flex;justify-content:center;gap:14px;padding:6px 0 0}
+    .wheel{position:relative;bottom:auto;width:140px;height:140px;transform:scale(.88);transform-origin:top center;margin-bottom:-14px}
+    .wheel.left,.wheel.right{left:auto;right:auto}
+    .hint{position:static;padding:18px 12px 30px;text-align:center}
+  }
+
+  .hint{
+    position:absolute;left:18px;bottom:18px;font-family:'Mono';font-size:7px;letter-spacing:.12em;
+    color:rgba(244,239,230,.34);z-index:14;
+  }
+
+  @media (max-width: 760px){
+    .hint{position:static;left:auto;bottom:auto;padding:8px 12px 30px;text-align:center}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark"></span> Ink Studio</div>
+    <div class="seg"><button class="on">Design</button><button>Preview</button></div>
+    <div class="topright mono"><span>NATIVE</span><span>v0.1</span></div>
+  </div>
+
+  <div class="boardbar">
+    <div class="pill"><span>My first board</span><span class="dim">⌄</span></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-.8-.4-1.3-.4-2.1 0-1.1.9-1.9 2-1.9H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></div>
+    <div class="spacer"></div>
+    <div class="topright mono">393 × 852 · 100%</div>
+  </div>
+
+  <div class="canvas">
+    <div class="stage">
+
+      <!-- HOME -->
+      <div class="ab active">
+        <div class="tag"><b>HOME</b><span>393×852</span></div>
+        <div class="add">+</div>
+        <div class="phone"><div class="screen">
+          <div class="status"><span>9:41</span><span class="dots">▮▮▮ ⌁ <i class="batt"></i></span></div>
+          <div class="appbar">
+            <div><div class="hi">Good morning</div><div class="who">Maya</div></div>
+            <div class="avatar">M</div>
+          </div>
+          <div class="content">
+            <div class="vscroll">
+              <div class="hero">
+                <div class="eyebrow">THIS WEEK</div>
+                <h2>You're on track</h2>
+                <p>4 of 6 sessions</p>
+                <div class="bar"><i style="width:66%"></i></div>
+                <button class="cta">View plan <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              </div>
+
+              <div class="stats">
+                <div class="stat"><b>6.2k</b><span>MOVE</span><em>+12%</em></div>
+                <div class="stat"><b>7h 20</b><span>SLEEP</span><em>+4%</em></div>
+                <div class="stat"><b>12</b><span>STREAK</span><em>days</em></div>
+              </div>
+
+              <div class="seclabel">TODAY</div>
+
+              <div class="row">
+                <div class="sq"><svg class="icon" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></div>
+                <div class="rt"><b>Morning run</b><span>20 min · 3.2 km</span></div>
+                <div class="cv">›</div>
+              </div>
+              <div class="row">
+                <div class="sq b"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg></div>
+                <div class="rt"><b>Stretch</b><span>8 min · mobility</span></div>
+                <div class="cv">›</div>
+              </div>
+              <div class="row">
+                <div class="sq g"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 8v4l2.5 2.5"/></svg></div>
+                <div class="rt"><b>Meditate</b><span>10 min · focus</span></div>
+                <div class="cv">›</div>
+              </div>
+
+              <div class="banner">
+                <div class="bg"></div>
+                <div class="txt"><b>Wind down</b><span>Sleep story · 12 min</span></div>
+                <div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.4-6 7-6s6.2 2 7 6"/></svg>You</div>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </div>
+
+      <!-- DETAILS -->
+      <div class="ab">
+        <div class="tag"><b>DETAILS</b><span>393×852</span></div>
+        <div class="phone"><div class="screen">
+          <div class="status"><span>9:41</span><span class="dots">▮▮▮ ⌁ <i class="batt"></i></span></div>
+          <div class="nav">
+            <div class="l"><span class="back"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></span>Morning run</div>
+            <div class="dots">•••</div>
+          </div>
+          <div class="content">
+            <div class="vscroll">
+              <div class="heroimg">
+                <div class="badge mono">TODAY · 7:12 AM</div>
+                <div class="big">3.2<span>km</span></div>
+                <div class="cap">RIVERSIDE LOOP</div>
+              </div>
+
+              <div class="stats">
+                <div class="stat"><b>20:14</b><span>TIME</span><em>−1:02</em></div>
+                <div class="stat"><b>6'19"</b><span>PACE</span><em>best</em></div>
+                <div class="stat"><b>248</b><span>KCAL</span><em>+8%</em></div>
+              </div>
+
+              <div class="seclabel">ROUTE</div>
+              <div class="route">
+                <svg viewBox="0 0 240 104" preserveAspectRatio="none">
+                  <path d="M10 86c24-2 30-30 46-34s26 14 40 10 18-36 34-38 20 18 34 16 22-22 40-22" fill="none" stroke="rgba(235,99,27,.9)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 0"/>
+                  <path d="M10 86c24-2 30-30 46-34s26 14 40 10 18-36 34-38 20 18 34 16 22-22 40-22" fill="none" stroke="rgba(235,99,27,.22)" stroke-width="7" stroke-linecap="round"/>
+                </svg>
+                <div class="pin" style="left:8px;top:80px"></div>
+                <div class="pin" style="left:210px;top:20px;background:var(--cobalt);box-shadow:0 0 0 3px rgba(37,99,235,.2)"></div>
+              </div>
+
+              <div class="para"><b>Easy effort.</b> You held a steady pace through the first two kilometres, then picked up on the river straight. Heart rate stayed in zone 2 for most of the run.</div>
+
+              <div style="display:flex;gap:6px">
+                <button class="cta" style="flex:1;justify-content:center">Start run</button>
+                <button class="cta ghost" style="justify-content:center">Save</button>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</div>
+            <div class="tab on"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.4-6 7-6s6.2 2 7 6"/></svg>You</div>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="ab">
+        <div class="tag"><b>SETTINGS</b><span>393×852</span></div>
+        <div class="phone"><div class="screen">
+          <div class="status"><span>9:41</span><span class="dots">▮▮▮ ⌁ <i class="batt"></i></span></div>
+          <div class="appbar">
+            <div><div class="who" style="font-size:16px">Settings</div></div>
+            <div class="dots" style="color:var(--muted)">•••</div>
+          </div>
+          <div class="content">
+            <div class="vscroll">
+              <div class="profile">
+                <div class="avatar">M</div>
+                <div><b>Maya Chen</b><span>maya@studio.app</span></div>
+                <div class="pill">FREE PLAN</div>
+              </div>
+
+              <div class="seclabel">PREFERENCES</div>
+              <div class="row">
+                <div class="sq"><svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
+                <div class="rt"><b>Notifications</b><span>Daily reminders</span></div>
+                <div class="switch on"></div>
+              </div>
+              <div class="row">
+                <div class="sq b"><svg class="icon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></div>
+                <div class="rt"><b>Dark appearance</b><span>Match the studio</span></div>
+                <div class="switch on"></div>
+              </div>
+              <div class="row">
+                <div class="sq g"><svg class="icon" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h12"/></svg></div>
+                <div class="rt"><b>Units</b><span>Distance and pace</span></div>
+                <div class="value">km</div>
+              </div>
+
+              <div class="seclabel">ACCOUNT</div>
+              <div class="row">
+                <div class="sq"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+                <div class="rt"><b>Export my data</b><span>JSON · all sessions</span></div>
+                <div class="cv">›</div>
+              </div>
+              <div class="row">
+                <div class="sq" style="background:rgba(248,113,113,.12);color:var(--red)"><svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></div>
+                <div class="rt"><b class="danger">Sign out</b><span>Keep your local board</span></div>
+                <div class="cv">›</div>
+              </div>
+
+              <div class="para" style="text-align:center;margin-top:8px">Ink Studio · build 412</div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</div>
+            <div class="tab"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log</div>
+            <div class="tab on"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.4-6 7-6s6.2 2 7 6"/></svg>You</div>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- layers sheet -->
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="tabs">
+      <span>Pages</span><span>Icons</span><span>Plug-ins</span><span class="on">Layers</span><span>Motion</span>
+    </div>
+    <div class="body">
+      <h4>ARTBOARD FRAME</h4>
+
+      <div class="group"><div class="gl">Phone</div><div class="grid">
+        <div class="chip on"><b>iPhone</b><span>393 × 852</span></div>
+        <div class="chip"><b>Flip 7</b><span>412 × 915</span></div>
+      </div></div>
+
+      <div class="group"><div class="gl">Tablet</div><div class="grid">
+        <div class="chip"><b>iPad</b><span>820 × 1180</span></div>
+        <div class="chip"><b>Desktop</b><span>1440 × 900</span></div>
+      </div></div>
+
+      <div class="group"><div class="gl">Canvas and print</div><div class="grid">
+        <div class="chip"><b>Poster</b><span>1080 × 1080</span></div>
+        <div class="chip"><b>Story</b><span>1080 × 1920</span></div>
+      </div></div>
+
+      <div class="stackhead"><h4>SCENE STACK</h4><span class="n">7 LAYERS</span></div>
+
+      <div class="layer sel">
+        <div class="li"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/></svg></div>
+        <div class="ln"><b>Hero card</b><span>BLOCK · 361×160</span></div>
+        <div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      </div>
+      <div class="layer"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-6M22 18V3"/></svg></div><div class="ln"><b>Stat row</b><span>BLOCK · 361×88</span></div><div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div></div>
+      <div class="layer"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10"/></svg></div><div class="ln"><b>Today label</b><span>TEXT · 10px</span></div><div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+      <div class="layer"><div class="li"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4"/><path d="M4 10h16"/></svg></div><div class="ln"><b>Morning run</b><span>LIST ROW · linked</span></div><div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+      <div class="layer child"><div class="li"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></div><div class="ln"><b>Run icon</b><span>ICON · 26</span></div></div>
+      <div class="layer"><div class="li"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 10l4 2-4 2z"/></svg></div><div class="ln"><b>Wind down</b><span>IMAGE BANNER</span></div><div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+      <div class="layer"><div class="li"><svg viewBox="0 0 24 24"><path d="M4 18V6M9 18V6M14 18V6M19 18V6"/></svg></div><div class="ln"><b>Tab bar</b><span>BLOCK · pinned</span></div><div class="le"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div></div>
+    </div>
+  </div>
+
+  <!-- wheels -->
+  <div class="wheelrow">
+  <div class="wheel left">
+    <div class="goo"></div>
+    <div class="orb" style="left:10px;top:52px"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></div>
+    <div class="orb" style="left:52px;top:8px"><svg viewBox="0 0 24 24"><path d="M12 3l3 6 6 .8-4.5 4.3 1.1 6L12 17l-5.6 3 1.1-6L3 9.8 9 9z"/></svg></div>
+    <div class="orb" style="left:98px;top:52px"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></div>
+    <div class="orb center"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+    <div class="cap">ASSETS</div>
+  </div>
+  <div class="wheel right">
+    <div class="goo"></div>
+    <div class="orb" style="left:10px;top:52px"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></div>
+    <div class="orb" style="left:52px;top:8px"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.8 2.8 0 0 0-4-4L4 15z"/></svg></div>
+    <div class="orb" style="left:98px;top:52px"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/></svg></div>
+    <div class="orb center"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L5 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.6h5l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1Z"/></svg></div>
+    <div class="cap">TOOLS</div>
+  </div>
+  </div>
+
+  <div class="hint">INK STUDIO · PAGE MOCKUP · 3 SCENES · 393×852</div>
+</div>
+
+<script>
+  const app = document.querySelector('.app');
+  function fit(){
+    const s = Math.min(innerWidth / 1440, innerHeight / 900);
+    app.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>
