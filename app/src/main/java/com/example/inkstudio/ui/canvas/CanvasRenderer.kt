@@ -284,7 +284,11 @@ object CanvasRenderer {
                 NodeType.TEXT -> {
                     // A text node with no explicit ink uses its fill. parseHexColor(null)
                     // is transparent, so resolve the fallback here instead.
-                    val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
+                    val rawText = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
+                    // The editor board is cream paper in both themes, so near-white ink
+                    // (the default heading fill) is swapped for dark ink to stay readable.
+                    val rawLum = rawText.red * 0.299f + rawText.green * 0.587f + rawText.blue * 0.114f
+                    val txtColor = if (rawLum > 0.78f) Color(0xFF151513) else rawText
                     val fam = when (node.fontFamily) {
                         "Serif" -> FontFamily.Serif
                         "Mono", "Monospace" -> FontFamily.Monospace

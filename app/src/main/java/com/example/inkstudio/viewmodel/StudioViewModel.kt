@@ -398,23 +398,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val metrics = getApplication<Application>().resources.displayMetrics
         val density = metrics.density
         val screenW = metrics.widthPixels.toFloat()
-        val screenH = metrics.heightPixels.toFloat()
-        val side = 14f * density
-        val top = 120f * density
-        val bottom = 48f * density
+        // editor.html: fit into the centred 240 x 520 dp paper at top 112.
+        val frameW = 240f * density
+        val frameH = 520f * density
+        val left = (screenW - frameW) / 2f
+        val top = 112f * density
         val zoom = VectorMath.clamp(
             minOf(
-                (screenW - side * 2f) / max(60f, targetW * density),
-                (screenH - top - bottom) / max(60f, targetH * density)
+                frameW / max(60f, targetW * density),
+                frameH / max(60f, targetH * density)
             ),
             0.1f,
             2.5f
         )
         val renderScale = zoom * density
-        val cx = targetX + targetW / 2f
-        val cy = targetY + targetH / 2f
-        val panX = screenW / 2f - cx * renderScale
-        val panY = top + (screenH - top - bottom) / 2f - cy * renderScale
+        val panX = left + (frameW - targetW * renderScale) / 2f - targetX * renderScale
+        val panY = top + (frameH - targetH * renderScale) / 2f - targetY * renderScale
         _uiState.update {
             it.copy(viewport = CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
         }

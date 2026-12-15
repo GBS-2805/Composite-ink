@@ -40,7 +40,9 @@ import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.canvas.VectorCanvasView
-import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
+import com.example.inkstudio.ui.components.EditorBottomControls
+import com.example.inkstudio.ui.components.EditorLayersChip
+import com.example.inkstudio.ui.components.MockupCornerWheels
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
 import com.example.inkstudio.ui.sheets.StudioSheetOverlay
@@ -114,36 +116,62 @@ fun InkStudioApp(
                                 modifier = Modifier.fillMaxSize()
                             )
 
-                            TimelinePocketAndHistory(
-                                state = state,
-                                onUndo = vm::undo,
-                                onRedo = vm::redo,
-                                onTogglePlay = vm::togglePlayback,
-                                onScrubTime = vm::setTimelineScrub,
-                                onAddKeyframe = { vm.addKeyframeAtCurrentTime() },
-                                onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
-                                onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
-                                onSelectNode = { id -> vm.selectNodes(listOf(id)) },
-                                modifier = Modifier.align(Alignment.BottomCenter)
-                            )
+                            if (state.showTimelinePocket) {
+                                TimelinePocketAndHistory(
+                                    state = state,
+                                    onUndo = vm::undo,
+                                    onRedo = vm::redo,
+                                    onTogglePlay = vm::togglePlayback,
+                                    onScrubTime = vm::setTimelineScrub,
+                                    onAddKeyframe = { vm.addKeyframeAtCurrentTime() },
+                                    onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+                                    onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
+                                    onSelectNode = { id -> vm.selectNodes(listOf(id)) },
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
 
-                            CornerThermalWheelsOverlay(
+                            // Mockup corner fans sit under the zoom pill and history row (z-index 11 vs 13).
+                            MockupCornerWheels(
                                 activeLeftAsset = state.activeLeftAsset,
                                 activeTool = state.activeTool,
-                                themeDark = state.themeDark,
-                                palette = state.wheelPalette,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
                                 onLeftAssetTap = vm::selectLeftWheelAsset,
                                 onRightToolTap = { slotIdx ->
                                     val chosen = when (slotIdx) {
                                         0 -> state.lastPrimarySelectTool
                                         1 -> state.lastPrimaryPenTool
-                                        2 -> ToolId.TEXT
-                                        else -> ToolId.EYEDROPPER
+                                        else -> ToolId.TEXT
                                     }
                                     vm.selectTool(chosen)
                                 },
                                 onRightToolDoubleTap = vm::doubleTapRightWheelSlot,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // editor.html: layers chip at the right edge, zoom pill and undo/redo at the bottom.
+                            EditorLayersChip(
+                                count = state.nodes.count {
+                                    it.artboardId == state.activeArtboardId || it.artboardId.isBlank()
+                                },
+                                themeDark = state.themeDark,
+                                onClick = { vm.openSheet(SheetTab.LAYERS) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            EditorBottomControls(
+                                canUndo = state.canUndo,
+                                canRedo = state.canRedo,
+                                themeDark = state.themeDark,
+                                onUndo = vm::undo,
+                                onRedo = vm::redo,
+                                onZoomOut = {
+                                    vm.setViewport(state.viewport.copy(zoom = (state.viewport.zoom / 1.18f).coerceAtLeast(0.15f)))
+                                },
+                                onZoomFit = vm::zoomToFitOrSelection,
+                                onZoomIn = {
+                                    vm.setViewport(state.viewport.copy(zoom = (state.viewport.zoom * 1.18f).coerceAtMost(4f)))
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -158,7 +186,12 @@ fun InkStudioApp(
                                 onDuplicateBlock = vm::duplicateBenchBlock,
                                 onRemoveBlock = vm::removeBenchBlock,
                                 onPromoteToCanvas = vm::promoteBenchBlockToCanvas,
-                                onPatchStyle = vm::patchBenchBlockStyle
+                                onPatchStyle = vm::patchBenchBlockStyle,
+                                onBack = { vm.setDestination(StudioDestination.CANVAS) },
+                                onOpenSheet = { tab ->
+                                    vm.setDestination(StudioDestination.CANVAS)
+                                    vm.openSheet(tab)
+                                }
                             )
                         }
 
@@ -170,7 +203,12 @@ fun InkStudioApp(
                                 onCategorySelect = vm::setCatalogueCategoryFilter,
                                 onEditInBench = { vm.openItemInBench(it, navigateToBench = true) },
                                 onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
-                                onCopiedInstall = vm::announce
+                                onCopiedInstall = vm::announce,
+                                onBack = { vm.setDestination(StudioDestination.CANVAS) },
+                                onOpenSheet = { tab ->
+                                    vm.setDestination(StudioDestination.CANVAS)
+                                    vm.openSheet(tab)
+                                }
                             )
                         }
                     }
@@ -186,29 +224,32 @@ fun InkStudioApp(
                 }
             }
 
-            StudioTopBar(
-                state = state,
-                onDestinationChange = vm::setDestination,
-                onSwitchArtboard = vm::selectArtboard,
-                onAddArtboard = vm::addArtboard,
-                onDeleteArtboard = vm::deleteArtboard,
-                onDeleteSelected = vm::deleteSelected,
-                onToggleTheme = vm::toggleTheme,
-                onToggleSheet = vm::toggleSheet,
-                onDuplicateSelected = vm::duplicateSelected,
-                onZoomFit = vm::zoomToFitOrSelection,
-                onUndo = vm::undo,
-                onRedo = vm::redo,
-                onSave = vm::saveNow,
-                onOpenBoard = vm::openBoard,
-                onCreateBoard = vm::createBoard,
-                onRenameBoard = vm::renameBoard,
-                onDuplicateBoard = vm::duplicateBoard,
-                onDeleteBoard = vm::deleteBoard,
-                onOpenBoardLink = vm::openBoardLink,
-                onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            if (state.destination == StudioDestination.CANVAS) {
+                StudioTopBar(
+                    state = state,
+                    onDestinationChange = vm::setDestination,
+                    onSwitchArtboard = vm::selectArtboard,
+                    onAddArtboard = vm::addArtboard,
+                    onDeleteArtboard = vm::deleteArtboard,
+                    onDeleteSelected = vm::deleteSelected,
+                    onToggleTheme = vm::toggleTheme,
+                    onToggleSheet = vm::toggleSheet,
+                    onDuplicateSelected = vm::duplicateSelected,
+                    onZoomFit = vm::zoomToFitOrSelection,
+                    onUndo = vm::undo,
+                    onRedo = vm::redo,
+                    onSave = vm::saveNow,
+                    onOpenBoard = vm::openBoard,
+                    onCreateBoard = vm::createBoard,
+                    onRenameBoard = vm::renameBoard,
+                    onDuplicateBoard = vm::duplicateBoard,
+                    onDeleteBoard = vm::deleteBoard,
+                    onOpenBoardLink = vm::openBoardLink,
+                    onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
+                    onSelectTool = vm::selectTool,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
 
             AnimatedVisibility(
                 visible = state.announcement.isNotBlank(),

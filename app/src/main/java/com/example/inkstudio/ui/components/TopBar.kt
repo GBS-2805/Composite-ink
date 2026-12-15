@@ -69,7 +69,10 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.sheets.BoardsSheetContent
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.viewmodel.StudioUiState
 
@@ -96,8 +99,36 @@ fun StudioTopBar(
     onDeleteBoard: (String) -> Unit,
     onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
+    onSelectTool: (ToolId) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    if (state.destination == StudioDestination.CANVAS) {
+        MockupCanvasTopBar(
+            state = state,
+            onDestinationChange = onDestinationChange,
+            onSwitchArtboard = onSwitchArtboard,
+            onAddArtboard = onAddArtboard,
+            onDeleteArtboard = onDeleteArtboard,
+            onDeleteSelected = onDeleteSelected,
+            onToggleTheme = onToggleTheme,
+            onToggleSheet = onToggleSheet,
+            onDuplicateSelected = onDuplicateSelected,
+            onZoomFit = onZoomFit,
+            onUndo = onUndo,
+            onRedo = onRedo,
+            onSave = onSave,
+            onOpenBoard = onOpenBoard,
+            onCreateBoard = onCreateBoard,
+            onRenameBoard = onRenameBoard,
+            onDuplicateBoard = onDuplicateBoard,
+            onDeleteBoard = onDeleteBoard,
+            onOpenBoardLink = onOpenBoardLink,
+            onToggleTimelinePocket = onToggleTimelinePocket,
+            onSelectTool = onSelectTool,
+            modifier = modifier
+        )
+        return
+    }
     var showArtboards by remember { mutableStateOf(false) }
     var showBoards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -328,6 +359,203 @@ fun StudioTopBar(
             onDismissRequest = { showArtboards = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            ArtboardsSheetContent(
+                state = state,
+                onSwitchArtboard = onSwitchArtboard,
+                onAddArtboard = onAddArtboard,
+                onDeleteArtboard = onDeleteArtboard,
+                onFit = onZoomFit
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MockupCanvasTopBar(
+    state: StudioUiState,
+    onDestinationChange: (StudioDestination) -> Unit,
+    onSwitchArtboard: (String) -> Unit,
+    onAddArtboard: (Artboard) -> Unit,
+    onDeleteArtboard: (String) -> Unit,
+    onDeleteSelected: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onToggleSheet: (SheetTab) -> Unit,
+    onDuplicateSelected: () -> Unit,
+    onZoomFit: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onSave: () -> Unit,
+    onOpenBoard: (String) -> Unit,
+    onCreateBoard: () -> Unit,
+    onRenameBoard: (String, String) -> Unit,
+    onDuplicateBoard: (String) -> Unit,
+    onDeleteBoard: (String) -> Unit,
+    onOpenBoardLink: (String) -> Unit,
+    onToggleTimelinePocket: () -> Unit,
+    onSelectTool: (ToolId) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showArtboards by remember { mutableStateOf(false) }
+    var showBoards by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val board = state.artboard
+    val zoomPct = (state.viewport.zoom * 100f).toInt()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val line = MaterialTheme.colorScheme.outline
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp)
+            .height(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(surface.copy(alpha = 0.6f))
+                .border(1.dp, line, CircleShape)
+                .clickable { showBoards = true }
+                .testTag("top_back_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("‹", fontSize = 24.sp, color = ink, lineHeight = 24.sp)
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showArtboards = true }
+                .padding(horizontal = 2.dp, vertical = 4.dp)
+                .testTag("artboard_menu_button")
+        ) {
+            Text(
+                text = board.name,
+                fontFamily = Jakarta,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${board.width.toInt()} × ${board.height.toInt()} · $zoomPct%",
+                fontFamily = Mono,
+                fontSize = 7.5.sp,
+                letterSpacing = 0.6.sp,
+                color = muted,
+                maxLines = 1
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(surface.copy(alpha = 0.6f))
+                    .border(1.dp, line, CircleShape)
+                    .clickable(onClick = onToggleTheme)
+                    .testTag("top_theme_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (state.themeDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = "Toggle theme",
+                    tint = ink,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(surface.copy(alpha = 0.6f))
+                        .border(1.dp, line, CircleShape)
+                        .clickable { showMoreMenu = true }
+                        .testTag("top_more_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("•••", fontFamily = Mono, fontSize = 8.sp, color = ink, letterSpacing = 1.sp)
+                }
+                DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false },
+                    containerColor = surface
+                ) {
+                    @Composable
+                    fun Item(label: String, enabled: Boolean = true, action: () -> Unit) {
+                        DropdownMenuItem(
+                            text = { Text(label, fontFamily = Jakarta, fontSize = 12.sp) },
+                            enabled = enabled,
+                            onClick = { showMoreMenu = false; action() }
+                        )
+                    }
+                    Item("Artboards") { showArtboards = true }
+                    Item("Boards") { showBoards = true }
+                    Item("Inspector") { onToggleSheet(SheetTab.INSPECTOR) }
+                    Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
+                    HorizontalDivider()
+                    Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
+                    Item("Icons") { onToggleSheet(SheetTab.ICONS) }
+                    Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
+                    Item("Text tool") { onSelectTool(ToolId.TEXT) }
+                    Item("Eyedropper") { onSelectTool(ToolId.EYEDROPPER) }
+                    HorizontalDivider()
+                    Item("Bench", action = { onDestinationChange(StudioDestination.BENCH) })
+                    Item("Catalogue", action = { onDestinationChange(StudioDestination.CATALOGUE) })
+                    HorizontalDivider()
+                    Item("Undo", enabled = state.canUndo) { onUndo() }
+                    Item("Redo", enabled = state.canRedo) { onRedo() }
+                    Item("Zoom to Fit") { onZoomFit() }
+                    Item("Save project") { onSave() }
+                    Item("Export") { onToggleSheet(SheetTab.EXPORT) }
+                    Item("Share board") { onToggleSheet(SheetTab.SHARE) }
+                    Item("Share code") { onToggleSheet(SheetTab.MOTION) }
+                    Item("Motion Studio") { onToggleSheet(SheetTab.MOTION) }
+                    Item(if (state.showTimelinePocket) "Hide Timeline" else "Show Timeline") { onToggleTimelinePocket() }
+                    if (state.selectedIds.isNotEmpty()) {
+                        Item("Delete selection") { onDeleteSelected() }
+                        Item("Duplicate selection") { onDuplicateSelected() }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBoards) {
+        ModalBottomSheet(
+            onDismissRequest = { showBoards = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = surface
+        ) {
+            BoardsSheetContent(
+                state = state,
+                onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
+                onCreateBoard = onCreateBoard,
+                onRenameBoard = onRenameBoard,
+                onDuplicateBoard = onDuplicateBoard,
+                onDeleteBoard = onDeleteBoard,
+                onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onToggleTheme = onToggleTheme
+            )
+        }
+    }
+    if (showArtboards) {
+        ModalBottomSheet(
+            onDismissRequest = { showArtboards = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = surface
         ) {
             ArtboardsSheetContent(
                 state = state,
