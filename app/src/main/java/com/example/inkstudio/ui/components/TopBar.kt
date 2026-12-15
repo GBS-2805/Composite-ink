@@ -1,5 +1,6 @@
 package com.example.inkstudio.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +59,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -315,6 +322,11 @@ fun StudioTopBar(
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) }
                             )
                             DropdownMenuItem(
+                                text = { Text("Timeline") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.TIMELINE) },
+                                modifier = Modifier.testTag("top_menu_timeline")
+                            )
+                            DropdownMenuItem(
                                 text = { Text(if (state.showTimelinePocket) "Hide Timeline Pocket" else "Show Timeline Pocket") },
                                 onClick = { showMoreMenu = false; onToggleTimelinePocket() }
                             )
@@ -426,7 +438,24 @@ private fun MockupCanvasTopBar(
                 .testTag("top_back_button"),
             contentAlignment = Alignment.Center
         ) {
-            Text("‹", fontSize = 24.sp, color = ink, lineHeight = 24.sp)
+            // editor.html .di: dotted chevron mark, not a solid Android back arc.
+            Canvas(modifier = Modifier.size(18.dp)) {
+                val path = Path().apply {
+                    moveTo(size.width * 0.62f, size.height * 0.12f)
+                    lineTo(size.width * 0.34f, size.height * 0.5f)
+                    lineTo(size.width * 0.62f, size.height * 0.88f)
+                }
+                drawPath(
+                    path = path,
+                    color = ink,
+                    style = Stroke(
+                        width = 2.0.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.2f, 4.0.dp.toPx()), 0f)
+                    )
+                )
+            }
         }
         Column(
             modifier = Modifier

@@ -99,6 +99,7 @@ enum class SheetTab {
     ICONS,
     FIGMA,
     MOTION,
+    TIMELINE,
     LAYERS,
     SHARE,
     STATES,
