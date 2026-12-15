@@ -403,7 +403,7 @@ object CanvasRenderer {
             rotate(degrees = eval.rotation, pivot = Offset(w / 2f, h / 2f))
         }) {
             drawRect(
-                color = StudioColors.ThermalCyan,
+                color = StudioColors.PrimaryOrange,
                 size = Size(w, h),
                 style = Stroke(width = 1.6f / zoom)
             )
@@ -433,10 +433,10 @@ object CanvasRenderer {
                 // 4 Corner resize handles
                 listOf(Offset(0f, 0f), Offset(w, 0f), Offset(w, h), Offset(0f, h)).forEach { pt ->
                     drawRect(Color.White, topLeft = Offset(pt.x - handleSize * 0.5f, pt.y - handleSize * 0.5f), size = Size(handleSize, handleSize))
-                    drawRect(StudioColors.ThermalCyan, topLeft = Offset(pt.x - handleSize * 0.5f, pt.y - handleSize * 0.5f), size = Size(handleSize, handleSize), style = Stroke(1.4f / zoom))
+                    drawRect(StudioColors.PrimaryOrange, topLeft = Offset(pt.x - handleSize * 0.5f, pt.y - handleSize * 0.5f), size = Size(handleSize, handleSize), style = Stroke(1.4f / zoom))
                 }
                 // Rotation stalk
-                drawLine(StudioColors.ThermalCyan, Offset(w / 2f, 0f), Offset(w / 2f, -rotHandleOffset), strokeWidth = 1.4f / zoom)
+                drawLine(StudioColors.PrimaryOrange, Offset(w / 2f, 0f), Offset(w / 2f, -rotHandleOffset), strokeWidth = 1.4f / zoom)
                 drawCircle(StudioColors.PrimaryOrange, radius = handleSize * 0.6f, center = Offset(w / 2f, -rotHandleOffset))
                 // Polygon sides handle
                 if (node.type == NodeType.POLYGON) {

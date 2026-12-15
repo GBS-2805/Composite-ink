@@ -283,7 +283,7 @@ fun CatalogueScreen(
                         height = 32.dp,
                         fontSize = 9.sp,
                         mono = false,
-                        inkSelected = true,
+                        cobaltSelected = true,
                         testTag = "brand_filter_all"
                     )
                 }
@@ -297,7 +297,7 @@ fun CatalogueScreen(
                         height = 32.dp,
                         fontSize = 9.sp,
                         mono = false,
-                        inkSelected = true,
+                        cobaltSelected = true,
                         testTag = "brand_strip_${brand.name}"
                     )
                 }

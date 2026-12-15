@@ -15,12 +15,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.R
+import com.example.inkstudio.data.WheelPalette
 
 /**
- * The surface and accent values come from the native mockups
- * (`public/mockups/native`): an ink-black canvas, a #18181B card surface and
- * one amber accent. The mockup's own orange is replaced by the app accent the
- * product uses for actions.
+ * Surface and accent values come from the native mockups
+ * (`public/mockups/native`). The shared accent token switches with the wheel
+ * style: purple wheels use the mockup lavender exactly, thermal wheels use the
+ * app amber/orange family on both dark and light surfaces.
  */
 object StudioColors {
     val StudioDarkBg = Color(0xFF0A0A0C)
@@ -42,8 +43,18 @@ object StudioColors {
     val AmberInk = Color(0xFF1A1206)
     val AmberTextLight = Color(0xFFB45309)
 
+    /** Exact accents read from public/mockups/native/_sheet.css and editor.html. */
     val MockupLav = Color(0xFFE2B6F6)
+    val MockupLavLight = Color(0xFFB583CE)
+    val MockupLavInk = Color(0xFF24152E)
+    val MockupLavInkLight = Color(0xFF2A1735)
+    val MockupOrange = Color(0xFFFF6A2B)
+    val MockupOrangeLight = Color(0xFFE75911)
+    val MockupOrangeInk = Color(0xFF190D06)
+    val MockupOrangeInkLight = Color(0xFF1B0D05)
     val MockupCobalt = Color(0xFF638BFF)
+    val MockupCobaltLight = Color(0xFF2457D6)
+    val MockupCobaltInk = Color(0xFF08102A)
 
     /** Legacy names kept so existing screens and swatches still compile. */
     val PrimaryOrange = Amber
@@ -73,46 +84,72 @@ val Mono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
-private val DarkPalette = darkColorScheme(
-    primary = StudioColors.Amber,
-    onPrimary = StudioColors.AmberInk,
-    secondary = StudioColors.MockupCobalt,
-    onSecondary = Color(0xFF08102A),
-    tertiary = StudioColors.MockupLav,
-    onTertiary = Color(0xFF24152E),
+private val BaseDarkPalette = darkColorScheme(
+    secondary = StudioColors.MockupOrange,
+    onSecondary = StudioColors.MockupOrangeInk,
+    tertiary = StudioColors.MockupCobalt,
+    onTertiary = StudioColors.MockupCobaltInk,
     background = StudioColors.StudioDarkBg,
     onBackground = StudioColors.StudioDarkInk,
     surface = StudioColors.StudioDarkSurface,
     onSurface = StudioColors.StudioDarkInk,
     surfaceVariant = StudioColors.StudioDarkSurface2,
     onSurfaceVariant = StudioColors.StudioDarkMuted,
-    secondaryContainer = Color(0x2EF59E0B),
+    secondaryContainer = Color(0x2EFF6A2B),
     onSecondaryContainer = StudioColors.StudioDarkInk,
-    primaryContainer = Color(0x24F59E0B),
-    onPrimaryContainer = StudioColors.Amber,
+    tertiaryContainer = Color(0x2E638BFF),
+    onTertiaryContainer = StudioColors.MockupCobalt,
     outline = Color(0x21F2EEE6),
     error = StudioColors.DangerRose
 )
 
-private val LightPalette = lightColorScheme(
-    primary = StudioColors.Amber,
-    onPrimary = StudioColors.AmberInk,
-    secondary = StudioColors.MockupCobalt,
-    onSecondary = Color.White,
-    tertiary = Color(0xFFB583CE),
-    onTertiary = Color(0xFF2A1735),
+private val BaseLightPalette = lightColorScheme(
+    secondary = StudioColors.MockupOrangeLight,
+    onSecondary = StudioColors.MockupOrangeInkLight,
+    tertiary = StudioColors.MockupCobaltLight,
+    onTertiary = StudioColors.MockupCobaltInk,
     background = StudioColors.StudioLightBg,
     onBackground = StudioColors.StudioLightInk,
     surface = StudioColors.StudioLightSurface,
     onSurface = StudioColors.StudioLightInk,
     surfaceVariant = StudioColors.StudioLightSurface2,
     onSurfaceVariant = StudioColors.StudioLightMuted,
-    secondaryContainer = Color(0x2EF59E0B),
+    secondaryContainer = Color(0x2EE75911),
     onSecondaryContainer = StudioColors.StudioLightInk,
-    primaryContainer = Color(0x33F59E0B),
-    onPrimaryContainer = StudioColors.AmberTextLight,
+    tertiaryContainer = Color(0x2E2457D6),
+    onTertiaryContainer = StudioColors.MockupCobaltLight,
     outline = Color(0x24121211),
     error = StudioColors.DangerRose
+)
+
+/** Purple-wheel accent: the exact lavender in public/mockups/native/_sheet.css. */
+private val PurpleDarkPalette = BaseDarkPalette.copy(
+    primary = StudioColors.MockupLav,
+    onPrimary = StudioColors.MockupLavInk,
+    primaryContainer = Color(0x24E2B6F6),
+    onPrimaryContainer = StudioColors.MockupLav
+)
+
+private val PurpleLightPalette = BaseLightPalette.copy(
+    primary = StudioColors.MockupLavLight,
+    onPrimary = StudioColors.MockupLavInkLight,
+    primaryContainer = Color(0x33B583CE),
+    onPrimaryContainer = StudioColors.MockupLavLight
+)
+
+/** Thermal-wheel accent: the app's amber/orange family, readable on both surfaces. */
+private val ThermalDarkPalette = BaseDarkPalette.copy(
+    primary = StudioColors.Amber,
+    onPrimary = StudioColors.AmberInk,
+    primaryContainer = Color(0x33F59E0B),
+    onPrimaryContainer = StudioColors.Amber
+)
+
+private val ThermalLightPalette = BaseLightPalette.copy(
+    primary = StudioColors.AmberTextLight,
+    onPrimary = Color.White,
+    primaryContainer = Color(0x33B45309),
+    onPrimaryContainer = StudioColors.AmberTextLight
 )
 
 val InkTypography = Typography(
@@ -161,17 +198,22 @@ val InkShapes = Shapes(
 @Composable
 fun InkStudioTheme(
     darkTheme: Boolean,
+    wheelPalette: WheelPalette = WheelPalette.THERMAL,
     content: @Composable () -> Unit
 ) {
+    val colorScheme = when (wheelPalette) {
+        WheelPalette.GOO -> if (darkTheme) PurpleDarkPalette else PurpleLightPalette
+        WheelPalette.THERMAL -> if (darkTheme) ThermalDarkPalette else ThermalLightPalette
+    }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkPalette else LightPalette,
+        colorScheme = colorScheme,
         typography = InkTypography,
         shapes = InkShapes,
         content = content
     )
 }
 
-fun parseHexColor(hex: String?, fallback: Color = StudioColors.Amber): Color {
+fun parseHexColor(hex: String?, fallback: Color = StudioColors.MockupOrange): Color {
     if (hex.isNullOrBlank() || hex.equals("transparent", ignoreCase = true)) {
         return Color.Transparent
     }
