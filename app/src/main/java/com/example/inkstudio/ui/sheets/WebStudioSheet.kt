@@ -1,6 +1,7 @@
 package com.example.inkstudio.ui.sheets
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,8 +56,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -70,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.HtmlBlockCatalogue
+import com.example.inkstudio.data.KitsCard
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
@@ -257,6 +266,23 @@ fun WebStudioPhoneSheet(
 ) {
     val activeTab = state.activeSheet ?: return
     val pal = webSheetPalette(state.themeDark)
+    var kitDetail by remember { mutableStateOf<KitsCard?>(null) }
+    LaunchedEffect(activeTab) { kitDetail = null }
+    if (kitDetail != null) {
+        KitsBlockDetailScreen(
+            card = kitDetail!!,
+            dark = state.themeDark,
+            onBack = { kitDetail = null },
+            onClose = { vm.openSheet(null) },
+            onDrop = { record ->
+                kitDetail = null
+                vm.dropHtmlBlock(record)
+            },
+            onAnnounce = vm::announce,
+            modifier = Modifier.fillMaxSize()
+        )
+        return
+    }
     val selectedNode = if (state.selectedIds.size == 1) {
         state.nodes.firstOrNull { it.id == state.selectedIds[0] }
     } else null
@@ -466,7 +492,9 @@ fun WebStudioPhoneSheet(
                             state = state,
                             initialBrand = "motionlab",
                             onDrop = vm::dropHtmlBlock,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenDetail = { kitDetail = it },
+                            onAnnounce = vm::announce
                         )
                     }
                     SheetTab.BLOCKS -> Box(Modifier.fillMaxSize().padding(top = 15.dp)) {
@@ -474,7 +502,9 @@ fun WebStudioPhoneSheet(
                             state = state,
                             initialBrand = "blocksso",
                             onDrop = vm::dropHtmlBlock,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenDetail = { kitDetail = it },
+                            onAnnounce = vm::announce
                         )
                     }
                     else -> Box(
@@ -1176,70 +1206,6 @@ private fun BlockPieceCard(
         PieceRangeRow("opacity", opacityPct, 10f, 100f, "%", pal, { v ->
             vm.setAtomCss(pick.nodeId, pick.atomId, "opacity", if (v >= 100f) null else (v / 100f).toString())
         })
-        if (atom.kind == "icon") {
-            val iconContext = LocalContext.current
-            val webIcons = remember { WebIcons.entries(iconContext) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PieceLabel("swap icon", pal, width = null)
-                Box(
-                    modifier = Modifier
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(pal.card)
-                        .clickable { vm.openSheet(SheetTab.ICONS) }
-                        .padding(horizontal = 8.dp)
-                        .testTag("swap_icon_all_libraries"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "All libraries",
-                        fontFamily = Jakarta,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = pal.ink,
-                        maxLines = 1
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    POPULAR_ICONS.chunked(8).forEach { rowIcons ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            rowIcons.forEach { name ->
-                                val active = saved?.icon == name
-                                val entry = webIcons.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                                val vector = remember(entry?.id) { entry?.let { WebIcons.vector(iconContext, it.id) } }
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(if (active) accent else pal.card)
-                                        .clickable {
-                                            vm.setAtomIcon(pick.nodeId, pick.atomId, if (active) null else name, fp)
-                                        }
-                                        .testTag("swap_icon_${name.lowercase().replace(' ', '_')}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (vector != null) {
-                                        Icon(
-                                            vector,
-                                            contentDescription = name,
-                                            tint = if (active) Color(0xFF18181B) else pal.ink,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    } else {
-                                        Text(
-                                            text = name.take(2),
-                                            fontSize = 9.sp,
-                                            color = if (active) Color(0xFF18181B) else pal.ink,
-                                            fontFamily = Jakarta
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
         if (atom.kind == "image") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PieceLabel("image url", pal)
@@ -1251,6 +1217,94 @@ private fun BlockPieceCard(
                         onCommit = { v -> vm.setAtomSrc(pick.nodeId, pick.atomId, v.trim().ifEmpty { null }) },
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwapIconCard(
+    pick: AtomPick,
+    node: SceneNode,
+    pal: WebSheetPalette,
+    vm: StudioViewModel
+) {
+    val atom: BlockAtom = pick.atom
+    val saved: AtomEdit? = node.atomEdits[pick.atomId]
+    val fp = AtomFingerprint(atom.tag, cleanLabel(atom.text), atom.kind)
+    val cardShape = RoundedCornerShape(12.dp)
+    val accent = Color(0xFFE3B4F5)
+    val iconContext = LocalContext.current
+    val webIcons = remember { WebIcons.entries(iconContext) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(pal.card)
+            .border(1.dp, pal.line, cardShape)
+            .padding(12.dp)
+            .testTag("swap_icon_section"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PieceLabel("swap icon", pal, width = null)
+        Box(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(pal.surface)
+                .clickable { vm.openSheet(SheetTab.ICONS) }
+                .padding(horizontal = 8.dp)
+                .testTag("swap_icon_all_libraries"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "All libraries",
+                fontFamily = Jakarta,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink,
+                maxLines = 1
+            )
+        }
+        Column(
+            modifier = Modifier.testTag("swap_icon_grid"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            POPULAR_ICONS.chunked(8).forEach { rowIcons ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowIcons.forEach { name ->
+                        val active = saved?.icon == name
+                        val entry = webIcons.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        val vector = remember(entry?.id) { entry?.let { WebIcons.vector(iconContext, it.id) } }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (active) accent else pal.surface)
+                                .clickable {
+                                    vm.setAtomIcon(pick.nodeId, pick.atomId, if (active) null else name, fp)
+                                }
+                                .testTag("swap_icon_${name.lowercase().replace(' ', '_')}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (vector != null) {
+                                Icon(
+                                    vector,
+                                    contentDescription = name,
+                                    tint = if (active) Color(0xFF18181B) else pal.ink,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = name.take(2),
+                                    fontSize = 9.sp,
+                                    color = if (active) Color(0xFF18181B) else pal.ink,
+                                    fontFamily = Jakarta
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1343,11 +1397,20 @@ private fun WebInspectorTab(
             if (!selectedNode.htmlBlockId.isNullOrBlank()) {
                 TrueSourceCard(selectedNode, pal, vm)
             }
+            // Web Inspector order: selected-layer card + POSITION & SIZE first,
+            // then the Block piece controls and its SWAP ICON grid, all in one scroll.
+            // User-requested order: mini block card + POSITION & SIZE grid,
+            // then SWAP ICON (icon atoms), then the rest of the inspector and
+            // the Block piece controls, all inside one scroll.
+            NativeInspectorSummary(selectedNode, state, vm, pal)
             val pick = state.atomPick
+            if (pick != null && pick.nodeId == selectedNode.id && pick.atom.kind == "icon") {
+                SwapIconCard(pick, selectedNode, pal, vm)
+            }
+            NativeInspectorDetails(selectedNode, vm, pal)
             if (pick != null && pick.nodeId == selectedNode.id) {
                 BlockPieceCard(pick, selectedNode, pal, vm)
             }
-            NativeInspectorSummary(selectedNode, state, vm, pal)
         } else if (selectedNodes.isEmpty()) {
             NativeInspectorEmpty(state, pal)
         } else {
@@ -1556,8 +1619,8 @@ private fun NativeInspectorSummary(
     vm: StudioViewModel,
     pal: WebSheetPalette
 ) {
-    Column {
-        // .li-selhead
+    Column(modifier = Modifier.testTag("inspector_summary")) {
+        // .li-selhead: web card icon, layer name, type row and opacity badge.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(
                 modifier = Modifier
@@ -1567,7 +1630,24 @@ private fun NativeInspectorSummary(
                     .border(1.dp, pal.line, RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("▣", fontSize = 14.sp, color = pal.ink)
+                Canvas(modifier = Modifier.size(15.dp)) {
+                    val s = size.width / 24f
+                    val stroke = Stroke(width = 1.8f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    drawRoundRect(
+                        color = pal.ink,
+                        topLeft = Offset(8f * s, 3f * s),
+                        size = Size(12f * s, 15f * s),
+                        cornerRadius = CornerRadius(2f * s, 2f * s),
+                        style = stroke
+                    )
+                    val back = Path().apply {
+                        moveTo(4f * s, 7f * s)
+                        lineTo(4f * s, 19f * s)
+                        quadraticBezierTo(4f * s, 21f * s, 6f * s, 21f * s)
+                        lineTo(16f * s, 21f * s)
+                    }
+                    drawPath(back, pal.ink, style = stroke)
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1582,7 +1662,7 @@ private fun NativeInspectorSummary(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${node.type.name} · 1 ITEM",
+                    text = "${if (node.type == NodeType.COMPONENT) "CARD" else node.type.name} · 1 ITEM",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 5.7.sp,
                     letterSpacing = 0.57.sp,
@@ -1594,7 +1674,8 @@ private fun NativeInspectorSummary(
                 text = "${Math.round(node.opacity * 100)}%",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 6.4.sp,
-                color = pal.muted
+                color = pal.muted,
+                modifier = Modifier.testTag("inspector_opacity")
             )
         }
 
@@ -1607,13 +1688,16 @@ private fun NativeInspectorSummary(
             Triple("ROTATION", node.rotation, 0f),
             Triple("RADIUS", node.cornerRadius, 0f)
         )
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.testTag("inspector_position_fields"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             fields.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (label, value, min) ->
                         InspectorFieldBox(
                             label = label,
-                            value = Math.round(value).toString() + if (label == "ROTATION") "°" else "",
+                            value = Math.round(value).toString(),
                             pal = pal,
                             modifier = Modifier.weight(1f),
                             editable = true,
@@ -1636,7 +1720,16 @@ private fun NativeInspectorSummary(
                 }
             }
         }
+    }
+}
 
+@Composable
+private fun NativeInspectorDetails(
+    node: SceneNode,
+    vm: StudioViewModel,
+    pal: WebSheetPalette
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         InspectorSectionRow("POSITION", "STATUS", pal)
         val cardShape = RoundedCornerShape(10.dp)
         Column(

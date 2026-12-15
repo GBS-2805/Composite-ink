@@ -250,28 +250,33 @@ object CanvasRenderer {
             }
 
             if (!node.htmlBlockId.isNullOrBlank()) {
-                // Real beUI / blocks.so block: cached picture while the board moves; live WebView when resting.
-                val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
-                drawRoundRect(Color.White.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
-                if (htmlPreview != null) {
-                    val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
-                    clipPath(clip) {
-                        val s = min(w / htmlPreview.width, h / htmlPreview.height)
-                        val dw = htmlPreview.width * s
-                        val dh = htmlPreview.height * s
-                        drawImage(
-                            image = htmlPreview,
-                            dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
-                            dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
-                            alpha = eval.opacity,
-                            filterQuality = FilterQuality.Medium
-                        )
+                // Real block nodes: cached picture while the board moves; live WebView when resting.
+                // Separate pieces are rendered ONLY by their clipped live WebView; drawing the
+                // source block's cached picture under each atom rect would duplicate the block
+                // and smear its text across every piece.
+                if (node.pieceClip == null) {
+                    val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
+                    drawRoundRect(Color.White.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
+                    if (htmlPreview != null) {
+                        val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+                        clipPath(clip) {
+                            val s = min(w / htmlPreview.width, h / htmlPreview.height)
+                            val dw = htmlPreview.width * s
+                            val dh = htmlPreview.height * s
+                            drawImage(
+                                image = htmlPreview,
+                                dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
+                                dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
+                                alpha = eval.opacity,
+                                filterQuality = FilterQuality.Medium
+                            )
+                        }
+                    } else {
+                        drawRoundRect(Color(0xFFF4F1EA).copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
                     }
-                } else {
-                    drawRoundRect(Color(0xFFF4F1EA).copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
-                }
-                if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
-                    drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner, style = Stroke(node.strokeWidth))
+                    if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
+                        drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner, style = Stroke(node.strokeWidth))
+                    }
                 }
             } else when (node.type) {
                 NodeType.RECT -> {
