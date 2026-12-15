@@ -432,9 +432,10 @@ fun VectorCanvasView(
             it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
         }
         val liveNode = htmlNodesOnActiveBoard.lastOrNull { it.id in state.selectedIds } ?: htmlNodesOnActiveBoard.lastOrNull()
-        val liveKey = liveNode?.let { n ->
-            "${n.id}|${n.htmlBlockId}|${state.viewport.panX}|${state.viewport.panY}|${state.viewport.zoom}|${n.x}|${n.y}|${n.width}|${n.height}|${n.rotation}|${n.htmlTitle}|${n.htmlText}|${n.htmlPrimaryHex}|${n.htmlAccentHex}|${state.motion.isPlaying}"
-        }
+        // Do not key on node bounds: the block engine updates the node height
+        // after measuring the page, and remounting on that change would reload
+        // the WebView in a loop (web LKLayer keeps the iframe mounted).
+        val liveKey = liveNode?.let { n -> "${n.id}|${n.htmlBlockId}|${state.motion.isPlaying}" }
         var boardResting by remember { mutableStateOf(true) }
         LaunchedEffect(liveKey) {
             if (liveNode != null) {
@@ -460,7 +461,6 @@ fun VectorCanvasView(
                 modifier = Modifier
                     .offset { IntOffset(boardTopPx.x.roundToInt(), boardTopPx.y.roundToInt()) }
                     .size(boardWidthDp.dp, boardHeightDp.dp)
-                    .clipToBounds()
             ) {
                 state.nodes.forEachIndexed { idx, node ->
                     if (!node.visible) return@forEachIndexed
@@ -484,7 +484,7 @@ fun VectorCanvasView(
 
                     val isHtmlBlock = !node.htmlBlockId.isNullOrBlank()
                     val nodeShape = RoundedCornerShape((node.cornerRadius * zoom).dp)
-                    val liveVisible = isHtmlBlock && node.id == liveNode?.id &&
+                    val liveVisible = isHtmlBlock && (node.id == liveNode?.id || node.pieceClip != null) &&
                         blockRecords[node.htmlBlockId] != null && boardResting && state.activeSheet == null
                     val atomsVisible = isHtmlBlock && node.id == state.atomModeNodeId &&
                         node.id == liveNode?.id && state.activeSheet == null
@@ -494,7 +494,9 @@ fun VectorCanvasView(
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
-                            .size(widthDp.dp, heightDp.dp)
+                            // requiredSize keeps the web drop's 420-wide card at its real
+                            // size when it extends past the 390-wide phone artboard.
+                            .requiredSize(widthDp.dp, heightDp.dp)
                             .graphicsLayer {
                                 rotationZ = eval.rotation
                                 alpha = if (!isHtmlBlock) 1f else if (boardResting) eval.opacity else 0f
@@ -518,6 +520,7 @@ fun VectorCanvasView(
                                             nodeId = node.id,
                                             pieceIds = node.pieceIds,
                                             atomEdits = node.atomEdits,
+                                            pieceClip = node.pieceClip,
                                             onEngineState = { st -> latestOnBlockEngineState(node.id, st) },
                                             modifier = Modifier.fillMaxSize()
                                         )

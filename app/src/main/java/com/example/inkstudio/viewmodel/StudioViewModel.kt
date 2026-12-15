@@ -45,6 +45,7 @@ import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
 import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.BlockDomSnapshot
+import com.example.inkstudio.model.PieceClip
 import com.example.inkstudio.model.PieceMotion
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.BooleanOp
@@ -829,6 +830,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val s = _uiState.value
         val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.pieceClip != null) return
         var nextNodes = s.nodes
         var changedNodes = false
         if (pieceIds.isNotEmpty() && pieceIds != node.pieceIds) {
@@ -876,6 +878,52 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun exitAtomMode() {
         _uiState.update { it.copy(atomModeNodeId = null, atomSelectedId = null, atomPick = null) }
+    }
+
+    /**
+     * Web LKLayer explodeBlock: replace one live block with clipped clones of
+     * itself, one per measured atom (except the page background). Each clone
+     * renders the same web block page inside its own atom rect.
+     */
+    fun separateBlock(nodeId: String) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.htmlBlockId.isNullOrBlank() || node.pieceClip != null) return
+        val rects = s.blockAtoms[nodeId].orEmpty()
+            .filter { it.id != "bg" && it.w >= 10f && it.h >= 8f }
+        if (rects.isEmpty()) {
+            announce("Block parts are still loading")
+            return
+        }
+        val scale = node.width / 520f
+        val stamp = System.currentTimeMillis().toString(36)
+        val made = rects.mapIndexed { i, atom ->
+            val px = node.x + atom.x * scale
+            val py = node.y + atom.y * scale
+            node.copy(
+                id = "u$stamp$i",
+                name = if (node.name.isNotBlank()) "${node.name} ${atom.id}" else atom.id,
+                x = Math.round(px * 10f) / 10f,
+                y = Math.round(py * 10f) / 10f,
+                width = maxOf(14f, Math.round(atom.w * scale).toFloat()),
+                height = maxOf(10f, Math.round(atom.h * scale).toFloat()),
+                groupId = null,
+                pieceClip = PieceClip(atom.x, atom.y, atom.w, atom.h, blockW = node.width, blockH = node.height)
+            )
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.filter { it.id != nodeId } + made,
+                selectedIds = emptyList(),
+                atomModeNodeId = null,
+                atomSelectedId = null,
+                atomPick = null,
+                blockAtoms = cur.blockAtoms - nodeId,
+                blockDomSnapshots = cur.blockDomSnapshots - nodeId
+            )
+        }
+        announce("Ungrouped block into pieces")
     }
 
     /** A real tap hit an atom inside the live block: pick it and show the Inspector. */

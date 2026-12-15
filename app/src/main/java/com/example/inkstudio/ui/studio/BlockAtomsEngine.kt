@@ -23,6 +23,7 @@ import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.HtmlBlockRecord
+import com.example.inkstudio.model.PieceClip
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -169,7 +170,21 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       /* The shared React preview page sizes to its content (short React
          blocks stay compact); standalone HTML pages keep their own height. */
       if (/block-preview\.html/.test(location.pathname)) {
-        return Math.max(1, Math.ceil(b ? b.getBoundingClientRect().height : 325));
+        /* Use element rects only: documentElement.scrollHeight is clamped to
+           the WebView viewport, which fed the card height back into itself. */
+        var h = 0;
+        if (b) h = Math.max(h, b.getBoundingClientRect().height);
+        if (d) h = Math.max(h, d.getBoundingClientRect().height);
+        var rt = document.getElementById('root');
+        if (rt) h = Math.max(h, rt.getBoundingClientRect().height);
+        var fc = rt && rt.firstElementChild;
+        if (fc) {
+          h = Math.max(h, fc.getBoundingClientRect().height);
+          for (var ci = 0; ci < fc.children.length; ci++) {
+            h = Math.max(h, fc.children[ci].getBoundingClientRect().height);
+          }
+        }
+        return Math.max(1, Math.ceil(h) + 4);
       }
       /* Measure a standalone page at its content height, without the
          100vh/min-h-screen rules that would otherwise stretch it to the
@@ -194,7 +209,9 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     if (!root || !root.querySelector('*')) return null;
     var h = natHeight() || 325;
     var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, 325);
-    if (!raw || !raw.length) return null;
+    /* Blocks with no atoms (canvas, media) still report their natural height
+       so the card grows to fit the loaded content instead of the loader. */
+    if (!raw || !raw.length) return { natH: h, atoms: [], map: {} };
     var assigned = M.assignPieceIds({ pieceIds: cfg.pieceIds || {}, atomEdits: cfg.atomEdits || {} }, raw, root);
     var atoms = assigned.atoms || raw;
     var map = assigned.map || {};
@@ -226,8 +243,30 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     } catch(e) {}
     report(true);
   };
+  var scheduleTimer = 0;
+  function scheduleReport(){
+    if (scheduleTimer) return;
+    scheduleTimer = setTimeout(function(){ scheduleTimer = 0; report(true); }, 140);
+  }
   window.__inkEngineBoot = function(){
-    [60, 260, 700, 1500, 2600].forEach(function(ms){ timers.push(setTimeout(function(){ report(true); }, ms)); });
+    [60, 260, 700, 1500, 2600, 4200, 6000, 8000].forEach(function(ms){ timers.push(setTimeout(function(){ report(true); }, ms)); });
+    try {
+      if (window.ResizeObserver) {
+        var ro = new ResizeObserver(scheduleReport);
+        ro.observe(document.documentElement);
+        if (document.body) ro.observe(document.body);
+        var rt = document.getElementById('root');
+        if (rt) ro.observe(rt);
+      }
+    } catch(e) {}
+    try {
+      new MutationObserver(scheduleReport).observe(document.documentElement, {
+        subtree: true, childList: true, attributes: true,
+        attributeFilter: ['class','style','hidden','data-ready','data-phase']
+      });
+    } catch(e) {}
+    try { window.addEventListener('resize', scheduleReport); window.addEventListener('load', scheduleReport); } catch(e) {}
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleReport); } catch(e) {}
   };
   if (window.InkBlockAtoms) {
     window.__inkEngineBoot();
@@ -259,6 +298,7 @@ fun LiveBlockWebSurface(
     nodeId: String,
     pieceIds: Map<String, String>,
     atomEdits: Map<String, AtomEdit>,
+    pieceClip: PieceClip? = null,
     onEngineState: (BlockAtomsState) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -267,25 +307,27 @@ fun LiveBlockWebSurface(
     val latestOnEngineState by rememberUpdatedState(onEngineState)
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val configJson = remember(pieceIds, atomEdits) { blockEngineConfigJson(nodeId, pieceIds, atomEdits) }
-    val webView = remember(record.id) {
+    val webView = remember(record.id, nodeId) {
         RenderOnlyWebView(context).apply {
             configureBlockWebView(context, this, softwareLayer = false)
             setBackgroundColor(AndroidColor.WHITE)
             settings.textZoom = 100
             settings.useWideViewPort = false
             settings.loadWithOverviewMode = false
-            addJavascriptInterface(
-                BlockAtomsBridge { json ->
-                    val parsed = parseBlockAtomsState(json) ?: return@BlockAtomsBridge
-                    mainHandler.post { latestOnEngineState(parsed) }
-                },
-                "InkAndroid"
-            )
+            if (pieceClip == null) {
+                addJavascriptInterface(
+                    BlockAtomsBridge { json ->
+                        val parsed = parseBlockAtomsState(json) ?: return@BlockAtomsBridge
+                        mainHandler.post { latestOnEngineState(parsed) }
+                    },
+                    "InkAndroid"
+                )
+            }
         }
     }
     var ready by remember(record.id) { mutableStateOf(false) }
 
-    DisposableEffect(record.id) {
+    DisposableEffect(record.id, nodeId) {
         val client = BlockAssetClient(appContext)
         client.onFinished = { ready = true }
         webView.webViewClient = client
@@ -299,22 +341,24 @@ fun LiveBlockWebSurface(
         }
     }
 
-    LaunchedEffect(ready) {
+    LaunchedEffect(ready, pieceClip) {
         if (!ready) return@LaunchedEffect
-        webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null)
-        delay(140)
-        webView.evaluateJavascript(
-            "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
-            null
-        )
-        delay(3200)
-        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
-        delay(1800)
-        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+        if (pieceClip == null) {
+            webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null)
+            delay(140)
+            webView.evaluateJavascript(
+                "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
+                null
+            )
+            delay(3200)
+            webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+            delay(1800)
+            webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+        }
     }
 
-    LaunchedEffect(ready, configJson) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(ready, configJson, pieceClip) {
+        if (!ready || pieceClip != null) return@LaunchedEffect
         delay(180)
         webView.evaluateJavascript(
             "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
@@ -323,7 +367,10 @@ fun LiveBlockWebSurface(
     }
 
     AndroidView(
-        factory = { ctx -> ScaledBlockContainer(ctx, webView) },
+        factory = { ctx ->
+            if (pieceClip != null) ScaledPieceContainer(ctx, webView, pieceClip)
+            else ScaledBlockContainer(ctx, webView)
+        },
         update = {},
         modifier = modifier
     )
@@ -373,5 +420,48 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
         child.translationY = 0f
         child.scaleX = w / targetW.toFloat()
         child.scaleY = h / targetH.toFloat()
+    }
+}
+
+/**
+ * Separate piece: renders the whole source block at 520 CSS wide, scaled so
+ * the piece's atom rect fills the clone, clipped to the clone's box (web LKLayer
+ * pieceClip transform).
+ */
+private class ScaledPieceContainer(
+    context: Context,
+    private val child: WebView,
+    private val clip: PieceClip
+) : android.widget.FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
+    private val targetH = (targetW.toFloat() * clip.blockH / maxOf(1f, clip.blockW)).roundToInt().coerceAtLeast(1)
+
+    init {
+        clipChildren = true
+        clipToPadding = true
+        addView(child, LayoutParams(targetW, targetH))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        child.measure(
+            MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY)
+        )
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val w = right - left
+        child.layout(0, 0, targetW, targetH)
+        val scale = w / maxOf(1f, clip.w * density)
+        child.pivotX = 0f
+        child.pivotY = 0f
+        child.scaleX = scale
+        child.scaleY = scale
+        child.translationX = -clip.x * density * scale
+        child.translationY = -clip.y * density * scale
     }
 }

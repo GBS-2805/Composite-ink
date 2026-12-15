@@ -138,7 +138,7 @@ private val PIECE_MOTION_PRESETS = listOf(
 
 private val POPULAR_ICONS = listOf(
     "Arrow Right", "Check", "Plus", "X", "Star", "Heart", "Search", "Bell",
-    "Mail", "Trash 2", "Download", "Play", "Settings", "Calendar", "User", "Lock"
+    "Mail", "Trash", "Download", "Play", "Settings", "Calendar", "User", "Lock"
 )
 
 private val HEX_PRESETS = listOf(
@@ -297,7 +297,6 @@ fun WebStudioPhoneSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
             // .ns-top: 56px, padding 0 16px, gap 10px.
@@ -384,7 +383,7 @@ fun WebStudioPhoneSheet(
             // .ns-tabs: 38px, padding 0 16px, border-bottom 1px line.
             // Web keeps Separate pinned at the right of the tab row, above
             // every tab. It sits after a divider and before the close button.
-            val showSeparate = selectedNode?.htmlBlockId != null
+            val showSeparate = selectedNode?.htmlBlockId != null && selectedNode.pieceClip == null
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -435,7 +434,7 @@ fun WebStudioPhoneSheet(
                             .clickable {
                                 vm.clearAtomPick()
                                 vm.exitAtomMode()
-                                vm.announce("Separate keeps the live block whole in native")
+                                selectedNode?.id?.let { vm.separateBlock(it) }
                             }
                             .padding(horizontal = 10.dp)
                             .testTag("sheet_separate"),
