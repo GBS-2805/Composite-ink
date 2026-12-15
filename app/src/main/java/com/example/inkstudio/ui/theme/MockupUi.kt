@@ -100,12 +100,15 @@ fun MockupPill(
     height: Dp = 28.dp,
     fontSize: TextUnit = 7.sp,
     mono: Boolean = true,
+    inkSelected: Boolean = false,
     testTag: String? = null
 ) {
     val shape = RoundedCornerShape(99.dp)
+    val selectedBg = if (inkSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+    val selectedInk = if (inkSelected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onPrimary
     Surface(
         shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        color = if (selected) selectedBg else Color.Transparent,
         border = BorderStroke(1.dp, if (selected) Color.Transparent else MaterialTheme.colorScheme.outline),
         modifier = modifier
             .height(height)
@@ -122,7 +125,7 @@ fun MockupPill(
                 fontSize = fontSize,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 letterSpacing = if (mono) 0.3.sp else (-0.2).sp,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) selectedInk else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }

@@ -135,17 +135,24 @@ fun InkStudioApp(
                             MockupCornerWheels(
                                 activeLeftAsset = state.activeLeftAsset,
                                 activeTool = state.activeTool,
+                                themeDark = state.themeDark,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
                                 onLeftAssetTap = vm::selectLeftWheelAsset,
                                 onRightToolTap = { slotIdx ->
                                     val chosen = when (slotIdx) {
-                                        0 -> state.lastPrimarySelectTool
-                                        1 -> state.lastPrimaryPenTool
-                                        else -> ToolId.TEXT
+                                        0 -> state.lastPrimaryPenTool
+                                        1 -> state.lastPrimarySelectTool
+                                        else -> if (state.activeTool == ToolId.CURVATURE_PEN) ToolId.PEN else ToolId.CURVATURE_PEN
                                     }
                                     vm.selectTool(chosen)
                                 },
-                                onRightToolDoubleTap = vm::doubleTapRightWheelSlot,
+                                onRightToolDoubleTap = { slotIdx ->
+                                    when (slotIdx) {
+                                        0 -> vm.selectTool(if (state.activeTool == ToolId.PEN) ToolId.CURVATURE_PEN else ToolId.PEN)
+                                        1 -> vm.selectTool(if (state.activeTool == ToolId.SELECT) ToolId.DIRECT_SELECT else ToolId.SELECT)
+                                        else -> Unit
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -191,7 +198,8 @@ fun InkStudioApp(
                                 onOpenSheet = { tab ->
                                     vm.setDestination(StudioDestination.CANVAS)
                                     vm.openSheet(tab)
-                                }
+                                },
+                                onCopied = vm::announce
                             )
                         }
 

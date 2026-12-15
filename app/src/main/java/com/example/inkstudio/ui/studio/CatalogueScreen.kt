@@ -212,20 +212,23 @@ fun CatalogueScreen(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 val tabs = listOf(
-                    "Kits" to SheetTab.KITS,
+                    "Import" to SheetTab.IMPORT,
                     "Blocks" to SheetTab.BLOCKS,
+                    "Shapes" to SheetTab.SHAPES,
+                    "Kits" to SheetTab.KITS,
+                    "Images" to SheetTab.IMAGES,
                     "Icons" to SheetTab.ICONS,
-                    "Media" to SheetTab.IMAGES,
-                    "Plug-ins" to SheetTab.FIGMA
+                    "Plug-ins" to SheetTab.FIGMA,
+                    "Motion" to SheetTab.MOTION
                 )
-                items(tabs) { (label, tab) ->
-                    val selected = label == "Kits"
+                items(tabs, key = { it.first }) { (label, tab) ->
+                    val selected = tab == SheetTab.KITS
                     Box(
                         modifier = Modifier
                             .height(28.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { onOpenSheet(tab) }
+                            .clickable(enabled = !selected) { onOpenSheet(tab) }
                             .padding(horizontal = 9.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -265,6 +268,7 @@ fun CatalogueScreen(
                         height = 32.dp,
                         fontSize = 9.sp,
                         mono = false,
+                        inkSelected = true,
                         testTag = "brand_filter_all"
                     )
                 }
@@ -278,6 +282,7 @@ fun CatalogueScreen(
                         height = 32.dp,
                         fontSize = 9.sp,
                         mono = false,
+                        inkSelected = true,
                         testTag = "brand_strip_${brand.name}"
                     )
                 }
@@ -382,6 +387,7 @@ fun CatalogueScreen(
                         onClick = { onBrandSelect(null) },
                         height = 28.dp,
                         fontSize = 6.6.sp,
+                        inkSelected = true,
                         testTag = "brand_filter_all_pill"
                     )
                 }
@@ -394,6 +400,7 @@ fun CatalogueScreen(
                         },
                         height = 28.dp,
                         fontSize = 6.6.sp,
+                        inkSelected = true,
                         testTag = "brand_filter_${brand.name}"
                     )
                 }
@@ -411,7 +418,8 @@ fun CatalogueScreen(
                         selected = state.catalogueCategoryFilter == null,
                         onClick = { onCategorySelect(null) },
                         height = 25.dp,
-                        fontSize = 6.2.sp
+                        fontSize = 6.2.sp,
+                        inkSelected = true
                     )
                 }
                 items(familyCounts, key = { it.first }) { (category, count) ->
@@ -422,7 +430,8 @@ fun CatalogueScreen(
                             onCategorySelect(if (state.catalogueCategoryFilter == category) null else category)
                         },
                         height = 25.dp,
-                        fontSize = 6.2.sp
+                        fontSize = 6.2.sp,
+                        inkSelected = true
                     )
                 }
             }
@@ -454,30 +463,56 @@ fun CatalogueScreen(
                         onCategorySelect(null)
                     },
                     height = 32.dp,
-                    fontSize = 8.sp
+                    fontSize = 8.sp,
+                    inkSelected = true
                 )
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .weight(1f)
                     .padding(top = 9.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(filtered, key = { it.id }) { item ->
                     val defaultStyle = remember(item.id) { CatalogueRepository.defaultStyleFor(item) }
+                    // kits.html previews sit on light paper even for dark-palette brands.
+                    val previewStyle = remember(defaultStyle) {
+                        defaultStyle.copy(bgHex = "#F7F5EF", surfaceHex = "#FFFFFF", inkHex = "#151513")
+                    }
                     CatalogueCard(
                         item = item,
-                        style = defaultStyle,
+                        style = previewStyle,
                         benchPaper = benchPaper,
                         onDrop = { onDropToCanvas(item) },
                         onEdit = { inspectingItem = item }
                     )
                 }
             }
+        }
+        // kits.html footer: real catalogue count at left, drop hint at right.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val sourceTotal = remember(state.catalogueItems) { state.catalogueItems.map { it.brand }.distinct().size }
+            MockupMono(
+                text = "${state.catalogueItems.size} BLOCKS / $sourceTotal SOURCES",
+                size = 6.0.sp,
+                tracking = 0.7.sp
+            )
+            MockupMono(
+                text = "HIT · TAP TO DROP",
+                size = 6.0.sp,
+                tracking = 0.7.sp
+            )
         }
     }
 
