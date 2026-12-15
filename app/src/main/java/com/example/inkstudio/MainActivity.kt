@@ -88,7 +88,7 @@ fun InkStudioApp(
         }
     }
 
-    InkStudioTheme(darkTheme = state.themeDark) {
+    InkStudioTheme(darkTheme = state.themeDark, wheelPalette = state.wheelPalette) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

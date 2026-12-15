@@ -570,7 +570,7 @@ fun VectorCanvasView(
                 val frameX = activeFrame.x + activeFrame.width / 2f - frameWWorld / 2f
                 val frameY = activeFrame.y + activeFrame.height / 2f - frameHWorld / 2f
                 val paper = Color(0xFFF3EFE6)
-                val amber = Color(0xFFF59E0B)
+                val amber = if (state.themeDark) Color(0xFFFF6A2B) else Color(0xFFE75911)
                 val frameRadius = (26.dp.toPx()) / renderScale
                 withTransform({
                     translate(left = state.viewport.panX, top = state.viewport.panY)
@@ -611,7 +611,7 @@ fun VectorCanvasView(
                             }
                         }
                     }
-                    // Amber outline 3 dp outside the paper, with four 7 dp corner handles.
+                    // Mockup orange outline 3 dp outside the paper, with four 7 dp corner handles.
                     val outlinePad = (3.dp.toPx()) / renderScale
                     drawRoundRect(
                         color = amber,
@@ -654,7 +654,7 @@ fun VectorCanvasView(
                     }
                     draftShapeRect?.let { r ->
                         drawRect(parseHexColor(state.activeColorHex).copy(alpha = 0.25f), Offset(r.left, r.top), Size(r.width, r.height))
-                        drawRect(StudioColors.PrimaryOrange, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.8f / renderScale))
+                        drawRect(amber, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.8f / renderScale))
                     }
                 }
             }

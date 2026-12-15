@@ -444,7 +444,7 @@ fun FullExportTab(
                         fontSize = 6.sp,
                         letterSpacing = 1.3.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary
                     )
                     Text(
                         text = board.name,
@@ -492,7 +492,7 @@ fun FullExportTab(
                             fontSize = 5.4.sp,
                             letterSpacing = 0.3.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 9.dp)
                         )
@@ -511,13 +511,13 @@ fun FullExportTab(
                         .align(Alignment.TopEnd)
                         .padding(top = 39.dp, end = 42.dp)
                         .size(8.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .background(MaterialTheme.colorScheme.secondary, CircleShape)
                 )
                 Row(
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(3.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    Box(Modifier.size(3.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
                     MockupMono(
                         text = "${board.width.roundToInt()} × ${board.height.roundToInt()} · ${state.artboards.size} ARTBOARD${if (state.artboards.size == 1) "" else "S"}",
                         size = 4.8.sp,
@@ -651,7 +651,7 @@ fun FullExportTab(
                 text = message.uppercase(),
                 size = 6.1.sp,
                 tracking = 0.5.sp,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
                 maxLines = 2,
                 modifier = Modifier.padding(top = 7.dp).testTag("export_error")
             )
