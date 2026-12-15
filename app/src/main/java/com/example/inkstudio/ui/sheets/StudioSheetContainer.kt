@@ -122,7 +122,38 @@ private fun FullSheetOverlay(
             onOpenSheet = { vm.openSheet(it) },
             modifier = modifier
         )
-        SheetTab.IMAGES -> FullAssetsTab(
+        SheetTab.BLOCKS -> CatalogueScreen(
+            state = state,
+            onSearchChange = vm::setCatalogueSearch,
+            onBrandSelect = vm::setCatalogueBrandFilter,
+            onCategorySelect = vm::setCatalogueCategoryFilter,
+            onEditInBench = { item ->
+                vm.openSheet(null)
+                vm.openItemInBench(item, navigateToBench = true)
+            },
+            onInspect = { vm.openCatalogueItemDetail(it) },
+            onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
+            onCopiedInstall = vm::announce,
+            onBack = close,
+            onOpenSheet = { vm.openSheet(it) },
+            pageTitle = "Blocks",
+            pageMeta = "ASSETS / BLOCK GRID",
+            activeTab = SheetTab.BLOCKS,
+            modifier = modifier
+        )
+        SheetTab.IMAGES -> FullImagesTab(
+            state = state,
+            onPickImageUri = vm::insertImageUri,
+            onPickSvgUri = vm::importSvgUri,
+            onImportDocument = vm::importDocumentUri,
+            lastImportReport = state.lastImportReport,
+            svgError = state.svgError,
+            onClearSvgError = vm::clearSvgError,
+            onOpenAssets = { vm.openSheet(SheetTab.ASSETS) },
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.ASSETS -> FullAssetsTab(
             state = state,
             onPickImageUri = vm::insertImageUri,
             onPickSvgUri = vm::importSvgUri,
@@ -131,6 +162,38 @@ private fun FullSheetOverlay(
             svgError = state.svgError,
             onClearSvgError = vm::clearSvgError,
             onInsertIcon = vm::insertIconPath,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.COLORS -> FullColorsTab(
+            state = state,
+            onApplyTokens = vm::applyTokens,
+            onOpenKits = { vm.openSheet(SheetTab.KITS) },
+            onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+            onOpenBench = {
+                vm.openSheet(null)
+                vm.setDestination(com.example.inkstudio.model.StudioDestination.BENCH)
+            },
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.SHAPES -> FullShapesTab(
+            state = state,
+            onSelectTool = { tool ->
+                vm.selectTool(tool)
+                if (tool != ToolId.POLYGON) vm.openSheet(null)
+            },
+            onPolygonSidesChange = vm::setPolygonSides,
+            onApplyBooleanOp = vm::applyBooleanOp,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.FIGMA -> FullPluginsTab(
+            state = state,
+            onImportRaw = vm::importFigmaOrSvg,
+            onFetchUrl = vm::fetchPluginFromUrl,
+            onRunPlugin = vm::runInstalledPlugin,
+            onRemovePlugin = vm::removeInstalledPlugin,
             onBack = close,
             onTab = onTab
         )
@@ -266,6 +329,7 @@ private fun SheetInnerContent(
         SheetTab.KITS to "Kits",
         SheetTab.BLOCKS to "Blocks",
         SheetTab.IMAGES to "Images",
+        SheetTab.ASSETS to "Assets",
         SheetTab.EXPORT to "Export",
         SheetTab.ICONS to "Icons",
         SheetTab.FIGMA to "Plug-ins",
@@ -285,6 +349,7 @@ private fun SheetInnerContent(
         SheetTab.KITS -> "ASSETS / BLOCK KITS"
         SheetTab.BLOCKS -> "${state.catalogueItems.size} BLOCKS"
         SheetTab.IMAGES -> "${state.nodes.count { it.imageUri != null }} IMAGES"
+        SheetTab.ASSETS -> "LIBRARY / ALL MEDIA"
         SheetTab.EXPORT -> "PNG / SVG / CODE"
         SheetTab.ICONS -> "24-GRID MARKS"
         SheetTab.FIGMA -> "PLUG-INS / VECTOR"
@@ -446,6 +511,7 @@ private fun SheetInnerContent(
             SheetTab.TIMELINE -> Unit
             SheetTab.VECTOR -> Unit
             SheetTab.BLOCK_DETAIL -> Unit
+            SheetTab.ASSETS -> Unit
             SheetTab.MOTION -> MotionTabContent(
                 state = state,
                 onSetMotionParams = vm::setMotionParams,

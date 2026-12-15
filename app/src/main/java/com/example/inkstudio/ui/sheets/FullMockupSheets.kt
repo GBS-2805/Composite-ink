@@ -103,6 +103,11 @@ val FullPageSheetTabs: Set<SheetTab> = setOf(
     SheetTab.STYLES,
     SheetTab.MOTION,
     SheetTab.IMAGES,
+    SheetTab.ASSETS,
+    SheetTab.COLORS,
+    SheetTab.SHAPES,
+    SheetTab.BLOCKS,
+    SheetTab.FIGMA,
     SheetTab.TIMELINE,
     SheetTab.INSPECTOR,
     SheetTab.LAYERS,
@@ -188,12 +193,14 @@ internal fun FullButton(
 ) {
     val shape = RoundedCornerShape(10.dp)
     val bg = when {
+        !enabled -> MaterialTheme.colorScheme.surface
         cobalt -> fullCobalt()
         ink -> MaterialTheme.colorScheme.onSurface
         primary -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.surface
     }
     val fg = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
         cobalt -> if (MaterialTheme.colorScheme.background.luminanceIsDark()) Color(0xFF08102A) else Color.White
         ink -> MaterialTheme.colorScheme.background
         primary -> MaterialTheme.colorScheme.onPrimary
@@ -205,7 +212,7 @@ internal fun FullButton(
             .clip(shape)
             .background(bg)
             .then(
-                if (!ink && !primary && !cobalt) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                if (!enabled || (!ink && !primary && !cobalt)) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
                 else Modifier
             )
             .clickable(enabled = enabled, onClick = onClick)

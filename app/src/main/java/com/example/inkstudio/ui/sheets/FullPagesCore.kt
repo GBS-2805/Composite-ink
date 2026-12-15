@@ -1559,7 +1559,7 @@ fun FullVectorTab(
 }
 
 @Composable
-private fun BooleanGlyph(op: BooleanOp, ink: Color, card: Color) {
+internal fun BooleanGlyph(op: BooleanOp, ink: Color, card: Color) {
     Canvas(modifier = Modifier.size(15.dp)) {
         val w = size.width
         val stroke = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)

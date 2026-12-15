@@ -95,6 +95,7 @@ enum class SheetTab {
     KITS,
     BLOCKS,
     IMAGES,
+    ASSETS,
     EXPORT,
     ICONS,
     FIGMA,
