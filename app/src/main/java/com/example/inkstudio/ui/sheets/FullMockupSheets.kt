@@ -202,7 +202,7 @@ internal fun FullButton(
     }
     val fg = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-        cobalt -> if (MaterialTheme.colorScheme.background.luminanceIsDark()) Color(0xFF08102A) else Color.White
+        cobalt -> Color(0xFF08102A)
         ink -> MaterialTheme.colorScheme.background
         primary -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface

@@ -64,6 +64,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.KitsRepository
@@ -137,7 +138,7 @@ private fun libField(
 }
 
 @Composable
-private fun libHeadline(title: String, sub: String, tag: String = "") {
+private fun libHeadline(title: String, sub: String, tag: String = "", subSize: TextUnit = 7.7.sp) {
     Text(
         text = title,
         fontFamily = Jakarta,
@@ -151,7 +152,7 @@ private fun libHeadline(title: String, sub: String, tag: String = "") {
     Text(
         text = sub,
         fontFamily = Jakarta,
-        fontSize = 7.7.sp,
+        fontSize = subSize,
         lineHeight = 11.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 5.dp)
@@ -940,7 +941,8 @@ fun FullPluginsTab(
         libHeadline(
             title = "Bring tools in.",
             sub = "Paste Figma JSON or SVG, fetch a plugin from GitHub, and run installed tools on this board.",
-            tag = "plugins_title"
+            tag = "plugins_title",
+            subSize = 7.4.sp
         )
 
         MockupSection(title = "Vector import", detail = "FIGMA / SVG", topPadding = 13.dp)
@@ -964,7 +966,6 @@ fun FullPluginsTab(
                     onClick = { if (onImportRaw(pasteText) > 0) pasteText = "" },
                     enabled = pasteText.isNotBlank(),
                     modifier = Modifier.weight(1f),
-                    ink = true,
                     height = 32.dp,
                     fontSize = 7.sp,
                     tag = "figma_import_button"

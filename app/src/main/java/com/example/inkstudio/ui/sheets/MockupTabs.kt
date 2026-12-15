@@ -223,7 +223,7 @@ fun MockupImportTab(
         }
 
         item {
-            // import.html: code block + purple Map button. The block lists the accepted fields.
+            // import.html: code block + neutral .map button. The block lists the accepted fields.
             MockupSection(title = "Or paste", detail = "JSON / SVG")
             Column(
                 modifier = Modifier
@@ -240,18 +240,14 @@ fun MockupImportTab(
                 Text("  \"into\": \"${state.artboard.name}\"", fontFamily = Mono, fontSize = 6.4.sp, color = MaterialTheme.colorScheme.onSurface)
                 Text("}", fontFamily = Mono, fontSize = 6.4.sp, color = Color(0xFFA78BFA))
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .height(35.dp)
-                    .background(Color(0xFFA78BFA), RoundedCornerShape(10.dp))
-                    .clickable { picker.launch(DOCUMENT_MIME_TYPES) }
-                    .testTag("import_map_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Map JSON / SVG to Board", fontFamily = Jakarta, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF190D2E))
-            }
+            FullButton(
+                text = "Map JSON / SVG to Board",
+                onClick = { picker.launch(DOCUMENT_MIME_TYPES) },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                height = 35.dp,
+                fontSize = 8.5.sp,
+                tag = "import_map_button"
+            )
         }
 
         item {

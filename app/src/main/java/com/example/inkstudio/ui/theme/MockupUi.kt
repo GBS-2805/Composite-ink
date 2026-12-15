@@ -237,7 +237,7 @@ fun MockupMetaRow(
     }
 }
 
-/** The mockup .btn.ink / .btn.pri row. Editor primary actions use the mockup orange. */
+/** The mockup .btn / .btn.pri row. Primary actions use the mockup cobalt, not the wheel accent. */
 @Composable
 fun MockupActionButton(
     text: String,
@@ -251,9 +251,10 @@ fun MockupActionButton(
     content: (@Composable RowScope.() -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val onCobalt = MaterialTheme.colorScheme.onTertiary
     Surface(
         shape = shape,
-        color = if (outlined) Color.Transparent else MaterialTheme.colorScheme.primary,
+        color = if (outlined) Color.Transparent else MaterialTheme.colorScheme.tertiary,
         border = if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         modifier = modifier
             .height(height)
@@ -269,7 +270,7 @@ fun MockupActionButton(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+                    tint = if (outlined) MaterialTheme.colorScheme.onSurface else onCobalt,
                     modifier = Modifier.padding(end = 5.dp).height(13.dp)
                 )
             }
@@ -279,7 +280,7 @@ fun MockupActionButton(
                 fontSize = 8.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.1.sp,
-                color = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+                color = if (outlined) MaterialTheme.colorScheme.onSurface else onCobalt,
                 maxLines = 1
             )
             if (content != null) content()
