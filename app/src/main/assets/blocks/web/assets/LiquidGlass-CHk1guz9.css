@@ -1,0 +1,1 @@
+.lqg{place-items:center;display:grid;position:relative}.lqg-canvas{aspect-ratio:1;touch-action:none;-webkit-user-select:none;user-select:none;width:100%;max-width:620px;height:auto;display:block}.lqg-canvas[data-over=true]{cursor:grab}.lqg-canvas[data-over=true]:active{cursor:grabbing}

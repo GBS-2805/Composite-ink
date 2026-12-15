@@ -1,0 +1,1 @@
+import{K as e,Ra as t}from"./block-preview-LALJAYkm.js";var n=t();function r(){return(0,n.jsxs)(`div`,{className:`flex flex-col gap-4`,children:[(0,n.jsx)(e,{className:`text-3xl font-semibold`,children:`Loading projects…`}),(0,n.jsx)(e,{duration:1.5,className:`text-sm`,children:`Faster shimmer`})]})}export{r as default};

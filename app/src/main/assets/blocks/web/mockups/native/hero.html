@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — native direction</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('../fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1440px;height:900px;overflow:hidden}
+  body{
+    background:#0A0A0C;color:#F2EEE6;font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;position:relative;
+  }
+  .mono{font-family:'Mono',ui-monospace,monospace}
+  .bg{
+    position:absolute;inset:0;
+    background:
+      radial-gradient(60% 70% at 78% 28%,rgba(255,106,43,.16),transparent 62%),
+      radial-gradient(55% 70% at 68% 84%,rgba(226,182,246,.13),transparent 64%),
+      radial-gradient(40% 50% at 96% 60%,rgba(99,139,255,.08),transparent 70%),
+      #0A0A0C;
+  }
+  .dots{
+    position:absolute;inset:0;
+    background-image:radial-gradient(circle,rgba(242,238,230,.14) 1px,transparent 1.15px);
+    background-size:22px 22px;
+    mask-image:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,.25) 60%,rgba(0,0,0,.6));
+  }
+  .grain{
+    position:absolute;inset:0;z-index:30;pointer-events:none;opacity:.07;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
+  .head{position:absolute;left:80px;top:70px;z-index:5;width:530px}
+  .brand{display:flex;align-items:center;gap:9px;font-family:'Mono';font-size:8px;letter-spacing:.2em;color:#C9C4CE}
+  .brand i{width:7px;height:7px;border-radius:50%;background:#FF6A2B;box-shadow:0 0 14px rgba(255,106,43,.6)}
+  h1{
+    margin-top:24px;font-size:58px;line-height:.96;letter-spacing:-.055em;font-weight:750;
+    max-width:540px;
+  }
+  h1 em{font-style:normal;color:#E2B6F6}
+  .lede{margin-top:18px;font-size:14.5px;line-height:1.55;letter-spacing:-.01em;color:#98949D;max-width:455px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:24px}
+  .chip{
+    height:26px;padding:0 10px;border-radius:99px;border:1px solid rgba(242,238,230,.15);
+    display:flex;align-items:center;gap:6px;font-family:'Mono';font-size:6.8px;letter-spacing:.12em;color:#B9B4C0;
+  }
+  .chip i{width:4px;height:4px;border-radius:50%;background:#E2B6F6}
+  .chip:first-child i{background:#FF6A2B}
+
+  .phones{position:absolute;left:700px;top:88px;display:flex;gap:34px;z-index:4}
+  .pw{position:relative;width:340px}
+  .lab{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-family:'Mono';font-size:7px;letter-spacing:.2em;color:#8F8A96}
+  .lab:before{content:"";width:18px;height:1px;background:rgba(242,238,230,.25)}
+  .lab b{color:#F2EEE6;font-weight:500}
+  .pw img{
+    width:340px;height:737px;display:block;border-radius:38px;
+    box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(242,238,230,.12);
+  }
+  .pw.light img{box-shadow:0 40px 90px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.4)}
+  .tagline{position:absolute;right:80px;bottom:44px;font-family:'Mono';font-size:7px;letter-spacing:.15em;color:#6F6B76;text-align:right;line-height:1.8}
+  .tagline b{color:#A9A4B0;font-weight:500}
+
+  .spec{position:absolute;left:80px;top:430px;width:540px;z-index:5}
+  .spec .row{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding:12px 0;border-top:1px solid rgba(242,238,230,.13)}
+  .spec .row:last-child{border-bottom:1px solid rgba(242,238,230,.13)}
+  .spec .k{font-family:'Mono';font-size:6.8px;letter-spacing:.18em;color:#7F7A86;flex:none}
+  .spec .v{font-size:10.5px;letter-spacing:-.01em;color:#D8D3DC;text-align:right}
+  .spec .v b{color:#F2EEE6;font-weight:600}
+  .legend{position:absolute;left:80px;bottom:52px;z-index:5;display:flex;align-items:center;gap:22px}
+  .sw{display:flex;align-items:center;gap:9px}
+  .sw .box{width:34px;height:34px;border-radius:10px;border:1px solid rgba(242,238,230,.16);position:relative;overflow:hidden}
+  .box.grain{background:#17171A}
+  .box.grain:after{content:"";position:absolute;inset:0;opacity:.55;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E")}
+  .box.frost{background:linear-gradient(135deg,rgba(255,106,43,.35),rgba(226,182,246,.25));backdrop-filter:blur(10px)}
+  .box.frost:after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.12);border-radius:9px}
+  .box.dots{display:grid;place-items:center;color:#F2EEE6}
+  .box.dots svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.01 4.3}
+  .sw .tx{font-family:'Mono';font-size:6.4px;letter-spacing:.12em;color:#8C8793;line-height:1.7}
+  .sw .tx b{display:block;color:#DAD5DE;font-weight:500;letter-spacing:.1em}
+  .pal{display:flex;gap:5px;margin-left:6px}
+  .pal i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="dots"></div><div class="grain"></div>
+
+  <div class="head">
+    <div class="brand"><i></i>INK STUDIO / MOBILE</div>
+    <h1>The editor, rebuilt for <em>your hand.</em></h1>
+    <p class="lede">A native touch surface derived from Ink Studio. Not a desktop shrunk to fit. The same canvas, vectors, blocks and files, arranged for one thumb.</p>
+    <div class="chips">
+      <span class="chip"><i></i>DARK + LIGHT</span>
+      <span class="chip"><i></i>GRAIN 11%</span>
+      <span class="chip"><i></i>FROST 36PX</span>
+      <span class="chip"><i></i>DOTTED ICONS</span>
+    </div>
+  </div>
+
+  <div class="phones">
+    <div class="pw"><div class="lab"><b>DARK</b> / 01</div><img src="../native-canvas-dark.png" alt="Dark editor" /></div>
+    <div class="pw light"><div class="lab"><b>LIGHT</b> / 02</div><img src="../native-canvas-light.png" alt="Light editor" /></div>
+  </div>
+
+  <div class="spec">
+    <div class="row"><div class="k">SURFACE</div><div class="v"><b>Frosted glass</b> · 36 px blur · grain 11%</div></div>
+    <div class="row"><div class="k">ICONS</div><div class="v"><b>Dotted strokes</b> · 4.3 step · 2.1 weight</div></div>
+    <div class="row"><div class="k">TYPE</div><div class="v"><b>Plus Jakarta Sans</b> · JetBrains Mono</div></div>
+    <div class="row"><div class="k">THEMES</div><div class="v"><b>Paper white</b> and <b>ink black</b> · one accent</div></div>
+    <div class="row"><div class="k">INPUT</div><div class="v"><b>One thumb</b> · bottom sheets · goo wheels</div></div>
+  </div>
+
+  <div class="legend">
+    <div class="sw"><div class="box grain"></div><div class="tx"><b>GRAIN</b>11% · 180PX</div></div>
+    <div class="sw"><div class="box frost"></div><div class="tx"><b>FROST</b>36PX · SAT 1.35</div></div>
+    <div class="sw"><div class="box dots"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></div><div class="tx"><b>DOTS</b>4.3 STEP</div></div>
+    <div class="pal"><i style="background:#FF6A2B"></i><i style="background:#E2B6F6"></i><i style="background:#638BFF"></i><i style="background:#F2EEE6"></i><i style="background:#0A0A0C"></i></div>
+  </div>
+
+  <div class="tagline"><b>393 × 852</b><br />NATIVE PHONE · 2026</div>
+</body>
+</html>

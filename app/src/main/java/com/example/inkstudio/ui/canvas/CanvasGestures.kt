@@ -322,7 +322,7 @@ class CanvasGestureMachine {
                 return actions
             }
             val ux = local.x / max(1f, node.width) * 520f
-            val uy = local.y / max(1f, node.height) * 325f
+            val uy = local.y / max(1f, node.width) * 520f
             val rects = (ctx.blockAtoms[node.id] ?: emptyList()).filter { it.id != "bg" }
             val hitAtom = rects.lastOrNull { a ->
                 ux >= a.x - 6f && ux <= a.x + a.w + 6f && uy >= a.y - 6f && uy <= a.y + a.h + 6f

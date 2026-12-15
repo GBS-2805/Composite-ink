@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — editor</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+
+  :root{
+    --ink:#F4EFE6;
+    --muted:#8B8894;
+    --orange:#EB631B;
+    --lav:#D9A7F5;
+    --line:rgba(244,239,230,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#131315;overflow:hidden}
+  body{font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  .app{position:relative;width:393px;height:852px;overflow:hidden;background:#131315}
+
+  .canvas{
+    position:absolute;inset:0;z-index:0;
+    background-color:#131315;
+    background-image:radial-gradient(circle,rgba(244,239,230,.13) 1px,transparent 1.25px);
+    background-size:18px 18px;
+  }
+
+  .status{
+    position:relative;z-index:6;height:42px;padding:0 22px;
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:12px;font-weight:700;letter-spacing:.01em;
+  }
+  .sys{display:flex;align-items:center;gap:5px}
+  .sys svg{display:block}
+
+  .topbar{
+    position:relative;z-index:6;height:50px;padding:0 15px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .back{
+    width:28px;height:28px;display:grid;place-items:center;flex:none;
+    color:#D7D3DC;
+  }
+  .back svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .title{
+    flex:1;min-width:0;font-size:14px;font-weight:500;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .actions{display:flex;align-items:center;gap:13px;flex:none}
+  .actions .ic{
+    width:20px;height:20px;display:grid;place-items:center;color:#CFCBD4;
+  }
+  .actions .ic svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .actions .ic.pencil{color:var(--lav)}
+  .actions .ic.dots svg{fill:currentColor;stroke:none}
+
+  .artboard{
+    position:absolute;left:25px;top:210px;width:343px;height:208px;z-index:3;
+    border-radius:16px;overflow:hidden;background:#D4D6D9;
+    border:1px solid rgba(0,0,0,.28);
+    box-shadow:0 32px 64px rgba(0,0,0,.55);
+  }
+  .ab-head{
+    height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    background:#0B0B0B;color:var(--ink);
+  }
+  .ab-head .lock{width:12px;height:12px;color:#8B8894;display:grid;place-items:center}
+  .ab-head .lock svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ab-head .badge{width:22px;height:22px;border-radius:7px;background:var(--orange);display:grid;place-items:center;flex:none}
+  .ab-head .badge i{width:8px;height:8px;border-radius:50%;border:2px solid #fff}
+  .ab-head .name{font-size:12px;font-weight:600;letter-spacing:-.01em}
+  .ab-body{height:166px;padding:24px 22px;display:flex;flex-direction:column;gap:13px;background:#D4D6D9}
+  .ab-row{display:flex;align-items:center;gap:10px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    height:34px;padding:0 11px;border-radius:3px;background:#F7F7F8;color:#1D1D1F;
+    font-size:10px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;
+    box-shadow:0 3px 0 rgba(0,0,0,.20);
+  }
+  .btn .dot{width:5px;height:5px;border-radius:50%;background:var(--orange);flex:none}
+  .btn.sec{background:#E8E9EB;font-weight:600}
+  .btn.quiet{background:transparent;box-shadow:none;color:#5A5B5E;font-weight:600}
+  .btn.danger{background:#232326;color:#F4EFE6;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+  .btn.cont{width:114px;justify-content:flex-start}
+  .btn .arw{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-left:2px}
+
+  .blob{
+    position:absolute;bottom:-24px;width:210px;height:260px;z-index:1;
+    pointer-events:none;filter:blur(8px);opacity:.96;
+  }
+  .blob.left{left:-56px}
+  .blob.right{right:-56px;transform:scaleX(-1)}
+  .blob svg{width:100%;height:100%;display:block}
+
+  .tools{position:absolute;z-index:5;pointer-events:none}
+  .tools .lab{
+    position:absolute;top:0;font-family:'Mono';font-size:7.5px;font-weight:600;
+    letter-spacing:.2em;color:rgba(255,255,255,.9);
+    text-shadow:0 1px 8px rgba(0,0,0,.35);
+  }
+  .tools.left{left:24px;top:636px}
+  .tools.right{right:24px;top:636px}
+  .tools.right .lab{right:0}
+  .ti{
+    position:absolute;width:24px;height:24px;display:grid;place-items:center;
+    color:#fff;
+  }
+  .ti svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tools.left .ti.a{left:0;top:24px}
+  .tools.left .ti.b{left:38px;top:50px}
+  .tools.left .ti.c{left:3px;top:80px}
+  .tools.right .ti.a{right:0;top:24px}
+  .tools.right .ti.b{right:38px;top:50px}
+  .tools.right .ti.c{right:4px;top:80px}
+
+  .zoom{
+    position:absolute;left:50%;top:678px;transform:translateX(-50%);
+    width:170px;height:44px;z-index:5;
+    display:flex;align-items:center;justify-content:space-around;
+    background:rgba(27,27,31,.92);border:1px solid rgba(244,239,230,.14);
+    border-radius:22px;backdrop-filter:blur(10px);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .zoom .zi{width:34px;height:34px;display:grid;place-items:center;color:#E9E5DD}
+  .zoom svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  .history{
+    position:absolute;left:50%;top:738px;transform:translateX(-50%);
+    display:flex;gap:34px;z-index:5;
+  }
+  .history svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .history .undo{color:#F2EEE6}
+  .history .redo{color:#5F5D66}
+
+  .homebar{
+    position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+    width:112px;height:4px;border-radius:9px;background:rgba(244,239,230,.38);z-index:6;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="canvas"></div>
+
+  <div class="status">
+    <span>11:06</span>
+    <span class="sys">
+      <svg width="17" height="11" viewBox="0 0 17 11" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1" fill="#F4EFE6"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#F4EFE6"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#F4EFE6"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#F4EFE6" opacity=".45"/></svg>
+      <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="#F4EFE6" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="24" height="11" viewBox="0 0 24 11" aria-hidden="true"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="#F4EFE6" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="#F4EFE6"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="#F4EFE6" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar">
+    <div class="back"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title">My first board</div>
+    <div class="actions">
+      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></div>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M5 20h14"/></svg></div>
+      <div class="ic pencil"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L18 9a2.8 2.8 0 0 0-4-4L4 15z"/><path d="M13 6l5 5"/></svg></div>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v6h14v-6"/></svg></div>
+      <div class="ic dots"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg></div>
+    </div>
+  </div>
+
+  <div class="artboard">
+    <div class="ab-head">
+      <span class="lock"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+      <span class="badge"><i></i></span>
+      <span class="name">Industrial</span>
+    </div>
+    <div class="ab-body">
+      <div class="ab-row">
+        <div class="btn"><span class="dot"></span>Primary</div>
+        <div class="btn sec">Secondary</div>
+        <div class="btn quiet">Quiet</div>
+        <div class="btn danger">Danger</div>
+      </div>
+      <div class="ab-row">
+        <div class="btn cont"><span class="dot"></span>Continue<svg class="arw" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <svg class="blob left" viewBox="0 0 236 330" aria-hidden="true">
+    <defs>
+      <radialGradient id="pinkL" cx="44%" cy="38%" r="74%">
+        <stop offset="0" stop-color="#FFE2F0"/>
+        <stop offset=".5" stop-color="#FAC6E4"/>
+        <stop offset="1" stop-color="#F0A7D7"/>
+      </radialGradient>
+    </defs>
+    <path d="M0 330V0c34 4 62 30 84 66 22 36 50 54 90 60 22 4 44 2 62-2v206z" fill="url(#pinkL)"/>
+  </svg>
+  <svg class="blob right" viewBox="0 0 236 330" aria-hidden="true">
+    <defs>
+      <radialGradient id="pinkR" cx="44%" cy="38%" r="74%">
+        <stop offset="0" stop-color="#FFE2F0"/>
+        <stop offset=".5" stop-color="#FAC6E4"/>
+        <stop offset="1" stop-color="#F0A7D7"/>
+      </radialGradient>
+    </defs>
+    <path d="M0 330V0c34 4 62 30 84 66 22 36 50 54 90 60 22 4 44 2 62-2v206z" fill="url(#pinkR)"/>
+  </svg>
+
+  <div class="tools left">
+    <div class="lab">ASSETS</div>
+    <div class="ti a"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 4 4 2-2 3 3"/></svg></div>
+    <div class="ti b"><svg viewBox="0 0 24 24"><path d="M8 4 3 14h10z"/><circle cx="16.5" cy="15.5" r="4.5"/><rect x="14" y="4" width="7" height="7" rx="1.2"/></svg></div>
+    <div class="ti c"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+  </div>
+  <div class="tools right">
+    <div class="lab">TOOLS</div>
+    <div class="ti a"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></div>
+    <div class="ti b"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L18 9a2.8 2.8 0 0 0-4-4L4 15z"/><path d="M13 6l5 5"/></svg></div>
+    <div class="ti c"><svg viewBox="0 0 24 24"><path d="M4 20 20 4M9 4l11 11"/><path d="m14 4 2-2 6 6-2 2"/></svg></div>
+  </div>
+
+  <div class="zoom">
+    <div class="zi"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></div>
+    <div class="zi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></div>
+    <div class="zi"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+  </div>
+  <div class="history">
+    <svg class="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 5 5v1"/></svg>
+    <svg class="redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a5 5 0 0 0-5 5v1"/></svg>
+  </div>
+
+  <div class="homebar"></div>
+</div>
+</body>
+</html>
