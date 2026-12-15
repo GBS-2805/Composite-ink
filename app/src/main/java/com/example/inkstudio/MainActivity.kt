@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import com.example.inkstudio.ui.components.EditorLayersChip
 import com.example.inkstudio.ui.components.MockupCornerWheels
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
+import com.example.inkstudio.ui.sheets.Phase2SheetTabs
 import com.example.inkstudio.ui.sheets.StudioSheetOverlay
 import com.example.inkstudio.ui.studio.BenchEditorScreen
 import com.example.inkstudio.ui.studio.CatalogueScreen
@@ -75,6 +77,11 @@ fun InkStudioApp(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val isExpanded = widthClass == WindowWidthSizeClass.Expanded
+    val isPhase2Sheet = state.activeSheet?.let { it in Phase2SheetTabs } == true
+    val configuration = LocalConfiguration.current
+    LaunchedEffect(configuration.orientation, configuration.screenWidthDp) {
+        vm.refitForConfiguration(configuration.orientation, configuration.screenWidthDp)
+    }
     val initialBoardLink = (androidx.compose.ui.platform.LocalContext.current as? MainActivity)
         ?.intent?.dataString
     var boardLinkHandled by rememberSaveable { mutableStateOf(false) }
@@ -238,7 +245,7 @@ fun InkStudioApp(
                     }
                 }
 
-                if (isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+                if (isExpanded && !isPhase2Sheet && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
                     StudioSheetOverlay(
                         state = state,
                         vm = vm,
@@ -298,7 +305,7 @@ fun InkStudioApp(
                 }
             }
 
-            if (!isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+            if ((!isExpanded || isPhase2Sheet) && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
                 StudioSheetOverlay(
                     state = state,
                     vm = vm,

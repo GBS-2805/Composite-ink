@@ -86,9 +86,13 @@ fun ShapesTabContent(
     state: StudioUiState,
     onSelectTool: (ToolId) -> Unit,
     onPolygonSidesChange: (Int) -> Unit,
-    onApplyBooleanOp: (BooleanOp) -> Unit
+    onApplyBooleanOp: (BooleanOp) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text("DRAWING & PATH TOOLS", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         val shapeTools = listOf(
             ToolId.RECT, ToolId.ELLIPSE, ToolId.LINE, ToolId.POLYGON,
@@ -145,7 +149,8 @@ fun ShapesTabContent(
 fun KitsTabContent(
     state: StudioUiState,
     onApplyTokens: (DesignTokens) -> Unit,
-    onInsertKit: (KitDefinition) -> Unit
+    onInsertKit: (KitDefinition) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var catFilter by remember { mutableStateOf(KitCategory.ALL) }
     val kits = remember(catFilter) {
@@ -154,7 +159,7 @@ fun KitsTabContent(
     }
 
     LazyColumn(
-        modifier = Modifier.height(420.dp),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -371,7 +376,8 @@ fun FigmaTabContent(
     onImportRaw: (String) -> Int,
     onFetchUrl: (String) -> Unit,
     onRunPlugin: (InstalledPlugin) -> Unit,
-    onRemovePlugin: (String) -> Unit
+    onRemovePlugin: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -379,7 +385,7 @@ fun FigmaTabContent(
     var urlInput by remember { mutableStateOf("") }
     var exportedPkg by remember { mutableStateOf<FigmaBridge.PluginPackage?>(null) }
 
-    LazyColumn(modifier = Modifier.height(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("FIGMA & SVG VECTOR IMPORT", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             OutlinedTextField(
@@ -484,7 +490,8 @@ fun MotionTabContent(
     onAddKeyframe: (KeyframeProperty?, EasingType) -> Unit,
     onApplyKineticPreset: (MotionEngine.KineticPresetId) -> Unit,
     onApplyBreathingSpring: () -> Unit,
-    onToggleEffectAtom: (MotionAtomType) -> Unit
+    onToggleEffectAtom: (MotionAtomType) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -492,7 +499,7 @@ fun MotionTabContent(
     var codePreviewTitle by remember { mutableStateOf<String?>(null) }
     var codePreviewBody by remember { mutableStateOf("") }
 
-    LazyColumn(modifier = Modifier.height(430.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("TIMELINE ENGINE & TEMPO", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
