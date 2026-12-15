@@ -95,6 +95,9 @@ fun CatalogueScreen(
     onCopiedInstall: (String) -> Unit,
     onBack: () -> Unit = {},
     onOpenSheet: (SheetTab) -> Unit = {},
+    pageTitle: String = "Kits",
+    pageMeta: String = "ASSETS / BLOCK KITS",
+    activeTab: SheetTab = SheetTab.KITS,
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -168,7 +171,7 @@ fun CatalogueScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Kits",
+                    text = pageTitle,
                     fontFamily = Jakarta,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -176,7 +179,7 @@ fun CatalogueScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 MockupMono(
-                    text = "ASSETS / BLOCK KITS",
+                    text = pageMeta,
                     size = 6.4.sp,
                     tracking = 1.0.sp,
                     modifier = Modifier.padding(top = 3.dp)
@@ -211,18 +214,30 @@ fun CatalogueScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                val tabs = listOf<Pair<String, SheetTab?>>(
-                    "Import" to SheetTab.IMPORT,
-                    "Board" to null,
-                    "Shapes" to SheetTab.SHAPES,
-                    "Kits" to SheetTab.KITS,
-                    "Images" to SheetTab.IMAGES,
-                    "Icons" to SheetTab.ICONS,
-                    "Plug-ins" to SheetTab.FIGMA,
-                    "Motion" to SheetTab.MOTION
-                )
+                val tabs = if (activeTab == SheetTab.BLOCKS) {
+                    listOf<Pair<String, SheetTab?>>(
+                        "Import" to SheetTab.IMPORT,
+                        "Board" to null,
+                        "Shapes" to SheetTab.SHAPES,
+                        "Kits" to SheetTab.KITS,
+                        "Blocks" to SheetTab.BLOCKS,
+                        "Images" to SheetTab.IMAGES,
+                        "Motion" to SheetTab.MOTION
+                    )
+                } else {
+                    listOf<Pair<String, SheetTab?>>(
+                        "Import" to SheetTab.IMPORT,
+                        "Board" to null,
+                        "Shapes" to SheetTab.SHAPES,
+                        "Kits" to SheetTab.KITS,
+                        "Images" to SheetTab.IMAGES,
+                        "Icons" to SheetTab.ICONS,
+                        "Plug-ins" to SheetTab.FIGMA,
+                        "Motion" to SheetTab.MOTION
+                    )
+                }
                 items(tabs, key = { it.first }) { (label, tab) ->
-                    val selected = tab == SheetTab.KITS
+                    val selected = tab == activeTab
                     Box(
                         modifier = Modifier
                             .height(28.dp)

@@ -228,15 +228,7 @@ fun FullLayersTab(
     FullSheetScaffold(
         title = "Layers",
         meta = "BOARD / SCENE STACK",
-        tabs = listOf(
-            "Import" to SheetTab.IMPORT,
-            "Board" to null,
-            "Shapes" to SheetTab.SHAPES,
-            "Kits" to SheetTab.KITS,
-            "Layers" to SheetTab.LAYERS,
-            "Inspector" to SheetTab.INSPECTOR,
-            "Motion" to SheetTab.MOTION
-        ),
+        tabs = mockBoardTabs(),
         activeLabel = "Layers",
         onBack = onBack,
         onTab = onTab,
@@ -390,7 +382,7 @@ fun FullLayersTab(
         }
 
         // All existing layer actions continue below the mockup block.
-        MockupSection(title = "LAYER ACTIONS", detail = "BELOW MOCKUP", topPadding = 16.dp)
+        MockupSection(title = "MORE LAYER ACTIONS", detail = "BELOW MOCKUP", topPadding = 16.dp)
         FullCardBox(modifier = Modifier.padding(top = 7.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
