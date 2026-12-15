@@ -1,0 +1,15 @@
+                 web     app   status
+----------------------------------------
+Motion Lab       584     584   ok
+beUI             136     136   ok
+blocks.so         81      81   ok
+Reactbits         16      16   ok
+Bencho           260     260   ok
+----------------------------------------
+total            584     584   ok
+
+preview JPGs in app/src/main/assets/kits_previews/: 587
+icons in web_icons.json: 205
+ARTBOARD_PRESETS: 12
+
+RESULT: PASS

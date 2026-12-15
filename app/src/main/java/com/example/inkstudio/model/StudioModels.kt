@@ -234,7 +234,20 @@ data class SceneNode(
     /** Stable piece id map from the web blockAtoms.assignPieceIds. */
     val pieceIds: Map<String, String> = emptyMap(),
     /** Saved piece edits keyed by piece id (web atomEdits). */
-    val atomEdits: Map<String, AtomEdit> = emptyMap()
+    val atomEdits: Map<String, AtomEdit> = emptyMap(),
+    /** Separate: the web atom rect this clone clips from its source block, plus the source block size. */
+    val pieceClip: PieceClip? = null
+)
+
+/** Web LKLayer pieceClip ({x,y,w,h} in 520px page coords) and the source block's world size. */
+@Serializable
+data class PieceClip(
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float,
+    val blockW: Float = 420f,
+    val blockH: Float = 640f
 )
 
 /** Fingerprint that pins an edit to the element it was made on (web blockAtoms.ts). */
