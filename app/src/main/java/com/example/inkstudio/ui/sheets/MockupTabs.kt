@@ -837,7 +837,8 @@ private fun StateCard(
 
 @Composable
 fun MockupIconsTab(
-    onInsertIcon: (String, List<PathAnchor>) -> Unit
+    onInsertIcon: (String, List<PathAnchor>) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val entries = remember { WebIcons.entries(context) }
@@ -845,7 +846,7 @@ fun MockupIconsTab(
     val groups = filtered.groupBy { it.category }.toList()
 
     LazyColumn(
-        modifier = Modifier.heightIn(max = 520.dp),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {

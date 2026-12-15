@@ -102,9 +102,11 @@ data class StudioUiState(
     val lastPrimaryPenTool: ToolId = ToolId.PEN,
     val activeLeftAsset: LeftWheelAsset = LeftWheelAsset.SHAPES,
     val activeSheet: SheetTab? = null,
+    val sheetHeightPercent: Float = 38f,
     val activeColorHex: String = KitsRepository.STARTER_TOKENS.primaryHex,
     val polygonSides: Int = 6,
     val gridMode: GridMode = GridMode.DOTS,
+    val gridSize: Float = 8f,
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = false,
     val smartGuidesEnabled: Boolean = true,
@@ -148,6 +150,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val redoStack = ArrayDeque<EditorSnapshot>()
     private var playbackJob: Job? = null
     private var announcementJob: Job? = null
+    private var lastRefitSignature: String = ""
     private val boardIo = Mutex()
     private val deletedBoardIds = ConcurrentHashMap.newKeySet<String>()
 
@@ -374,6 +377,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(activeSheet = tab) }
     }
 
+    fun setSheetHeightPercent(percent: Float) {
+        val next = percent.coerceIn(24f, 92f)
+        _uiState.update { it.copy(sheetHeightPercent = next) }
+    }
+
+    /** Re-fits the board after a rotation or window resize without touching the sheet height. */
+    fun refitForConfiguration(orientation: Int, widthDp: Int) {
+        val signature = "$orientation:$widthDp"
+        if (signature == lastRefitSignature) return
+        lastRefitSignature = signature
+        val metrics = getApplication<Application>().resources.displayMetrics
+        val vp = CanvasViewportMath.fitBoard(
+            metrics.widthPixels / metrics.density,
+            metrics.heightPixels / metrics.density,
+            _uiState.value.artboard
+        )
+        _uiState.update { it.copy(viewport = vp) }
+    }
+
     fun toggleSheet(tab: SheetTab) {
         _uiState.update { it.copy(activeSheet = if (it.activeSheet == tab) null else tab) }
     }
@@ -424,9 +446,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setGridMode(mode: GridMode) = _uiState.update { it.copy(gridMode = mode) }
-    fun setSnapToGrid(v: Boolean) = _uiState.update { it.copy(snapToGrid = v) }
-    fun setSnapToPixel(v: Boolean) = _uiState.update { it.copy(snapToPixel = v) }
-    fun setSmartGuidesEnabled(v: Boolean) = _uiState.update { it.copy(smartGuidesEnabled = v) }
+    fun setGridSize(v: Float) {
+        val next = v.coerceIn(1f, 256f)
+        _uiState.update { it.copy(gridSize = next) }
+    }
+    fun setSnapToGrid(v: Boolean) {
+        _uiState.update { it.copy(snapToGrid = v) }
+    }
+    fun setSnapToPixel(v: Boolean) {
+        _uiState.update { it.copy(snapToPixel = v) }
+    }
+    fun setSmartGuidesEnabled(v: Boolean) {
+        _uiState.update { it.copy(smartGuidesEnabled = v) }
+    }
+
+    fun updateActiveArtboard(recordHistory: Boolean = true, updater: (Artboard) -> Artboard) {
+        val cur = _uiState.value
+        if (cur.artboards.none { it.id == cur.activeArtboardId }) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s ->
+            s.copy(artboards = s.artboards.map { if (it.id == s.activeArtboardId) updater(it) else it })
+        }
+    }
     fun setPolygonSides(sides: Int) = _uiState.update { it.copy(polygonSides = sides.coerceIn(3, 24)) }
     fun setLiveGuides(guides: List<SmartGuide>) = _uiState.update { it.copy(liveGuides = guides) }
 
@@ -581,7 +622,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val gid = s.nodes.firstOrNull { it.id == id }?.groupId
                 if (gid != null) LayerTree.descendantNodeIds(s.nodes, s.groups, gid).toList() else listOf(id)
             }
-            s.copy(selectedIds = expanded.distinct(), editingTextNodeId = null)
+            val nextIds = expanded.distinct()
+            // An empty-canvas tap is the web's "tap outside" close gesture.
+            val closeSheet = nextIds.isEmpty() && s.activeSheet != null
+            s.copy(
+                selectedIds = nextIds,
+                editingTextNodeId = null,
+                activeSheet = if (closeSheet) null else s.activeSheet
+            )
         }
     }
 

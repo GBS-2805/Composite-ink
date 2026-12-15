@@ -58,14 +58,16 @@ object CanvasRenderer {
     fun DrawScope.drawInfiniteGrid(
         gridMode: GridMode,
         viewport: CanvasViewport,
-        themeDark: Boolean
+        themeDark: Boolean,
+        gridSize: Float = 8f
     ) {
         if (gridMode == GridMode.NONE) return
-        val spacingWorld = when {
-            viewport.zoom < 0.5f -> 32f
-            viewport.zoom < 1.2f -> 16f
-            else -> 8f
+        val zoomFactor = when {
+            viewport.zoom < 0.5f -> 4f
+            viewport.zoom < 1.2f -> 2f
+            else -> 1f
         }
+        val spacingWorld = gridSize.coerceIn(1f, 256f) * zoomFactor
         val step = spacingWorld * viewport.zoom
         if (step < 5f) return
 
@@ -201,6 +203,23 @@ object CanvasRenderer {
             rotate(degrees = eval.rotation, pivot = Offset(w / 2f, h / 2f))
             scale(scaleX = eval.scaleX, scaleY = eval.scaleY, pivot = Offset(w / 2f, h / 2f))
         }) {
+            if (node.shadowBlur > 0f) {
+                val shadowBase = parseHexColor(node.shadowColorHex, Color.Black)
+                val blur = node.shadowBlur.coerceIn(0f, 64f)
+                val spread = blur * 0.35f
+                drawRoundRect(
+                    color = shadowBase.copy(alpha = 0.30f * eval.opacity),
+                    topLeft = Offset(-spread + blur * 0.16f, -spread + blur * 0.28f),
+                    size = Size(w + spread * 2f, h + spread * 2f),
+                    cornerRadius = CornerRadius(node.cornerRadius + spread, node.cornerRadius + spread)
+                )
+                drawRoundRect(
+                    color = shadowBase.copy(alpha = 0.20f * eval.opacity),
+                    topLeft = Offset(-spread * 0.5f + blur * 0.10f, -spread * 0.5f + blur * 0.20f),
+                    size = Size(w + spread, h + spread),
+                    cornerRadius = CornerRadius(node.cornerRadius + spread * 0.5f, node.cornerRadius + spread * 0.5f)
+                )
+            }
             // Optional Thermal / Goo halos
             if (MotionAtomType.THERMAL_HEAT in node.effects) {
                 drawRoundRect(
