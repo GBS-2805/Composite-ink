@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.CatalogueItem
+import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupPill
@@ -91,6 +92,8 @@ fun CatalogueScreen(
     onEditInBench: (CatalogueItem) -> Unit,
     onDropToCanvas: (CatalogueItem) -> Unit,
     onCopiedInstall: (String) -> Unit,
+    onBack: () -> Unit = {},
+    onOpenSheet: (SheetTab) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -141,12 +144,113 @@ fun CatalogueScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 70.dp)
     ) {
+        // kits.html: 56 dp top bar with back circle, "Kits" + mono meta, close circle.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
+                    .clickable(onClick = onBack)
+                    .testTag("catalogue_back"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Kits",
+                    fontFamily = Jakarta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                MockupMono(
+                    text = "ASSETS / BLOCK KITS",
+                    size = 6.4.sp,
+                    tracking = 1.0.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
+                    .clickable(onClick = onBack)
+                    .testTag("catalogue_close"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Close",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        // Tab row: Kits active, the other tabs open their real sheets.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                val tabs = listOf(
+                    "Kits" to SheetTab.KITS,
+                    "Blocks" to SheetTab.BLOCKS,
+                    "Icons" to SheetTab.ICONS,
+                    "Media" to SheetTab.IMAGES,
+                    "Plug-ins" to SheetTab.FIGMA
+                )
+                items(tabs) { (label, tab) ->
+                    val selected = label == "Kits"
+                    Box(
+                        modifier = Modifier
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable { onOpenSheet(tab) }
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontFamily = Jakarta,
+                            fontSize = 8.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .padding(top = 15.dp)
         ) {
             // Brand strip: quick ecosystem switch, same state as the pills below.
             LazyRow(
@@ -370,8 +474,7 @@ fun CatalogueScreen(
                         style = defaultStyle,
                         benchPaper = benchPaper,
                         onDrop = { onDropToCanvas(item) },
-                        onEdit = { onEditInBench(item) },
-                        onInfo = { inspectingItem = item }
+                        onEdit = { inspectingItem = item }
                     )
                 }
             }
@@ -460,8 +563,7 @@ private fun CatalogueCard(
     style: com.example.inkstudio.model.BlockStyle,
     benchPaper: Color,
     onDrop: () -> Unit,
-    onEdit: () -> Unit,
-    onInfo: () -> Unit
+    onEdit: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -505,23 +607,6 @@ private fun CatalogueCard(
                             scaleY = scale,
                             transformOrigin = TransformOrigin(0.5f, 0.5f)
                         )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(3.dp)
-                    .size(20.dp)
-                    .background(Color.White.copy(alpha = 0.62f), RoundedCornerShape(99.dp))
-                    .clickable(onClick = onInfo)
-                    .testTag("catalogue_info_${item.id}"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Info,
-                    contentDescription = "Block details",
-                    tint = Color(0xFF26242B),
-                    modifier = Modifier.size(11.dp)
                 )
             }
         }

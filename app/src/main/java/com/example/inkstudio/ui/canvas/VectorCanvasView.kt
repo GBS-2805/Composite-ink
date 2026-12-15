@@ -183,19 +183,17 @@ fun VectorCanvasView(
                 return@LaunchedEffect
             }
             val board = state.artboard
-            val side = with(density) { 14.dp.toPx() }
-            val top = with(density) { 120.dp.toPx() }
-            val bottom = with(density) { 34.dp.toPx() }
-            val availableW = constraints.maxWidth - side * 2f
-            val availableH = constraints.maxHeight - top - bottom
-            if (availableW <= 0f || availableH <= 0f) return@LaunchedEffect
+            // Mockup editor.html: a 240 x 520 dp portrait paper at top 112, centred.
+            val frameW = with(density) { 240.dp.toPx() }
+            val frameH = with(density) { 520.dp.toPx() }
+            val top = with(density) { 112.dp.toPx() }
+            val left = (constraints.maxWidth - frameW) / 2f
             val zoom = min(
-                availableW / (board.width * worldScale),
-                availableH / (board.height * worldScale)
+                frameW / (board.width * worldScale),
+                frameH / (board.height * worldScale)
             ).coerceIn(0.1f, 2.5f)
-            val panX = side + (availableW - board.width * worldScale * zoom) / 2f - board.x * worldScale * zoom
-            // Top-align under the header. Centring a short board leaves a large empty band.
-            val panY = top - board.y * worldScale * zoom
+            val panX = left + (frameW - board.width * worldScale * zoom) / 2f - board.x * worldScale * zoom
+            val panY = top + (frameH - board.height * worldScale * zoom) / 2f - board.y * worldScale * zoom
             onViewportChange(CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
             fittedBoardId = state.activeArtboardId
         }
@@ -566,19 +564,36 @@ fun VectorCanvasView(
         ) {
             with(CanvasRenderer) {
                 drawInfiniteGrid(state.gridMode, state.viewport.copy(zoom = renderScale), state.themeDark)
+                val activeFrame = state.artboard
+                val frameWWorld = (240.dp.toPx()) / renderScale
+                val frameHWorld = (520.dp.toPx()) / renderScale
+                val frameX = activeFrame.x + activeFrame.width / 2f - frameWWorld / 2f
+                val frameY = activeFrame.y + activeFrame.height / 2f - frameHWorld / 2f
+                val paper = Color(0xFFF3EFE6)
+                val amber = Color(0xFFF59E0B)
+                val frameRadius = (26.dp.toPx()) / renderScale
                 withTransform({
                     translate(left = state.viewport.panX, top = state.viewport.panY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
                     rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
                 }) {
+                    // The mockup keeps the board on cream paper in both themes.
+                    drawRoundRect(
+                        color = paper,
+                        topLeft = Offset(frameX, frameY),
+                        size = Size(frameWWorld, frameHWorld),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(frameRadius, frameRadius)
+                    )
                     state.artboards.forEach { board ->
-                        drawArtboard(
-                            artboard = board,
-                            themeDark = state.themeDark,
-                            textMeasurer = textMeasurer,
-                            fontScale = worldScale,
-                            showLabel = constraints.maxWidth > with(density) { 600.dp.toPx() } && board.id == state.activeArtboardId
-                        )
+                        if (board.id != state.activeArtboardId) {
+                            drawArtboard(
+                                artboard = board,
+                                themeDark = state.themeDark,
+                                textMeasurer = textMeasurer,
+                                fontScale = worldScale,
+                                showLabel = false
+                            )
+                        }
                     }
                     state.artboards.forEach { board ->
                         clipRect(
@@ -596,14 +611,40 @@ fun VectorCanvasView(
                             }
                         }
                     }
-                    val activeBoard = state.artboard
+                    // Amber outline 3 dp outside the paper, with four 7 dp corner handles.
+                    val outlinePad = (3.dp.toPx()) / renderScale
                     drawRoundRect(
-                        color = StudioColors.PrimaryOrange.copy(alpha = 0.85f),
-                        topLeft = Offset(activeBoard.x, activeBoard.y),
-                        size = Size(activeBoard.width, activeBoard.height),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
-                        style = Stroke(width = 2f / renderScale)
+                        color = amber,
+                        topLeft = Offset(frameX - outlinePad, frameY - outlinePad),
+                        size = Size(frameWWorld + outlinePad * 2f, frameHWorld + outlinePad * 2f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(frameRadius + outlinePad, frameRadius + outlinePad),
+                        style = Stroke(width = (1.dp.toPx()) / renderScale)
                     )
+                    val handleSize = (7.dp.toPx()) / renderScale
+                    val handleHalf = handleSize / 2f
+                    val handleCorners = listOf(
+                        Offset(frameX, frameY),
+                        Offset(frameX + frameWWorld, frameY),
+                        Offset(frameX, frameY + frameHWorld),
+                        Offset(frameX + frameWWorld, frameY + frameHWorld)
+                    )
+                    val handleFill = if (state.themeDark) Color(0xFF0A0A0C) else Color(0xFFEFECE4)
+                    handleCorners.forEach { corner ->
+                        val topLeft = Offset(corner.x - handleHalf, corner.y - handleHalf)
+                        drawRoundRect(
+                            color = handleFill,
+                            topLeft = topLeft,
+                            size = Size(handleSize, handleSize),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx() / renderScale, 2.dp.toPx() / renderScale)
+                        )
+                        drawRoundRect(
+                            color = amber,
+                            topLeft = topLeft,
+                            size = Size(handleSize, handleSize),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx() / renderScale, 2.dp.toPx() / renderScale),
+                            style = Stroke(width = (1.6.dp.toPx()) / renderScale)
+                        )
+                    }
                     drawSmartGuides(state.liveGuides, renderScale, textMeasurer, worldScale)
                     drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
