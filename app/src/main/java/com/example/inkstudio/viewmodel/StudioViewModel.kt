@@ -65,6 +65,7 @@ import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.StudioBlock
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -168,6 +169,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     activeBoardId = loaded.file.id
                 )
             }
+            // Web App.tsx fits the artboard on initial mount.
+            fitBoard(announce = false)
             val appSettings = withContext(Dispatchers.IO) { AppSettingsStore.load(context) }
             val styleSets = withContext(Dispatchers.IO) { StyleSetStore.load(context) }
             _uiState.update {
@@ -382,43 +385,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun zoomBy(factor: Float) {
-        _uiState.update { s ->
-            s.copy(viewport = s.viewport.copy(zoom = VectorMath.clamp(s.viewport.zoom * factor, 0.25f, 5f)))
+        val next = _uiState.value.viewport.let {
+            it.copy(zoom = CanvasViewportMath.clampZoom(it.zoom * factor))
         }
+        setViewport(next)
     }
 
+    /** Web App.tsx handleZoomToFit: fit the active board with the web formula. */
+    fun fitBoard(announce: Boolean = false) {
+        val metrics = getApplication<Application>().resources.displayMetrics
+        val vp = CanvasViewportMath.fitBoard(
+            metrics.widthPixels / metrics.density,
+            metrics.heightPixels / metrics.density,
+            _uiState.value.artboard
+        )
+        _uiState.update { it.copy(viewport = vp) }
+        if (announce) announce("Zoomed to fit board")
+    }
+
+    /** Web App.tsx handleZoomToSelection; falls back to fit when nothing is selected. */
     fun zoomToFitOrSelection() {
         val s = _uiState.value
-        val targets = s.nodes.filter { it.id in s.selectedIds }
-        val boards = ArtboardScene.bounds(s.artboards)
-        val targetX = if (targets.isNotEmpty()) targets.minOf { it.x } else (boards?.x ?: 0f)
-        val targetY = if (targets.isNotEmpty()) targets.minOf { it.y } else (boards?.y ?: 0f)
-        val targetW = if (targets.isNotEmpty()) (targets.maxOf { it.x + it.width } - targetX) else (boards?.width ?: 390f)
-        val targetH = if (targets.isNotEmpty()) (targets.maxOf { it.y + it.height } - targetY) else (boards?.height ?: 700f)
-        // Board units are dp. Fit under the top bar and above the home bar.
-        val metrics = getApplication<Application>().resources.displayMetrics
-        val density = metrics.density
-        val screenW = metrics.widthPixels.toFloat()
-        // editor.html: fit into the centred 240 x 520 dp paper at top 112.
-        val frameW = 240f * density
-        val frameH = 520f * density
-        val left = (screenW - frameW) / 2f
-        val top = 112f * density
-        val zoom = VectorMath.clamp(
-            minOf(
-                frameW / max(60f, targetW * density),
-                frameH / max(60f, targetH * density)
-            ),
-            0.1f,
-            2.5f
-        )
-        val renderScale = zoom * density
-        val panX = left + (frameW - targetW * renderScale) / 2f - targetX * renderScale
-        val panY = top + (frameH - targetH * renderScale) / 2f - targetY * renderScale
-        _uiState.update {
-            it.copy(viewport = CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.isEmpty()) {
+            fitBoard(announce = true)
+            return
         }
-        announce(if (targets.isNotEmpty()) "Focused selection" else "Fit all artboards")
+        val metrics = getApplication<Application>().resources.displayMetrics
+        val vp = CanvasViewportMath.zoomToSelection(
+            metrics.widthPixels / metrics.density,
+            metrics.heightPixels / metrics.density,
+            s.artboard,
+            s.nodes,
+            s.selectedIds
+        )
+        _uiState.update { it.copy(viewport = vp) }
+        announce("Zoomed to selection")
     }
 
     fun setGridMode(mode: GridMode) = _uiState.update { it.copy(gridMode = mode) }

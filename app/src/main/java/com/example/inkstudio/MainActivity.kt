@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.EditorLayersChip
@@ -125,6 +126,8 @@ fun InkStudioApp(
                                 onCancelPenDraft = vm::cancelPenDraft,
                                 onSampleColor = vm::sampleColorFromNode,
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
+                                onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
+                                onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -185,11 +188,11 @@ fun InkStudioApp(
                                 onUndo = vm::undo,
                                 onRedo = vm::redo,
                                 onZoomOut = {
-                                    vm.setViewport(state.viewport.copy(zoom = (state.viewport.zoom / 1.18f).coerceAtLeast(0.15f)))
+                                    vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom / 1.18f)))
                                 },
                                 onZoomFit = vm::zoomToFitOrSelection,
                                 onZoomIn = {
-                                    vm.setViewport(state.viewport.copy(zoom = (state.viewport.zoom * 1.18f).coerceAtMost(4f)))
+                                    vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom * 1.18f)))
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )

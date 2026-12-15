@@ -6,25 +6,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateRotation
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -79,33 +80,37 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
-import com.example.inkstudio.ui.theme.StudioColors
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
-private enum class DragMode {
-    NONE,
-    PAN,
-    MOVE_NODE,
-    RESIZE_NODE,
-    ROTATE_NODE,
-    POLYGON_SIDES,
-    ANCHOR_POINT,
-    ANCHOR_IN,
-    ANCHOR_OUT,
-    MARQUEE,
-    DRAW_SHAPE,
-    PEN_PULL
+private fun CanvasRect.toComposeRect(): Rect = Rect(left, top, right, bottom)
+
+private data class SelectionBox(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val rotation: Float,
+    val single: SceneNode?
+)
+
+private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
+    if (nodes.isEmpty()) return null
+    if (nodes.size == 1) {
+        val n = nodes[0]
+        return SelectionBox(n.x, n.y, n.width, n.height, n.rotation, n)
+    }
+    val minX = nodes.minOf { it.x }
+    val minY = nodes.minOf { it.y }
+    val maxX = nodes.maxOf { it.x + it.width }
+    val maxY = nodes.maxOf { it.y + it.height }
+    return SelectionBox(minX, minY, maxX - minX, maxY - minY, 0f, null)
 }
 
 @Composable
@@ -124,476 +129,204 @@ fun VectorCanvasView(
     onCancelPenDraft: () -> Unit,
     onSampleColor: (SceneNode) -> Unit,
     onZoomFitOrSelection: () -> Unit,
+    onToolReturnSelect: () -> Unit,
+    onOpenEditSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val worldScale = density.density
     val latestState by rememberUpdatedState(state)
-    var fittedBoardId by remember { mutableStateOf("") }
+    val latestOnViewportChange by rememberUpdatedState(onViewportChange)
+    val latestOnSelectNodes by rememberUpdatedState(onSelectNodes)
+    val latestOnLiveGuides by rememberUpdatedState(onLiveGuides)
+    val latestOnMutateNodes by rememberUpdatedState(onMutateNodes)
+    val latestOnAddNode by rememberUpdatedState(onAddNode)
+    val latestOnStartTextEdit by rememberUpdatedState(onStartTextEdit)
+    val latestOnCommitTextEdit by rememberUpdatedState(onCommitTextEdit)
+    val latestOnAppendPenAnchor by rememberUpdatedState(onAppendPenAnchor)
+    val latestOnUpdateLastPenAnchor by rememberUpdatedState(onUpdateLastPenAnchor)
+    val latestOnCommitPenDraft by rememberUpdatedState(onCommitPenDraft)
+    val latestOnSampleColor by rememberUpdatedState(onSampleColor)
+    val latestOnZoomFitOrSelection by rememberUpdatedState(onZoomFitOrSelection)
+    val latestOnToolReturnSelect by rememberUpdatedState(onToolReturnSelect)
+    val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
 
+    val gestureMachine = remember { CanvasGestureMachine() }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
-    var lastTapTime by remember { mutableLongStateOf(0L) }
-    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
-
-    fun screenToWorld(screen: Offset, vp: CanvasViewport): Offset {
-        val scale = vp.zoom * worldScale
-        val sx = (screen.x - vp.panX) / scale
-        val sy = (screen.y - vp.panY) / scale
-        if (abs(vp.rotation) < 0.01f) return Offset(sx, sy)
-        val rad = -VectorMath.degToRad(vp.rotation)
-        val c = cos(rad).toFloat()
-        val s = sin(rad).toFloat()
-        return Offset(sx * c - sy * s, sx * s + sy * c)
-    }
-
-    fun worldToScreen(world: Offset, vp: CanvasViewport): Offset {
-        val rx: Float
-        val ry: Float
-        if (abs(vp.rotation) < 0.01f) {
-            rx = world.x; ry = world.y
-        } else {
-            val rad = VectorMath.degToRad(vp.rotation)
-            val c = cos(rad).toFloat()
-            val s = sin(rad).toFloat()
-            rx = world.x * c - world.y * s
-            ry = world.x * s + world.y * c
-        }
-        val scale = vp.zoom * worldScale
-        return Offset(rx * scale + vp.panX, ry * scale + vp.panY)
-    }
-
-    fun hitNode(nodes: List<SceneNode>, worldPt: Offset): SceneNode? {
-        for (i in nodes.indices.reversed()) {
-            val n = nodes[i]
-            if (!n.visible || n.locked) continue
-            val local = VectorMath.worldToLocal(n, worldPt)
-            if (local.x in -8f..(n.width + 8f) && local.y in -8f..(n.height + 8f)) {
-                return n
-            }
-        }
-        return null
-    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val renderScale = state.viewport.zoom * worldScale
-        LaunchedEffect(state.activeArtboardId, constraints.maxWidth, constraints.maxHeight) {
-            if (fittedBoardId == state.activeArtboardId || constraints.maxWidth <= 0 || constraints.maxHeight <= 0) {
-                return@LaunchedEffect
-            }
-            val board = state.artboard
-            // Mockup editor.html: a 240 x 520 dp portrait paper at top 112, centred.
-            val frameW = with(density) { 240.dp.toPx() }
-            val frameH = with(density) { 520.dp.toPx() }
-            val top = with(density) { 112.dp.toPx() }
-            val left = (constraints.maxWidth - frameW) / 2f
-            val zoom = min(
-                frameW / (board.width * worldScale),
-                frameH / (board.height * worldScale)
-            ).coerceIn(0.1f, 2.5f)
-            val panX = left + (frameW - board.width * worldScale * zoom) / 2f - board.x * worldScale * zoom
-            val panY = top + (frameH - board.height * worldScale * zoom) / 2f - board.y * worldScale * zoom
-            onViewportChange(CanvasViewport(panX = panX, panY = panY, zoom = zoom, rotation = 0f))
-            fittedBoardId = state.activeArtboardId
-        }
+        val densityScale = density.density
+        val canvasWidthPx = constraints.maxWidth.toFloat()
+        val canvasHeightPx = constraints.maxHeight.toFloat()
+        val canvasWidthDp = canvasWidthPx / densityScale
+        val canvasHeightDp = canvasHeightPx / densityScale
+        val zoom = state.viewport.zoom
+        val renderScale = zoom * densityScale
+        val activeBoard = state.artboard
+        val boardCenterX = activeBoard.x + activeBoard.width / 2f
+        val boardCenterY = activeBoard.y + activeBoard.height / 2f
+        val originX = canvasWidthPx / 2f + state.viewport.panX * densityScale - boardCenterX * renderScale
+        val originY = canvasHeightPx / 2f + state.viewport.panY * densityScale - boardCenterY * renderScale
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("vector_canvas")
                 .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val firstDown = awaitFirstDown(requireUnconsumed = false)
-                        val downTime = System.currentTimeMillis()
-                        val isDoubleTap = (downTime - lastTapTime) < 280L &&
-                            hypot(firstDown.position.x - lastTapPos.x, firstDown.position.y - lastTapPos.y) < 36f
-                        lastTapTime = downTime
-                        lastTapPos = firstDown.position
+                    val d = density.density
+                    val machine = gestureMachine
 
-                        val st0 = latestState
-                        val vp0 = st0.viewport
-                        val world0 = screenToWorld(firstDown.position, vp0)
-                        var dragMode = DragMode.NONE
-                        var activeNodeId: String? = null
-                        var activeAnchorIdx = -1
-                        var resizeCornerIdx = -1
-                        var initialNodeSnapshot: SceneNode? = null
-                        var initialNodesMap: Map<String, SceneNode> = emptyMap()
-                        var recordedDragHistory = false
-                        var moved = false
-
-                        val primarySel = st0.nodes.find { it.id == st0.selectedIds.firstOrNull() }
-
-                        when (st0.activeTool) {
-                            ToolId.HAND -> dragMode = DragMode.PAN
-                            ToolId.EYEDROPPER -> {
-                                hitNode(st0.nodes, world0)?.let { onSampleColor(it) }
-                                dragMode = DragMode.NONE
-                            }
-                            ToolId.PEN, ToolId.CURVATURE_PEN -> {
-                                val firstDraft = st0.penDraftAnchors.firstOrNull()
-                                if (firstDraft != null && st0.penDraftAnchors.size >= 3 &&
-                                    hypot(world0.x - firstDraft.x, world0.y - firstDraft.y) < 18f / vp0.zoom
-                                ) {
-                                    onCommitPenDraft(true)
-                                    dragMode = DragMode.NONE
-                                } else {
-                                    onAppendPenAnchor(PathAnchor(VectorMath.uid("p"), world0.x, world0.y, world0.x, world0.y, world0.x, world0.y, AnchorMode.CORNER))
-                                    dragMode = DragMode.PEN_PULL
+                    fun applyActions(actions: List<CanvasGestureAction>) {
+                        for (action in actions) {
+                            when (action) {
+                                is CanvasGestureAction.SetViewport -> latestOnViewportChange(action.viewport)
+                                is CanvasGestureAction.Select -> latestOnSelectNodes(action.ids)
+                                is CanvasGestureAction.SetNodes -> latestOnMutateNodes(action.recordHistory) { action.nodes }
+                                is CanvasGestureAction.SetGuides -> latestOnLiveGuides(action.guides)
+                                is CanvasGestureAction.SetMarquee -> marqueeRect = action.rect?.toComposeRect()
+                                is CanvasGestureAction.SetDraftShape -> draftShapeRect = action.rect?.toComposeRect()
+                                is CanvasGestureAction.StartTextEdit -> latestOnStartTextEdit(action.nodeId)
+                                CanvasGestureAction.OpenEditSheet -> latestOnOpenEditSheet()
+                                CanvasGestureAction.ZoomToSelection -> latestOnZoomFitOrSelection()
+                                is CanvasGestureAction.SampleNode -> {
+                                    latestState.nodes.firstOrNull { it.id == action.nodeId }
+                                        ?.let { latestOnSampleColor(it) }
                                 }
-                            }
-                            ToolId.DIRECT_SELECT -> {
-                                if (primarySel != null) {
-                                    val (anchors, closed) = VectorMath.nodeToAnchors(primarySel)
-                                    val local = VectorMath.worldToLocal(primarySel, world0)
-                                    val tol = 18f / vp0.zoom
-                                    for (i in anchors.indices) {
-                                        val a = anchors[i]
-                                        if (hypot(local.x - a.inX, local.y - a.inY) < tol) {
-                                            dragMode = DragMode.ANCHOR_IN; activeAnchorIdx = i; break
-                                        }
-                                        if (hypot(local.x - a.outX, local.y - a.outY) < tol) {
-                                            dragMode = DragMode.ANCHOR_OUT; activeAnchorIdx = i; break
-                                        }
-                                        if (hypot(local.x - a.x, local.y - a.y) < tol) {
-                                            if (isDoubleTap) {
-                                                val toggled = VectorMath.toggleAnchorCornerSmooth(anchors, i, closed)
-                                                onMutateNodes(true) { list ->
-                                                    list.map { if (it.id == primarySel.id) it.copy(anchors = toggled, anchorsModified = true, type = NodeType.PATH) else it }
-                                                }
-                                            } else {
-                                                dragMode = DragMode.ANCHOR_POINT; activeAnchorIdx = i
-                                            }
-                                            break
-                                        }
-                                    }
-                                    if (dragMode == DragMode.NONE) {
-                                        for (i in anchors.indices) {
-                                            if (!closed && i == anchors.lastIndex) break
-                                            val a = anchors[i]
-                                            val b = anchors[(i + 1) % anchors.size]
-                                            val mx = (a.x + b.x) / 2f
-                                            val my = (a.y + b.y) / 2f
-                                            if (hypot(local.x - mx, local.y - my) < tol) {
-                                                val inserted = VectorMath.insertAnchorAtSegment(anchors, i, closed)
-                                                onMutateNodes(true) { list ->
-                                                    list.map { if (it.id == primarySel.id) it.copy(anchors = inserted, anchorsModified = true, type = NodeType.PATH) else it }
-                                                }
-                                                dragMode = DragMode.ANCHOR_POINT
-                                                activeAnchorIdx = i + 1
-                                                break
-                                            }
-                                        }
-                                    }
-                                    activeNodeId = primarySel.id
-                                    if (dragMode == DragMode.NONE) {
-                                        hitNode(st0.nodes, world0)?.let { hit ->
-                                            onSelectNodes(listOf(hit.id))
-                                        } ?: onSelectNodes(emptyList())
-                                    }
-                                } else {
-                                    hitNode(st0.nodes, world0)?.let { hit -> onSelectNodes(listOf(hit.id)) }
-                                }
-                            }
-                            ToolId.SELECT -> {
-                                if (primarySel != null && !primarySel.locked) {
-                                    val local = VectorMath.worldToLocal(primarySel, world0)
-                                    val tol = 18f / vp0.zoom
-                                    val rotHandle = Offset(primarySel.width / 2f, -26f / vp0.zoom)
-                                    val corners = listOf(
-                                        Offset(0f, 0f),
-                                        Offset(primarySel.width, 0f),
-                                        Offset(primarySel.width, primarySel.height),
-                                        Offset(0f, primarySel.height)
+                                is CanvasGestureAction.AppendPenPoint -> {
+                                    latestOnAppendPenAnchor(
+                                        PathAnchor(
+                                            id = VectorMath.uid("p"),
+                                            x = action.x,
+                                            y = action.y,
+                                            inX = action.x,
+                                            inY = action.y,
+                                            outX = action.x,
+                                            outY = action.y,
+                                            mode = AnchorMode.CORNER
+                                        )
                                     )
-                                    val polyHandle = VectorMath.getPolygonSidesHandleLocal(primarySel)
-                                    when {
-                                        hypot(local.x - rotHandle.x, local.y - rotHandle.y) < tol -> {
-                                            dragMode = DragMode.ROTATE_NODE
-                                            activeNodeId = primarySel.id
-                                            initialNodeSnapshot = primarySel
-                                        }
-                                        primarySel.type == NodeType.POLYGON && hypot(local.x - polyHandle.x, local.y - polyHandle.y) < tol -> {
-                                            dragMode = DragMode.POLYGON_SIDES
-                                            activeNodeId = primarySel.id
-                                            initialNodeSnapshot = primarySel
-                                        }
-                                        else -> {
-                                            val cIdx = corners.indexOfFirst { hypot(local.x - it.x, local.y - it.y) < tol }
-                                            if (cIdx != -1) {
-                                                dragMode = DragMode.RESIZE_NODE
-                                                resizeCornerIdx = cIdx
-                                                activeNodeId = primarySel.id
-                                                initialNodeSnapshot = primarySel
-                                            }
-                                        }
+                                }
+                                is CanvasGestureAction.UpdatePenPull -> {
+                                    latestOnUpdateLastPenAnchor { a ->
+                                        val dx = action.x - a.x
+                                        val dy = action.y - a.y
+                                        a.copy(
+                                            outX = a.x + dx,
+                                            outY = a.y + dy,
+                                            inX = a.x - dx,
+                                            inY = a.y - dy,
+                                            mode = AnchorMode.SYMMETRIC
+                                        )
                                     }
                                 }
-
-                                if (dragMode == DragMode.NONE) {
-                                    val activeNodes = st0.nodes.filter { it.artboardId == st0.activeArtboardId || it.artboardId.isBlank() }
-                                    val hit = hitNode(activeNodes, world0)
-                                    if (hit != null) {
-                                        if (isDoubleTap && hit.type == NodeType.TEXT) {
-                                            onSelectNodes(listOf(hit.id))
-                                            onStartTextEdit(hit.id)
-                                        } else {
-                                            val groupIds = hit.groupId?.let { gid ->
-                                                st0.nodes.filter { it.groupId == gid }.map { it.id }
-                                            } ?: emptyList()
-                                            val nextSel = when {
-                                                groupIds.isNotEmpty() -> groupIds
-                                                hit.id in st0.selectedIds -> st0.selectedIds
-                                                else -> listOf(hit.id)
-                                            }
-                                            onSelectNodes(nextSel)
-                                            dragMode = DragMode.MOVE_NODE
-                                            initialNodesMap = st0.nodes.filter { it.id in nextSel }.associateBy { it.id }
+                                CanvasGestureAction.CommitClosedPenDraft -> latestOnCommitPenDraft(true)
+                                is CanvasGestureAction.CommitDrawnShape -> {
+                                    val start = action.start
+                                    val current = action.current
+                                    val minX = min(start.x, current.x)
+                                    val minY = min(start.y, current.y)
+                                    var w = abs(current.x - start.x)
+                                    var h = abs(current.y - start.y)
+                                    if (w < 12f && h < 12f) {
+                                        w = when (action.tool) {
+                                            ToolId.CARD -> 220f
+                                            ToolId.TEXT -> 180f
+                                            else -> 96f
                                         }
-                                    } else {
-                                        if (isDoubleTap) {
-                                            onZoomFitOrSelection()
-                                        } else {
-                                            onSelectNodes(emptyList())
-                                            dragMode = DragMode.MARQUEE
+                                        h = when (action.tool) {
+                                            ToolId.CARD -> 112f
+                                            ToolId.TEXT -> 44f
+                                            ToolId.LINE -> 4f
+                                            else -> 96f
                                         }
                                     }
+                                    var x = minX
+                                    var y = minY
+                                    if (current.x < start.x && w == 96f) x = start.x - w / 2f
+                                    if (current.y < start.y && h == 96f) y = start.y - h / 2f
+                                    createShapeNode(
+                                        latestState,
+                                        action.tool,
+                                        x.roundToInt().toFloat(),
+                                        y.roundToInt().toFloat(),
+                                        w.roundToInt().toFloat(),
+                                        h.roundToInt().toFloat()
+                                    )?.let { node -> latestOnAddNode(node) }
                                 }
-                            }
-                            else -> {
-                                dragMode = DragMode.DRAW_SHAPE
-                                draftShapeRect = Rect(world0, world0)
+                                CanvasGestureAction.ReturnToSelect -> latestOnToolReturnSelect()
                             }
                         }
+                    }
 
-                        var totalPan = Offset.Zero
+                    awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
-                            val pressed = event.changes.filter { it.pressed }
-                            if (pressed.isEmpty()) break
-
-                            if (pressed.size >= 2) {
-                                // Two-finger transform (pan + pinch zoom + twist rotate)
-                                marqueeRect = null
-                                draftShapeRect = null
-                                val zoomChange = event.calculateZoom()
-                                val panChange = event.calculatePan()
-                                val rotChange = event.calculateRotation()
-                                val centroid = event.calculateCentroid(useCurrent = false)
-                                val curVp = latestState.viewport
-                                val nextZoom = VectorMath.clamp(curVp.zoom * zoomChange, 0.25f, 5f)
-                                val ratio = nextZoom / curVp.zoom
-                                val nextPanX = centroid.x - (centroid.x - curVp.panX) * ratio + panChange.x
-                                val nextPanY = centroid.y - (centroid.y - curVp.panY) * ratio + panChange.y
-                                onViewportChange(
-                                    curVp.copy(
-                                        panX = nextPanX,
-                                        panY = nextPanY,
-                                        zoom = nextZoom,
-                                        rotation = curVp.rotation + rotChange
-                                    )
+                            val layoutW = this@pointerInput.size.width / d
+                            val layoutH = this@pointerInput.size.height / d
+                            for (change in event.changes) {
+                                val st = latestState
+                                val ctx = CanvasGestureContext(
+                                    canvasWidth = layoutW,
+                                    canvasHeight = layoutH,
+                                    artboard = st.artboard,
+                                    viewport = st.viewport,
+                                    nodes = st.nodes,
+                                    selectedIds = st.selectedIds,
+                                    activeTool = st.activeTool,
+                                    snapToGrid = st.snapToGrid,
+                                    snapToPixel = st.snapToPixel,
+                                    smartGuidesEnabled = st.smartGuidesEnabled,
+                                    isEditingText = st.editingTextNodeId != null,
+                                    isPlaying = st.motion.isPlaying,
+                                    penDraftAnchors = st.penDraftAnchors
                                 )
-                                pressed.forEach { it.consume() }
-                                continue
-                            }
-
-                            val ch = pressed.first()
-                            val deltaScreen = ch.position - ch.previousPosition
-                            if (hypot(deltaScreen.x, deltaScreen.y) > 0.5f) moved = true
-                            totalPan += deltaScreen
-                            val curSt = latestState
-                            val curVp = curSt.viewport
-                            val curWorld = screenToWorld(ch.position, curVp)
-
-                            when (dragMode) {
-                                DragMode.PAN -> {
-                                    onViewportChange(curVp.copy(panX = curVp.panX + deltaScreen.x, panY = curVp.panY + deltaScreen.y))
+                                val x = change.position.x / d
+                                val y = change.position.y / d
+                                val pointerId = change.id.value.toInt()
+                                val time = change.uptimeMillis
+                                val actions = when {
+                                    change.pressed && !change.previousPressed ->
+                                        machine.onPointerDown(ctx, pointerId, x, y, time)
+                                    change.pressed ->
+                                        machine.onPointerMove(ctx, pointerId, x, y, time)
+                                    change.previousPressed ->
+                                        machine.onPointerUp(ctx, pointerId, x, y, time)
+                                    else -> emptyList()
                                 }
-                                DragMode.MOVE_NODE -> {
-                                    val deltaWorld = totalPan / curVp.zoom
-                                    val leadInit = initialNodesMap.values.firstOrNull()
-                                    if (leadInit != null) {
-                                        val others = curSt.nodes.filter { (it.artboardId == curSt.activeArtboardId || it.artboardId.isBlank()) && it.id !in initialNodesMap.keys }
-                                        val snap = VectorMath.computeSnap(
-                                            targetX = leadInit.x + deltaWorld.x,
-                                            targetY = leadInit.y + deltaWorld.y,
-                                            targetW = leadInit.width,
-                                            targetH = leadInit.height,
-                                            otherNodes = others,
-                                            artboard = curSt.artboard,
-                                            tool = curSt.activeTool,
-                                            snapToGrid = curSt.snapToGrid,
-                                            snapToPixel = curSt.snapToPixel,
-                                            smartGuides = curSt.smartGuidesEnabled
-                                        )
-                                        onLiveGuides(snap.guides)
-                                        val dx = snap.x - leadInit.x
-                                        val dy = snap.y - leadInit.y
-                                        val rec = !recordedDragHistory
-                                        recordedDragHistory = true
-                                        onMutateNodes(rec) { list ->
-                                            list.map { n ->
-                                                val init = initialNodesMap[n.id] ?: return@map n
-                                                n.copy(x = init.x + dx, y = init.y + dy)
-                                            }
-                                        }
-                                    }
-                                }
-                                DragMode.RESIZE_NODE -> {
-                                    val init = initialNodeSnapshot
-                                    val nid = activeNodeId
-                                    if (init != null && nid != null) {
-                                        val dw = (curWorld.x - world0.x)
-                                        val dh = (curWorld.y - world0.y)
-                                        var nx = init.x; var ny = init.y; var nw = init.width; var nh = init.height
-                                        when (resizeCornerIdx) {
-                                            0 -> { nx = min(init.x + init.width - 16f, init.x + dw); ny = min(init.y + init.height - 16f, init.y + dh); nw = init.width - (nx - init.x); nh = init.height - (ny - init.y) }
-                                            1 -> { nw = max(16f, init.width + dw); ny = min(init.y + init.height - 16f, init.y + dh); nh = init.height - (ny - init.y) }
-                                            2 -> { nw = max(16f, init.width + dw); nh = max(16f, init.height + dh) }
-                                            3 -> { nx = min(init.x + init.width - 16f, init.x + dw); nw = init.width - (nx - init.x); nh = max(16f, init.height + dh) }
-                                        }
-                                        val rec = !recordedDragHistory; recordedDragHistory = true
-                                        onMutateNodes(rec) { list -> list.map { if (it.id == nid) it.copy(x = nx, y = ny, width = nw, height = nh) else it } }
-                                    }
-                                }
-                                DragMode.ROTATE_NODE -> {
-                                    val init = initialNodeSnapshot
-                                    val nid = activeNodeId
-                                    if (init != null && nid != null) {
-                                        val cx = init.x + init.width / 2f
-                                        val cy = init.y + init.height / 2f
-                                        val deg = Math.toDegrees(atan2((curWorld.y - cy).toDouble(), (curWorld.x - cx).toDouble())).toFloat() + 90f
-                                        val snapped = VectorMath.snapAngle15(deg)
-                                        val rec = !recordedDragHistory; recordedDragHistory = true
-                                        onMutateNodes(rec) { list -> list.map { if (it.id == nid) it.copy(rotation = snapped) else it } }
-                                    }
-                                }
-                                DragMode.POLYGON_SIDES -> {
-                                    val nid = activeNodeId
-                                    if (nid != null) {
-                                        val delta = ((curWorld.x - world0.x) / 14f).roundToInt()
-                                        val nextSides = ((initialNodeSnapshot?.sides ?: 6) + delta).coerceIn(3, 16)
-                                        val rec = !recordedDragHistory; recordedDragHistory = true
-                                        onMutateNodes(rec) { list -> list.map { if (it.id == nid) it.copy(sides = nextSides) else it } }
-                                    }
-                                }
-                                DragMode.ANCHOR_POINT, DragMode.ANCHOR_IN, DragMode.ANCHOR_OUT -> {
-                                    val nid = activeNodeId
-                                    if (nid != null && activeAnchorIdx >= 0) {
-                                        val rec = !recordedDragHistory; recordedDragHistory = true
-                                        onMutateNodes(rec) { list ->
-                                            list.map { node ->
-                                                if (node.id != nid) node
-                                                else {
-                                                    val (anchors, _) = VectorMath.nodeToAnchors(node)
-                                                    val local = VectorMath.worldToLocal(node, curWorld)
-                                                    val updated = anchors.mapIndexed { idx, a ->
-                                                        if (idx != activeAnchorIdx) a
-                                                        else when (dragMode) {
-                                                            DragMode.ANCHOR_POINT -> {
-                                                                val dx = local.x - a.x; val dy = local.y - a.y
-                                                                a.copy(x = local.x, y = local.y, inX = a.inX + dx, inY = a.inY + dy, outX = a.outX + dx, outY = a.outY + dy)
-                                                            }
-                                                            DragMode.ANCHOR_IN -> a.copy(inX = local.x, inY = local.y, mode = AnchorMode.SMOOTH)
-                                                            else -> a.copy(outX = local.x, outY = local.y, mode = AnchorMode.SMOOTH)
-                                                        }
-                                                    }
-                                                    node.copy(anchors = updated, anchorsModified = true, type = NodeType.PATH)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                DragMode.PEN_PULL -> {
-                                    onUpdateLastPenAnchor { a ->
-                                        val dx = curWorld.x - a.x; val dy = curWorld.y - a.y
-                                        a.copy(outX = a.x + dx, outY = a.y + dy, inX = a.x - dx, inY = a.y - dy, mode = AnchorMode.SYMMETRIC)
-                                    }
-                                }
-                                DragMode.MARQUEE -> {
-                                    marqueeRect = Rect(
-                                        min(world0.x, curWorld.x),
-                                        min(world0.y, curWorld.y),
-                                        max(world0.x, curWorld.x),
-                                        max(world0.y, curWorld.y)
-                                    )
-                                }
-                                DragMode.DRAW_SHAPE -> {
-                                    draftShapeRect = Rect(
-                                        min(world0.x, curWorld.x),
-                                        min(world0.y, curWorld.y),
-                                        max(world0.x, curWorld.x),
-                                        max(world0.y, curWorld.y)
-                                    )
-                                }
-                                DragMode.NONE -> Unit
-                            }
-                            ch.consume()
-                        }
-
-                        // On Pointer Release
-                        onLiveGuides(emptyList())
-                        if (dragMode == DragMode.MARQUEE && marqueeRect != null) {
-                            val r = marqueeRect!!
-                            val hits = latestState.nodes.filter { n ->
-                                (n.artboardId == latestState.activeArtboardId || n.artboardId.isBlank()) &&
-                                    n.visible && !n.locked && n.x < r.right && n.x + n.width > r.left && n.y < r.bottom && n.y + n.height > r.top
-                            }.map { it.id }
-                            onSelectNodes(hits)
-                            marqueeRect = null
-                        }
-                        if (dragMode == DragMode.DRAW_SHAPE) {
-                            val r = draftShapeRect
-                            draftShapeRect = null
-                            val w = if (r != null && moved && r.width > 16f) r.width else 120f
-                            val h = if (r != null && moved && r.height > 16f) r.height else if (latestState.activeTool == ToolId.TEXT) 36f else 92f
-                            val sx = if (r != null && moved && r.width > 16f) r.left else world0.x - w / 2f
-                            val sy = if (r != null && moved && r.height > 16f) r.top else world0.y - h / 2f
-                            createShapeNode(latestState, sx, sy, w, h)?.let { node ->
-                                onAddNode(node)
-                                if (node.type == NodeType.TEXT) onStartTextEdit(node.id)
-                            }
-                        }
-                        if ((dragMode == DragMode.ANCHOR_POINT || dragMode == DragMode.ANCHOR_IN || dragMode == DragMode.ANCHOR_OUT) && activeNodeId != null) {
-                            onMutateNodes(false) { list ->
-                                list.map { if (it.id == activeNodeId) VectorMath.normalizeNodeFromAnchors(it) else it }
+                                if (actions.isNotEmpty()) applyActions(actions)
+                                change.consume()
                             }
                         }
                     }
                 }
         ) {
             with(CanvasRenderer) {
-                drawInfiniteGrid(state.gridMode, state.viewport.copy(zoom = renderScale), state.themeDark)
-                val activeFrame = state.artboard
-                val frameWWorld = (240.dp.toPx()) / renderScale
-                val frameHWorld = (520.dp.toPx()) / renderScale
-                val frameX = activeFrame.x + activeFrame.width / 2f - frameWWorld / 2f
-                val frameY = activeFrame.y + activeFrame.height / 2f - frameHWorld / 2f
-                val paper = Color(0xFFF3EFE6)
-                val amber = if (state.themeDark) Color(0xFFFF6A2B) else Color(0xFFE75911)
-                val frameRadius = (26.dp.toPx()) / renderScale
+                val gridVp = CanvasViewport(
+                    panX = canvasWidthPx / 2f + state.viewport.panX * densityScale,
+                    panY = canvasHeightPx / 2f + state.viewport.panY * densityScale,
+                    zoom = renderScale,
+                    rotation = 0f
+                )
+                drawInfiniteGrid(state.gridMode, gridVp, state.themeDark)
                 withTransform({
-                    translate(left = state.viewport.panX, top = state.viewport.panY)
+                    translate(left = originX, top = originY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
-                    rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
+                    if (abs(state.viewport.rotation) > 0.01f) {
+                        rotate(
+                            degrees = state.viewport.rotation,
+                            pivot = Offset(boardCenterX, boardCenterY)
+                        )
+                    }
                 }) {
-                    // The mockup keeps the board on cream paper in both themes.
-                    drawRoundRect(
-                        color = paper,
-                        topLeft = Offset(frameX, frameY),
-                        size = Size(frameWWorld, frameHWorld),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(frameRadius, frameRadius)
-                    )
                     state.artboards.forEach { board ->
-                        if (board.id != state.activeArtboardId) {
-                            drawArtboard(
-                                artboard = board,
-                                themeDark = state.themeDark,
-                                textMeasurer = textMeasurer,
-                                fontScale = worldScale,
-                                showLabel = false
-                            )
-                        }
+                        drawArtboard(
+                            artboard = board,
+                            themeDark = state.themeDark,
+                            textMeasurer = textMeasurer,
+                            fontScale = densityScale,
+                            showLabel = false
+                        )
                     }
                     state.artboards.forEach { board ->
                         clipRect(
@@ -605,56 +338,45 @@ fun VectorCanvasView(
                             state.nodes.forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
-                                    val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, worldScale)
+                                    val eval = MotionEngine.evaluateNodeAtTime(
+                                        node,
+                                        state.motion.currentTimeMs,
+                                        idx
+                                    )
+                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale)
                                 }
                             }
                         }
                     }
-                    // Mockup orange outline 3 dp outside the paper, with four 7 dp corner handles.
-                    val outlinePad = (3.dp.toPx()) / renderScale
-                    drawRoundRect(
-                        color = amber,
-                        topLeft = Offset(frameX - outlinePad, frameY - outlinePad),
-                        size = Size(frameWWorld + outlinePad * 2f, frameHWorld + outlinePad * 2f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(frameRadius + outlinePad, frameRadius + outlinePad),
-                        style = Stroke(width = (1.dp.toPx()) / renderScale)
-                    )
-                    val handleSize = (7.dp.toPx()) / renderScale
-                    val handleHalf = handleSize / 2f
-                    val handleCorners = listOf(
-                        Offset(frameX, frameY),
-                        Offset(frameX + frameWWorld, frameY),
-                        Offset(frameX, frameY + frameHWorld),
-                        Offset(frameX + frameWWorld, frameY + frameHWorld)
-                    )
-                    val handleFill = if (state.themeDark) Color(0xFF0A0A0C) else Color(0xFFEFECE4)
-                    handleCorners.forEach { corner ->
-                        val topLeft = Offset(corner.x - handleHalf, corner.y - handleHalf)
-                        drawRoundRect(
-                            color = handleFill,
-                            topLeft = topLeft,
-                            size = Size(handleSize, handleSize),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx() / renderScale, 2.dp.toPx() / renderScale)
-                        )
-                        drawRoundRect(
-                            color = amber,
-                            topLeft = topLeft,
-                            size = Size(handleSize, handleSize),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx() / renderScale, 2.dp.toPx() / renderScale),
-                            style = Stroke(width = (1.6.dp.toPx()) / renderScale)
-                        )
-                    }
-                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, worldScale)
+                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale)
                     drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
                     marqueeRect?.let { r ->
-                        drawRect(StudioColors.ThermalCyan.copy(alpha = 0.14f), Offset(r.left, r.top), Size(r.width, r.height))
-                        drawRect(StudioColors.ThermalCyan, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.5f / renderScale))
+                        drawRect(
+                            color = com.example.inkstudio.ui.theme.StudioColors.ThermalCyan.copy(alpha = 0.14f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = com.example.inkstudio.ui.theme.StudioColors.ThermalCyan,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.5f / renderScale)
+                        )
                     }
                     draftShapeRect?.let { r ->
-                        drawRect(parseHexColor(state.activeColorHex).copy(alpha = 0.25f), Offset(r.left, r.top), Size(r.width, r.height))
-                        drawRect(amber, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(1.8f / renderScale))
+                        val amber = parseHexColor(state.activeColorHex)
+                        drawRect(
+                            color = amber.copy(alpha = 0.25f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = amber,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.8f / renderScale)
+                        )
                     }
                 }
             }
@@ -662,13 +384,20 @@ fun VectorCanvasView(
 
         // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
         state.artboards.forEach { board ->
-            val boardTopLeft = worldToScreen(Offset(board.x, board.y), state.viewport)
-            val boardWidthDp = with(density) { (board.width * renderScale).toDp() }
-            val boardHeightDp = with(density) { (board.height * renderScale).toDp() }
+            val boardTopDp = canvasWorldToScreen(
+                CanvasPoint(board.x, board.y),
+                state.viewport,
+                activeBoard,
+                canvasWidthDp,
+                canvasHeightDp
+            )
+            val boardTopPx = Offset(boardTopDp.x * densityScale, boardTopDp.y * densityScale)
+            val boardWidthDp = max(1f, board.width * zoom)
+            val boardHeightDp = max(1f, board.height * zoom)
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(boardTopLeft.x.roundToInt(), boardTopLeft.y.roundToInt()) }
-                    .size(boardWidthDp, boardHeightDp)
+                    .offset { IntOffset(boardTopPx.x.roundToInt(), boardTopPx.y.roundToInt()) }
+                    .size(boardWidthDp.dp, boardHeightDp.dp)
                     .clipToBounds()
             ) {
                 state.nodes.forEachIndexed { idx, node ->
@@ -677,23 +406,29 @@ fun VectorCanvasView(
                     val owner = node.artboardId.ifBlank { state.activeArtboardId }
                     if (owner != board.id) return@forEachIndexed
                     val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                    val screenTopLeft = worldToScreen(Offset(eval.x, eval.y), state.viewport)
-                    val relative = screenTopLeft - boardTopLeft
-                    val widthDp = with(density) { (node.width * renderScale * eval.scaleX).toDp() }
-                    val heightDp = with(density) { (node.height * renderScale * eval.scaleY).toDp() }
+                    val screenTopDp = canvasWorldToScreen(
+                        CanvasPoint(eval.x, eval.y),
+                        state.viewport,
+                        activeBoard,
+                        canvasWidthDp,
+                        canvasHeightDp
+                    )
+                    val relativePx = Offset(
+                        (screenTopDp.x - boardTopDp.x) * densityScale,
+                        (screenTopDp.y - boardTopDp.y) * densityScale
+                    )
+                    val widthDp = max(1f, node.width * zoom * eval.scaleX)
+                    val heightDp = max(1f, node.height * zoom * eval.scaleY)
 
                     Box(
                         modifier = Modifier
-                            .offset { IntOffset(relative.x.roundToInt(), relative.y.roundToInt()) }
-                            .size(widthDp, heightDp)
+                            .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
+                            .size(widthDp.dp, heightDp.dp)
                             .graphicsLayer { rotationZ = eval.rotation }
-                            .clip(RoundedCornerShape((node.cornerRadius * state.viewport.zoom).dp))
+                            .clip(RoundedCornerShape((node.cornerRadius * zoom).dp))
                     ) {
                         if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
                             val catItem = state.catalogueItems.find { it.id == node.blockItemId }
-                            // Lay the block out at its design size, then scale the whole
-                            // layer with the canvas. Sizing the box alone clips every
-                            // family whose content is taller than the zoomed frame.
                             EditableBlockRenderer(
                                 item = catItem,
                                 style = node.blockStyle,
@@ -701,8 +436,8 @@ fun VectorCanvasView(
                                 modifier = Modifier
                                     .requiredSize(node.width.dp, node.height.dp)
                                     .graphicsLayer {
-                                        scaleX = state.viewport.zoom * eval.scaleX
-                                        scaleY = state.viewport.zoom * eval.scaleY
+                                        scaleX = zoom * eval.scaleX
+                                        scaleY = zoom * eval.scaleY
                                         transformOrigin = TransformOrigin(0f, 0f)
                                     }
                             )
@@ -720,19 +455,32 @@ fun VectorCanvasView(
             }
         }
 
-        // Selection chrome sits above the image/component overlays so image handles stay visible.
+        // Selection chrome sits above the image/component overlays so handles stay visible.
         Canvas(modifier = Modifier.fillMaxSize()) {
             with(CanvasRenderer) {
-                withTransform({
-                    translate(left = state.viewport.panX, top = state.viewport.panY)
-                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
-                    rotate(degrees = state.viewport.rotation, pivot = Offset(state.artboard.width / 2f, state.artboard.height / 2f))
-                }) {
-                    state.nodes.forEachIndexed { idx, node ->
-                        if (node.id in state.selectedIds) {
-                            val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
-                            drawSelectionAndHandles(node, eval, state.activeTool, renderScale)
+                val selected = state.nodes.filter { it.id in state.selectedIds }
+                val selection = selectionBoxOf(selected)
+                if (selection != null) {
+                    withTransform({
+                        translate(left = originX, top = originY)
+                        scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
+                        if (abs(state.viewport.rotation) > 0.01f) {
+                            rotate(
+                                degrees = state.viewport.rotation,
+                                pivot = Offset(boardCenterX, boardCenterY)
+                            )
                         }
+                    }) {
+                        drawSelectionChrome(
+                            boxX = selection.x,
+                            boxY = selection.y,
+                            boxW = selection.width,
+                            boxH = selection.height,
+                            rotation = selection.rotation,
+                            activeTool = state.activeTool,
+                            zoom = zoom,
+                            singleNode = selection.single
+                        )
                     }
                 }
             }
@@ -755,70 +503,160 @@ fun VectorCanvasView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${state.penDraftAnchors.size} pts", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = onCancelPenDraft, modifier = Modifier.height(48.dp)) { Text("Cancel", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onCancelPenDraft, modifier = Modifier.height(48.dp)) {
+                        Text("Cancel", fontSize = 11.sp)
+                    }
                     if (state.penDraftAnchors.size >= 2) {
-                        OutlinedButton(onClick = { onCommitPenDraft(false) }, modifier = Modifier.height(48.dp)) { Text("Open", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = { onCommitPenDraft(false) },
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Open", fontSize = 11.sp)
+                        }
                     }
                     if (state.penDraftAnchors.size >= 3) {
-                        Button(onClick = { onCommitPenDraft(true) }, modifier = Modifier.height(48.dp)) { Text("Close Path", fontSize = 11.sp) }
+                        Button(
+                            onClick = { onCommitPenDraft(true) },
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Close Path", fontSize = 11.sp)
+                        }
                     }
                 }
             }
         }
 
-        // IME-safe inline Text editor overlay
+        // Web-style inline text HUD, placed near the top and keyboard-safe.
         val editingNode = state.nodes.find { it.id == state.editingTextNodeId }
         if (editingNode != null) {
             BackHandler { onStartTextEdit(null) }
+            val editorFocus = remember(editingNode.id) { FocusRequester() }
+            LaunchedEffect(editingNode.id) {
+                runCatching { editorFocus.requestFocus() }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
                     .imePadding()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
+                    .padding(top = 118.dp, start = 16.dp, end = 16.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 10.dp,
                     modifier = Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
-                        .padding(16.dp)
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
                 ) {
-                    BasicTextField(
-                        value = editingNode.text.orEmpty(),
-                        onValueChange = { onCommitTextEdit(editingNode.id, it) },
-                        textStyle = TextStyle(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier
-                            .testTag("inline_text_editor")
-                            .padding(8.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (editingNode.type == NodeType.CARD) "Edit Card Title" else "Edit Text",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    onStartTextEdit(null)
+                                    onOpenEditSheet()
+                                },
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Text("Fonts & Style", fontSize = 11.sp)
+                            }
+                            Button(
+                                onClick = { onStartTextEdit(null) },
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Text("Done", fontSize = 11.sp)
+                            }
+                        }
+                        BasicTextField(
+                            value = editingNode.text.orEmpty(),
+                            onValueChange = { onCommitTextEdit(editingNode.id, it) },
+                            textStyle = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { onStartTextEdit(null) }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(editorFocus)
+                                .testTag("inline_text_editor")
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                .padding(10.dp)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private fun createShapeNode(state: StudioUiState, x: Float, y: Float, w: Float, h: Float): SceneNode? {
+private fun createShapeNode(
+    state: StudioUiState,
+    tool: ToolId,
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float
+): SceneNode? {
     val fill = FillValue(state.activeColorHex)
-    return when (state.activeTool) {
-        ToolId.RECT -> SceneNode(VectorMath.uid("rect"), "Rectangle", NodeType.RECT, x, y, w, h, fill = fill, cornerRadius = state.tokens.radius)
-        ToolId.ELLIPSE -> SceneNode(VectorMath.uid("ell"), "Ellipse", NodeType.ELLIPSE, x, y, w, h, fill = fill)
-        ToolId.LINE -> SceneNode(VectorMath.uid("line"), "Line", NodeType.LINE, x, y, w, 12f, fill = FillValue("transparent"), strokeHex = state.activeColorHex, strokeWidth = 3f)
-        ToolId.POLYGON -> SceneNode(VectorMath.uid("poly"), "Polygon", NodeType.POLYGON, x, y, w, h, fill = fill, sides = state.polygonSides)
-        ToolId.STAR -> SceneNode(VectorMath.uid("star"), "Star", NodeType.STAR, x, y, w, h, fill = fill, pointsCount = 5, innerRadius = 0.45f)
-        ToolId.BLOB -> SceneNode(VectorMath.uid("blob"), "Blob", NodeType.BLOB, x, y, w, h, fill = fill, anchors = VectorMath.generateBlobAnchors(w, h, 7), closed = true)
+    return when (tool) {
+        ToolId.RECT -> SceneNode(
+            VectorMath.uid("rect"), "Rectangle", NodeType.RECT, x, y, w, h,
+            fill = fill, cornerRadius = state.tokens.radius
+        )
+        ToolId.ELLIPSE -> SceneNode(
+            VectorMath.uid("ell"), "Ellipse", NodeType.ELLIPSE, x, y, w, h, fill = fill
+        )
+        ToolId.LINE -> SceneNode(
+            VectorMath.uid("line"), "Line", NodeType.LINE, x, y, max(4f, w), max(4f, h),
+            fill = FillValue("transparent"), strokeHex = state.activeColorHex, strokeWidth = 3f
+        )
+        ToolId.POLYGON -> SceneNode(
+            VectorMath.uid("poly"), "Polygon", NodeType.POLYGON, x, y, w, h,
+            fill = fill, sides = state.polygonSides
+        )
+        ToolId.STAR -> SceneNode(
+            VectorMath.uid("star"), "Star", NodeType.STAR, x, y, w, h,
+            fill = fill, pointsCount = 5, innerRadius = 0.45f
+        )
+        ToolId.BLOB -> SceneNode(
+            VectorMath.uid("blob"), "Blob", NodeType.BLOB, x, y, w, h,
+            fill = fill, anchors = VectorMath.generateBlobAnchors(w, h, 7), closed = true
+        )
         ToolId.CARD -> SceneNode(
             VectorMath.uid("card"), "Token Card", NodeType.CARD, x, y, max(180f, w), max(120f, h),
-            fill = FillValue(state.tokens.surfaceHex), cornerRadius = state.tokens.radius, tokenBound = true, kitId = "kit-card",
-            cardEyebrow = "INK STUDIO", cardTitle = "New Surface", cardSubtitle = "Token-bound card ready to customize", cardAction = "Inspect ->"
+            fill = FillValue(state.tokens.surfaceHex),
+            cornerRadius = state.tokens.radius,
+            tokenBound = true,
+            kitId = "kit-card",
+            cardEyebrow = "INK STUDIO",
+            cardTitle = "New Surface",
+            cardSubtitle = "Token-bound card ready to customize",
+            cardAction = "Inspect ->"
         )
-        ToolId.TEXT -> SceneNode(VectorMath.uid("txt"), "Text", NodeType.TEXT, x, y, max(140f, w), 38f, fill = FillValue(state.tokens.surfaceHex), text = "Tap twice to edit", fontSize = 22f)
+        ToolId.TEXT -> SceneNode(
+            VectorMath.uid("txt"), "Text", NodeType.TEXT, x, y, max(140f, w), max(38f, h),
+            fill = FillValue(state.tokens.surfaceHex),
+            text = "Double-tap to edit",
+            fontSize = 22f
+        )
         else -> null
     }
 }
@@ -869,7 +707,10 @@ private fun UriImageLayer(
             )
         }
     } else {
-        Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
             Text("IMG", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
