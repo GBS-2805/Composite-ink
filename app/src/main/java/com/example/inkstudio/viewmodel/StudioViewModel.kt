@@ -40,7 +40,12 @@ import com.example.inkstudio.engine.imports.ImportReport
 import com.example.inkstudio.engine.imports.ImportedArtwork
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.AtomEdit
+import com.example.inkstudio.model.AtomFingerprint
+import com.example.inkstudio.model.AtomPick
+import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.BlockDomSnapshot
+import com.example.inkstudio.model.PieceMotion
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.BrandId
@@ -148,7 +153,13 @@ data class StudioUiState(
     val sourcePanelNodeId: String? = null,
     val sourcePanelText: String = "",
     val sourcePanelTitle: String = "",
-    val sourcePanelMeta: String = ""
+    val sourcePanelMeta: String = "",
+    // Web atom picking: live block pieces, atom mode node and the picked piece.
+    val blockAtoms: Map<String, List<BlockAtom>> = emptyMap(),
+    val blockAtomNatH: Map<String, Float> = emptyMap(),
+    val atomModeNodeId: String? = null,
+    val atomSelectedId: String? = null,
+    val atomPick: AtomPick? = null
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -640,10 +651,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val nextIds = expanded.distinct()
             // An empty-canvas tap is the web's "tap outside" close gesture.
             val closeSheet = nextIds.isEmpty() && s.activeSheet != null
+            val pick = s.atomPick?.takeIf { p -> p.nodeId in nextIds }
+            val atomMode = s.atomModeNodeId?.takeIf { it in nextIds }
             s.copy(
                 selectedIds = nextIds,
                 editingTextNodeId = null,
-                activeSheet = if (closeSheet) null else s.activeSheet
+                activeSheet = if (closeSheet) null else s.activeSheet,
+                atomPick = pick,
+                atomModeNodeId = atomMode,
+                atomSelectedId = if (pick != null) s.atomSelectedId else null
             )
         }
     }
@@ -791,9 +807,155 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             selectedIds = listOf(node.id),
             destination = StudioDestination.CANVAS,
             activeSheet = null,
-            blockDomSnapshots = it.blockDomSnapshots - node.id
+            blockDomSnapshots = it.blockDomSnapshots - node.id,
+            atomPick = null,
+            atomModeNodeId = null,
+            atomSelectedId = null
         ) }
         announce("Added ${record.name} block")
+    }
+
+    // --- Web blockAtoms engine results, atom picking and atom edits ---
+
+    fun updateBlockEngineState(
+        nodeId: String,
+        natH: Float,
+        atoms: List<BlockAtom>,
+        pieceIds: Map<String, String>
+    ) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        var nextNodes = s.nodes
+        var changedNodes = false
+        if (pieceIds.isNotEmpty() && pieceIds != node.pieceIds) {
+            nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(pieceIds = pieceIds) else it }
+            changedNodes = true
+        }
+        // Web App.tsx handleNaturalSize: fit the node height to the page content.
+        val target = nextNodes.firstOrNull { it.id == nodeId } ?: node
+        if (natH > 329f && natH < 4200f) {
+            val h = Math.round(natH * (target.width / 520f)).toFloat()
+            if (abs(h - target.height) > 4f) {
+                nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(height = h) else it }
+                changedNodes = true
+            }
+        } else {
+        }
+        val atomsChanged = s.blockAtoms[nodeId] != atoms
+        val natChanged = s.blockAtomNatH[nodeId] != natH
+        if (!changedNodes && !atomsChanged && !natChanged) return
+        _uiState.update { cur ->
+            val pick = cur.atomPick
+            val freshPick = if (pick != null && pick.nodeId == nodeId) {
+                atoms.firstOrNull { it.id == pick.atomId }?.let { pick.copy(atom = it) } ?: pick
+            } else pick
+            cur.copy(
+                nodes = if (changedNodes) nextNodes else cur.nodes,
+                blockAtoms = if (atomsChanged) cur.blockAtoms + (nodeId to atoms) else cur.blockAtoms,
+                blockAtomNatH = if (natChanged) cur.blockAtomNatH + (nodeId to natH) else cur.blockAtomNatH,
+                atomPick = freshPick
+            )
+        }
+    }
+
+    /** Web LKLayer openAtoms: select the block, enter atom mode and clear any old piece. */
+    fun enterAtomMode(nodeId: String) {
+        _uiState.update {
+            it.copy(
+                selectedIds = listOf(nodeId),
+                atomModeNodeId = nodeId,
+                atomSelectedId = null,
+                atomPick = null
+            )
+        }
+    }
+
+    fun exitAtomMode() {
+        _uiState.update { it.copy(atomModeNodeId = null, atomSelectedId = null, atomPick = null) }
+    }
+
+    /** A real tap hit an atom inside the live block: pick it and show the Inspector. */
+    fun pickBlockAtom(nodeId: String, atomId: String) {
+        val s = _uiState.value
+        val atom = s.blockAtoms[nodeId]?.firstOrNull { it.id == atomId }
+        _uiState.update {
+            it.copy(
+                selectedIds = listOf(nodeId),
+                atomModeNodeId = nodeId,
+                atomSelectedId = atomId,
+                atomPick = if (atom != null) AtomPick(nodeId, atomId, atom) else it.atomPick,
+                activeSheet = SheetTab.INSPECTOR
+            )
+        }
+    }
+
+    fun clearAtomPick() {
+        _uiState.update { it.copy(atomPick = null, atomSelectedId = null) }
+    }
+
+    /** Web App.tsx handleAtomEdit: merge a patch into the piece, pin the first fingerprint. */
+    fun updateAtomEdit(
+        nodeId: String,
+        atomId: String,
+        recordHistory: Boolean = true,
+        cssSet: Boolean = false,
+        css: Map<String, String>? = null,
+        textSet: Boolean = false,
+        text: String? = null,
+        iconSet: Boolean = false,
+        icon: String? = null,
+        srcSet: Boolean = false,
+        src: String? = null,
+        motionSet: Boolean = false,
+        motion: PieceMotion? = null,
+        fp: AtomFingerprint? = null
+    ) {
+        val node = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        val prev = node.atomEdits[atomId] ?: AtomEdit()
+        val merged = AtomEdit(
+            css = if (cssSet) css else prev.css,
+            text = if (textSet) text else prev.text,
+            icon = if (iconSet) icon else prev.icon,
+            src = if (srcSet) src else prev.src,
+            fp = prev.fp ?: fp,
+            motion = if (motionSet) motion else prev.motion
+        )
+        val cleaned = merged.copy(
+            css = merged.css?.takeIf { it.isNotEmpty() },
+            icon = merged.icon?.takeIf { it.isNotBlank() },
+            src = merged.src?.takeIf { it.isNotBlank() }
+        )
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes.map { n ->
+                    if (n.id != nodeId) n else n.copy(atomEdits = n.atomEdits + (atomId to cleaned))
+                }
+            )
+        }
+    }
+
+    fun setAtomCss(nodeId: String, atomId: String, prop: String, value: String?) {
+        val node = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        val css = (node.atomEdits[atomId]?.css ?: emptyMap()).toMutableMap()
+        if (value == null) css.remove(prop) else css[prop] = value
+        updateAtomEdit(nodeId, atomId, cssSet = true, css = css.ifEmpty { null })
+    }
+
+    fun setAtomText(nodeId: String, atomId: String, value: String, fp: AtomFingerprint?) {
+        updateAtomEdit(nodeId, atomId, textSet = true, text = value.ifEmpty { null }, fp = fp)
+    }
+
+    fun setAtomIcon(nodeId: String, atomId: String, icon: String?, fp: AtomFingerprint?) {
+        updateAtomEdit(nodeId, atomId, iconSet = true, icon = icon, fp = fp)
+    }
+
+    fun setAtomSrc(nodeId: String, atomId: String, src: String?) {
+        updateAtomEdit(nodeId, atomId, srcSet = true, src = src)
+    }
+
+    fun setAtomMotion(nodeId: String, atomId: String, motion: PieceMotion?) {
+        updateAtomEdit(nodeId, atomId, motionSet = true, motion = motion)
     }
 
     fun updateBlockDomState(nodeId: String, snapshot: BlockDomSnapshot) {

@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas as FoundationCanvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,8 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -51,6 +55,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -63,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -82,9 +88,9 @@ import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.studio.BlockAtomsState
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
-import com.example.inkstudio.ui.studio.HtmlBlockEdits
 import com.example.inkstudio.ui.studio.LiveBlockWebSurface
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -120,6 +126,9 @@ private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
     return SelectionBox(minX, minY, maxX - minX, maxY - minY, 0f, null)
 }
 
+
+private fun selectedIdsSizeOne(ids: List<String>): Boolean = ids.size == 1
+
 @Composable
 fun VectorCanvasView(
     state: StudioUiState,
@@ -138,7 +147,11 @@ fun VectorCanvasView(
     onZoomFitOrSelection: () -> Unit,
     onToolReturnSelect: () -> Unit,
     onOpenEditSheet: () -> Unit,
-    onBlockDomState: (String, BlockDomSnapshot) -> Unit = { _, _ -> },
+    onBlockEngineState: (String, BlockAtomsState) -> Unit = { _, _ -> },
+    onEnterAtomMode: (String) -> Unit = {},
+    onPickAtom: (String, String) -> Unit = { _, _ -> },
+    onClearAtomPick: () -> Unit = {},
+    onExitAtomMode: () -> Unit = {},
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -159,7 +172,11 @@ fun VectorCanvasView(
     val latestOnZoomFitOrSelection by rememberUpdatedState(onZoomFitOrSelection)
     val latestOnToolReturnSelect by rememberUpdatedState(onToolReturnSelect)
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
-    val latestOnBlockDomState by rememberUpdatedState(onBlockDomState)
+    val latestOnBlockEngineState by rememberUpdatedState(onBlockEngineState)
+    val latestOnEnterAtomMode by rememberUpdatedState(onEnterAtomMode)
+    val latestOnPickAtom by rememberUpdatedState(onPickAtom)
+    val latestOnClearAtomPick by rememberUpdatedState(onClearAtomPick)
+    val latestOnExitAtomMode by rememberUpdatedState(onExitAtomMode)
 
     val gestureMachine = remember { CanvasGestureMachine() }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
@@ -207,6 +224,10 @@ fun VectorCanvasView(
                                 is CanvasGestureAction.StartTextEdit -> latestOnStartTextEdit(action.nodeId)
                                 CanvasGestureAction.OpenEditSheet -> latestOnOpenEditSheet()
                                 CanvasGestureAction.ZoomToSelection -> latestOnZoomFitOrSelection()
+                                is CanvasGestureAction.EnterAtomMode -> latestOnEnterAtomMode(action.nodeId)
+                                CanvasGestureAction.ExitAtomMode -> latestOnExitAtomMode()
+                                is CanvasGestureAction.PickAtom -> latestOnPickAtom(action.nodeId, action.atomId)
+                                is CanvasGestureAction.ClearAtomPick -> latestOnClearAtomPick()
                                 is CanvasGestureAction.SampleNode -> {
                                     latestState.nodes.firstOrNull { it.id == action.nodeId }
                                         ?.let { latestOnSampleColor(it) }
@@ -298,7 +319,10 @@ fun VectorCanvasView(
                                     gridSpacing = st.gridSize,
                                     isEditingText = st.editingTextNodeId != null,
                                     isPlaying = st.motion.isPlaying,
-                                    penDraftAnchors = st.penDraftAnchors
+                                    penDraftAnchors = st.penDraftAnchors,
+                                    atomModeNodeId = st.atomModeNodeId,
+                                    blockAtoms = st.blockAtoms,
+                                    blockAtomNatH = st.blockAtomNatH
                                 )
                                 val x = change.position.x / d
                                 val y = change.position.y / d
@@ -458,50 +482,122 @@ fun VectorCanvasView(
                     val widthDp = max(1f, node.width * zoom * eval.scaleX)
                     val heightDp = max(1f, node.height * zoom * eval.scaleY)
 
+                    val isHtmlBlock = !node.htmlBlockId.isNullOrBlank()
+                    val nodeShape = RoundedCornerShape((node.cornerRadius * zoom).dp)
+                    val liveVisible = isHtmlBlock && node.id == liveNode?.id &&
+                        blockRecords[node.htmlBlockId] != null && boardResting && state.activeSheet == null
+                    val atomsVisible = isHtmlBlock && node.id == state.atomModeNodeId &&
+                        node.id == liveNode?.id && state.activeSheet == null
+                    val atomsPillVisible = isHtmlBlock && node.id in state.selectedIds &&
+                        node.id != state.atomModeNodeId && state.activeSheet == null &&
+                        selectedIdsSizeOne(state.selectedIds)
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
                             .size(widthDp.dp, heightDp.dp)
                             .graphicsLayer {
                                 rotationZ = eval.rotation
-                                alpha = if (node.htmlBlockId.isNullOrBlank()) 1f else if (boardResting) eval.opacity else 0f
+                                alpha = if (!isHtmlBlock) 1f else if (boardResting) eval.opacity else 0f
+                                clip = true
+                                shape = nodeShape
                             }
-                            .clip(RoundedCornerShape((node.cornerRadius * zoom).dp))
                     ) {
-                        if (!node.htmlBlockId.isNullOrBlank()) {
-                            val record = blockRecords[node.htmlBlockId]
-                            if (node.id == liveNode?.id && record != null && boardResting) {
-                                key(node.id, record.id) {
-                                    LiveBlockWebSurface(
-                                        record = record,
-                                        edits = HtmlBlockEdits(node.htmlTitle, node.htmlText, node.htmlPrimaryHex, node.htmlAccentHex),
-                                        onDomState = { snap -> latestOnBlockDomState(node.id, snap) },
-                                        modifier = Modifier.fillMaxSize()
+                        // Web LKLayer: the block wrapper is white and clips to the card radius.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(nodeShape)
+                                .background(if (isHtmlBlock) Color.White else Color.Transparent)
+                        ) {
+                            if (isHtmlBlock) {
+                                val record = blockRecords[node.htmlBlockId]
+                                if (liveVisible && record != null) {
+                                    key(node.id, record.id) {
+                                        LiveBlockWebSurface(
+                                            record = record,
+                                            nodeId = node.id,
+                                            pieceIds = node.pieceIds,
+                                            atomEdits = node.atomEdits,
+                                            onEngineState = { st -> latestOnBlockEngineState(node.id, st) },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            } else if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
+                                val catItem = state.catalogueItems.find { it.id == node.blockItemId }
+                                EditableBlockRenderer(
+                                    item = catItem,
+                                    style = node.blockStyle,
+                                    interactive = false,
+                                    modifier = Modifier
+                                        .requiredSize(node.width.dp, node.height.dp)
+                                        .graphicsLayer {
+                                            scaleX = zoom * eval.scaleX
+                                            scaleY = zoom * eval.scaleY
+                                            transformOrigin = TransformOrigin(0f, 0f)
+                                        }
+                                )
+                            } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
+                                UriImageLayer(
+                                    uriString = node.imageUri,
+                                    fit = node.imageFit,
+                                    alpha = eval.opacity,
+                                    blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        if (atomsVisible) {
+                            // Web LKLayer ATOMS overlay: dashed rects in natural coordinates.
+                            val accent = Color(0xFFE3B4F5)
+                            // The live page is the web iframe's 520 x 325 viewport stretched into the node box.
+                            val sx = widthDp / 520f
+                            val sy = heightDp / 325f
+                            state.blockAtoms[node.id].orEmpty().filter { it.id != "bg" }.forEach { a ->
+                                val on = state.atomSelectedId == a.id
+                                FoundationCanvas(
+                                    modifier = Modifier
+                                        .offset(x = (a.x * sx).dp, y = (a.y * sy).dp)
+                                        .size((a.w * sx).coerceAtLeast(1f).dp, (a.h * sy).coerceAtLeast(1f).dp)
+                                ) {
+                                    val radius = CornerRadius(4.dp.toPx())
+                                    if (on) {
+                                        drawRoundRect(color = accent.copy(alpha = 0.12f), cornerRadius = radius)
+                                    }
+                                    drawRoundRect(
+                                        color = accent.copy(alpha = if (on) 1f else 0.65f),
+                                        cornerRadius = radius,
+                                        style = Stroke(
+                                            width = (if (on) 2.dp else 1.5.dp).toPx(),
+                                            pathEffect = if (on) null else PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+                                        )
                                     )
                                 }
                             }
-                        } else if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
-                            val catItem = state.catalogueItems.find { it.id == node.blockItemId }
-                            EditableBlockRenderer(
-                                item = catItem,
-                                style = node.blockStyle,
-                                interactive = false,
+                        }
+                        if (atomsPillVisible) {
+                            // Web LKLayer ATOMS pill: top -30, left 30, minHeight 24, radius 999.
+                            Box(
                                 modifier = Modifier
-                                    .requiredSize(node.width.dp, node.height.dp)
-                                    .graphicsLayer {
-                                        scaleX = zoom * eval.scaleX
-                                        scaleY = zoom * eval.scaleY
-                                        transformOrigin = TransformOrigin(0f, 0f)
-                                    }
-                            )
-                        } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
-                            UriImageLayer(
-                                uriString = node.imageUri,
-                                fit = node.imageFit,
-                                alpha = eval.opacity,
-                                blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode),
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                    .align(Alignment.TopStart)
+                                    .offset(x = 30.dp, y = (-30).dp)
+                                    .heightIn(min = 24.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xD113151A))
+                                    .border(1.dp, Color(0xFFE3B4F5).copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "ATOMS",
+                                    color = Color(0xFFE3B4F5),
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.72.sp,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

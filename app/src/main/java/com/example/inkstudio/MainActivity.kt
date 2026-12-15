@@ -137,7 +137,13 @@ fun InkStudioApp(
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
                                 onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
                                 onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
-                                onBlockDomState = vm::updateBlockDomState,
+                                onBlockEngineState = { nodeId, st ->
+                                    vm.updateBlockEngineState(nodeId, st.natH, st.atoms, st.pieceIds)
+                                },
+                                onEnterAtomMode = vm::enterAtomMode,
+                                onPickAtom = vm::pickBlockAtom,
+                                onClearAtomPick = vm::clearAtomPick,
+                                onExitAtomMode = vm::exitAtomMode,
                                 onCanvasSizeChange = vm::setCanvasSize,
                                 modifier = Modifier.fillMaxSize()
                             )
