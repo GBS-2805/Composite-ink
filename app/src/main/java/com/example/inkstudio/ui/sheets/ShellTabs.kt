@@ -86,50 +86,98 @@ internal val DOCUMENT_MIME_TYPES = arrayOf(
 )
 
 private val SHELL_SWATCHES = listOf(
-    "#EB631B", "#2563EB", "#F59E0B", "#10B981", "#8B5CF6", "#F4EFE6", "#18181B", "#EF4444"
+    "#F59E0B", "#2563EB", "#E2B6F6", "#10B981", "#8B5CF6", "#F4EFE6", "#18181B", "#EF4444"
 )
 
 @Composable
 private fun ShellHeader(kicker: String, title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(kicker, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        com.example.inkstudio.ui.theme.MockupMono(
+            text = kicker,
+            size = 6.4.sp,
+            tracking = 1.1.sp,
+            weight = FontWeight.Bold
+        )
+        Text(
+            title,
+            fontFamily = com.example.inkstudio.ui.theme.Jakarta,
+            fontSize = 22.sp,
+            lineHeight = 23.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1.2).sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            subtitle,
+            fontFamily = com.example.inkstudio.ui.theme.Jakarta,
+            fontSize = 8.4.sp,
+            lineHeight = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun ShellSection(title: String, detail: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom
     ) {
-        Text(title, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-        Text(detail, fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.example.inkstudio.ui.theme.MockupMono(
+            text = title,
+            size = 6.5.sp,
+            tracking = 1.1.sp,
+            weight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        com.example.inkstudio.ui.theme.MockupMono(
+            text = detail,
+            size = 6.sp,
+            tracking = 0.6.sp
+        )
     }
 }
 
 @Composable
 private fun LinkRow(title: String, subtitle: String, button: String, onClick: () -> Unit, tag: String) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(13.dp))
+            .padding(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            OutlinedButton(onClick = onClick, modifier = Modifier.height(48.dp).testTag(tag)) {
-                Text(button, fontSize = 11.sp)
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                fontFamily = com.example.inkstudio.ui.theme.Jakarta,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 9.5.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                subtitle,
+                fontFamily = com.example.inkstudio.ui.theme.Jakarta,
+                fontSize = 7.2.sp,
+                lineHeight = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        com.example.inkstudio.ui.theme.MockupPill(
+            label = button,
+            selected = false,
+            onClick = onClick,
+            height = 28.dp,
+            fontSize = 7.sp,
+            mono = false,
+            modifier = Modifier.testTag(tag)
+        )
     }
 }
 
