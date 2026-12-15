@@ -376,6 +376,124 @@ fun LiveBlockWebSurface(
     )
 }
 
+/* Web BenchoLivePreview inside the Kits detail bench: light tokens, transparent
+   page, the real block component centred and fitted into the 260 x 150 stage. */
+private const val BENCHO_DETAIL_PREVIEW_JS = """
+(function(){
+  function apply(){
+    try{
+      document.documentElement.style.background='transparent';
+      document.body.style.background='transparent';
+      var root=document.getElementById('root');
+      if(!root) return;
+      root.style.background='transparent';
+      var wrap=root.firstElementChild;
+      if(wrap){
+        wrap.style.background='transparent';
+        wrap.style.boxShadow='none';
+        wrap.style.borderRadius='0';
+        wrap.style.padding='0';
+        wrap.style.color='#17181a';
+        wrap.style.setProperty('--fill-slab','#ffffff');
+        wrap.style.setProperty('--fill-on','#17181a');
+        wrap.style.setProperty('--card','#ffffff');
+        wrap.style.setProperty('--ink','#17181a');
+        wrap.style.setProperty('--bencho-fill-slab','#ffffff');
+        wrap.style.setProperty('--bencho-ink','#17181a');
+      }
+      if(document.getElementById('ink-detail-holder')) return;
+      var frame=document.querySelector('.vn-frame');
+      if(!frame) return;
+      var vh=window.innerHeight||148;
+      var scale=Math.min(1,260/300,Math.max(0.1,vh/156));
+      var holder=document.createElement('div');
+      holder.id='ink-detail-holder';
+      holder.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:transparent;pointer-events:none;';
+      holder.style.setProperty('--font-ui','"Inter","Helvetica Neue",Helvetica,Arial,sans-serif');
+      holder.style.setProperty('--fill-slab','#ffffff');
+      holder.style.setProperty('--fill-on','#17181a');
+      holder.style.setProperty('--card','#ffffff');
+      holder.style.setProperty('--ink','#17181a');
+      holder.style.setProperty('--slab','#17181a');
+      holder.style.setProperty('--signal','#2231dd');
+      var outer=document.createElement('div');
+      outer.style.cssText='position:relative;flex:none;width:'+(300*scale)+'px;height:'+(156*scale)+'px;overflow:hidden;';
+      frame.style.position='absolute';
+      frame.style.left='0';
+      frame.style.top='0';
+      frame.style.transformOrigin='top left';
+      frame.style.transform='scale('+scale+')';
+      outer.appendChild(frame);
+      holder.appendChild(outer);
+      document.body.appendChild(holder);
+      if(wrap) wrap.style.visibility='hidden';
+    }catch(e){}
+  }
+  apply();
+  var n=0;
+  var timer=setInterval(function(){apply(); if(document.getElementById('ink-detail-holder')||++n>40) clearInterval(timer);},100);
+})();
+"""
+
+/**
+ * Kits detail bench preview: the block's own bundled web page, read-only.
+ * Bencho blocks get the light live scope of the same real component so the
+ * native beige bench shows the block itself, never a preview JPG.
+ */
+@Composable
+fun BlockDetailPreview(
+    record: HtmlBlockRecord,
+    benchoDetail: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val webView = remember(record.id, benchoDetail) {
+        RenderOnlyWebView(context).apply {
+            configureBlockWebView(context, this, softwareLayer = false)
+            setBackgroundColor(if (benchoDetail) AndroidColor.TRANSPARENT else AndroidColor.WHITE)
+            settings.textZoom = 100
+            settings.useWideViewPort = false
+            settings.loadWithOverviewMode = false
+        }
+    }
+    DisposableEffect(record.id, benchoDetail) {
+        val client = BlockAssetClient(appContext)
+        if (benchoDetail) {
+            client.onFinished = {
+                webView.evaluateJavascript(BENCHO_DETAIL_PREVIEW_JS, null)
+            }
+        }
+        webView.webViewClient = client
+        webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                webView.destroy()
+            }
+        }
+    }
+    AndroidView(
+        factory = { ctx ->
+            if (benchoDetail) {
+                android.widget.FrameLayout(ctx).apply {
+                    addView(
+                        webView,
+                        android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                }
+            } else {
+                ScaledBlockContainer(ctx, webView)
+            }
+        },
+        update = {},
+        modifier = modifier
+    )
+}
+
 /**
  * Hosts the live WebView at the web iframe's natural 520 x 325 dp CSS viewport and scales
  * it down as one Android view to the canvas node's zoomed box.

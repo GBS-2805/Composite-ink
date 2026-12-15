@@ -1,6 +1,7 @@
 package com.example.inkstudio.ui.sheets
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +17,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -40,25 +45,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size as CanvasSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.KitsCard
 import com.example.inkstudio.data.KitsCatalogue
 import com.example.inkstudio.model.HtmlBlockRecord
+import com.example.inkstudio.ui.studio.BlockDetailPreview
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.util.Locale
+import kotlin.math.min
 
 private val KIT_BRANDS = listOf(
     "motionlab" to "Motion Lab",
@@ -112,13 +132,17 @@ fun HtmlBlockCatalogueTab(
     state: StudioUiState,
     initialBrand: String,
     onDrop: (HtmlBlockRecord) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenDetail: ((KitsCard) -> Unit)? = null,
+    onAnnounce: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var source by remember(initialBrand) { mutableStateOf(initialBrand) }
     val pal = kitsPalette(state.themeDark)
     var detail by remember { mutableStateOf<KitsCard?>(null) }
-    val openCard: (KitsCard) -> Unit = { detail = it }
+    val openCard: (KitsCard) -> Unit = { card ->
+        if (onOpenDetail != null) onOpenDetail(card) else detail = card
+    }
 
     val motionLab = remember { KitsCatalogue.motionLab(context) }
     val beui = remember { KitsCatalogue.curatedSource(context, "beui") }
@@ -127,11 +151,13 @@ fun HtmlBlockCatalogueTab(
     val bencho = remember { KitsCatalogue.benchoShelf(context) }
 
     if (detail != null) {
-        KitsDetailPanel(
+        KitsBlockDetailScreen(
             card = detail!!,
-            pal = pal,
+            dark = state.themeDark,
             onBack = { detail = null },
-            onDrop = { record -> detail = null; onDrop(record) }
+            onClose = { detail = null },
+            onDrop = { record -> detail = null; onDrop(record) },
+            onAnnounce = onAnnounce
         )
         return
     }
@@ -445,6 +471,8 @@ private fun CardGrid(
 }
 
 private data class KitsPalette(
+    val bg: Color,
+    val card: Color,
     val ink: Color,
     val ink2: Color,
     val inkMuted: Color,
@@ -459,6 +487,8 @@ private data class KitsPalette(
 
 private fun kitsPalette(dark: Boolean): KitsPalette = if (dark) {
     KitsPalette(
+        bg = Color(0xFF0A0A0C),
+        card = Color(0x0BF2EEE6),
         ink = Color(0xFFF2EEE6),
         ink2 = Color(0xFFD3D3D6),
         inkMuted = Color(0xFF8E8A93),
@@ -472,6 +502,8 @@ private fun kitsPalette(dark: Boolean): KitsPalette = if (dark) {
     )
 } else {
     KitsPalette(
+        bg = Color(0xFFEFECE4),
+        card = Color(0x80FFFFFF),
         ink = Color(0xFF121211),
         ink2 = Color(0xFF3F3B36),
         inkMuted = Color(0xFF726E67),
@@ -558,6 +590,482 @@ private fun ScreenPill(label: String, selected: Boolean, pal: KitsPalette, tag: 
             fontWeight = FontWeight.SemiBold,
             color = if (selected) pal.surface else pal.ink2,
             maxLines = 1
+        )
+    }
+}
+
+private data class DetailKnob(val label: String, val value: String, val dotHex: String? = null)
+
+/**
+ * Full-screen Kits block detail, matching web `.native-block` in
+ * StudioSheet.tsx: its own header (replaces the sheet header, tabs and grid),
+ * light live block bench, real info rows, PROPS knobs, CODE source and the two
+ * web actions in cream / card colours.
+ */
+@Composable
+internal fun KitsBlockDetailScreen(
+    card: KitsCard,
+    dark: Boolean,
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+    onDrop: (HtmlBlockRecord) -> Unit,
+    onAnnounce: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val pal = kitsPalette(dark)
+    val clipboard = LocalClipboardManager.current
+    val isBencho = card.record.brand == "bencho" || card.source == "bencho"
+    val slug = card.record.id.removePrefix("bencho-")
+    val item = remember(card.id, card.record.id) {
+        CatalogueRepository.loadItems(context).firstOrNull { it.id == card.id || it.id == card.record.id }
+    }
+    val spec = remember(card.id, isBencho, slug) {
+        if (!isBencho) null else runCatching {
+            val raw = context.assets.open("bencho_settings.json").bufferedReader().use { it.readText() }
+            JSONObject(raw).optJSONObject(slug)
+        }.getOrNull()
+    }
+    val brandText = if (isBencho) "Bencho" else card.brandLabel
+    val site = when {
+        isBencho -> "bencho.dev"
+        card.record.brand == "reactbits" -> "reactbits.dev"
+        card.record.brand == "blocksso" -> "blocks.so"
+        card.record.brand == "beui" -> "beui.dev"
+        else -> "motionlab"
+    }
+    val displayName = card.name
+    val description = spec?.optString("desc")?.takeIf { it.isNotBlank() }
+        ?: card.description.takeIf { it.isNotBlank() }
+        ?: card.category.replace('-', ' ')
+    val catRaw = spec?.optString("cat")?.takeIf { it.isNotBlank() } ?: card.category
+    val catText = catRaw.replace('-', ' ').replaceFirstChar { it.titlecase(Locale.US) }
+    val kindText = if (isBencho || card.record.brand == "reactbits") "ATOM" else "BLOCK"
+    val sourcePath = if (isBencho) "src/ink/bencho/blocks/$slug"
+        else item?.source?.takeIf { it.isNotBlank() } ?: card.record.id
+    val exportName = spec?.optString("exportName")?.takeIf { it.isNotBlank() }
+        ?: item?.source?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+        ?: displayName.replace(" ", "")
+    val codeText = if (isBencho) buildString {
+        append("npx shadcn@latest add https://bencho.dev/r/").append(slug).append(".json\n\n")
+        append("import { ").append(exportName).append(" } from \"./").append(exportName).append("\";\n")
+        append("import \"./").append(exportName).append(".css\";\n\n")
+        append("export default function Demo() {\n")
+        append("  return <").append(exportName).append(" />;\n")
+        append("}")
+    } else buildString {
+        append(item?.install?.takeIf { it.isNotBlank() } ?: "npx shadcn@latest add $sourcePath")
+        append("\n\nimport { ").append(exportName).append(" } from \"./").append(exportName).append("\";\n\n")
+        append("export default function Demo() {\n")
+        append("  return <").append(exportName).append(" />;\n")
+        append("}")
+    }
+    val knobs: List<DetailKnob> = when {
+        isBencho && slug == "like" -> listOf(
+            DetailKnob("COLOR", "Red", dotHex = "#E5484D"),
+            DetailKnob("EFFECT", "Bloom"),
+            DetailKnob("BURST", "50"),
+            DetailKnob("CORNER", "22")
+        )
+        isBencho && spec != null -> {
+            val arr = spec.optJSONArray("props")
+            val out = ArrayList<DetailKnob>()
+            if (arr != null) {
+                for (i in 0 until min(4, arr.length())) {
+                    val p = arr.optJSONObject(i) ?: continue
+                    val kind = p.optString("kind")
+                    val value = when (kind) {
+                        "boolean" -> "On"
+                        "choice" -> p.optJSONArray("options")?.optString(0)?.takeIf { it.isNotBlank() } ?: "auto"
+                        else -> "auto"
+                    }
+                    out += DetailKnob(p.optString("label").uppercase(Locale.US), value)
+                }
+            }
+            out
+        }
+        else -> {
+            val style = item?.let { CatalogueRepository.defaultStyleFor(it) }
+            if (style != null) listOf(
+                DetailKnob("SIZE", "${style.size.toInt()} · ${style.weight}"),
+                DetailKnob("RADIUS", "${style.radius.toInt()}"),
+                DetailKnob("COLOR", "", dotHex = style.accentHex),
+                DetailKnob("SHADOW", style.shadow.label.uppercase(Locale.US))
+            ) else emptyList()
+        }
+    }
+    val shapePill = RoundedCornerShape(999.dp)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(pal.bg)
+            .navigationBarsPadding()
+            .testTag("kit_detail_panel")
+    ) {
+        // Same sheet header as web: back circle, block name + meta, close circle.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, pal.line, RoundedCornerShape(999.dp))
+                    .clickable(onClick = onBack)
+                    .testTag("kit_detail_back"),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(18.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val path = Path().apply {
+                        moveTo(w * 0.62f, h * 0.20f)
+                        lineTo(w * 0.33f, h * 0.50f)
+                        lineTo(w * 0.62f, h * 0.80f)
+                    }
+                    drawPath(
+                        path,
+                        color = pal.ink,
+                        style = Stroke(width = 2.15.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
+                Text(
+                    text = displayName,
+                    fontFamily = Jakarta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 15.sp,
+                    letterSpacing = (-0.3).sp,
+                    color = pal.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "${brandText.uppercase(Locale.US)} / BLOCK DETAIL",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 6.4.sp,
+                    letterSpacing = 0.96.sp,
+                    color = pal.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, pal.line, RoundedCornerShape(999.dp))
+                    .clickable(onClick = onClose)
+                    .testTag("kit_detail_close"),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                    val stroke = 2.dp.toPx()
+                    val a = size.width * 0.14f
+                    val b = size.width * 0.86f
+                    drawLine(pal.inkMuted, Offset(a, a), Offset(b, b), stroke, StrokeCap.Round)
+                    drawLine(pal.inkMuted, Offset(b, a), Offset(a, b), stroke, StrokeCap.Round)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .testTag("kit_detail_scroll")
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 28.dp)) {
+                // .bd-bench: 150 px beige bench, live block render, site tag.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFE8E4DC))
+                        .border(1.dp, pal.line, RoundedCornerShape(14.dp))
+                        .testTag("kit_detail_preview")
+                ) {
+                    BlockDetailPreview(
+                        record = card.record,
+                        benchoDetail = isBencho,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .clip(shapePill)
+                            .background(Color(0xB3FFFFFF))
+                            .border(1.dp, Color(0x2E141210), shapePill)
+                            .padding(horizontal = 5.dp, vertical = 2.5.dp)
+                    ) {
+                        Text(
+                            text = site,
+                            fontFamily = Mono,
+                            fontSize = 5.4.sp,
+                            letterSpacing = 0.43.sp,
+                            color = Color(0xFF3B3833),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // .bd-head: name, description, MIT badge.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = displayName,
+                            fontFamily = Jakarta,
+                            fontSize = 15.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.45).sp,
+                            color = pal.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = description,
+                            fontFamily = Jakarta,
+                            fontSize = 7.6.sp,
+                            lineHeight = 10.6.sp,
+                            color = pal.inkMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .border(1.dp, pal.line, RoundedCornerShape(5.dp))
+                            .padding(horizontal = 4.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "MIT",
+                            fontFamily = Mono,
+                            fontSize = 5.4.sp,
+                            letterSpacing = 0.43.sp,
+                            color = pal.inkMuted,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // .bd-card: Brand, Category, Kind, Source.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 9.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.card)
+                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 9.dp, vertical = 1.dp)
+                ) {
+                    KitDetailInfoRow("Brand", brandText, pal, mono = false)
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    KitDetailInfoRow("Category", catText, pal, mono = false)
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    KitDetailInfoRow("Kind", kindText, pal, mono = false)
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    KitDetailInfoRow("Source", sourcePath, pal, mono = true, code = true)
+                }
+
+                // PROPS: up to four knobs from BENCHO_SETTINGS, two columns.
+                KitDetailSectionHeader("PROPS", "${knobs.size} KNOBS", pal)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp).testTag("kit_detail_props"),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    knobs.chunked(2).forEach { rowKnobs ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            rowKnobs.forEach { knob ->
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 33.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(pal.card)
+                                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = knob.label,
+                                        fontFamily = Mono,
+                                        fontSize = 5.3.sp,
+                                        letterSpacing = 0.53.sp,
+                                        color = pal.inkMuted,
+                                        maxLines = 1
+                                    )
+                                    if (knob.dotHex != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(runCatching { Color(android.graphics.Color.parseColor(knob.dotHex)) }.getOrDefault(pal.ink))
+                                                .border(1.dp, Color(0x26000000), RoundedCornerShape(4.dp))
+                                        )
+                                    } else {
+                                        Text(
+                                            text = knob.value,
+                                            fontFamily = Mono,
+                                            fontSize = 7.6.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = pal.ink,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            if (rowKnobs.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                // CODE: install command + real component source file.
+                KitDetailSectionHeader("CODE", "MIT · 1 FILE", pal)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 7.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.card)
+                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                        .testTag("kit_detail_code")
+                ) {
+                    Text(
+                        text = codeText,
+                        fontFamily = Mono,
+                        fontSize = 6.1.sp,
+                        lineHeight = 9.8.sp,
+                        color = pal.ink
+                    )
+                }
+
+                // .bd-acts: Drop on board in web ink/cream, Copy code in card.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1.35f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.ink)
+                            .clickable { onDrop(card.record) }
+                            .testTag("kit_detail_drop"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Drop on board",
+                            fontFamily = Jakarta,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pal.bg,
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.card)
+                            .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                            .clickable {
+                                clipboard.setText(AnnotatedString(codeText))
+                                onAnnounce("Code copied")
+                            }
+                            .testTag("kit_detail_copy"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Copy code",
+                            fontFamily = Jakarta,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pal.ink,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KitDetailSectionHeader(title: String, chip: String, pal: KitsPalette) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            text = title,
+            fontFamily = Jakarta,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = pal.ink,
+            maxLines = 1
+        )
+        Text(
+            text = chip.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 6.sp,
+            letterSpacing = 0.6.sp,
+            color = pal.inkMuted.copy(alpha = 0.8f),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun KitDetailInfoRow(
+    label: String,
+    value: String,
+    pal: KitsPalette,
+    mono: Boolean,
+    code: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 7.4.sp,
+            color = pal.inkMuted,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            fontFamily = if (mono) Mono else Jakarta,
+            fontSize = if (code) 6.1.sp else if (mono) 6.6.sp else 7.4.sp,
+            fontWeight = if (mono) FontWeight.Medium else FontWeight.Normal,
+            color = if (code) pal.ink.copy(alpha = 0.85f) else pal.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
