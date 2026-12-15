@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
@@ -101,6 +102,8 @@ fun BenchEditorScreen(
     onRemoveBlock: (String) -> Unit,
     onPromoteToCanvas: (StudioBlock) -> Unit,
     onPatchStyle: (String, (BlockStyle) -> BlockStyle) -> Unit,
+    onBack: () -> Unit = {},
+    onOpenSheet: (com.example.inkstudio.model.SheetTab) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPickerDialog by remember { mutableStateOf(false) }
@@ -116,28 +119,109 @@ fun BenchEditorScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 70.dp)
     ) {
+        // block.html: 56 dp top bar with back circle, block name + mono meta, close circle.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(56.dp)
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MockupMono(
-                text = "BENCH // LIVE EDIT",
-                color = MaterialTheme.colorScheme.onSurface,
-                size = 6.8.sp,
-                tracking = 1.1.sp,
-                weight = FontWeight.Bold
-            )
-            MockupMono(
-                text = "${state.benchBlocks.size} BLOCK${if (state.benchBlocks.size == 1) "" else "S"}",
-                size = 6.2.sp,
-                tracking = 0.6.sp
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
+                    .clickable(onClick = onBack)
+                    .testTag("bench_back"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = selectedBlock?.style?.title?.ifBlank { null }
+                        ?: state.catalogueItems.find { it.id == selectedBlock?.itemId }?.name
+                        ?: "Bench",
+                    fontFamily = Jakarta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                MockupMono(
+                    text = "DESIGN / BLOCK DETAIL",
+                    size = 6.4.sp,
+                    tracking = 1.0.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
+                    .clickable(onClick = onBack)
+                    .testTag("bench_close"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Close",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
+        // Tab row: Blocks active, the other tabs open their real sheets on the board.
+        Row(
+            modifier = Modifier.fillMaxWidth().height(38.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                val tabs = listOf(
+                    "Blocks" to com.example.inkstudio.model.SheetTab.BLOCKS,
+                    "Icons" to com.example.inkstudio.model.SheetTab.ICONS,
+                    "Media" to com.example.inkstudio.model.SheetTab.IMAGES,
+                    "Plug-ins" to com.example.inkstudio.model.SheetTab.FIGMA
+                )
+                items(tabs) { (label, tab) ->
+                    val selected = label == "Blocks"
+                    Box(
+                        modifier = Modifier
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable(enabled = !selected) { onOpenSheet(tab) }
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontFamily = Jakarta,
+                            fontSize = 8.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        )
 
         Row(
             modifier = Modifier
@@ -178,7 +262,26 @@ fun BenchEditorScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(state.benchBlocks, key = { it.id }) { block ->
+            item(key = "block-switcher") {
+                if (state.benchBlocks.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(state.benchBlocks, key = { it.id }) { b ->
+                            val label = b.style.title.ifBlank {
+                                state.catalogueItems.find { it.id == b.itemId }?.name ?: "Block"
+                            }
+                            MockupPill(
+                                label = label,
+                                selected = b.id == selectedBlock?.id,
+                                onClick = { onSelectBlock(b.id) },
+                                height = 26.dp,
+                                fontSize = 6.4.sp,
+                                mono = false
+                            )
+                        }
+                    }
+                }
+            }
+            items(state.benchBlocks.filter { it.id == selectedBlock?.id }, key = { it.id }) { block ->
                 val item = state.catalogueItems.find { it.id == block.itemId }
                 val isSelected = block.id == selectedBlock?.id
                 val frameWidth = (state.benchStageWidth ?: item?.frame ?: 320).coerceAtLeast(240)
@@ -284,28 +387,27 @@ fun BenchEditorScreen(
                             modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            // block.html: stacked field rows.
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MockupField(
                                     label = "Brand",
                                     value = item?.brand?.displayName() ?: "Local",
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                                 MockupField(
                                     label = "Category",
                                     value = item?.category ?: "Block",
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 MockupField(
                                     label = "Kind",
                                     value = (item?.kind ?: "atom").uppercase(),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                                 MockupField(
                                     label = "Frame",
                                     value = "$frameWidth dp",
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             MockupActionButton(
