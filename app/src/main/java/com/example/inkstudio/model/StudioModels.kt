@@ -226,11 +226,84 @@ data class SceneNode(
     val groupId: String? = null,
     /** Real HTML block (beUI or blocks.so) rendered by the in-app block renderer. */
     val htmlBlockId: String? = null,
-    /** Persisted JS-bridge edits for a real HTML block. Null means the block's own content. */
+    /** Legacy JS-bridge fields kept so old board JSON still loads. Not used by the editor. */
     val htmlTitle: String? = null,
     val htmlText: String? = null,
     val htmlPrimaryHex: String? = null,
-    val htmlAccentHex: String? = null
+    val htmlAccentHex: String? = null,
+    /** Stable piece id map from the web blockAtoms.assignPieceIds. */
+    val pieceIds: Map<String, String> = emptyMap(),
+    /** Saved piece edits keyed by piece id (web atomEdits). */
+    val atomEdits: Map<String, AtomEdit> = emptyMap()
+)
+
+/** Fingerprint that pins an edit to the element it was made on (web blockAtoms.ts). */
+@Serializable
+data class AtomFingerprint(
+    val tag: String,
+    val text: String,
+    val kind: String? = null
+)
+
+@Serializable
+data class PieceSpring(
+    val stiffness: Int = 170,
+    val damping: Int = 16,
+    val mass: Float = 1f
+)
+
+@Serializable
+data class PieceMotion(
+    val preset: String,
+    val durationMs: Int = 600,
+    val delayMs: Int = 0,
+    val loop: Boolean = true,
+    val spring: PieceSpring? = null
+)
+
+/** One saved edit for an atom: CSS overrides and/or a text swap (web AtomEdit). */
+@Serializable
+data class AtomEdit(
+    val css: Map<String, String>? = null,
+    val text: String? = null,
+    val icon: String? = null,
+    val src: String? = null,
+    val fp: AtomFingerprint? = null,
+    val motion: PieceMotion? = null
+)
+
+/** One selectable element collected from the live block DOM (web BlockAtom). */
+@Serializable
+data class BlockAtom(
+    val id: String,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val w: Float = 0f,
+    val h: Float = 0f,
+    val kind: String = "box",
+    val tag: String = "",
+    val text: String = "",
+    val bg: String = "",
+    val bgAlpha: Float = 1f,
+    val gradient: Boolean = false,
+    val color: String = "",
+    val radius: Float = 0f,
+    val stroke: String = "",
+    val strokeW: Float = 0f,
+    val fontSize: Float = 0f,
+    val fontWeight: String = "",
+    val fontFamily: String = "",
+    val lineHeight: Float? = null,
+    val letterSpacing: Float? = null,
+    val opacity: Float = 1f,
+    val src: String? = null
+)
+
+/** The picked piece shown by the Inspector (web atomPick). */
+data class AtomPick(
+    val nodeId: String,
+    val atomId: String,
+    val atom: BlockAtom
 )
 
 @Serializable

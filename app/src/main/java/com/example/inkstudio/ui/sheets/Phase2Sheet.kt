@@ -97,8 +97,11 @@ import kotlin.math.roundToInt
 /** The Phase 2 strip in the order the brief gives, with Colors only when a layer can take a colour. */
 val Phase2SheetTabs: Set<SheetTab> = setOf(
     SheetTab.SHAPES,
+    SheetTab.STYLES,
     SheetTab.KITS,
+    SheetTab.BLOCKS,
     SheetTab.IMAGES,
+    SheetTab.EXPORT,
     SheetTab.ICONS,
     SheetTab.FIGMA,
     SheetTab.IMPORT,
@@ -106,6 +109,8 @@ val Phase2SheetTabs: Set<SheetTab> = setOf(
     SheetTab.COLORS,
     SheetTab.LAYERS,
     SheetTab.MOTION,
+    SheetTab.SHARE,
+    SheetTab.STATES,
     SheetTab.SETTINGS
 )
 
@@ -186,169 +191,7 @@ fun Phase2BottomSheet(
     vm: StudioViewModel,
     modifier: Modifier = Modifier
 ) {
-    val activeTab = state.activeSheet ?: return
-    val showColors = state.selectedIds.isNotEmpty()
-    val tabs = remember(showColors) { phase2Tabs(showColors) }
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    // Use the full display metrics height so an IME resize does not change the sheet's stored fraction.
-    val containerHeightPx = remember(context.resources.configuration.orientation) {
-        context.resources.displayMetrics.heightPixels.toFloat().coerceAtLeast(1f)
-    }
-    // In landscape the 30% snap is short: use a tighter header so the tabs and body stay usable.
-    val compactChrome = containerHeightPx / density.density < 520f
-
-    LaunchedEffect(activeTab, showColors) {
-        if (activeTab == SheetTab.COLORS && !showColors) vm.openSheet(SheetTab.INSPECTOR)
-    }
-
-    var livePercent by remember { mutableFloatStateOf(state.sheetHeightPercent) }
-    var dragging by remember { mutableStateOf(false) }
-    val committed by rememberUpdatedState(state.sheetHeightPercent)
-    LaunchedEffect(state.sheetHeightPercent) {
-        if (!dragging) livePercent = state.sheetHeightPercent
-    }
-
-    val listState = rememberLazyListState()
-    LaunchedEffect(activeTab, tabs) {
-        val index = tabs.indexOfFirst { it.first == activeTab }
-        if (index >= 0) listState.animateScrollToItem(index)
-    }
-
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .layout { measurable, constraints ->
-                    val desired = (containerHeightPx * livePercent / 100f).roundToInt()
-                    val heightPx = desired.coerceIn(1, constraints.maxHeight)
-                    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, heightPx))
-                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                }
-                .testTag("phase2_sheet")
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), shape)
-                .pointerInput(Unit) {
-                    // A hit target across the whole sheet blocks taps from reaching the board behind it.
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent()
-                        }
-                    }
-                }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-            ) {
-                DragHandle(
-                    containerHeightPx = containerHeightPx,
-                    committed = state.sheetHeightPercent,
-                    compact = compactChrome,
-                    onLive = { livePercent = it },
-                    onRelease = {
-                        livePercent = it
-                        vm.setSheetHeightPercent(it)
-                    },
-                    onDragging = { dragging = it }
-                )
-
-                // Top bar: back, real heading + meta, close.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compactChrome) 34.dp else 46.dp)
-                        .padding(horizontal = if (compactChrome) 2.dp else 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { vm.openSheet(null) },
-                        modifier = Modifier.size(if (compactChrome) 30.dp else 40.dp).testTag("sheet_back")
-                    ) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f).padding(horizontal = 2.dp)
-                    ) {
-                        Text(
-                            text = sheetTitle(activeTab),
-                            fontSize = if (compactChrome) 13.sp else 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("sheet_heading")
-                        )
-                        Text(
-                            text = sheetSubtitle(activeTab),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = if (compactChrome) 7.sp else 8.5.sp,
-                            letterSpacing = 0.6.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = { vm.openSheet(null) },
-                        modifier = Modifier.size(if (compactChrome) 30.dp else 40.dp).testTag("sheet_close")
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close panel", tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-
-                LazyRow(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth().height(if (compactChrome) 32.dp else 42.dp).testTag("sheet_tab_row"),
-                    contentPadding = PaddingValues(horizontal = if (compactChrome) 8.dp else 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (compactChrome) 5.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(tabs.size, key = { index -> tabs[index].first.name }) { index ->
-                        val (tab, label) = tabs[index]
-                        val selected = tab == activeTab
-                        val tabShape = RoundedCornerShape(10.dp)
-                        Box(
-                            modifier = Modifier
-                                .height(if (compactChrome) 26.dp else 32.dp)
-                                .clip(tabShape)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                                    tabShape
-                                )
-                                .clickable { vm.openSheet(tab) }
-                                .padding(horizontal = if (compactChrome) 10.dp else 12.dp)
-                                .testTag("sheet_tab_${tab.name.lowercase()}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = if (compactChrome) 11.sp else 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    Phase2TabBody(activeTab, state, vm)
-                }
-            }
-        }
-    }
+    WebStudioPhoneSheet(state = state, vm = vm, modifier = modifier)
 }
 
 @Composable
@@ -1072,7 +915,7 @@ private fun Phase2InspectorTab(
 /* --------------------------------------------------------------------- layers */
 
 @Composable
-private fun Phase2LayersTab(
+internal fun Phase2LayersTab(
     state: StudioUiState,
     vm: StudioViewModel,
     modifier: Modifier = Modifier
@@ -1267,7 +1110,7 @@ private fun SelectedLayerControls(
 /* --------------------------------------------------------------------- colors */
 
 @Composable
-private fun Phase2ColorsTab(
+internal fun Phase2ColorsTab(
     state: StudioUiState,
     vm: StudioViewModel,
     modifier: Modifier = Modifier
@@ -1343,7 +1186,7 @@ private fun SettingsToggleRow(
 }
 
 @Composable
-private fun Phase2SettingsTab(
+internal fun Phase2SettingsTab(
     state: StudioUiState,
     vm: StudioViewModel,
     modifier: Modifier = Modifier

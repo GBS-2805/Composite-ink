@@ -1,0 +1,350 @@
+package com.example.inkstudio.ui.studio
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.inkstudio.data.HtmlBlockCatalogue
+import com.example.inkstudio.model.AtomEdit
+import com.example.inkstudio.model.BlockAtom
+import com.example.inkstudio.model.HtmlBlockRecord
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** Result of the web blockAtoms engine reading the live block page. */
+data class BlockAtomsState(
+    val natH: Float,
+    val atoms: List<BlockAtom>,
+    val pieceIds: Map<String, String>
+)
+
+/** Receives the engine JSON from the block page on the JS bridge thread. */
+class BlockAtomsBridge(private val onJson: (String) -> Unit) {
+    @JavascriptInterface
+    fun onState(json: String) {
+        onJson(json)
+    }
+}
+
+fun parseBlockAtomsState(raw: String?): BlockAtomsState? {
+    if (raw.isNullOrBlank()) return null
+    return runCatching {
+        val o = JSONObject(raw)
+        val arr = o.optJSONArray("atoms") ?: JSONArray()
+        val atoms = ArrayList<BlockAtom>(arr.length())
+        for (i in 0 until arr.length()) {
+            val a = arr.optJSONObject(i) ?: continue
+            atoms.add(
+                BlockAtom(
+                    id = a.optString("id"),
+                    x = a.optDouble("x", 0.0).toFloat(),
+                    y = a.optDouble("y", 0.0).toFloat(),
+                    w = a.optDouble("w", 0.0).toFloat(),
+                    h = a.optDouble("h", 0.0).toFloat(),
+                    kind = a.optString("kind", "box"),
+                    tag = a.optString("tag", ""),
+                    text = a.optString("text", ""),
+                    bg = a.optString("bg", ""),
+                    bgAlpha = a.optDouble("bgAlpha", 1.0).toFloat(),
+                    gradient = a.optBoolean("gradient", false),
+                    color = a.optString("color", ""),
+                    radius = a.optDouble("radius", 0.0).toFloat(),
+                    stroke = a.optString("stroke", ""),
+                    strokeW = a.optDouble("strokeW", 0.0).toFloat(),
+                    fontSize = a.optDouble("fontSize", 0.0).toFloat(),
+                    fontWeight = a.optString("fontWeight", ""),
+                    fontFamily = a.optString("fontFamily", ""),
+                    lineHeight = if (a.has("lineHeight")) a.optDouble("lineHeight").toFloat() else null,
+                    letterSpacing = if (a.has("letterSpacing")) a.optDouble("letterSpacing").toFloat() else null,
+                    opacity = a.optDouble("opacity", 1.0).toFloat(),
+                    src = a.optString("src", "").takeIf { it.isNotBlank() }
+                )
+            )
+        }
+        val map = LinkedHashMap<String, String>()
+        o.optJSONObject("map")?.let { m ->
+            val keys = m.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                map[k] = m.optString(k)
+            }
+        }
+        BlockAtomsState(
+            natH = o.optDouble("natH", 325.0).toFloat(),
+            atoms = atoms,
+            pieceIds = map
+        )
+    }.getOrNull()
+}
+
+private fun motionJson(m: com.example.inkstudio.model.PieceMotion): JSONObject {
+    val o = JSONObject()
+        .put("preset", m.preset)
+        .put("durationMs", m.durationMs)
+        .put("delayMs", m.delayMs)
+        .put("loop", m.loop)
+    m.spring?.let { s ->
+        o.put("spring", JSONObject().put("stiffness", s.stiffness).put("damping", s.damping).put("mass", s.mass.toDouble()))
+    }
+    return o
+}
+
+/** JSON config for the page engine: the node's saved pieceIds and atomEdits. */
+fun blockEngineConfigJson(
+    nodeId: String,
+    pieceIds: Map<String, String>,
+    atomEdits: Map<String, AtomEdit>
+): String {
+    val ids = JSONObject()
+    pieceIds.forEach { (k, v) -> ids.put(k, v) }
+    val edits = JSONObject()
+    atomEdits.forEach { (id, e) ->
+        val o = JSONObject()
+        e.css?.let { css ->
+            val c = JSONObject()
+            css.forEach { (k, v) -> c.put(k, v) }
+            o.put("css", c)
+        }
+        e.text?.let { o.put("text", it) }
+        e.icon?.let { o.put("icon", it) }
+        e.src?.let { o.put("src", it) }
+        e.fp?.let { fp ->
+            val f = JSONObject().put("tag", fp.tag).put("text", fp.text)
+            fp.kind?.let { f.put("kind", it) }
+            o.put("fp", f)
+        }
+        e.motion?.let { o.put("motion", motionJson(it)) }
+        edits.put(id, o)
+    }
+    return JSONObject().put("nodeId", nodeId).put("pieceIds", ids).put("atomEdits", edits).toString()
+}
+
+/** Web LKLayer.tsx STRIP_CSS + BG_STRIP_CSS, and the blockAtoms engine loader. */
+private const val BLOCK_ATOMS_ENGINE_JS = """
+(function(){
+  if (window.__inkEngineBooted) {
+    if (window.__inkEngineCollect) window.__inkEngineCollect();
+    return;
+  }
+  window.__inkEngineBooted = true;
+  var STRIP = '[data-hook="pane.window"] .rim > div:first-child{display:none!important}[data-hook="pane.window"] .rim{aspect-ratio:auto!important;border-radius:0!important;border-width:0!important;box-shadow:none!important}[data-hook="pane.window"] .rim::before,[data-hook="pane.window"] .rim::after{display:none!important}';
+  var BG = 'html{color-scheme:light!important}html,body{background:transparent!important}[data-hook="pane.window"]{background:transparent!important}[data-hook="pane.window"] .rim{background:transparent!important}[data-hook="pane.window"] .rim > *{background:transparent!important}[data-hook="pane.window"] .rim [data-style]{background:transparent!important}[data-hook="pane.window"] .rim [data-ready]{background:transparent!important}';
+  try {
+    if (!document.getElementById('lk-strip')) {
+      var st = document.createElement('style'); st.id = 'lk-strip'; st.textContent = STRIP;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    if (!document.getElementById('lk-strip-bg')) {
+      var st2 = document.createElement('style'); st2.id = 'lk-strip-bg'; st2.textContent = BG;
+      (document.head || document.documentElement).appendChild(st2);
+    }
+  } catch(e) {}
+  var cfg = { pieceIds: {}, atomEdits: {} };
+  var timers = [];
+  function rootEl(){
+    var pane = document.querySelector('[data-hook="pane.window"]');
+    var rim = pane && pane.querySelector('.rim');
+    return (rim && rim.lastElementChild) || pane || document.body;
+  }
+  function natHeight(){
+    try {
+      var d = document.documentElement, b = document.body;
+      return Math.max(d ? d.scrollHeight : 0, b ? b.scrollHeight : 0);
+    } catch(e){ return 325; }
+  }
+  function collect(apply){
+    var M = window.InkBlockAtoms;
+    if (!M || !document.body) return null;
+    var root = rootEl();
+    if (!root || !root.querySelector('*')) return null;
+    var h = natHeight() || 325;
+    var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, 325);
+    if (!raw || !raw.length) return null;
+    var assigned = M.assignPieceIds({ pieceIds: cfg.pieceIds || {}, atomEdits: cfg.atomEdits || {} }, raw, root);
+    var atoms = assigned.atoms || raw;
+    var map = assigned.map || {};
+    if (apply) {
+      var remap = M.remapEdits(cfg.atomEdits || {}, atoms);
+      var ed = document.getElementById('ink-edits');
+      if (!ed) {
+        ed = document.createElement('style'); ed.id = 'ink-edits';
+        (document.head || document.documentElement).appendChild(ed);
+      }
+      ed.textContent = M.editsToCssRules(remap.eff, '');
+      var live = {};
+      Object.keys(remap.eff || {}).forEach(function(k){ if (!remap.skip || !remap.skip.has(k)) live[k] = remap.eff[k]; });
+      M.applyDirectEdits(root, live);
+    }
+    return { natH: h, atoms: atoms, map: map };
+  }
+  function report(apply){
+    var res = collect(apply);
+    if (!res) return false;
+    try { if (window.InkAndroid && window.InkAndroid.onState) window.InkAndroid.onState(JSON.stringify(res)); } catch(e) {}
+    return true;
+  }
+  window.__inkEngineCollect = function(){ report(true); };
+  window.__inkEngineSetConfig = function(json){
+    try {
+      var c = JSON.parse(json);
+      cfg = { pieceIds: c.pieceIds || {}, atomEdits: c.atomEdits || {} };
+    } catch(e) {}
+    report(true);
+  };
+  window.__inkEngineBoot = function(){
+    [60, 260, 700, 1500, 2600].forEach(function(ms){ timers.push(setTimeout(function(){ report(true); }, ms)); });
+  };
+  if (window.InkBlockAtoms) {
+    window.__inkEngineBoot();
+  } else {
+    var s = document.createElement('script');
+    s.src = 'https://appassets.androidplatform.net/ink-studio/blockAtoms.js';
+    s.onload = function(){ window.__inkEngineBoot(); };
+    s.onerror = function(){ timers.push(setTimeout(function(){ if (window.InkBlockAtoms) window.__inkEngineBoot(); }, 400)); };
+    (document.head || document.documentElement).appendChild(s);
+  }
+})();
+"""
+
+/** Non-interactive WebView: the native canvas owns every touch gesture. */
+@SuppressLint("ViewConstructor")
+private class RenderOnlyWebView(context: Context) : WebView(context) {
+    override fun onTouchEvent(event: MotionEvent?): Boolean = false
+    override fun dispatchTouchEvent(event: MotionEvent?): Boolean = false
+}
+
+/**
+ * Live block surface: the real bundled block page rendered at the web iframe's 520 x 325
+ * viewport, driven by the web's own blockAtoms module served to the page.
+ */
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@Composable
+fun LiveBlockWebSurface(
+    record: HtmlBlockRecord,
+    nodeId: String,
+    pieceIds: Map<String, String>,
+    atomEdits: Map<String, AtomEdit>,
+    onEngineState: (BlockAtomsState) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val latestOnEngineState by rememberUpdatedState(onEngineState)
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val configJson = remember(pieceIds, atomEdits) { blockEngineConfigJson(nodeId, pieceIds, atomEdits) }
+    val webView = remember(record.id) {
+        RenderOnlyWebView(context).apply {
+            configureBlockWebView(context, this, softwareLayer = false)
+            setBackgroundColor(AndroidColor.WHITE)
+            settings.textZoom = 100
+            settings.useWideViewPort = false
+            settings.loadWithOverviewMode = false
+            addJavascriptInterface(
+                BlockAtomsBridge { json ->
+                    val parsed = parseBlockAtomsState(json) ?: return@BlockAtomsBridge
+                    mainHandler.post { latestOnEngineState(parsed) }
+                },
+                "InkAndroid"
+            )
+        }
+    }
+    var ready by remember(record.id) { mutableStateOf(false) }
+
+    DisposableEffect(record.id) {
+        val client = BlockAssetClient(appContext)
+        client.onFinished = { ready = true }
+        webView.webViewClient = client
+        webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                webView.removeJavascriptInterface("InkAndroid")
+                webView.destroy()
+            }
+        }
+    }
+
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null)
+        delay(140)
+        webView.evaluateJavascript(
+            "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
+            null
+        )
+        delay(3200)
+        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+        delay(1800)
+        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+    }
+
+    LaunchedEffect(ready, configJson) {
+        if (!ready) return@LaunchedEffect
+        delay(180)
+        webView.evaluateJavascript(
+            "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
+            null
+        )
+    }
+
+    AndroidView(
+        factory = { ctx -> ScaledBlockContainer(ctx, webView) },
+        update = {},
+        modifier = modifier
+    )
+}
+
+/**
+ * Hosts the live WebView at the web iframe's natural 520 x 325 dp CSS viewport and scales
+ * it down as one Android view to the canvas node's zoomed box.
+ */
+private class ScaledBlockContainer(context: Context, private val child: WebView) : android.widget.FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
+    private val targetH = (325f * density).roundToInt().coerceAtLeast(325)
+
+    init {
+        clipChildren = true
+        clipToPadding = true
+        addView(child, LayoutParams(targetW, targetH))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        child.measure(
+            MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY)
+        )
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val w = right - left
+        val h = bottom - top
+        child.layout(0, 0, targetW, targetH)
+        child.pivotX = 0f
+        child.pivotY = 0f
+        child.translationX = 0f
+        child.translationY = 0f
+        child.scaleX = w / targetW.toFloat()
+        child.scaleY = h / targetH.toFloat()
+    }
+}

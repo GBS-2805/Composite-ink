@@ -2,6 +2,7 @@ package com.example.inkstudio.ui.canvas
 
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
@@ -147,7 +148,10 @@ data class CanvasGestureContext(
     val gridSpacing: Float = 8f,
     val isEditingText: Boolean = false,
     val isPlaying: Boolean = false,
-    val penDraftAnchors: List<PathAnchor> = emptyList()
+    val penDraftAnchors: List<PathAnchor> = emptyList(),
+    val atomModeNodeId: String? = null,
+    val blockAtoms: Map<String, List<BlockAtom>> = emptyMap(),
+    val blockAtomNatH: Map<String, Float> = emptyMap()
 )
 
 sealed class CanvasGestureAction {
@@ -161,6 +165,10 @@ sealed class CanvasGestureAction {
     object OpenEditSheet : CanvasGestureAction()
     object ZoomToSelection : CanvasGestureAction()
     data class SampleNode(val nodeId: String) : CanvasGestureAction()
+    data class EnterAtomMode(val nodeId: String) : CanvasGestureAction()
+    object ExitAtomMode : CanvasGestureAction()
+    data class PickAtom(val nodeId: String, val atomId: String) : CanvasGestureAction()
+    data class ClearAtomPick(val nodeId: String) : CanvasGestureAction()
     data class AppendPenPoint(val x: Float, val y: Float) : CanvasGestureAction()
     data class UpdatePenPull(val x: Float, val y: Float) : CanvasGestureAction()
     object CommitClosedPenDraft : CanvasGestureAction()
@@ -226,7 +234,8 @@ class CanvasGestureMachine {
         val polygonBaseSides: Int? = null,
         var moved: Boolean = false,
         var historyRecorded: Boolean = false,
-        val fromEmptySelect: Boolean = false
+        val fromEmptySelect: Boolean = false,
+        val wasSelected: Boolean = false
     )
 
     private val pointers = LinkedHashMap<Int, CanvasPoint>()
@@ -294,6 +303,62 @@ class CanvasGestureMachine {
         if (pointers.size > 2) return actions
 
         val wp = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+
+        // Web LKLayer atom mode: hit-test the block's atoms in natural coordinates.
+        val atomModeId = ctx.atomModeNodeId
+        if (atomModeId != null) {
+            val node = ctx.nodes.firstOrNull { it.id == atomModeId }
+            if (node == null) {
+                actions += CanvasGestureAction.ExitAtomMode
+                interaction = Interaction()
+                return actions
+            }
+            val local = worldToLocalUnrotated(node, wp)
+            val inside = local.x >= 0f && local.x <= node.width && local.y >= 0f && local.y <= node.height
+            interaction = Interaction()
+            if (!inside) {
+                actions += CanvasGestureAction.ExitAtomMode
+                lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
+                return actions
+            }
+            val ux = local.x / max(1f, node.width) * 520f
+            val uy = local.y / max(1f, node.height) * 325f
+            val rects = (ctx.blockAtoms[node.id] ?: emptyList()).filter { it.id != "bg" }
+            val hitAtom = rects.lastOrNull { a ->
+                ux >= a.x - 6f && ux <= a.x + a.w + 6f && uy >= a.y - 6f && uy <= a.y + a.h + 6f
+            }
+            if (hitAtom != null) {
+                lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
+                actions += CanvasGestureAction.PickAtom(node.id, hitAtom.id)
+            } else {
+                actions += CanvasGestureAction.ClearAtomPick(node.id)
+                val lt = lastTap
+                if (lt.nodeId == node.id && timeMs - lt.time < 380L &&
+                    hypot(p.x - lt.x, p.y - lt.y) < 32f
+                ) {
+                    actions += CanvasGestureAction.ExitAtomMode
+                    lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
+                } else {
+                    lastTap = TapRecord(time = timeMs, x = p.x, y = p.y, nodeId = node.id)
+                }
+            }
+            return actions
+        }
+
+        // Web LKLayer ATOMS pill above the selected live block: top -30, left 30.
+        val singleSel = if (ctx.selectedIds.size == 1) {
+            ctx.nodes.firstOrNull { it.id == ctx.selectedIds[0] }
+        } else null
+        if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank()) {
+            val local = worldToLocalUnrotated(singleSel, wp)
+            if (local.x >= 28f && local.x <= 100f && local.y >= -36f && local.y <= -4f) {
+                actions += CanvasGestureAction.Select(listOf(singleSel.id))
+                actions += CanvasGestureAction.EnterAtomMode(singleSel.id)
+                lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
+                interaction = Interaction()
+                return actions
+            }
+        }
 
         if (ctx.activeTool == ToolId.EYEDROPPER) {
             hitTestNode(ctx, wp)?.let { actions += CanvasGestureAction.SampleNode(it.id) }
@@ -536,6 +601,12 @@ class CanvasGestureMachine {
                         return actions
                     }
                     else -> {
+                        if (!hit.htmlBlockId.isNullOrBlank()) {
+                            actions += CanvasGestureAction.Select(listOf(hit.id))
+                            actions += CanvasGestureAction.EnterAtomMode(hit.id)
+                            interaction = Interaction()
+                            return actions
+                        }
                         if (hit.id !in ctx.selectedIds) {
                             actions += CanvasGestureAction.Select(listOf(hit.id))
                         }
@@ -588,7 +659,8 @@ class CanvasGestureMachine {
                 startWorld = wp,
                 startViewport = ctx.viewport,
                 initialNodes = initialNodes,
-                selection = nextSelected
+                selection = nextSelected,
+                wasSelected = hit.id in ctx.selectedIds
             )
             return actions
         }
@@ -977,6 +1049,16 @@ class CanvasGestureMachine {
                         y = st.startScreen.y,
                         nodeId = null
                     )
+                }
+            }
+
+            CanvasGestureMode.MOVE -> {
+                if (!st.moved && st.wasSelected && ctx.atomModeNodeId == null && ctx.activeTool == ToolId.SELECT) {
+                    val id = st.selection.singleOrNull() ?: ctx.selectedIds.singleOrNull()
+                    val n = id?.let { nid -> ctx.nodes.firstOrNull { it.id == nid } }
+                    if (n != null && !n.htmlBlockId.isNullOrBlank()) {
+                        actions += CanvasGestureAction.EnterAtomMode(n.id)
+                    }
                 }
             }
 
