@@ -16,6 +16,7 @@ import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.BoardMeta
 import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.CatalogueRepository
+import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
@@ -30,6 +31,7 @@ import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.PsdImporter
@@ -38,6 +40,7 @@ import com.example.inkstudio.engine.imports.ImportReport
 import com.example.inkstudio.engine.imports.ImportedArtwork
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BlockDomSnapshot
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.BrandId
@@ -49,6 +52,7 @@ import com.example.inkstudio.model.EasingType
 import com.example.inkstudio.model.EditorSnapshot
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.GridMode
+import com.example.inkstudio.model.HtmlBlockRecord
 import com.example.inkstudio.model.InstalledPlugin
 import com.example.inkstudio.model.Keyframe
 import com.example.inkstudio.model.KeyframeProperty
@@ -135,7 +139,16 @@ data class StudioUiState(
     val svgError: String? = null,
     val lastImportReport: ImportReport? = null,
     val wheelPalette: WheelPalette = WheelPalette.THERMAL,
-    val styleSets: List<SavedStyleSet> = emptyList()
+    val styleSets: List<SavedStyleSet> = emptyList(),
+    // Real HTML block catalogue, runtime bridge state and source panel
+    val htmlBlocks: List<HtmlBlockRecord> = emptyList(),
+    val blockDomSnapshots: Map<String, BlockDomSnapshot> = emptyMap(),
+    val canvasWidthDp: Float = 393f,
+    val canvasHeightDp: Float = 852f,
+    val sourcePanelNodeId: String? = null,
+    val sourcePanelText: String = "",
+    val sourcePanelTitle: String = "",
+    val sourcePanelMeta: String = ""
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -186,12 +199,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 CatalogueRepository.loadBrands(context) to CatalogueRepository.loadItems(context)
             }
             val starterBench = CatalogueRepository.createStarterBenchBlocks(items)
+            val htmlBlocks = withContext(Dispatchers.IO) { HtmlBlockCatalogue.load(context) }
             _uiState.update {
                 it.copy(
                     brands = brands,
                     catalogueItems = items,
                     benchBlocks = starterBench,
-                    selectedBenchBlockId = starterBench.firstOrNull()?.id
+                    selectedBenchBlockId = starterBench.firstOrNull()?.id,
+                    htmlBlocks = htmlBlocks
                 )
             }
             _uiState
@@ -753,6 +768,60 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s ->
             s.copy(nodes = s.nodes.map { if (it.id in s.selectedIds) updater(it) else it })
         }
+    }
+
+    // --- Real HTML blocks (beUI / blocks.so) ---
+
+    fun setCanvasSize(widthDp: Float, heightDp: Float) {
+        if (widthDp <= 0f || heightDp <= 0f) return
+        _uiState.update { s ->
+            if (abs(s.canvasWidthDp - widthDp) < 0.5f && abs(s.canvasHeightDp - heightDp) < 0.5f) s
+            else s.copy(canvasWidthDp = widthDp, canvasHeightDp = heightDp)
+        }
+    }
+
+    fun dropHtmlBlock(record: HtmlBlockRecord) {
+        val s = _uiState.value
+        val zone = HtmlBlockRules.dropZone(s.artboard, s.viewport, s.canvasWidthDp, s.canvasHeightDp)
+        val existing = s.nodes.filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+        val node = HtmlBlockRules.buildHtmlBlockNode(record.id, record.name, s.activeArtboardId, zone, existing)
+        pushSnapshot()
+        _uiState.update { it.copy(
+            nodes = it.nodes + node,
+            selectedIds = listOf(node.id),
+            destination = StudioDestination.CANVAS,
+            activeSheet = null,
+            blockDomSnapshots = it.blockDomSnapshots - node.id
+        ) }
+        announce("Added ${record.name} block")
+    }
+
+    fun updateBlockDomState(nodeId: String, snapshot: BlockDomSnapshot) {
+        _uiState.update { s ->
+            if (s.blockDomSnapshots[nodeId] == snapshot) return@update s
+            s.copy(blockDomSnapshots = s.blockDomSnapshots + (nodeId to snapshot))
+        }
+    }
+
+    fun openHtmlBlockSource(nodeId: String) {
+        val context = getApplication<Application>()
+        val node = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        val record = HtmlBlockCatalogue.find(context, node.htmlBlockId) ?: return
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) { HtmlBlockCatalogue.sourceHtml(context, record) }
+            _uiState.update {
+                it.copy(
+                    sourcePanelNodeId = nodeId,
+                    sourcePanelText = text,
+                    sourcePanelTitle = record.name,
+                    sourcePanelMeta = "${record.brandLabel} / ${record.slug}.html"
+                )
+            }
+        }
+    }
+
+    fun closeSourcePanel() {
+        _uiState.update { it.copy(sourcePanelNodeId = null) }
     }
 
     fun addNode(node: SceneNode, selectNew: Boolean = true) {

@@ -2,15 +2,19 @@ package com.example.inkstudio.ui.canvas
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
@@ -21,6 +25,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -41,6 +47,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 object CanvasRenderer {
@@ -175,7 +182,8 @@ object CanvasRenderer {
         eval: MotionEngine.EvaluatedTransform,
         textMeasurer: TextMeasurer,
         themeDark: Boolean,
-        fontScale: Float
+        fontScale: Float,
+        htmlPreview: ImageBitmap? = null
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -241,7 +249,31 @@ object CanvasRenderer {
                 )
             }
 
-            when (node.type) {
+            if (!node.htmlBlockId.isNullOrBlank()) {
+                // Real beUI / blocks.so block: cached picture while the board moves; live WebView when resting.
+                val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
+                drawRoundRect(Color.White.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
+                if (htmlPreview != null) {
+                    val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+                    clipPath(clip) {
+                        val s = min(w / htmlPreview.width, h / htmlPreview.height)
+                        val dw = htmlPreview.width * s
+                        val dh = htmlPreview.height * s
+                        drawImage(
+                            image = htmlPreview,
+                            dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
+                            dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
+                            alpha = eval.opacity,
+                            filterQuality = FilterQuality.Medium
+                        )
+                    }
+                } else {
+                    drawRoundRect(Color(0xFFF4F1EA).copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
+                }
+                if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
+                    drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner, style = Stroke(node.strokeWidth))
+                }
+            } else when (node.type) {
                 NodeType.RECT -> {
                     if (solidColor != Color.Transparent) {
                         if (fillBrush != null) {
