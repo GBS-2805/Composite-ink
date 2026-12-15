@@ -90,6 +90,7 @@ fun CatalogueScreen(
     onBrandSelect: (BrandId?) -> Unit,
     onCategorySelect: (String?) -> Unit,
     onEditInBench: (CatalogueItem) -> Unit,
+    onInspect: (CatalogueItem) -> Unit,
     onDropToCanvas: (CatalogueItem) -> Unit,
     onCopiedInstall: (String) -> Unit,
     onBack: () -> Unit = {},
@@ -97,7 +98,6 @@ fun CatalogueScreen(
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
-    var inspectingItem by remember { mutableStateOf<CatalogueItem?>(null) }
 
     val filtered = remember(
         state.catalogueItems,
@@ -489,7 +489,7 @@ fun CatalogueScreen(
                         style = previewStyle,
                         benchPaper = benchPaper,
                         onDrop = { onDropToCanvas(item) },
-                        onEdit = { inspectingItem = item }
+                        onEdit = { onInspect(item) }
                     )
                 }
             }
@@ -516,79 +516,6 @@ fun CatalogueScreen(
         }
     }
 
-    inspectingItem?.let { item ->
-        AlertDialog(
-            onDismissRequest = { inspectingItem = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(16.dp),
-            title = {
-                Column {
-                    Text(
-                        text = item.name,
-                        fontFamily = Jakarta,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.3).sp
-                    )
-                    MockupMono(
-                        text = "${item.brand.displayName().uppercase()} · ${item.category.uppercase()} · ${item.kind.uppercase()}",
-                        size = 6.2.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(
-                        text = item.description,
-                        fontFamily = Jakarta,
-                        fontSize = 9.sp,
-                        lineHeight = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (item.source.isNotBlank()) {
-                        MockupMono(text = "SOURCE ${item.source}", size = 6.sp, maxLines = 2)
-                    }
-                    if (item.deps.isNotEmpty()) {
-                        MockupMono(text = "DEPS ${item.deps.joinToString(", ")}", size = 6.sp, maxLines = 2)
-                    }
-                    if (item.install.isNotBlank()) {
-                        MockupMono(text = item.install, size = 6.sp, maxLines = 2)
-                        TextButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(item.install))
-                                onCopiedInstall("Copied install command")
-                            },
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Copy install", fontFamily = Jakarta, fontSize = 8.sp)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        inspectingItem = null
-                        onEditInBench(item)
-                    },
-                    modifier = Modifier.testTag("catalogue_edit_bench_${item.id}")
-                ) {
-                    Icon(Icons.Rounded.ArrowOutward, contentDescription = null, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Edit in Bench", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { inspectingItem = null }) {
-                    Text("Close", fontFamily = Jakarta, fontSize = 8.sp)
-                }
-            }
-        )
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -122,6 +122,7 @@ data class StudioUiState(
     val catalogueSearch: String = "",
     val catalogueBrandFilter: BrandId? = null,
     val catalogueCategoryFilter: String? = null,
+    val catalogueDetailId: String? = null,
     val benchBlocks: List<StudioBlock> = emptyList(),
     val selectedBenchBlockId: String? = null,
     val benchStageWidth: Int? = null, // null = Block intrinsic, 375, 768, 1280
@@ -1704,6 +1705,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCatalogueSearch(q: String) = _uiState.update { it.copy(catalogueSearch = q) }
     fun setCatalogueBrandFilter(b: BrandId?) = _uiState.update { it.copy(catalogueBrandFilter = b, catalogueCategoryFilter = null) }
     fun setCatalogueCategoryFilter(c: String?) = _uiState.update { it.copy(catalogueCategoryFilter = c) }
+
+    fun openCatalogueItemDetail(item: CatalogueItem) {
+        _uiState.update { it.copy(catalogueDetailId = item.id, activeSheet = SheetTab.BLOCK_DETAIL, destination = StudioDestination.CANVAS) }
+    }
 
     fun setBenchStageWidth(width: Int?) = _uiState.update { it.copy(benchStageWidth = width) }
     fun selectBenchBlock(id: String?) = _uiState.update { it.copy(selectedBenchBlockId = id) }

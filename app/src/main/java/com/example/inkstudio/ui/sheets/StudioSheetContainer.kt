@@ -115,6 +115,7 @@ private fun FullSheetOverlay(
                 vm.openSheet(null)
                 vm.openItemInBench(item, navigateToBench = true)
             },
+            onInspect = { vm.openCatalogueItemDetail(it) },
             onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
             onCopiedInstall = vm::announce,
             onBack = close,
@@ -171,6 +172,77 @@ private fun FullSheetOverlay(
             onBack = close,
             onTab = onTab
         )
+        SheetTab.INSPECTOR -> FullInspectorTab(
+            state = state,
+            onUpdateSelected = vm::updateSelectedNode,
+            onBringFront = vm::bringSelectionToFront,
+            onSendBack = vm::sendSelectionToBack,
+            onDuplicate = vm::duplicateSelected,
+            onDelete = vm::deleteSelected,
+            onSetGridMode = vm::setGridMode,
+            onSetSnapGrid = vm::setSnapToGrid,
+            onSetSnapPixel = vm::setSnapToPixel,
+            onSetSmartGuides = vm::setSmartGuidesEnabled,
+            onSelectArtboard = vm::setArtboard,
+            onAlign = vm::alignSelection,
+            onDistribute = vm::distributeSelection,
+            onToggleEffectAtom = vm::toggleEffectAtomOnSelected,
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.LAYERS -> FullLayersTab(
+            state = state,
+            onSelectLayer = vm::toggleLayerSelection,
+            onSelectOnly = vm::selectOnlyLayer,
+            onToggleVisible = vm::toggleLayerVisibility,
+            onToggleLocked = vm::toggleLayerLocked,
+            onMoveLayer = vm::moveLayerBy,
+            onRename = vm::renameLayer,
+            onSetOpacity = vm::setLayerOpacity,
+            onSetBlend = vm::setLayerBlendMode,
+            onDuplicateSelected = vm::duplicateSelected,
+            onDeleteSelected = vm::deleteSelected,
+            onGroupSelected = vm::groupSelected,
+            onUngroupSelected = vm::ungroupSelected,
+            onSelectArtboard = vm::setArtboard,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.EXPORT -> FullExportTab(
+            state = state,
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.SHARE -> FullShareTab(
+            state = state,
+            onOpenExport = { vm.openSheet(SheetTab.EXPORT) },
+            onOpenMotion = { vm.openSheet(SheetTab.MOTION) },
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.VECTOR -> FullVectorTab(
+            state = state,
+            onApplyBooleanOp = vm::applyBooleanOp,
+            onGroupSelected = vm::groupSelected,
+            onUngroupSelected = vm::ungroupSelected,
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.BLOCK_DETAIL -> FullBlockDetailTab(
+            state = state,
+            onDrop = { vm.dropCatalogueItemOnCanvas(it) },
+            onEditInBench = { item ->
+                vm.openSheet(null)
+                vm.openItemInBench(item, navigateToBench = true)
+            },
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
         else -> Unit
     }
 }
@@ -218,6 +290,8 @@ private fun SheetInnerContent(
         SheetTab.FIGMA -> "PLUG-INS / VECTOR"
         SheetTab.MOTION -> "${state.motion.bpm} BPM"
         SheetTab.TIMELINE -> "MOTION / KEYFRAMES"
+        SheetTab.VECTOR -> "DIRECT SELECT"
+        SheetTab.BLOCK_DETAIL -> "BLOCK / SOURCE"
         SheetTab.LAYERS -> "${state.nodes.size} LAYERS"
         SheetTab.SHARE -> "LINK / COPY"
         SheetTab.STATES -> "${state.artboards.size} BOARDS"
@@ -370,6 +444,8 @@ private fun SheetInnerContent(
                 onUngroupSelected = vm::ungroupSelected
             )
             SheetTab.TIMELINE -> Unit
+            SheetTab.VECTOR -> Unit
+            SheetTab.BLOCK_DETAIL -> Unit
             SheetTab.MOTION -> MotionTabContent(
                 state = state,
                 onSetMotionParams = vm::setMotionParams,
