@@ -50,9 +50,11 @@ import com.example.inkstudio.ui.components.EditorLayersChip
 import com.example.inkstudio.ui.components.MockupCornerWheels
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
+import com.example.inkstudio.ui.sheets.BlockSourcePanelOverlay
 import com.example.inkstudio.ui.sheets.Phase2SheetTabs
 import com.example.inkstudio.ui.sheets.StudioSheetOverlay
 import com.example.inkstudio.ui.studio.BenchEditorScreen
+import com.example.inkstudio.ui.studio.BlockPreviewHost
 import com.example.inkstudio.ui.studio.CatalogueScreen
 import com.example.inkstudio.ui.theme.InkStudioTheme
 import com.example.inkstudio.viewmodel.StudioViewModel
@@ -77,7 +79,7 @@ fun InkStudioApp(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val isExpanded = widthClass == WindowWidthSizeClass.Expanded
-    val isPhase2Sheet = state.activeSheet?.let { it in Phase2SheetTabs } == true
+    val isPhase2Sheet = state.activeSheet?.let { it in Phase2SheetTabs || it == SheetTab.BLOCKS } == true
     val configuration = LocalConfiguration.current
     LaunchedEffect(configuration.orientation, configuration.screenWidthDp) {
         vm.refitForConfiguration(configuration.orientation, configuration.screenWidthDp)
@@ -135,6 +137,8 @@ fun InkStudioApp(
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
                                 onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
                                 onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
+                                onBlockDomState = vm::updateBlockDomState,
+                                onCanvasSizeChange = vm::setCanvasSize,
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -258,7 +262,15 @@ fun InkStudioApp(
             if (state.destination == StudioDestination.CANVAS) {
                 StudioTopBar(
                     state = state,
-                    onDestinationChange = vm::setDestination,
+                    onDestinationChange = { dest ->
+                        if (dest == StudioDestination.CATALOGUE) {
+                            // Phase 3A: the catalogue entry opens the real beUI / blocks.so catalogue.
+                            vm.setDestination(StudioDestination.CANVAS)
+                            vm.openSheet(SheetTab.KITS)
+                        } else {
+                            vm.setDestination(dest)
+                        }
+                    },
                     onSwitchArtboard = vm::selectArtboard,
                     onAddArtboard = vm::addArtboard,
                     onDeleteArtboard = vm::deleteArtboard,
@@ -310,6 +322,16 @@ fun InkStudioApp(
                     state = state,
                     vm = vm,
                     isExpandedPane = false
+                )
+            }
+
+            // One offscreen renderer WebView for real block catalogue previews.
+            BlockPreviewHost()
+
+            if (state.sourcePanelNodeId != null) {
+                BlockSourcePanelOverlay(
+                    state = state,
+                    onClose = vm::closeSourcePanel
                 )
             }
         }

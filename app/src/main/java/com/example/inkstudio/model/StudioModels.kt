@@ -223,7 +223,14 @@ data class SceneNode(
     /** Image paint: "fill" crops to fill the frame, "fit" shows the whole image. */
     val imageFit: String = "fill",
     /** Shared id for grouped layers. Null means the layer is not grouped. */
-    val groupId: String? = null
+    val groupId: String? = null,
+    /** Real HTML block (beUI or blocks.so) rendered by the in-app block renderer. */
+    val htmlBlockId: String? = null,
+    /** Persisted JS-bridge edits for a real HTML block. Null means the block's own content. */
+    val htmlTitle: String? = null,
+    val htmlText: String? = null,
+    val htmlPrimaryHex: String? = null,
+    val htmlAccentHex: String? = null
 )
 
 @Serializable
@@ -360,6 +367,33 @@ data class BrandInfo(
     val registry: String? = null,
     val atoms: BrandAtoms,
     val counts: BrandCounts
+)
+
+@Serializable
+data class HtmlBlockRecord(
+    val id: String,
+    val brand: String,
+    val slug: String,
+    val name: String,
+    val category: String,
+    val description: String
+) {
+    val brandLabel: String get() = if (brand == "blocksso") "blocks.so" else "beUI"
+    val pageFile: String get() = "$brand/$slug.html"
+}
+
+/** Latest text and colour values read back from a live block page by the JS bridge. */
+data class BlockDomSnapshot(
+    val title: String = "",
+    val text: String = "",
+    val primaryHex: String = "",
+    val accentHex: String = "",
+    val titleTag: String = "",
+    val textTag: String = "",
+    val primaryTag: String = "",
+    val accentTag: String = "",
+    val rootChildren: Int = 0,
+    val bodyChars: Int = 0
 )
 
 @Serializable

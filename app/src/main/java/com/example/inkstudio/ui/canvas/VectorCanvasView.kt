@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -69,9 +70,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.AnchorMode
+import com.example.inkstudio.model.BlockDomSnapshot
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.NodeType
@@ -79,10 +82,14 @@ import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
+import com.example.inkstudio.ui.studio.HtmlBlockEdits
+import com.example.inkstudio.ui.studio.LiveBlockWebSurface
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
@@ -131,6 +138,8 @@ fun VectorCanvasView(
     onZoomFitOrSelection: () -> Unit,
     onToolReturnSelect: () -> Unit,
     onOpenEditSheet: () -> Unit,
+    onBlockDomState: (String, BlockDomSnapshot) -> Unit = { _, _ -> },
+    onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -150,10 +159,19 @@ fun VectorCanvasView(
     val latestOnZoomFitOrSelection by rememberUpdatedState(onZoomFitOrSelection)
     val latestOnToolReturnSelect by rememberUpdatedState(onToolReturnSelect)
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
+    val latestOnBlockDomState by rememberUpdatedState(onBlockDomState)
 
     val gestureMachine = remember { CanvasGestureMachine() }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
+    val context = LocalContext.current
+    val blockPreviewImages = BlockPreviewStore.images
+    val previewIds = state.nodes.mapNotNull { it.htmlBlockId }.distinct()
+    LaunchedEffect(previewIds) {
+        previewIds.forEach { id ->
+            HtmlBlockCatalogue.find(context, id)?.let { rec -> BlockPreviewStore.ensure(context, rec) }
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val densityScale = density.density
@@ -161,6 +179,7 @@ fun VectorCanvasView(
         val canvasHeightPx = constraints.maxHeight.toFloat()
         val canvasWidthDp = canvasWidthPx / densityScale
         val canvasHeightDp = canvasHeightPx / densityScale
+        LaunchedEffect(canvasWidthDp, canvasHeightDp) { onCanvasSizeChange(canvasWidthDp, canvasHeightDp) }
         val zoom = state.viewport.zoom
         val renderScale = zoom * densityScale
         val activeBoard = state.artboard
@@ -169,11 +188,10 @@ fun VectorCanvasView(
         val originX = canvasWidthPx / 2f + state.viewport.panX * densityScale - boardCenterX * renderScale
         val originY = canvasHeightPx / 2f + state.viewport.panY * densityScale - boardCenterY * renderScale
 
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("vector_canvas")
-                .pointerInput(Unit) {
+        val gestureOverlayModifier = Modifier
+            .fillMaxSize()
+            .testTag("vector_canvas")
+            .pointerInput(Unit) {
                     val d = density.density
                     val machine = gestureMachine
 
@@ -300,8 +318,9 @@ fun VectorCanvasView(
                             }
                         }
                     }
-                }
-        ) {
+            }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
             with(CanvasRenderer) {
                 val gridVp = CanvasViewport(
                     panX = canvasWidthPx / 2f + state.viewport.panX * densityScale,
@@ -344,7 +363,7 @@ fun VectorCanvasView(
                                         state.motion.currentTimeMs,
                                         idx
                                     )
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale)
+                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, node.htmlBlockId?.let { blockPreviewImages[it] })
                                 }
                             }
                         }
@@ -380,6 +399,24 @@ fun VectorCanvasView(
                         )
                     }
                 }
+            }
+        }
+
+        // One live block at a time: the selected HTML block, or the last HTML block on the active board.
+        val blockRecords = state.htmlBlocks.associateBy { it.id }
+        val htmlNodesOnActiveBoard = state.nodes.filter {
+            it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
+        }
+        val liveNode = htmlNodesOnActiveBoard.lastOrNull { it.id in state.selectedIds } ?: htmlNodesOnActiveBoard.lastOrNull()
+        val liveKey = liveNode?.let { n ->
+            "${n.id}|${n.htmlBlockId}|${state.viewport.panX}|${state.viewport.panY}|${state.viewport.zoom}|${n.x}|${n.y}|${n.width}|${n.height}|${n.rotation}|${n.htmlTitle}|${n.htmlText}|${n.htmlPrimaryHex}|${n.htmlAccentHex}|${state.motion.isPlaying}"
+        }
+        var boardResting by remember { mutableStateOf(true) }
+        LaunchedEffect(liveKey) {
+            if (liveNode != null) {
+                boardResting = false
+                delay(130)
+                boardResting = true
             }
         }
 
@@ -425,10 +462,25 @@ fun VectorCanvasView(
                         modifier = Modifier
                             .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
                             .size(widthDp.dp, heightDp.dp)
-                            .graphicsLayer { rotationZ = eval.rotation }
+                            .graphicsLayer {
+                                rotationZ = eval.rotation
+                                alpha = if (node.htmlBlockId.isNullOrBlank()) 1f else if (boardResting) eval.opacity else 0f
+                            }
                             .clip(RoundedCornerShape((node.cornerRadius * zoom).dp))
                     ) {
-                        if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
+                        if (!node.htmlBlockId.isNullOrBlank()) {
+                            val record = blockRecords[node.htmlBlockId]
+                            if (node.id == liveNode?.id && record != null && boardResting) {
+                                key(node.id, record.id) {
+                                    LiveBlockWebSurface(
+                                        record = record,
+                                        edits = HtmlBlockEdits(node.htmlTitle, node.htmlText, node.htmlPrimaryHex, node.htmlAccentHex),
+                                        onDomState = { snap -> latestOnBlockDomState(node.id, snap) },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                        } else if (node.type == NodeType.COMPONENT && node.blockStyle != null) {
                             val catItem = state.catalogueItems.find { it.id == node.blockItemId }
                             EditableBlockRenderer(
                                 item = catItem,
@@ -456,8 +508,8 @@ fun VectorCanvasView(
             }
         }
 
-        // Selection chrome sits above the image/component overlays so handles stay visible.
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Selection chrome and gesture input sit above the live block overlay.
+        Canvas(modifier = gestureOverlayModifier) {
             with(CanvasRenderer) {
                 val selected = state.nodes.filter { it.id in state.selectedIds }
                 val selection = selectionBoxOf(selected)

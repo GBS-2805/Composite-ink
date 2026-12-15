@@ -51,7 +51,7 @@ fun StudioSheetOverlay(
 
     BackHandler { vm.openSheet(null) }
 
-    if (activeTab in Phase2SheetTabs) {
+    if (activeTab in Phase2SheetTabs || activeTab == SheetTab.BLOCKS) {
         Phase2BottomSheet(state = state, vm = vm, modifier = Modifier.fillMaxWidth())
         return
     }

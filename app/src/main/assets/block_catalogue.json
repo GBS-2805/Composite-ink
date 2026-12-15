@@ -1,0 +1,1762 @@
+[
+ {
+  "id": "beui-action-swap",
+  "brand": "beui",
+  "slug": "action-swap",
+  "name": "Action Swap",
+  "category": "components",
+  "description": "CTA button and slot primitives for swapping text and icons with blur..."
+ },
+ {
+  "id": "beui-adaptive-stepper",
+  "brand": "beui",
+  "slug": "adaptive-stepper",
+  "name": "Adaptive Stepper",
+  "category": "components",
+  "description": "Composable numeric stepper whose fixed footprint adapts at its minimum and maximum..."
+ },
+ {
+  "id": "beui-add-to-cart",
+  "brand": "beui",
+  "slug": "add-to-cart",
+  "name": "Add to Cart",
+  "category": "micro",
+  "description": "An add to cart button that morphs into a quantity stepper: the pill resizes, minus and..."
+ },
+ {
+  "id": "beui-agent-activity",
+  "brand": "beui",
+  "slug": "agent-activity",
+  "name": "Agent Activity",
+  "category": "agents",
+  "description": "One adaptive activity stream for reasoning, searches, tool calls, structured execution..."
+ },
+ {
+  "id": "beui-ai-sidebar",
+  "brand": "beui",
+  "slug": "ai-sidebar",
+  "name": "AI Sidebar",
+  "category": "agents",
+  "description": "A collapsible AI workspace sidebar for folders, projects, files, and bookmarks with..."
+ },
+ {
+  "id": "beui-alert",
+  "brand": "beui",
+  "slug": "alert",
+  "name": "Animated Alert",
+  "category": "components",
+  "description": "Composable feedback with smooth..."
+ },
+ {
+  "id": "beui-animated-badge",
+  "brand": "beui",
+  "slug": "animated-badge",
+  "name": "Animated Badge",
+  "category": "components",
+  "description": "Status badge with animated state icons, pulse feedback and compact size..."
+ },
+ {
+  "id": "beui-animated-sidebar",
+  "brand": "beui",
+  "slug": "animated-sidebar",
+  "name": "Animated Sidebar",
+  "category": "components",
+  "description": "A composable application sidebar with morphing nested navigation that folds into an..."
+ },
+ {
+  "id": "beui-animated-toast-stack",
+  "brand": "beui",
+  "slug": "animated-toast-stack",
+  "name": "Animated Toast Stack",
+  "category": "components",
+  "description": "Toasts in one morphing island: a pill that springs into a card, opens into a list on..."
+ },
+ {
+  "id": "beui-arc-picker",
+  "brand": "beui",
+  "slug": "arc-picker",
+  "name": "Arc Picker",
+  "category": "components",
+  "description": "Radial text picker with top, bottom, left or right curves, smooth wheel movement and..."
+ },
+ {
+  "id": "beui-aspect-ratio",
+  "brand": "beui",
+  "slug": "aspect-ratio",
+  "name": "Aspect Ratio",
+  "category": "components",
+  "description": "Responsive media with smooth aspect ratio..."
+ },
+ {
+  "id": "beui-availability-scheduler",
+  "brand": "beui",
+  "slug": "availability-scheduler",
+  "name": "Availability Scheduler",
+  "category": "blocks",
+  "description": "Weekly availability editor where each day springs between available and unavailable,..."
+ },
+ {
+  "id": "beui-avatar-group",
+  "brand": "beui",
+  "slug": "avatar-group",
+  "name": "Animated Avatar Group",
+  "category": "components",
+  "description": "Overlapping avatars that fan apart on hover, lift with a name tooltip, and expand from..."
+ },
+ {
+  "id": "beui-bar-chart",
+  "brand": "beui",
+  "slug": "bar-chart",
+  "name": "Bar Chart",
+  "category": "charts",
+  "description": "Grouped, stacked and horizontal bars that grow in, rescale and reorder with..."
+ },
+ {
+  "id": "beui-before-after-slider",
+  "brand": "beui",
+  "slug": "before-after-slider",
+  "name": "Before After Slider",
+  "category": "components",
+  "description": "Compare two images with a draggable divider. Drag or click anywhere on the frame, use..."
+ },
+ {
+  "id": "beui-bloom-menu",
+  "brand": "beui",
+  "slug": "bloom-menu",
+  "name": "Bloom Menu",
+  "category": "blocks",
+  "description": "A button that morphs open into a menu and blooms iris-out from the center, the grid..."
+ },
+ {
+  "id": "beui-bookmark-button",
+  "brand": "beui",
+  "slug": "bookmark-button",
+  "name": "Bookmark Button",
+  "category": "micro",
+  "description": "A save toggle that drops a filled ribbon into the bookmark from above, cuts a check..."
+ },
+ {
+  "id": "beui-bookshelf",
+  "brand": "beui",
+  "slug": "bookshelf",
+  "name": "Bookshelf",
+  "category": "components",
+  "description": "A shelf of book spines. Click one and it slides out and turns in 3D to show its cover..."
+ },
+ {
+  "id": "beui-bottom-sheet",
+  "brand": "beui",
+  "slug": "bottom-sheet",
+  "name": "Bottom Sheet",
+  "category": "components",
+  "description": "Vaul-inspired draggable bottom sheet with snap points, inertia and glass..."
+ },
+ {
+  "id": "beui-bounce-sidebar",
+  "brand": "beui",
+  "slug": "bounce-sidebar",
+  "name": "Bounce Sidebar",
+  "category": "components",
+  "description": "A vertical sidebar whose active dot jumps between destinations on a curved,..."
+ },
+ {
+  "id": "beui-bouncy-accordion",
+  "brand": "beui",
+  "slug": "bouncy-accordion",
+  "name": "Bouncy Accordion",
+  "category": "components",
+  "description": "Single-open accordion with weighted spring layout, icon rows and reduced-motion-safe..."
+ },
+ {
+  "id": "beui-breadcrumb",
+  "brand": "beui",
+  "slug": "breadcrumb",
+  "name": "Animated Breadcrumb",
+  "category": "components",
+  "description": "Composable breadcrumb navigation with soft path transitions, a hoverable overflow..."
+ },
+ {
+  "id": "beui-bump-chart",
+  "brand": "beui",
+  "slug": "bump-chart",
+  "name": "Bump Chart",
+  "category": "charts",
+  "description": "Animated rankings with curved paths, interactive rank dots, and..."
+ },
+ {
+  "id": "beui-candlestick-chart",
+  "brand": "beui",
+  "slug": "candlestick-chart",
+  "name": "Candlestick Chart",
+  "category": "charts",
+  "description": "Live OHLC candles with volume, a last-price line, and a crosshair..."
+ },
+ {
+  "id": "beui-card",
+  "brand": "beui",
+  "slug": "card",
+  "name": "Card",
+  "category": "components",
+  "description": "Composable card with header, title, description, action, content and footer parts...."
+ },
+ {
+  "id": "beui-card-dealer",
+  "brand": "beui",
+  "slug": "card-dealer",
+  "name": "Card Dealer",
+  "category": "blocks",
+  "description": "A card table with a face-down deck, a fanned hand and a discard pile. Cards arc across..."
+ },
+ {
+  "id": "beui-card-folder",
+  "brand": "beui",
+  "slug": "card-folder",
+  "name": "Card Folder",
+  "category": "blocks",
+  "description": "A landscape card tucked into a stitched purse pocket that lifts forward as the purse..."
+ },
+ {
+  "id": "beui-center-morph-modal",
+  "brand": "beui",
+  "slug": "center-morph-modal",
+  "name": "Center Morph Modal",
+  "category": "components",
+  "description": "A composable modal whose full-size surface unfolds from its exact center toward every..."
+ },
+ {
+  "id": "beui-chat-app",
+  "brand": "beui",
+  "slug": "chat-app",
+  "name": "Chat App",
+  "category": "agents",
+  "description": "A complete agent conversation workspace composing navigation, messages, streaming, planning, approvals, tools, code, diffs, generated media, sources, and prompt input."
+ },
+ {
+  "id": "beui-checkbox",
+  "brand": "beui",
+  "slug": "checkbox",
+  "name": "Checkbox",
+  "category": "components",
+  "description": "Form choice control with a draw-on checkmark, spring press feedback and indeterminate..."
+ },
+ {
+  "id": "beui-citations",
+  "brand": "beui",
+  "slug": "citations",
+  "name": "Citations",
+  "category": "agents",
+  "description": "Inline citation markers paired with a collapsible, progressively rendered reference..."
+ },
+ {
+  "id": "beui-click-burst",
+  "brand": "beui",
+  "slug": "click-burst",
+  "name": "Click Burst",
+  "category": "micro",
+  "description": "Wrap any clickable element and each click throws a small burst of stars and dots from..."
+ },
+ {
+  "id": "beui-code-block",
+  "brand": "beui",
+  "slug": "code-block",
+  "name": "Code Block",
+  "category": "agents",
+  "description": "A syntax-highlighted code surface with stable streaming updates, line numbers, focused lines, smooth following, and copy feedback."
+ },
+ {
+  "id": "beui-collapsible",
+  "brand": "beui",
+  "slug": "collapsible",
+  "name": "Animated Collapsible",
+  "category": "components",
+  "description": "Expandable content with a smooth..."
+ },
+ {
+  "id": "beui-color-picker",
+  "brand": "beui",
+  "slug": "color-picker",
+  "name": "Color Picker",
+  "category": "components",
+  "description": "Composable color picker whose trigger chip morphs into the saturation and brightness..."
+ },
+ {
+  "id": "beui-color-selector",
+  "brand": "beui",
+  "slug": "color-selector",
+  "name": "Animated Color Selector",
+  "category": "components",
+  "description": "Composable color swatches with a spring-gliding selection ring, press feedback, native..."
+ },
+ {
+  "id": "beui-combobox",
+  "brand": "beui",
+  "slug": "combobox",
+  "name": "Combobox",
+  "category": "components",
+  "description": "Searchable combobox with a morphing portal, grouped filtering, keyboard navigation, and..."
+ },
+ {
+  "id": "beui-command-palette",
+  "brand": "beui",
+  "slug": "command-palette",
+  "name": "Command Palette",
+  "category": "blocks",
+  "description": "⌘K palette with fuzzy filter, a gliding active row, key hints and a height that holds..."
+ },
+ {
+  "id": "beui-composition-chart",
+  "brand": "beui",
+  "slug": "composition-chart",
+  "name": "Composition Chart",
+  "category": "charts",
+  "description": "Stacked bar and area shares with period tooltips and a compact interactive..."
+ },
+ {
+  "id": "beui-confetti",
+  "brand": "beui",
+  "slug": "confetti",
+  "name": "Confetti",
+  "category": "micro",
+  "description": "Confetti for success moments, called like a toast: confetti() from any handler throws a..."
+ },
+ {
+  "id": "beui-context-menu",
+  "brand": "beui",
+  "slug": "context-menu",
+  "name": "Animated Context Menu",
+  "category": "components",
+  "description": "Composable context-menu primitives with a pointer-origin clip morph, a gliding active..."
+ },
+ {
+  "id": "beui-context-meter",
+  "brand": "beui",
+  "slug": "context-meter",
+  "name": "Context Meter",
+  "category": "agents",
+  "description": "A pill with a ring that shows how much of a model\\'s context window a chat uses. The..."
+ },
+ {
+  "id": "beui-copy-button",
+  "brand": "beui",
+  "slug": "copy-button",
+  "name": "Copy Button",
+  "category": "micro",
+  "description": "Copies text and confirms it: the pill tints, the icon blurs into a check that draws its..."
+ },
+ {
+  "id": "beui-cylinder-carousel",
+  "brand": "beui",
+  "slug": "cylinder-carousel",
+  "name": "Cylinder Carousel",
+  "category": "components",
+  "description": "A carousel whose items line the inside of a cylinder, receding into the center and..."
+ },
+ {
+  "id": "beui-date-range-picker",
+  "brand": "beui",
+  "slug": "date-range-picker",
+  "name": "Date Range Picker",
+  "category": "components",
+  "description": "Composable date range picker with opt-in single-date selection, root, trigger, popover..."
+ },
+ {
+  "id": "beui-delete-button",
+  "brand": "beui",
+  "slug": "delete-button",
+  "name": "Delete Button",
+  "category": "micro",
+  "description": "A bin button that opens into a cross and a tick to confirm, then a spinner while it..."
+ },
+ {
+  "id": "beui-dock",
+  "brand": "beui",
+  "slug": "dock",
+  "name": "Dock",
+  "category": "components",
+  "description": "macOS-style dock with grouped actions and a gliding active..."
+ },
+ {
+  "id": "beui-donut-chart",
+  "brand": "beui",
+  "slug": "donut-chart",
+  "name": "Donut Chart",
+  "category": "charts",
+  "description": "Rounded share segments with a linked center readout and..."
+ },
+ {
+  "id": "beui-download-button",
+  "brand": "beui",
+  "slug": "download-button",
+  "name": "Download Button",
+  "category": "micro",
+  "description": "A download where the whole button is the progress bar: colour sweeps across with..."
+ },
+ {
+  "id": "beui-drawer",
+  "brand": "beui",
+  "slug": "drawer",
+  "name": "Drawer",
+  "category": "components",
+  "description": "Side panel that slides in from the left or right with a spring, backdrop blur, body..."
+ },
+ {
+  "id": "beui-dropdown-menu",
+  "brand": "beui",
+  "slug": "dropdown-menu",
+  "name": "Dropdown Menu",
+  "category": "components",
+  "description": "Composable dropdown menu that opens from its trigger, with a gliding highlight,..."
+ },
+ {
+  "id": "beui-dynamic-island",
+  "brand": "beui",
+  "slug": "dynamic-island",
+  "name": "Dynamic Island",
+  "category": "blocks",
+  "description": "iOS-style island pill that morphs between live activity views with bouncy shell resize..."
+ },
+ {
+  "id": "beui-expandable-action-bar",
+  "brand": "beui",
+  "slug": "expandable-action-bar",
+  "name": "Expandable Action Bar",
+  "category": "blocks",
+  "description": "Compact icon actions that expand into labeled controls on hover or focus with shared..."
+ },
+ {
+  "id": "beui-expandable-control",
+  "brand": "beui",
+  "slug": "expandable-control",
+  "name": "Expandable Control",
+  "category": "components",
+  "description": "Click-to-expand button and chip controls that reveal a label or trailing action through..."
+ },
+ {
+  "id": "beui-expandable-tabs",
+  "brand": "beui",
+  "slug": "expandable-tabs",
+  "name": "Expandable Tabs",
+  "category": "blocks",
+  "description": "Icon tab bar where the active tab expands to a labelled pill, with a panel above that..."
+ },
+ {
+  "id": "beui-expanding-arrow-button",
+  "brand": "beui",
+  "slug": "expanding-arrow-button",
+  "name": "Animated CTA Buttons Expanding Arrow Button",
+  "category": "components",
+  "description": "Expressive call-to-action buttons with expanding, hold, and slide..."
+ },
+ {
+  "id": "beui-feedback-widget",
+  "brand": "beui",
+  "slug": "feedback-widget",
+  "name": "Feedback Widget",
+  "category": "blocks",
+  "description": "Corner trigger that morphs open into a feedback popup with message entry and animated..."
+ },
+ {
+  "id": "beui-file-diff",
+  "brand": "beui",
+  "slug": "file-diff",
+  "name": "File Diff",
+  "category": "agents",
+  "description": "A syntax-highlighted file change disclosure with progressive rows, line numbers, live..."
+ },
+ {
+  "id": "beui-file-tree",
+  "brand": "beui",
+  "slug": "file-tree",
+  "name": "File Tree",
+  "category": "components",
+  "description": "Composable file and folder primitives with springing branches, a gliding selection, and..."
+ },
+ {
+  "id": "beui-file-upload",
+  "brand": "beui",
+  "slug": "file-upload",
+  "name": "File Upload Upload Queue",
+  "category": "blocks",
+  "description": "Two file upload patterns: an attachment workspace for mixed files, links, audio and..."
+ },
+ {
+  "id": "beui-flight-seat-map",
+  "brand": "beui",
+  "slug": "flight-seat-map",
+  "name": "Flight Seat Map",
+  "category": "blocks",
+  "description": "3D aircraft cabin for picking seats on a booking: the floor tips away like a view down..."
+ },
+ {
+  "id": "beui-follow-button",
+  "brand": "beui",
+  "slug": "follow-button",
+  "name": "Follow Button",
+  "category": "micro",
+  "description": "Follow in three beats: the pill closes into a circle with a spinner, a check draws..."
+ },
+ {
+  "id": "beui-funnel-chart",
+  "brand": "beui",
+  "slug": "funnel-chart",
+  "name": "Funnel Chart",
+  "category": "charts",
+  "description": "Vertical and horizontal funnels with curved stages and animated number..."
+ },
+ {
+  "id": "beui-heat-calendar",
+  "brand": "beui",
+  "slug": "heat-calendar",
+  "name": "Heat Calendar",
+  "category": "charts",
+  "description": "Composable activity calendar with Grid, Legend, and Tooltip parts, controlled range..."
+ },
+ {
+  "id": "beui-image-generation",
+  "brand": "beui",
+  "slug": "image-generation",
+  "name": "Image Generation",
+  "category": "agents",
+  "description": "A stable generated-image surface that moves from queued work through progressive..."
+ },
+ {
+  "id": "beui-infinite-masonry",
+  "brand": "beui",
+  "slug": "infinite-masonry",
+  "name": "Infinite Masonry",
+  "category": "blocks",
+  "description": "Responsive virtualized masonry that measures variable-height cards and loads more data..."
+ },
+ {
+  "id": "beui-input",
+  "brand": "beui",
+  "slug": "input",
+  "name": "Input",
+  "category": "components",
+  "description": "Text input with label, left/right icons, optional stable error row, error shake and..."
+ },
+ {
+  "id": "beui-knockout-bracket",
+  "brand": "beui",
+  "slug": "knockout-bracket",
+  "name": "Fixtures Knockout Bracket",
+  "category": "blocks",
+  "description": "Animated tournament fixtures in two styles: a knockout bracket that pages through..."
+ },
+ {
+  "id": "beui-like-button",
+  "brand": "beui",
+  "slug": "like-button",
+  "name": "Like Button",
+  "category": "micro",
+  "description": "A heart toggle that pops, throws a ring of sparks and rolls its count up when liked,..."
+ },
+ {
+  "id": "beui-line-chart",
+  "brand": "beui",
+  "slug": "line-chart",
+  "name": "Line Chart",
+  "category": "charts",
+  "description": "Line and area charts that morph with your data, with a snapping crosshair and value..."
+ },
+ {
+  "id": "beui-liquidity-heatmap",
+  "brand": "beui",
+  "slug": "liquidity-heatmap",
+  "name": "Liquidity Heatmap",
+  "category": "charts",
+  "description": "Animated liquidity bands across price and time, with a price trace and depth..."
+ },
+ {
+  "id": "beui-loader",
+  "brand": "beui",
+  "slug": "loader",
+  "name": "Loader",
+  "category": "components",
+  "description": "Loading indicator with seventeen variants: spinner, dots, bars, dot-matrix, dither,..."
+ },
+ {
+  "id": "beui-lock-toggle",
+  "brand": "beui",
+  "slug": "lock-toggle",
+  "name": "Lock Toggle",
+  "category": "micro",
+  "description": "A padlock whose shackle drops home with a knock as the body fills solid and the key..."
+ },
+ {
+  "id": "beui-marquee",
+  "brand": "beui",
+  "slug": "marquee",
+  "name": "Marquee",
+  "category": "components",
+  "description": "Infinite horizontal or vertical scroll with..."
+ },
+ {
+  "id": "beui-message",
+  "brand": "beui",
+  "slug": "message",
+  "name": "Message",
+  "category": "agents",
+  "description": "Composable conversation primitives for message rows, grouped bubbles, avatars,..."
+ },
+ {
+  "id": "beui-message-bubble",
+  "brand": "beui",
+  "slug": "message-bubble",
+  "name": "Message Bubble",
+  "category": "agents",
+  "description": "A focused conversational surface with visual tones, independent alignment, grouped..."
+ },
+ {
+  "id": "beui-message-scroller",
+  "brand": "beui",
+  "slug": "message-scroller",
+  "name": "Message Scroller",
+  "category": "agents",
+  "description": "A reader-aware conversation viewport that follows streamed output at the live edge and..."
+ },
+ {
+  "id": "beui-message-status",
+  "brand": "beui",
+  "slug": "message-status",
+  "name": "Message Status",
+  "category": "micro",
+  "description": "Delivery badges for chat: a progress ring closes into a check badge, a second badge..."
+ },
+ {
+  "id": "beui-morphing-modal",
+  "brand": "beui",
+  "slug": "morphing-modal",
+  "name": "Morphing Modal",
+  "category": "components",
+  "description": "Family-app-style modal. A single panel that morphs its height as you navigate between..."
+ },
+ {
+  "id": "beui-morphing-search",
+  "brand": "beui",
+  "slug": "morphing-search",
+  "name": "Morphing Search Morphing Search",
+  "category": "blocks",
+  "description": "Search field or compact icon that morphs into a glass results surface, whether opened..."
+ },
+ {
+  "id": "beui-morphing-tabs",
+  "brand": "beui",
+  "slug": "morphing-tabs",
+  "name": "Morphing Tabs",
+  "category": "blocks",
+  "description": "Reorderable tabs whose selected item grows into a white content surface, with the..."
+ },
+ {
+  "id": "beui-multi-select",
+  "brand": "beui",
+  "slug": "multi-select",
+  "name": "Multi Select",
+  "category": "components",
+  "description": "Composable multi-select primitives with searchable options, removable animated tokens,..."
+ },
+ {
+  "id": "beui-mute-toggle",
+  "brand": "beui",
+  "slug": "mute-toggle",
+  "name": "Mute Toggle",
+  "category": "micro",
+  "description": "A speaker that recoils as its waves fold back in and a slash cuts through it, then..."
+ },
+ {
+  "id": "beui-notification-bell",
+  "brand": "beui",
+  "slug": "notification-bell",
+  "name": "Notification Bell",
+  "category": "micro",
+  "description": "A bell that swings from its top with ring waves and a lagging clapper; the badge pops..."
+ },
+ {
+  "id": "beui-notification-stack",
+  "brand": "beui",
+  "slug": "notification-stack",
+  "name": "Notification Stack",
+  "category": "blocks",
+  "description": "Compact notification cards that spring from a stacked summary into a readable list on..."
+ },
+ {
+  "id": "beui-number",
+  "brand": "beui",
+  "slug": "number",
+  "name": "Number Animation",
+  "category": "components",
+  "description": "Animated number primitives for count-up values, rolling tickers, and fixed-slot digit..."
+ },
+ {
+  "id": "beui-order-book",
+  "brand": "beui",
+  "slug": "order-book",
+  "name": "Order Book",
+  "category": "charts",
+  "description": "Animated order book with bid and ask depth, spread, and volume..."
+ },
+ {
+  "id": "beui-otp-input",
+  "brand": "beui",
+  "slug": "otp-input",
+  "name": "OTP Input",
+  "category": "blocks",
+  "description": "One-time-code input with a gliding focus ring, digits that roll in per slot, error..."
+ },
+ {
+  "id": "beui-overflow-actions",
+  "brand": "beui",
+  "slug": "overflow-actions",
+  "name": "Overflow Actions",
+  "category": "blocks",
+  "description": "Connected pill rail for primary actions that springs open to reveal extra..."
+ },
+ {
+  "id": "beui-pagination",
+  "brand": "beui",
+  "slug": "pagination",
+  "name": "Animated Pagination",
+  "category": "components",
+  "description": "Page navigation with a gliding current-page pill, page numbers that slide as the window..."
+ },
+ {
+  "id": "beui-poll-vote",
+  "brand": "beui",
+  "slug": "poll-vote",
+  "name": "Poll Vote",
+  "category": "micro",
+  "description": "A one-tap poll: your ring fills with a check, your bar leads a wave of bars to their..."
+ },
+ {
+  "id": "beui-popover",
+  "brand": "beui",
+  "slug": "popover",
+  "name": "Popover Gooey Popover",
+  "category": "components",
+  "description": "Gooey popover whose panel oozes out of the trigger through an SVG goo filter with a..."
+ },
+ {
+  "id": "beui-prediction-market",
+  "brand": "beui",
+  "slug": "prediction-market",
+  "name": "Prediction Market Trade Ticket",
+  "category": "blocks",
+  "description": "Animated market listing cards with outcome CTAs, probabilities and bookmarks, plus a..."
+ },
+ {
+  "id": "beui-preview-rail",
+  "brand": "beui",
+  "slug": "preview-rail",
+  "name": "Preview Rail",
+  "category": "components",
+  "description": "Codex app-inspired navigation rail with compact ticks that form a hover pyramid and..."
+ },
+ {
+  "id": "beui-price-target-fan",
+  "brand": "beui",
+  "slug": "price-target-fan",
+  "name": "Price Target Fan",
+  "category": "charts",
+  "description": "Composable price target chart with Header, Plot, SVG, Axes, History, Targets, Now,..."
+ },
+ {
+  "id": "beui-project-folder",
+  "brand": "beui",
+  "slug": "project-folder",
+  "name": "Project Folder",
+  "category": "blocks",
+  "description": "An interactive project folder that opens its file fan on hover or focus, expands into a..."
+ },
+ {
+  "id": "beui-prompt-input",
+  "brand": "beui",
+  "slug": "prompt-input",
+  "name": "Prompt Input",
+  "category": "agents",
+  "description": "An auto-growing agent composer with prompt actions, model selection, keyboard..."
+ },
+ {
+  "id": "beui-pull-to-refresh",
+  "brand": "beui",
+  "slug": "pull-to-refresh",
+  "name": "Pull to Refresh",
+  "category": "components",
+  "description": "Native-feeling pull-to-refresh container with drag resistance, threshold feedback and..."
+ },
+ {
+  "id": "beui-qr-code",
+  "brand": "beui",
+  "slug": "qr-code",
+  "name": "QR Code",
+  "category": "components",
+  "description": "A rounded-dot QR code on canvas that builds itself piece by piece. Dots and finder eyes..."
+ },
+ {
+  "id": "beui-radio",
+  "brand": "beui",
+  "slug": "radio",
+  "name": "Radio Group",
+  "category": "components",
+  "description": "Single-select choice control with a gliding layoutId indicator dot and spring press..."
+ },
+ {
+  "id": "beui-range-slider",
+  "brand": "beui",
+  "slug": "range-slider",
+  "name": "Range Slider Range Slider",
+  "category": "components",
+  "description": "Slider with tick dots and a vertical-bar thumb that bounces as it lands on each step...."
+ },
+ {
+  "id": "beui-reaction-picker",
+  "brand": "beui",
+  "slug": "reaction-picker",
+  "name": "Reaction Picker",
+  "category": "micro",
+  "description": "A reaction button whose tray grows out of it in colour; the one you pick arcs onto the..."
+ },
+ {
+  "id": "beui-refresh-button",
+  "brand": "beui",
+  "slug": "refresh-button",
+  "name": "Refresh Button",
+  "category": "micro",
+  "description": "Arrows that wind back, spin up into a breathing spinner arc, then coast to land upright..."
+ },
+ {
+  "id": "beui-returns-calendar",
+  "brand": "beui",
+  "slug": "returns-calendar",
+  "name": "Returns Calendar",
+  "category": "charts",
+  "description": "Composable monthly returns calendar with Grid and Tooltip parts, controlled month or..."
+ },
+ {
+  "id": "beui-sankey-chart",
+  "brand": "beui",
+  "slug": "sankey-chart",
+  "name": "Sankey Chart",
+  "category": "charts",
+  "description": "Weighted flows between stages that draw in and morph with your..."
+ },
+ {
+  "id": "beui-select",
+  "brand": "beui",
+  "slug": "select",
+  "name": "Select Select",
+  "category": "components",
+  "description": "Composable select primitives whose panel unfolds out of the trigger on one spring and..."
+ },
+ {
+  "id": "beui-send-button",
+  "brand": "beui",
+  "slug": "send-button",
+  "name": "Send Button",
+  "category": "micro",
+  "description": "A send you can watch go: the paper plane winds up and takes off with a contrail, dots..."
+ },
+ {
+  "id": "beui-shader-background",
+  "brand": "beui",
+  "slug": "shader-background",
+  "name": "Shader Background",
+  "category": "components",
+  "description": "Canvas shader backgrounds (mesh gradient, grain, warp, waves, voronoi, dot orbit and..."
+ },
+ {
+  "id": "beui-share-button",
+  "brand": "beui",
+  "slug": "share-button",
+  "name": "Share Button",
+  "category": "micro",
+  "description": "A round share button that fans its actions out on an arc, names each on hover, and..."
+ },
+ {
+  "id": "beui-shared-layout-bg",
+  "brand": "beui",
+  "slug": "shared-layout-bg",
+  "name": "Shared Layout Background",
+  "category": "components",
+  "description": "A pill that glides between hovered items via motion\\'s shared layout, with blur..."
+ },
+ {
+  "id": "beui-signup-form",
+  "brand": "beui",
+  "slug": "signup-form",
+  "name": "Sign Up Form",
+  "category": "blocks",
+  "description": "Composed sign-up form that flags a field only once it is left, then clears the moment..."
+ },
+ {
+  "id": "beui-sortable-stack",
+  "brand": "beui",
+  "slug": "sortable-stack",
+  "name": "Sortable List",
+  "category": "components",
+  "description": "Composable sortable list with group, item, drag handle, content and undo parts, plus a..."
+ },
+ {
+  "id": "beui-sparkline",
+  "brand": "beui",
+  "slug": "sparkline",
+  "name": "Sparkline",
+  "category": "charts",
+  "description": "A compact inline trend for stat cards and tables, with a change badge and optional..."
+ },
+ {
+  "id": "beui-star-rating",
+  "brand": "beui",
+  "slug": "star-rating",
+  "name": "Star Rating",
+  "category": "micro",
+  "description": "A star rating where a new score waves down the row: stars hop and fill in turn, the..."
+ },
+ {
+  "id": "beui-status-bar",
+  "brand": "beui",
+  "slug": "status-bar",
+  "name": "Status Bar",
+  "category": "charts",
+  "description": "Animated status history with rounded bars and period..."
+ },
+ {
+  "id": "beui-status-icon",
+  "brand": "beui",
+  "slug": "status-icon",
+  "name": "Status Icon",
+  "category": "micro",
+  "description": "One status icon that morphs instead of swapping: a breathing arc spins while syncing,..."
+ },
+ {
+  "id": "beui-streaming-response",
+  "brand": "beui",
+  "slug": "streaming-response",
+  "name": "Streaming Response",
+  "category": "agents",
+  "description": "A stable response surface with completion actions, rendered content, and an expandable..."
+ },
+ {
+  "id": "beui-swap",
+  "brand": "beui",
+  "slug": "swap",
+  "name": "Multi-chain Swap",
+  "category": "blocks",
+  "description": "Cross-chain swap widget with chain + token selectors, morphing views, animated flip and..."
+ },
+ {
+  "id": "beui-swipe-deck",
+  "brand": "beui",
+  "slug": "swipe-deck",
+  "name": "Swipe Deck",
+  "category": "blocks",
+  "description": "A stack of cards to swipe left or right, like a dating or discovery app. The top card..."
+ },
+ {
+  "id": "beui-swipeable-list",
+  "brand": "beui",
+  "slug": "swipeable-list",
+  "name": "Swipeable List",
+  "category": "blocks",
+  "description": "Mobile-style list rows that swipe left or right to reveal contextual action..."
+ },
+ {
+  "id": "beui-switch",
+  "brand": "beui",
+  "slug": "switch",
+  "name": "Switch",
+  "category": "components",
+  "description": "Toggle with a spring-driven thumb and press..."
+ },
+ {
+  "id": "beui-table",
+  "brand": "beui",
+  "slug": "table",
+  "name": "Table Data Table",
+  "category": "components",
+  "description": "Virtualized data table that stays smooth at 10k+ rows, with sortable headers, row..."
+ },
+ {
+  "id": "beui-tabs",
+  "brand": "beui",
+  "slug": "tabs",
+  "name": "Tabs",
+  "category": "components",
+  "description": "Pill, segment or underline tabs with a spring layoutId indicator and optional..."
+ },
+ {
+  "id": "beui-text-animation",
+  "brand": "beui",
+  "slug": "text-animation",
+  "name": "Text Animation",
+  "category": "components",
+  "description": "Animated text primitives for spring reveals, chromatic sweeps, shimmer loading states,..."
+ },
+ {
+  "id": "beui-text-morph",
+  "brand": "beui",
+  "slug": "text-morph",
+  "name": "Text Morph",
+  "category": "micro",
+  "description": "Text that morphs between strings: shared letters glide into place while new ones spring..."
+ },
+ {
+  "id": "beui-theme-toggle",
+  "brand": "beui",
+  "slug": "theme-toggle",
+  "name": "Theme Toggle",
+  "category": "components",
+  "description": "Theme toggle button that repaints the whole page through the View Transition API: a..."
+ },
+ {
+  "id": "beui-tilt-card",
+  "brand": "beui",
+  "slug": "tilt-card",
+  "name": "Tilt Card",
+  "category": "components",
+  "description": "3D perspective tilt on hover with cursor-tracked..."
+ },
+ {
+  "id": "beui-timeline",
+  "brand": "beui",
+  "slug": "timeline",
+  "name": "Timeline",
+  "category": "components",
+  "description": "A draggable timeline of dated events around a focused..."
+ },
+ {
+  "id": "beui-todo-list",
+  "brand": "beui",
+  "slug": "todo-list",
+  "name": "Todo List",
+  "category": "agents",
+  "description": "A collapsible agent task plan with morphing status marks, a completion count, compact..."
+ },
+ {
+  "id": "beui-tool-approval",
+  "brand": "beui",
+  "slug": "tool-approval",
+  "name": "Tool Approval",
+  "category": "agents",
+  "description": "A human-in-the-loop permission card for reviewing tool details, allowing once, remembering access, or denying execution."
+ },
+ {
+  "id": "beui-tooltip",
+  "brand": "beui",
+  "slug": "tooltip",
+  "name": "Tooltip",
+  "category": "components",
+  "description": "Composable hover, focus and tap tooltip with a subtle scale and fade, collision-aware..."
+ },
+ {
+  "id": "beui-treemap",
+  "brand": "beui",
+  "slug": "treemap",
+  "name": "Treemap",
+  "category": "charts",
+  "description": "Proportional tiles that morph with your data, with value and share..."
+ },
+ {
+  "id": "beui-upvote-button",
+  "brand": "beui",
+  "slug": "upvote-button",
+  "name": "Upvote Button",
+  "category": "micro",
+  "description": "A vote toggle that fills with colour from the bottom as the arrow shoots out the top, a..."
+ },
+ {
+  "id": "beui-voice-note",
+  "brand": "beui",
+  "slug": "voice-note",
+  "name": "Voice Note",
+  "category": "agents",
+  "description": "A mic button that opens into a recording bar with a timer, a live waveform, discard and..."
+ },
+ {
+  "id": "beui-voice-orb",
+  "brand": "beui",
+  "slug": "voice-orb",
+  "name": "Voice Orb",
+  "category": "agents",
+  "description": "Breathing liquid voice visualization with flowing highlights, custom pigments and a..."
+ },
+ {
+  "id": "beui-volume-profile",
+  "brand": "beui",
+  "slug": "volume-profile",
+  "name": "Volume Profile",
+  "category": "charts",
+  "description": "Animated volume by price, with point of control and value area..."
+ },
+ {
+  "id": "beui-wallet-card",
+  "brand": "beui",
+  "slug": "wallet-card",
+  "name": "Wallet Card",
+  "category": "blocks",
+  "description": "Wallet overview card with an account switcher and search that morph open from their..."
+ },
+ {
+  "id": "beui-wave-reveal",
+  "brand": "beui",
+  "slug": "wave-reveal",
+  "name": "Wave Reveal",
+  "category": "components",
+  "description": "Carries one screen into the next with a colourful wave: the card pulls toward the..."
+ },
+ {
+  "id": "beui-wheel-picker",
+  "brand": "beui",
+  "slug": "wheel-picker",
+  "name": "Wheel Picker",
+  "category": "components",
+  "description": "iOS-style picker wheel: a 3D drum on native momentum scroll that snaps to the nearest..."
+ },
+ {
+  "id": "blocksso-ai-01",
+  "brand": "blocksso",
+  "slug": "ai-01",
+  "name": "AI Chat with Voice Input",
+  "category": "ai",
+  "description": "A ai chat with voice input block."
+ },
+ {
+  "id": "blocksso-ai-02",
+  "brand": "blocksso",
+  "slug": "ai-02",
+  "name": "AI Chat with Model Selection",
+  "category": "ai",
+  "description": "A ai chat with model selection block."
+ },
+ {
+  "id": "blocksso-ai-03",
+  "brand": "blocksso",
+  "slug": "ai-03",
+  "name": "AI Chat Compact Interface",
+  "category": "ai",
+  "description": "A ai chat compact interface block."
+ },
+ {
+  "id": "blocksso-ai-04",
+  "brand": "blocksso",
+  "slug": "ai-04",
+  "name": "AI Chat with File Attachments",
+  "category": "ai",
+  "description": "A ai chat with file attachments block."
+ },
+ {
+  "id": "blocksso-ai-05",
+  "brand": "blocksso",
+  "slug": "ai-05",
+  "name": "AI Elements Chat",
+  "category": "ai",
+  "description": "A ai elements chat block."
+ },
+ {
+  "id": "blocksso-chat-01",
+  "brand": "blocksso",
+  "slug": "chat-01",
+  "name": "Chat Basic",
+  "category": "chat",
+  "description": "A chat basic block."
+ },
+ {
+  "id": "blocksso-chat-02",
+  "brand": "blocksso",
+  "slug": "chat-02",
+  "name": "Chat with Model Menu",
+  "category": "chat",
+  "description": "A chat with model menu block."
+ },
+ {
+  "id": "blocksso-chat-03",
+  "brand": "blocksso",
+  "slug": "chat-03",
+  "name": "Chat Application",
+  "category": "chat",
+  "description": "A chat application block."
+ },
+ {
+  "id": "blocksso-command-menu-01",
+  "brand": "blocksso",
+  "slug": "command-menu-01",
+  "name": "Command Menu with Groups",
+  "category": "command-menu",
+  "description": "A command menu with groups block."
+ },
+ {
+  "id": "blocksso-command-menu-02",
+  "brand": "blocksso",
+  "slug": "command-menu-02",
+  "name": "Command Menu with Keyboard Shortcuts",
+  "category": "command-menu",
+  "description": "A command menu with keyboard shortcuts block."
+ },
+ {
+  "id": "blocksso-command-menu-03",
+  "brand": "blocksso",
+  "slug": "command-menu-03",
+  "name": "Command Menu with Documentation Search",
+  "category": "command-menu",
+  "description": "A command menu with documentation search block."
+ },
+ {
+  "id": "blocksso-command-menu-04",
+  "brand": "blocksso",
+  "slug": "command-menu-04",
+  "name": "Command Menu with Global Search",
+  "category": "command-menu",
+  "description": "A command menu with global search block."
+ },
+ {
+  "id": "blocksso-dashboard-01",
+  "brand": "blocksso",
+  "slug": "dashboard-01",
+  "name": "Dashboard with Revenue and Customers",
+  "category": "dashboard",
+  "description": "A dashboard with revenue and customers block."
+ },
+ {
+  "id": "blocksso-dialog-01",
+  "brand": "blocksso",
+  "slug": "dialog-01",
+  "name": "Dialog Confirmation",
+  "category": "dialog",
+  "description": "A dialog confirmation block."
+ },
+ {
+  "id": "blocksso-dialog-02",
+  "brand": "blocksso",
+  "slug": "dialog-02",
+  "name": "Dialog with Warning Icon",
+  "category": "dialog",
+  "description": "A dialog with warning icon block."
+ },
+ {
+  "id": "blocksso-dialog-03",
+  "brand": "blocksso",
+  "slug": "dialog-03",
+  "name": "Dialog with Input Field",
+  "category": "dialog",
+  "description": "A dialog with input field block."
+ },
+ {
+  "id": "blocksso-dialog-04",
+  "brand": "blocksso",
+  "slug": "dialog-04",
+  "name": "Dialog with Two Buttons",
+  "category": "dialog",
+  "description": "A dialog with two buttons block."
+ },
+ {
+  "id": "blocksso-dialog-05",
+  "brand": "blocksso",
+  "slug": "dialog-05",
+  "name": "Dialog with Password Confirmation",
+  "category": "dialog",
+  "description": "A dialog with password confirmation block."
+ },
+ {
+  "id": "blocksso-dialog-06",
+  "brand": "blocksso",
+  "slug": "dialog-06",
+  "name": "Dialog with Privacy Toggle",
+  "category": "dialog",
+  "description": "A dialog with privacy toggle block."
+ },
+ {
+  "id": "blocksso-dialog-07",
+  "brand": "blocksso",
+  "slug": "dialog-07",
+  "name": "Dialog with Member List",
+  "category": "dialog",
+  "description": "A dialog with member list block."
+ },
+ {
+  "id": "blocksso-dialog-08",
+  "brand": "blocksso",
+  "slug": "dialog-08",
+  "name": "Dialog with Email and Password Fields",
+  "category": "dialog",
+  "description": "A dialog with email and password fields block."
+ },
+ {
+  "id": "blocksso-dialog-09",
+  "brand": "blocksso",
+  "slug": "dialog-09",
+  "name": "Dialog with Link Share and Toggles",
+  "category": "dialog",
+  "description": "A dialog with link share and toggles block."
+ },
+ {
+  "id": "blocksso-dialog-10",
+  "brand": "blocksso",
+  "slug": "dialog-10",
+  "name": "Dialog with Calendar and Time Picker",
+  "category": "dialog",
+  "description": "A dialog with calendar and time picker block."
+ },
+ {
+  "id": "blocksso-dialog-11",
+  "brand": "blocksso",
+  "slug": "dialog-11",
+  "name": "Dialog Multi-Step Wizard",
+  "category": "dialog",
+  "description": "A dialog multi-step wizard block."
+ },
+ {
+  "id": "blocksso-dialog-12",
+  "brand": "blocksso",
+  "slug": "dialog-12",
+  "name": "Dialog with Avatar Upload",
+  "category": "dialog",
+  "description": "A dialog with avatar upload block."
+ },
+ {
+  "id": "blocksso-file-upload-01",
+  "brand": "blocksso",
+  "slug": "file-upload-01",
+  "name": "File Upload with Preview",
+  "category": "file-upload",
+  "description": "A file upload with preview block."
+ },
+ {
+  "id": "blocksso-file-upload-02",
+  "brand": "blocksso",
+  "slug": "file-upload-02",
+  "name": "File Upload Simple",
+  "category": "file-upload",
+  "description": "A file upload simple block."
+ },
+ {
+  "id": "blocksso-file-upload-03",
+  "brand": "blocksso",
+  "slug": "file-upload-03",
+  "name": "File Upload Multi-File Dropzone",
+  "category": "file-upload",
+  "description": "A file upload multi-file dropzone block."
+ },
+ {
+  "id": "blocksso-file-upload-04",
+  "brand": "blocksso",
+  "slug": "file-upload-04",
+  "name": "File Upload Drag & Drop",
+  "category": "file-upload",
+  "description": "A file upload drag & drop block."
+ },
+ {
+  "id": "blocksso-file-upload-05",
+  "brand": "blocksso",
+  "slug": "file-upload-05",
+  "name": "File Upload with Progress",
+  "category": "file-upload",
+  "description": "A file upload with progress block."
+ },
+ {
+  "id": "blocksso-file-upload-06",
+  "brand": "blocksso",
+  "slug": "file-upload-06",
+  "name": "File Upload with Status Sections",
+  "category": "file-upload",
+  "description": "A file upload with status sections block."
+ },
+ {
+  "id": "blocksso-form-layout-01",
+  "brand": "blocksso",
+  "slug": "form-layout-01",
+  "name": "Form with Workspace Fields",
+  "category": "form-layout",
+  "description": "A form with workspace fields block."
+ },
+ {
+  "id": "blocksso-form-layout-02",
+  "brand": "blocksso",
+  "slug": "form-layout-02",
+  "name": "Form with Side Labels",
+  "category": "form-layout",
+  "description": "A form with side labels block."
+ },
+ {
+  "id": "blocksso-form-layout-03",
+  "brand": "blocksso",
+  "slug": "form-layout-03",
+  "name": "Form with Checkbox Settings",
+  "category": "form-layout",
+  "description": "A form with checkbox settings block."
+ },
+ {
+  "id": "blocksso-form-layout-04",
+  "brand": "blocksso",
+  "slug": "form-layout-04",
+  "name": "Form with Package Selection",
+  "category": "form-layout",
+  "description": "A form with package selection block."
+ },
+ {
+  "id": "blocksso-form-layout-05",
+  "brand": "blocksso",
+  "slug": "form-layout-05",
+  "name": "Form with Plan Selection",
+  "category": "form-layout",
+  "description": "A form with plan selection block."
+ },
+ {
+  "id": "blocksso-grid-list-01",
+  "brand": "blocksso",
+  "slug": "grid-list-01",
+  "name": "Grid List with Dropdown",
+  "category": "grid-list",
+  "description": "A grid list with dropdown block."
+ },
+ {
+  "id": "blocksso-grid-list-02",
+  "brand": "blocksso",
+  "slug": "grid-list-02",
+  "name": "Grid List with Links",
+  "category": "grid-list",
+  "description": "A grid list with links block."
+ },
+ {
+  "id": "blocksso-grid-list-03",
+  "brand": "blocksso",
+  "slug": "grid-list-03",
+  "name": "Grid List with Icons",
+  "category": "grid-list",
+  "description": "A grid list with icons block."
+ },
+ {
+  "id": "blocksso-login-01",
+  "brand": "blocksso",
+  "slug": "login-01",
+  "name": "Login with Email and Google",
+  "category": "login",
+  "description": "A login with email and google block."
+ },
+ {
+  "id": "blocksso-login-02",
+  "brand": "blocksso",
+  "slug": "login-02",
+  "name": "Login with Email, Password and Google",
+  "category": "login",
+  "description": "A login with email, password and google block."
+ },
+ {
+  "id": "blocksso-login-03",
+  "brand": "blocksso",
+  "slug": "login-03",
+  "name": "Login with Email and Password",
+  "category": "login",
+  "description": "A login with email and password block."
+ },
+ {
+  "id": "blocksso-login-04",
+  "brand": "blocksso",
+  "slug": "login-04",
+  "name": "Login with Social Buttons",
+  "category": "login",
+  "description": "A login with social buttons block."
+ },
+ {
+  "id": "blocksso-login-05",
+  "brand": "blocksso",
+  "slug": "login-05",
+  "name": "Login Card Signup Form",
+  "category": "login",
+  "description": "A login card signup form block."
+ },
+ {
+  "id": "blocksso-login-06",
+  "brand": "blocksso",
+  "slug": "login-06",
+  "name": "Login with Magic Link and SSO",
+  "category": "login",
+  "description": "A login with magic link and sso block."
+ },
+ {
+  "id": "blocksso-login-07",
+  "brand": "blocksso",
+  "slug": "login-07",
+  "name": "Login Full Page with Icons",
+  "category": "login",
+  "description": "A login full page with icons block."
+ },
+ {
+  "id": "blocksso-login-08",
+  "brand": "blocksso",
+  "slug": "login-08",
+  "name": "Login with SSO",
+  "category": "login",
+  "description": "A login with sso block."
+ },
+ {
+  "id": "blocksso-login-09",
+  "brand": "blocksso",
+  "slug": "login-09",
+  "name": "Login Signup with Role Selection",
+  "category": "login",
+  "description": "A login signup with role selection block."
+ },
+ {
+  "id": "blocksso-onboarding-01",
+  "brand": "blocksso",
+  "slug": "onboarding-01",
+  "name": "Onboarding",
+  "category": "onboarding",
+  "description": "A onboarding block."
+ },
+ {
+  "id": "blocksso-onboarding-02",
+  "brand": "blocksso",
+  "slug": "onboarding-02",
+  "name": "Onboarding Workspace Setup",
+  "category": "onboarding",
+  "description": "A onboarding workspace setup block."
+ },
+ {
+  "id": "blocksso-onboarding-03",
+  "brand": "blocksso",
+  "slug": "onboarding-03",
+  "name": "Onboarding Steps with Progress",
+  "category": "onboarding",
+  "description": "A onboarding steps with progress block."
+ },
+ {
+  "id": "blocksso-onboarding-04",
+  "brand": "blocksso",
+  "slug": "onboarding-04",
+  "name": "Onboarding Accordion",
+  "category": "onboarding",
+  "description": "A onboarding accordion block."
+ },
+ {
+  "id": "blocksso-onboarding-05",
+  "brand": "blocksso",
+  "slug": "onboarding-05",
+  "name": "Onboarding Activity Feed",
+  "category": "onboarding",
+  "description": "A onboarding activity feed block."
+ },
+ {
+  "id": "blocksso-onboarding-06",
+  "brand": "blocksso",
+  "slug": "onboarding-06",
+  "name": "Onboarding Timeline",
+  "category": "onboarding",
+  "description": "A onboarding timeline block."
+ },
+ {
+  "id": "blocksso-onboarding-07",
+  "brand": "blocksso",
+  "slug": "onboarding-07",
+  "name": "Onboarding Deploy Pipeline",
+  "category": "onboarding",
+  "description": "A onboarding deploy pipeline block."
+ },
+ {
+  "id": "blocksso-sidebar-01",
+  "brand": "blocksso",
+  "slug": "sidebar-01",
+  "name": "Sidebar Collapsible Sections",
+  "category": "sidebar",
+  "description": "A sidebar collapsible sections block."
+ },
+ {
+  "id": "blocksso-sidebar-02",
+  "brand": "blocksso",
+  "slug": "sidebar-02",
+  "name": "Sidebar Dashboard Inset",
+  "category": "sidebar",
+  "description": "A sidebar dashboard inset block."
+ },
+ {
+  "id": "blocksso-sidebar-03",
+  "brand": "blocksso",
+  "slug": "sidebar-03",
+  "name": "Sidebar Dashboard Floating",
+  "category": "sidebar",
+  "description": "A sidebar dashboard floating block."
+ },
+ {
+  "id": "blocksso-sidebar-04",
+  "brand": "blocksso",
+  "slug": "sidebar-04",
+  "name": "Sidebar Double-Sided Mail",
+  "category": "sidebar",
+  "description": "A sidebar double-sided mail block."
+ },
+ {
+  "id": "blocksso-sidebar-05",
+  "brand": "blocksso",
+  "slug": "sidebar-05",
+  "name": "Sidebar Double-Sided",
+  "category": "sidebar",
+  "description": "A sidebar double-sided block."
+ },
+ {
+  "id": "blocksso-sidebar-06",
+  "brand": "blocksso",
+  "slug": "sidebar-06",
+  "name": "Sidebar Replacement",
+  "category": "sidebar",
+  "description": "A sidebar replacement block."
+ },
+ {
+  "id": "blocksso-stats-01",
+  "brand": "blocksso",
+  "slug": "stats-01",
+  "name": "Stats with Trending",
+  "category": "stats",
+  "description": "A stats with trending block."
+ },
+ {
+  "id": "blocksso-stats-02",
+  "brand": "blocksso",
+  "slug": "stats-02",
+  "name": "Stats with Borders",
+  "category": "stats",
+  "description": "A stats with borders block."
+ },
+ {
+  "id": "blocksso-stats-03",
+  "brand": "blocksso",
+  "slug": "stats-03",
+  "name": "Stats with Card Layout",
+  "category": "stats",
+  "description": "A stats with card layout block."
+ },
+ {
+  "id": "blocksso-stats-04",
+  "brand": "blocksso",
+  "slug": "stats-04",
+  "name": "Stats with Badges",
+  "category": "stats",
+  "description": "A stats with badges block."
+ },
+ {
+  "id": "blocksso-stats-05",
+  "brand": "blocksso",
+  "slug": "stats-05",
+  "name": "Stats with Links",
+  "category": "stats",
+  "description": "A stats with links block."
+ },
+ {
+  "id": "blocksso-stats-06",
+  "brand": "blocksso",
+  "slug": "stats-06",
+  "name": "Stats with Status",
+  "category": "stats",
+  "description": "A stats with status block."
+ },
+ {
+  "id": "blocksso-stats-07",
+  "brand": "blocksso",
+  "slug": "stats-07",
+  "name": "Stats with Circular Progress",
+  "category": "stats",
+  "description": "A stats with circular progress block."
+ },
+ {
+  "id": "blocksso-stats-08",
+  "brand": "blocksso",
+  "slug": "stats-08",
+  "name": "Stats with Circular Progress and Links",
+  "category": "stats",
+  "description": "A stats with circular progress and links block."
+ },
+ {
+  "id": "blocksso-stats-09",
+  "brand": "blocksso",
+  "slug": "stats-09",
+  "name": "Stats with Progress",
+  "category": "stats",
+  "description": "A stats with progress block."
+ },
+ {
+  "id": "blocksso-stats-10",
+  "brand": "blocksso",
+  "slug": "stats-10",
+  "name": "Stats with Area Chart",
+  "category": "stats",
+  "description": "A stats with area chart block."
+ },
+ {
+  "id": "blocksso-stats-11",
+  "brand": "blocksso",
+  "slug": "stats-11",
+  "name": "Stats Dashboard with Progress Bars",
+  "category": "stats",
+  "description": "A stats dashboard with progress bars block."
+ },
+ {
+  "id": "blocksso-stats-12",
+  "brand": "blocksso",
+  "slug": "stats-12",
+  "name": "Stats Usage Dashboard",
+  "category": "stats",
+  "description": "A stats usage dashboard block."
+ },
+ {
+  "id": "blocksso-stats-13",
+  "brand": "blocksso",
+  "slug": "stats-13",
+  "name": "Stats with Segmented Progress",
+  "category": "stats",
+  "description": "A stats with segmented progress block."
+ },
+ {
+  "id": "blocksso-stats-14",
+  "brand": "blocksso",
+  "slug": "stats-14",
+  "name": "Stats with Usage Breakdown",
+  "category": "stats",
+  "description": "A stats with usage breakdown block."
+ },
+ {
+  "id": "blocksso-stats-15",
+  "brand": "blocksso",
+  "slug": "stats-15",
+  "name": "Stats with Value Breakdown",
+  "category": "stats",
+  "description": "A stats with value breakdown block."
+ },
+ {
+  "id": "blocksso-table-01",
+  "brand": "blocksso",
+  "slug": "table-01",
+  "name": "Table with Accordion",
+  "category": "table",
+  "description": "A table with accordion block."
+ },
+ {
+  "id": "blocksso-table-02",
+  "brand": "blocksso",
+  "slug": "table-02",
+  "name": "Table with Actions",
+  "category": "table",
+  "description": "A table with actions block."
+ },
+ {
+  "id": "blocksso-table-03",
+  "brand": "blocksso",
+  "slug": "table-03",
+  "name": "Table with Filters",
+  "category": "table",
+  "description": "A table with filters block."
+ },
+ {
+  "id": "blocksso-table-04",
+  "brand": "blocksso",
+  "slug": "table-04",
+  "name": "Table with Grouped Rows",
+  "category": "table",
+  "description": "A table with grouped rows block."
+ },
+ {
+  "id": "blocksso-table-05",
+  "brand": "blocksso",
+  "slug": "table-05",
+  "name": "Data Table",
+  "category": "table",
+  "description": "A data table block."
+ }
+]

@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.NodeType
@@ -141,6 +142,7 @@ private fun sheetTitle(tab: SheetTab): String = when (tab) {
     SheetTab.LAYERS -> "Layers"
     SheetTab.MOTION -> "Motion"
     SheetTab.SETTINGS -> "Settings"
+    SheetTab.BLOCKS -> "Blocks"
     else -> tab.name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
@@ -156,6 +158,7 @@ private fun sheetSubtitle(tab: SheetTab): String = when (tab) {
     SheetTab.LAYERS -> "BOARD / SCENE STACK"
     SheetTab.MOTION -> "MOTION / BOARD"
     SheetTab.SETTINGS -> "STUDIO / PREFERENCES"
+    SheetTab.BLOCKS -> "ASSETS / BLOCKS.SO"
     else -> "STUDIO / PANEL"
 }
 
@@ -427,13 +430,18 @@ private fun Phase2TabBody(activeTab: SheetTab, state: StudioUiState, vm: StudioV
                 onApplyBooleanOp = vm::applyBooleanOp
             )
         }
-        SheetTab.KITS -> Box(existingModifier) {
-            KitsTabContent(
-                state = state,
-                onApplyTokens = vm::applyTokens,
-                onInsertKit = vm::insertKit
-            )
-        }
+        SheetTab.KITS -> HtmlBlockCatalogueTab(
+            state = state,
+            initialBrand = "beui",
+            onDrop = vm::dropHtmlBlock,
+            modifier = Modifier.fillMaxSize().padding(top = 2.dp)
+        )
+        SheetTab.BLOCKS -> HtmlBlockCatalogueTab(
+            state = state,
+            initialBrand = "blocksso",
+            onDrop = vm::dropHtmlBlock,
+            modifier = Modifier.fillMaxSize().padding(top = 2.dp)
+        )
         SheetTab.IMAGES -> Box(existingModifier) {
             ImagesTabContent(
                 onPickImageUri = vm::insertImageUri,
@@ -701,6 +709,84 @@ private fun HexColorField(
 }
 
 @Composable
+private fun BlockTextField(
+    label: String,
+    semanticLabel: String,
+    value: String,
+    tag: String,
+    singleLine: Boolean = true,
+    onValue: (String, Boolean) -> Unit
+) {
+    var text by remember { mutableStateOf(value) }
+    var editing by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var lastSent by remember { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+    val shape = RoundedCornerShape(8.dp)
+    LaunchedEffect(value, editing) {
+        if (!editing) {
+            text = value
+            lastSent = value
+        } else if (lastSent != null && value != lastSent && value != text) {
+            text = value
+            lastSent = value
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        BasicTextField(
+            value = text,
+            onValueChange = { raw ->
+                val next = if (singleLine) raw.replace("\n", " ") else raw
+                text = next
+                editing = true
+                lastSent = next
+                val record = !historyOpen
+                historyOpen = true
+                onValue(next, record)
+            },
+            singleLine = singleLine,
+            textStyle = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                imeAction = if (singleLine) ImeAction.Done else ImeAction.Default
+            ),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (singleLine) 36.dp else 58.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), shape)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .semantics { contentDescription = semanticLabel }
+                .testTag(tag)
+                .onFocusChanged { focus ->
+                    if (focus.isFocused) {
+                        editing = true
+                    } else {
+                        editing = false
+                        historyOpen = false
+                        text = value
+                    }
+                }
+        )
+    }
+}
+
+@Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
@@ -786,6 +872,7 @@ private fun Phase2InspectorTab(
         return
     }
     val node = selectedNodes.first()
+    val inspectorContext = LocalContext.current
     key(node.id) {
         Column(
             modifier = modifier
@@ -808,6 +895,87 @@ private fun Phase2InspectorTab(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (!node.htmlBlockId.isNullOrBlank()) {
+                val blockRecord = HtmlBlockCatalogue.find(inspectorContext, node.htmlBlockId)
+                val snap = state.blockDomSnapshots[node.id]
+                val hexRegex = Regex("^#[0-9a-fA-F]{6}$")
+                val titleValue = node.htmlTitle ?: snap?.title.orEmpty()
+                val textValue = node.htmlText ?: snap?.text.orEmpty()
+                val primaryValue = node.htmlPrimaryHex ?: snap?.primaryHex?.takeIf { hexRegex.matches(it) } ?: "#2563EB"
+                val accentValue = node.htmlAccentHex ?: snap?.accentHex?.takeIf { hexRegex.matches(it) } ?: "#EB631B"
+                SectionLabel("LIVE BLOCK")
+                Text(
+                    text = blockRecord?.let { "${it.brandLabel} · ${it.slug}.html" } ?: (node.htmlBlockId ?: ""),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                BlockTextField("TITLE", "Block title", titleValue, "html_title") { v, rec ->
+                    vm.updateSelectedNode(rec) { it.copy(htmlTitle = v.ifBlank { null }) }
+                }
+                BlockTextField("TEXT", "Block text", textValue, "html_text", singleLine = false) { v, rec ->
+                    vm.updateSelectedNode(rec) { it.copy(htmlText = v.ifBlank { null }) }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("PRIMARY", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HexColorField(
+                        value = primaryValue,
+                        semanticLabel = "Primary colour hex",
+                        tag = "html_primary_hex",
+                        modifier = Modifier.width(118.dp)
+                    ) { hex, rec ->
+                        vm.updateSelectedNode(rec) { it.copy(htmlPrimaryHex = hex) }
+                    }
+                }
+                ColorGrid(
+                    descriptionPrefix = "Primary colour",
+                    selectedHex = primaryValue
+                ) { hex ->
+                    vm.updateSelectedNode(true) { it.copy(htmlPrimaryHex = hex) }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("ACCENT", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HexColorField(
+                        value = accentValue,
+                        semanticLabel = "Accent colour hex",
+                        tag = "html_accent_hex",
+                        modifier = Modifier.width(118.dp)
+                    ) { hex, rec ->
+                        vm.updateSelectedNode(rec) { it.copy(htmlAccentHex = hex) }
+                    }
+                }
+                ColorGrid(
+                    descriptionPrefix = "Accent colour",
+                    selectedHex = accentValue
+                ) { hex ->
+                    vm.updateSelectedNode(true) { it.copy(htmlAccentHex = hex) }
+                }
+                OutlinedButton(
+                    onClick = { vm.openHtmlBlockSource(node.id) },
+                    modifier = Modifier.height(44.dp).testTag("block_source_button")
+                ) {
+                    Text("Source · HTML", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    text = "DOM title: ${snap?.titleTag?.ifBlank { "—" } ?: "…"}  text: ${snap?.textTag?.ifBlank { "—" } ?: "…"}  primary: ${snap?.primaryTag?.ifBlank { "—" } ?: "…"}",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    lineHeight = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
 
             SectionLabel("POSITION & SIZE")
             NumberControl("X", "X", node.x, "insp_x", -400f..800f) { v, rec ->
