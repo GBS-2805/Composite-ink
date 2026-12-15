@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,24 +23,21 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,9 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.BlockFont
@@ -64,13 +65,31 @@ import com.example.inkstudio.model.BlockShadow
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.model.StudioBlock
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.MockupActionButton
+import com.example.inkstudio.ui.theme.MockupCard
+import com.example.inkstudio.ui.theme.MockupField
+import com.example.inkstudio.ui.theme.MockupMono
+import com.example.inkstudio.ui.theme.MockupPill
+import com.example.inkstudio.ui.theme.MockupSection
+import com.example.inkstudio.ui.theme.MockupSwitch
+import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.ui.theme.PhotoBenchPaper
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlin.math.roundToInt
 
-private val PRESET_SWATCHES = listOf("#18181B", "#F4EFE6", "#FFFFFF", "#EB631B", "#2563EB", "#8B5CF6", "#FF5C39", "#10B981")
+private val PRESET_SWATCHES = listOf(
+    "#18181B", "#F4EFE6", "#FFFFFF", "#F59E0B", "#2563EB", "#8B5CF6", "#FF5C39", "#10B981"
+)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Rebuilt from `public/mockups/native/block.html` + `kits.html`.
+ *
+ * Every block sits in a light framed bench: block name and real source above
+ * it, the dp frame tag in the corner, source/category/kind/frame fields below
+ * and one amber action row. Reorder, duplicate and delete stay in the header.
+ */
 @Composable
 fun BenchEditorScreen(
     state: StudioUiState,
@@ -86,7 +105,10 @@ fun BenchEditorScreen(
 ) {
     var showPickerDialog by remember { mutableStateOf(false) }
     var pickerSearch by remember { mutableStateOf("") }
-    val selectedBlock = state.benchBlocks.find { it.id == state.selectedBenchBlockId } ?: state.benchBlocks.firstOrNull()
+    val selectedBlock = state.benchBlocks.find { it.id == state.selectedBenchBlockId }
+        ?: state.benchBlocks.firstOrNull()
+    val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val benchPaper = if (darkSurface) PhotoBenchPaper else Color.White
 
     Column(
         modifier = modifier
@@ -94,130 +116,238 @@ fun BenchEditorScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 72.dp)
+            .padding(top = 70.dp)
     ) {
-        // Stage width toolbar. The chips wrap instead of hiding a width under
-        // the Add Block button on a 393 dp phone.
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
         ) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MockupMono(
+                text = "BENCH // LIVE EDIT",
+                color = MaterialTheme.colorScheme.onSurface,
+                size = 6.8.sp,
+                tracking = 1.1.sp,
+                weight = FontWeight.Bold
+            )
+            MockupMono(
+                text = "${state.benchBlocks.size} BLOCK${if (state.benchBlocks.size == 1) "" else "S"}",
+                size = 6.2.sp,
+                tracking = 0.6.sp
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
                 val widths = listOf(null to "Block", 375 to "375", 768 to "768", 1280 to "1280")
-                widths.forEach { (w, label) ->
-                    FilterChip(
+                items(widths, key = { it.second }) { (w, label) ->
+                    MockupPill(
+                        label = label,
                         selected = state.benchStageWidth == w,
                         onClick = { onStageWidthChange(w) },
-                        label = { Text(label, fontFamily = FontFamily.Monospace, fontSize = 11.sp) },
-                        modifier = Modifier.testTag("bench_stage_$label")
+                        height = 28.dp,
+                        fontSize = 6.6.sp,
+                        testTag = "bench_stage_$label"
                     )
                 }
             }
-            Button(
+            MockupPill(
+                label = "+ Add block",
+                selected = true,
                 onClick = { showPickerDialog = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("bench_add_block_button")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Add Block")
-            }
+                height = 30.dp,
+                fontSize = 7.2.sp,
+                mono = false,
+                testTag = "bench_add_block_button"
+            )
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(state.benchBlocks, key = { it.id }) { block ->
                 val item = state.catalogueItems.find { it.id == block.itemId }
                 val isSelected = block.id == selectedBlock?.id
-                val frameWidth = (state.benchStageWidth ?: item?.frame ?: 320).coerceAtLeast(280)
+                val frameWidth = (state.benchStageWidth ?: item?.frame ?: 320).coerceAtLeast(240)
+                val title = block.style.title.ifBlank { item?.name ?: "Untitled block" }
+                val source = item?.source?.takeIf { it.isNotBlank() } ?: "LOCAL COMPONENT"
 
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                MockupCard(
+                    selected = isSelected,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            shape = RoundedCornerShape(18.dp)
-                        )
                         .clickable { onSelectBlock(block.id) }
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, top = 9.dp, end = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${item?.brand?.displayName() ?: "Block"} · ${frameWidth}dp",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
+                                    text = title,
+                                    fontFamily = Jakarta,
+                                    fontSize = 15.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.45).sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    block.style.title.ifBlank { item?.name ?: "Block" },
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
+                                MockupMono(
+                                    text = source,
+                                    size = 6.2.sp,
+                                    tracking = 0.3.sp,
                                     maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    modifier = Modifier.padding(top = 3.dp)
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { onMoveBlock(block.id, true) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
+                                SmallBenchAction(Icons.Rounded.ArrowUpward, "Move up") {
+                                    onMoveBlock(block.id, true)
                                 }
-                                IconButton(onClick = { onMoveBlock(block.id, false) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                                SmallBenchAction(Icons.Rounded.ArrowDownward, "Move down") {
+                                    onMoveBlock(block.id, false)
                                 }
-                                IconButton(onClick = { onDuplicateBlock(block.id) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate block", modifier = Modifier.size(18.dp))
+                                SmallBenchAction(Icons.Rounded.ContentCopy, "Duplicate block") {
+                                    onDuplicateBlock(block.id)
                                 }
-                                IconButton(onClick = { onRemoveBlock(block.id) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove block", modifier = Modifier.size(18.dp))
+                                SmallBenchAction(Icons.Rounded.DeleteOutline, "Remove block") {
+                                    onRemoveBlock(block.id)
                                 }
                             }
                         }
 
-                        // Preview the stage at 1:1 only while it fits the card. A
-                        // 600/768/1280 stage would clip its headline on a 393 dp phone.
-                        BoxWithConstraints(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .padding(start = 6.dp, end = 6.dp, top = 7.dp)
+                                .height(150.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(benchPaper)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                         ) {
-                            val previewWidth = minOf(frameWidth.dp, maxWidth - 24.dp).coerceAtLeast(240.dp)
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            BoxWithConstraints(
+                                modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
                             ) {
+                                val scale = (maxWidth / frameWidth.dp).coerceAtMost(1f)
                                 EditableBlockRenderer(
                                     item = item,
                                     style = block.style,
                                     interactive = true,
-                                    modifier = Modifier.width(previewWidth)
+                                    modifier = Modifier
+                                        .width(frameWidth.dp)
+                                        .graphicsLayer(
+                                            scaleX = scale,
+                                            scaleY = scale,
+                                            transformOrigin = TransformOrigin(0.5f, 0f)
+                                        )
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(7.dp)
+                                    .background(Color.White.copy(alpha = 0.82f), RoundedCornerShape(5.dp))
+                                    .border(1.dp, Color(0x2E141210), RoundedCornerShape(5.dp))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${frameWidth} dp",
+                                    fontFamily = Mono,
+                                    fontSize = 5.4.sp,
+                                    letterSpacing = 0.4.sp,
+                                    color = Color(0xFF3B3833)
                                 )
                             }
                         }
 
-                        Button(
-                            onClick = { onPromoteToCanvas(block) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("bench_drop_canvas_${block.id}")
+                        Column(
+                            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Icon(Icons.Rounded.AddToQueue, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Drop Edited Block onto Canvas")
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                MockupField(
+                                    label = "Brand",
+                                    value = item?.brand?.displayName() ?: "Local",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MockupField(
+                                    label = "Category",
+                                    value = item?.category ?: "Block",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                MockupField(
+                                    label = "Kind",
+                                    value = (item?.kind ?: "atom").uppercase(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MockupField(
+                                    label = "Frame",
+                                    value = "$frameWidth dp",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            MockupActionButton(
+                                text = "Drop on board",
+                                onClick = { onPromoteToCanvas(block) },
+                                icon = Icons.Rounded.ArrowOutward,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 1.dp),
+                                height = 38.dp,
+                                testTag = "bench_drop_canvas_${block.id}"
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+            }
+
+            if (state.benchBlocks.isEmpty()) {
+                item(key = "empty-bench") {
+                    MockupCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "The bench is empty.",
+                                fontFamily = Jakarta,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            MockupMono(
+                                text = "ADD A BLOCK TO EDIT ITS TOKENS",
+                                size = 6.2.sp,
+                                tracking = 0.8.sp
+                            )
+                            MockupActionButton(
+                                text = "Add block",
+                                onClick = { showPickerDialog = true },
+                                icon = Icons.Rounded.Add,
+                                height = 36.dp
+                            )
                         }
                     }
                 }
@@ -243,44 +373,163 @@ fun BenchEditorScreen(
         }
         AlertDialog(
             onDismissRequest = { showPickerDialog = false },
-            title = { Text("Add Block from Catalogue (${state.catalogueItems.size})") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Column {
+                    Text(
+                        text = "Add block",
+                        fontFamily = Jakarta,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    MockupMono(
+                        text = "${state.catalogueItems.size} BLOCKS IN THE CATALOGUE",
+                        size = 6.2.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = pickerSearch,
-                        onValueChange = { pickerSearch = it },
-                        placeholder = { Text("Filter blocks...") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    LazyColumn(modifier = Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(9.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Box(Modifier.weight(1f).padding(start = 7.dp)) {
+                            if (pickerSearch.isEmpty()) {
+                                Text(
+                                    "Filter blocks",
+                                    fontFamily = Jakarta,
+                                    fontSize = 8.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            BasicTextField(
+                                value = pickerSearch,
+                                onValueChange = { pickerSearch = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontFamily = Jakarta,
+                                    fontSize = 8.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier.height(300.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         items(matches, key = { it.id }) { item ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(9.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
                                     .clickable {
                                         onAddCatalogueItem(item)
                                         showPickerDialog = false
                                     }
+                                    .padding(horizontal = 9.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(modifier = Modifier.padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                        Text("${item.brand.displayName()} · ${item.category}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Icon(Icons.Rounded.Add, contentDescription = "Add")
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        item.name,
+                                        fontFamily = Jakarta,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    MockupMono(
+                                        text = "${item.brand.displayName()} · ${item.category}",
+                                        size = 5.8.sp,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
                                 }
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = "Add ${item.name}",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPickerDialog = false }) { Text("Close") }
+                TextButton(onClick = { showPickerDialog = false }) {
+                    Text("Close", fontFamily = Jakarta, fontSize = 8.sp)
+                }
             }
         )
+    }
+}
+
+@Composable
+private fun SmallBenchAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Icon(
+            icon,
+            contentDescription = description,
+            modifier = Modifier.size(15.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BenchField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    singleLine: Boolean = false,
+    testTag: String? = null
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        MockupMono(text = label.uppercase(), size = 5.8.sp, tracking = 0.7.sp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (singleLine) 34.dp else 52.dp)
+                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(9.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
+                .padding(horizontal = 8.dp, vertical = 7.dp)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = singleLine,
+                textStyle = TextStyle(
+                    fontFamily = Jakarta,
+                    fontSize = 8.5.sp,
+                    lineHeight = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
@@ -290,119 +539,168 @@ private fun TokenBreakdownEditor(
     onPatchStyle: ((BlockStyle) -> BlockStyle) -> Unit
 ) {
     val style = block.style
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("TOKEN BREAKDOWN · LIVE EDIT", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+    MockupCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                MockupMono(
+                    text = "TOKEN BREAKDOWN",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    size = 7.sp,
+                    tracking = 1.1.sp,
+                    weight = FontWeight.Bold
+                )
+                MockupMono(text = "LIVE EDIT", size = 6.sp, tracking = 0.6.sp)
+            }
 
-            OutlinedTextField(
+            BenchField(
+                label = "Content title",
                 value = style.title,
                 onValueChange = { v -> onPatchStyle { it.copy(title = v) } },
-                label = { Text("Content Title") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("bench_title_input")
+                testTag = "bench_title_input"
             )
-
-            OutlinedTextField(
+            BenchField(
+                label = "Content body",
                 value = style.body,
                 onValueChange = { v -> onPatchStyle { it.copy(body = v) } },
-                label = { Text("Content Body") },
-                modifier = Modifier.fillMaxWidth().testTag("bench_body_input")
+                testTag = "bench_body_input"
             )
 
-            Text("Accent Colour", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            MockupSection(title = "Accent colour", detail = style.accentHex.uppercase(), topPadding = 2.dp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(PRESET_SWATCHES) { hex ->
                     val selected = style.accentHex.equals(hex, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(parseHexColor(hex))
-                            .border(if (selected) 2.5.dp else 1.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                CircleShape
+                            )
                             .clickable { onPatchStyle { it.copy(accentHex = hex) } }
                     )
                 }
             }
 
-            Text("Background & Ink", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = style.bgHex.equals("#18181B", true) || style.bgHex.equals("#050510", true) || style.bgHex.equals("#1C1B19", true),
-                    onClick = { onPatchStyle { it.copy(bgHex = "#18181B", surfaceHex = "#27272A", inkHex = "#FAFAFA") } },
-                    label = { Text("Dark Surface") }
+            MockupSection(title = "Background & ink", detail = style.bgHex.uppercase(), topPadding = 2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                MockupPill(
+                    label = "Dark surface",
+                    selected = style.bgHex.equals("#18181B", true) ||
+                        style.bgHex.equals("#050510", true) ||
+                        style.bgHex.equals("#1C1B19", true),
+                    onClick = {
+                        onPatchStyle { it.copy(bgHex = "#18181B", surfaceHex = "#27272A", inkHex = "#FAFAFA") }
+                    },
+                    height = 26.dp,
+                    fontSize = 6.4.sp
                 )
-                FilterChip(
+                MockupPill(
+                    label = "Light surface",
                     selected = style.bgHex.equals("#F4F4F5", true) || style.bgHex.equals("#FFFFFF", true),
-                    onClick = { onPatchStyle { it.copy(bgHex = "#F4F4F5", surfaceHex = "#FFFFFF", inkHex = "#0A0A0A") } },
-                    label = { Text("Light Surface") }
+                    onClick = {
+                        onPatchStyle { it.copy(bgHex = "#F4F4F5", surfaceHex = "#FFFFFF", inkHex = "#0A0A0A") }
+                    },
+                    height = 26.dp,
+                    fontSize = 6.4.sp
                 )
             }
 
-            Text("Typography · ${style.font.label} · ${style.size}sp", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BlockFont.entries.forEach { f ->
-                    FilterChip(
+            MockupSection(
+                title = "Typography",
+                detail = "${style.font.label.uppercase()} · ${style.size} SP",
+                topPadding = 2.dp
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                items(BlockFont.entries) { f ->
+                    MockupPill(
+                        label = f.label,
                         selected = style.font == f,
                         onClick = { onPatchStyle { it.copy(font = f) } },
-                        label = { Text(f.label) }
+                        height = 26.dp,
+                        fontSize = 6.6.sp
                     )
                 }
             }
             Slider(
                 value = style.size.toFloat(),
                 onValueChange = { v -> onPatchStyle { it.copy(size = v.roundToInt()) } },
-                valueRange = 12f..32f
+                valueRange = 12f..32f,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.outline
+                )
             )
 
-            Text("Radius · ${style.radius}dp", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            MockupSection(title = "Radius", detail = "${style.radius} DP", topPadding = 0.dp)
             Slider(
                 value = style.radius.toFloat(),
                 onValueChange = { v -> onPatchStyle { it.copy(radius = v.roundToInt()) } },
-                valueRange = 0f..32f
+                valueRange = 0f..32f,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.outline
+                )
             )
 
-            Text("Shadow & Poster", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MockupSection(title = "Shadow & poster", detail = style.shadow.label.uppercase(), topPadding = 0.dp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(BlockShadow.entries) { sh ->
-                    FilterChip(
+                    MockupPill(
+                        label = sh.label,
                         selected = style.shadow == sh,
                         onClick = { onPatchStyle { it.copy(shadow = sh) } },
-                        label = { Text(sh.label) }
+                        height = 26.dp,
+                        fontSize = 6.6.sp
                     )
                 }
                 items(listOf("" to "Flat", "aurora" to "Aurora", "mesh" to "Mesh")) { (preset, label) ->
-                    FilterChip(
+                    MockupPill(
+                        label = label,
                         selected = style.posterPreset == preset,
                         onClick = { onPatchStyle { it.copy(posterPreset = preset) } },
-                        label = { Text(label) }
+                        height = 26.dp,
+                        fontSize = 6.6.sp
                     )
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Show Icon", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Switch(
+                Text(
+                    "Show icon",
+                    fontFamily = Jakarta,
+                    fontSize = 8.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                MockupSwitch(
                     checked = style.showIcon,
                     onCheckedChange = { v -> onPatchStyle { it.copy(showIcon = v) } }
                 )
             }
             if (style.showIcon) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     items(BlockIconName.entries) { iconName ->
-                        FilterChip(
+                        MockupPill(
+                            label = iconName.label,
                             selected = style.icon == iconName,
-                            onClick = { onPatchStyle { it.copy(icon = iconName, iconId = iconName.webIconId()) } },
-                            label = { Text(iconName.label) }
+                            onClick = {
+                                onPatchStyle { it.copy(icon = iconName, iconId = iconName.webIconId()) }
+                            },
+                            height = 25.dp,
+                            fontSize = 6.4.sp
                         )
                     }
                 }
