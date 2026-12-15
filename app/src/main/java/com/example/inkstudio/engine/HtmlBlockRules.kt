@@ -31,7 +31,10 @@ data class HtmlBlockDropZone(
  */
 object HtmlBlockRules {
     const val DEFAULT_WIDTH = 420f
-    const val DEFAULT_HEIGHT = 262f
+    const val DEFAULT_HEIGHT = 640f
+    const val DEFAULT_X = -15f
+    const val DEFAULT_Y = 65f
+    const val DROP_ZOOM = 0.83f
     const val CORNER_RADIUS = 10f
     const val VIEW_WIDTH = 520f
     const val VIEW_HEIGHT = 325f
@@ -131,8 +134,8 @@ object HtmlBlockRules {
             id = VectorMath.uid("html"),
             name = recordName,
             type = NodeType.COMPONENT,
-            x = (zone.centerX - DEFAULT_WIDTH / 2f).roundToInt().toFloat(),
-            y = (zone.centerY - DEFAULT_HEIGHT / 2f).roundToInt().toFloat(),
+            x = DEFAULT_X,
+            y = DEFAULT_Y,
             width = DEFAULT_WIDTH,
             height = DEFAULT_HEIGHT,
             fill = FillValue("#FFFFFF"),
@@ -142,6 +145,7 @@ object HtmlBlockRules {
             htmlBlockId = recordId,
             artboardId = artboardId
         )
-        return placeClearOf(existing, listOf(base), zone.keepVisible).first()
+        // Web drops every block at the same board position (top 65, X -15).
+        return base
     }
 }

@@ -550,9 +550,10 @@ fun VectorCanvasView(
                         if (atomsVisible) {
                             // Web LKLayer ATOMS overlay: dashed rects in natural coordinates.
                             val accent = Color(0xFFE3B4F5)
-                            // The live page is the web iframe's 520 x 325 viewport stretched into the node box.
+                            // The live page is 520 CSS wide at its natural height; the
+                            // node keeps the same aspect ratio, so one scale fits both axes.
                             val sx = widthDp / 520f
-                            val sy = heightDp / 325f
+                            val sy = sx
                             state.blockAtoms[node.id].orEmpty().filter { it.id != "bg" }.forEach { a ->
                                 val on = state.atomSelectedId == a.id
                                 FoundationCanvas(

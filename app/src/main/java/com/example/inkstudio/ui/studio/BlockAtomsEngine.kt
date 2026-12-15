@@ -166,7 +166,25 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   function natHeight(){
     try {
       var d = document.documentElement, b = document.body;
-      return Math.max(d ? d.scrollHeight : 0, b ? b.scrollHeight : 0);
+      /* The shared React preview page sizes to its content (short React
+         blocks stay compact); standalone HTML pages keep their own height. */
+      if (/block-preview\.html/.test(location.pathname)) {
+        return Math.max(1, Math.ceil(b ? b.getBoundingClientRect().height : 325));
+      }
+      /* Measure a standalone page at its content height, without the
+         100vh/min-h-screen rules that would otherwise stretch it to the
+         WebView box. The rule is removed right after measuring. */
+      var ms = document.getElementById('lk-measure');
+      if (!ms) {
+        ms = document.createElement('style'); ms.id = 'lk-measure';
+        ms.textContent = 'html,body,#root{height:auto!important;min-height:0!important}';
+        (document.head || document.documentElement).appendChild(ms);
+      }
+      var bh = b ? Math.ceil(b.getBoundingClientRect().height) : 0;
+      var dh = d ? Math.ceil(d.getBoundingClientRect().height) : 0;
+      var h = Math.max(bh, dh);
+      if (ms && ms.parentNode) ms.parentNode.removeChild(ms);
+      return h > 0 ? h : 325;
     } catch(e){ return 325; }
   }
   function collect(apply){
@@ -318,7 +336,7 @@ fun LiveBlockWebSurface(
 private class ScaledBlockContainer(context: Context, private val child: WebView) : android.widget.FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
-    private val targetH = (325f * density).roundToInt().coerceAtLeast(325)
+    private var targetH = (325f * density).roundToInt().coerceAtLeast(325)
 
     init {
         clipChildren = true
@@ -326,10 +344,18 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
         addView(child, LayoutParams(targetW, targetH))
     }
 
+    private fun sizedTargetH(w: Int, h: Int): Int {
+        if (w <= 0 || h <= 0) return targetH
+        // Keep the WebView's CSS viewport at the node's real aspect ratio, so
+        // the page lays out once and scales uniformly with no stretch.
+        return (targetW.toFloat() * h / w).roundToInt().coerceAtLeast(1)
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
+        targetH = sizedTargetH(w, h)
         child.measure(
             MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY)
@@ -339,6 +365,7 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val w = right - left
         val h = bottom - top
+        targetH = sizedTargetH(w, h)
         child.layout(0, 0, targetW, targetH)
         child.pivotX = 0f
         child.pivotY = 0f

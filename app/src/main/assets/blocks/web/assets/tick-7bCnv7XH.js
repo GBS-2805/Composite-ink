@@ -1,0 +1,1 @@
+import{D as e}from"./block-preview-LALJAYkm.js";var t=e({name:`Tick`,duration:.02,vary:.02,room:0,build:e=>{e.click({freq:5e3,q:3,decay:.0025,gain:.4}),e.strike({freq:3400,material:`metal`,decay:.01,gain:.32})}});export{t};

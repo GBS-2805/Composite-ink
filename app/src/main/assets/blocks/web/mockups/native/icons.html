@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — icons</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('../fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:393px;height:852px;overflow:hidden}
+  body{font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  html[data-theme="dark"]{
+    --bg:#0A0A0C; --ink:#F2EEE6; --muted:#8E8A93;
+    --line:rgba(242,238,230,.13); --line2:rgba(242,238,230,.22);
+    --glass:rgba(24,24,28,.6); --card:rgba(242,238,230,.045);
+    --accent:#FF6A2B; --lav:#E2B6F6; --cobalt:#638BFF;
+    --dot:rgba(242,238,230,.16); --grain:.11;
+  }
+  html[data-theme="light"]{
+    --bg:#EFECE4; --ink:#121211; --muted:#726E67;
+    --line:rgba(18,18,17,.14); --line2:rgba(18,18,17,.24);
+    --glass:rgba(255,255,255,.6); --card:rgba(255,255,255,.5);
+    --accent:#E75911; --lav:#B583CE; --cobalt:#2457D6;
+    --dot:rgba(18,18,17,.17); --grain:.08;
+  }
+  .grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:var(--grain);mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E")}
+  html[data-theme="light"] .grain{mix-blend-mode:multiply}
+  .di{fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.01 4.3}
+
+  .status{height:44px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:.01em;position:relative;z-index:6}
+  .status .sys{display:flex;align-items:center;gap:5px}
+
+  .top{height:56px;padding:0 16px;display:flex;align-items:center;gap:10px;position:relative;z-index:6}
+  .back{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(18px);display:grid;place-items:center;color:var(--ink);flex:none}
+  .back svg{width:19px;height:19px}
+  .title{flex:1;min-width:0}
+  .title b{display:block;font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1}
+  .title span{display:block;margin-top:3px;font-family:'Mono';font-size:6.4px;letter-spacing:.15em;color:var(--muted)}
+  .close{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);display:grid;place-items:center;flex:none}
+  .close svg{width:14px;height:14px}
+
+  .tabs{display:flex;align-items:center;gap:2px;padding:0 16px;height:38px;border-bottom:1px solid var(--line);position:relative;z-index:6;overflow:hidden}
+  .tabs button{height:28px;padding:0 9px;border-radius:8px;border:1px solid transparent;background:none;font-family:'Jakarta';font-size:8.5px;font-weight:650;color:var(--muted);flex:none}
+  .tabs button.on{background:var(--lav);color:#24152E;font-weight:750}
+  .tabs:after{content:"";position:absolute;right:0;top:0;bottom:1px;width:22px;background:linear-gradient(90deg,transparent,var(--bg))}
+
+  .body{padding:15px 16px 0;position:relative;z-index:5;display:flex;flex-direction:column;height:calc(852px - 138px);overflow:hidden}
+  .body > *{flex:none}
+
+  .lead{font-size:8.6px;line-height:1.5;color:var(--muted);letter-spacing:.005em;max-width:344px}
+  .lead b{color:var(--ink);font-weight:650}
+
+  .sec{display:flex;align-items:baseline;justify-content:space-between;margin-top:16px}
+  .sec h2{font-family:'Mono';font-size:6.6px;letter-spacing:.18em;color:var(--ink);opacity:.82;font-weight:500}
+  .sec span{font-family:'Mono';font-size:6px;letter-spacing:.1em;color:var(--muted)}
+
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px}
+  .ic{height:60px;border:1px solid var(--line);border-radius:11px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px 4px 6px}
+  .ic svg{width:28px;height:28px;color:var(--ink);opacity:.86;flex:none}
+  .ic svg path{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+  .ic span{font-size:7.4px;line-height:1;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .foot{position:absolute;left:16px;right:16px;bottom:24px;display:flex;align-items:center;justify-content:space-between;font-family:'Mono';font-size:6.2px;letter-spacing:.1em;color:var(--muted)}
+  .foot .state{display:flex;align-items:center;gap:6px}
+  .foot .state i{width:5px;height:5px;border-radius:50%;background:var(--cobalt);box-shadow:0 0 0 2px rgba(99,139,255,.16);display:block}
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:112px;height:4px;border-radius:9px;background:var(--ink);opacity:.3}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Icons</b><span>ASSETS / MONOLINE 24 GRID</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Shapes</button><button>Kits</button><button>Images</button><button class="on">Icons</button><button>Plug-ins</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <p class="lead">Monoline marks on a <b>24 grid</b>. Tap one to drop it at the board center as a real vector path, then pull its vertices in direct select.</p>
+    <div class="sec"><h2>CURRENCY</h2><span>18</span></div>
+    <div class="grid4">
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 48.0 8.0 L 48.0 88.0 M 68.0 20.0 L 38.0 20.0 C 30.3 20.0, 24.0 26.3, 24.0 34.0 C 24.0 41.7, 30.3 48.0, 38.0 48.0 L 58.0 48.0 C 65.7 48.0, 72.0 54.3, 72.0 62.0 C 72.0 69.7, 65.7 76.0, 58.0 76.0 L 24.0 76.0"/></svg><span>Dollar Sign</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 88.0 48.0 C 88.0 70.1, 70.1 88.0, 48.0 88.0 C 25.9 88.0, 8.0 70.1, 8.0 48.0 C 8.0 25.9, 25.9 8.0, 48.0 8.0 C 70.1 8.0, 88.0 25.9, 88.0 48.0 Z M 64.0 32.0 L 40.0 32.0 C 35.6 32.0, 32.0 35.6, 32.0 40.0 C 32.0 44.4, 35.6 48.0, 40.0 48.0 L 56.0 48.0 C 60.4 48.0, 64.0 51.6, 64.0 56.0 C 64.0 60.4, 60.4 64.0, 56.0 64.0 L 32.0 64.0 M 48.0 72.0 L 48.0 24.0"/></svg><span>Dollar Circle</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 16.0 40.0 L 64.0 40.0 M 16.0 56.0 L 52.0 56.0 M 76.0 24.0 C 70.3 18.8, 63.2 15.9, 55.2 16.0 C 47.2 16.1, 38.8 19.5, 33.0 25.5 C 27.1 31.5, 23.9 39.6, 24.0 48.0 C 24.0 65.6, 38.0 80.0, 55.2 80.0 C 63.2 80.0, 70.4 76.8, 76.0 72.0"/></svg><span>Euro</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 72.0 28.0 C 72.0 6.7, 40.0 6.7, 40.0 28.0 M 40.0 28.0 L 40.0 84.0 M 24.0 84.0 L 72.0 84.0 M 24.0 52.0 L 64.0 52.0"/></svg><span>Pound Sterling</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 48.0 38.0 L 48.0 84.0 M 48.0 38.0 L 24.0 12.0 M 48.0 38.0 L 72.0 12.0 M 24.0 60.0 L 72.0 60.0 M 24.0 44.0 L 72.0 44.0"/></svg><span>Yen</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 47.1 76.4 C 66.8 79.8, 71.6 52.3, 51.9 48.8 M 47.1 76.4 L 23.4 72.2 M 47.1 76.4 L 45.7 84.2 M 51.9 48.8 C 71.6 52.3, 76.5 24.7, 56.8 21.2 M 51.9 48.8 L 36.2 46.0 M 56.8 21.2 L 33.2 17.0 M 56.8 21.2 L 58.2 13.3 M 29.9 81.5 L 42.4 10.6"/></svg><span>Bitcoin</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 56.0 32.0 C 56.0 45.3, 45.3 56.0, 32.0 56.0 C 18.8 56.0, 8.0 45.3, 8.0 32.0 C 8.0 18.8, 18.8 8.0, 32.0 8.0 C 45.3 8.0, 56.0 18.8, 56.0 32.0 Z M 72.4 41.5 C 82.8 45.4, 89.2 55.9, 87.8 66.9 C 86.4 78.0, 77.6 86.6, 66.6 87.8 C 55.5 89.0, 45.1 82.5, 41.4 72.0 M 28.0 24.0 L 32.0 24.0 L 32.0 40.0 M 66.8 55.5 L 69.6 58.4 L 58.4 69.6"/></svg><span>Coins</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 76.0 28.0 L 76.0 16.0 C 76.0 13.8, 74.2 12.0, 72.0 12.0 L 20.0 12.0 C 15.6 12.0, 12.0 15.6, 12.0 20.0 C 12.0 24.4, 15.6 28.0, 20.0 28.0 L 80.0 28.0 C 82.2 28.0, 84.0 29.8, 84.0 32.0 L 84.0 48.0 L 72.0 48.0 C 67.6 48.0, 64.0 51.6, 64.0 56.0 C 64.0 60.4, 67.6 64.0, 72.0 64.0 L 84.0 64.0 C 86.2 64.0, 88.0 62.2, 88.0 60.0 L 88.0 52.0 C 88.0 49.8, 86.2 48.0, 84.0 48.0 M 12.0 20.0 L 12.0 76.0 C 12.0 80.4, 15.6 84.0, 20.0 84.0 L 80.0 84.0 C 82.2 84.0, 84.0 82.2, 84.0 80.0 L 84.0 64.0"/></svg><span>Wallet</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 68.0 56.0 L 68.0 56.0 M 28.0 28.0 L 76.0 28.0 C 80.4 28.0, 84.0 31.6, 84.0 36.0 L 84.0 76.0 C 84.0 80.4, 80.4 84.0, 76.0 84.0 L 20.0 84.0 C 15.6 84.0, 12.0 80.4, 12.0 76.0 L 12.0 20.0 C 12.0 15.6, 15.6 12.0, 20.0 12.0 L 76.0 12.0"/></svg><span>Wallet Minimal</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 8.0 24.0 L 88.0 24.0 L 88.0 72.0 L 8.0 72.0 Z M 56.0 48.0 C 56.0 52.4, 52.4 56.0, 48.0 56.0 C 43.6 56.0, 40.0 52.4, 40.0 48.0 C 40.0 43.6, 43.6 40.0, 48.0 40.0 C 52.4 40.0, 56.0 43.6, 56.0 48.0 Z M 24.0 48.0 L 24.0 48.0 M 72.0 48.0 L 72.0 48.0"/></svg><span>Banknote</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 44.0 60.0 L 52.0 60.0 C 56.4 60.0, 60.0 56.4, 60.0 52.0 C 60.0 47.6, 56.4 44.0, 52.0 44.0 L 40.0 44.0 C 37.6 44.0, 35.6 44.8, 34.4 46.4 L 12.0 68.0 M 28.0 84.0 L 34.4 78.4 C 35.6 76.8, 37.6 76.0, 40.0 76.0 L 56.0 76.0 C 60.4 76.0, 64.4 74.4, 67.2 71.2 L 85.6 53.6 C 88.8 50.6, 89.0 45.5, 85.9 42.3 C 82.9 39.1, 77.8 38.9, 74.6 42.0 L 57.8 57.6 M 8.0 64.0 L 32.0 88.0 M 75.6 36.0 C 75.6 42.4, 70.4 47.6, 64.0 47.6 C 57.6 47.6, 52.4 42.4, 52.4 36.0 C 52.4 29.6, 57.6 24.4, 64.0 24.4 C 70.4 24.4, 75.6 29.6, 75.6 36.0 Z M 36.0 20.0 C 36.0 26.6, 30.6 32.0, 24.0 32.0 C 17.4 32.0, 12.0 26.6, 12.0 20.0 C 12.0 13.4, 17.4 8.0, 24.0 8.0 C 30.6 8.0, 36.0 13.4, 36.0 20.0 Z"/></svg><span>Hand Coins</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 44.0 68.0 L 56.0 68.0 L 56.0 76.0 C 56.0 78.2, 57.8 80.0, 60.0 80.0 L 68.0 80.0 C 70.2 80.0, 72.0 78.2, 72.0 76.0 L 72.0 64.0 C 75.8 62.7, 78.7 59.8, 80.0 56.0 L 84.0 56.0 C 86.2 56.0, 88.0 54.2, 88.0 52.0 L 88.0 44.0 C 88.0 41.8, 86.2 40.0, 84.0 40.0 L 80.0 40.0 C 80.0 33.7, 77.0 27.8, 72.0 24.0 L 72.0 12.0 C 67.0 12.0, 62.2 14.4, 59.2 18.4 L 58.0 20.0 L 44.0 20.0 C 30.8 20.0, 20.0 30.8, 20.0 44.0 L 20.0 48.0 C 20.0 54.3, 23.0 60.2, 28.0 64.0 L 28.0 76.0 C 28.0 78.2, 29.8 80.0, 32.0 80.0 L 40.0 80.0 C 42.2 80.0, 44.0 78.2, 44.0 76.0 Z M 64.0 40.0 L 64.0 40.0 M 8.0 32.0 L 8.0 36.0 C 8.0 40.4, 11.6 44.0, 16.0 44.0 L 20.0 44.0"/></svg><span>Piggy Bank</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 15.4 34.5 C 14.2 29.1, 15.8 23.6, 19.7 19.7 C 23.6 15.8, 29.2 14.2, 34.5 15.4 C 37.5 10.8, 42.5 8.0, 48.0 8.0 C 53.5 8.0, 58.5 10.8, 61.5 15.4 C 66.8 14.2, 72.4 15.8, 76.3 19.7 C 80.2 23.6, 81.8 29.2, 80.6 34.5 C 85.2 37.5, 88.0 42.5, 88.0 48.0 C 88.0 53.5, 85.2 58.5, 80.6 61.5 C 81.8 66.8, 80.2 72.4, 76.3 76.3 C 72.5 80.2, 66.9 81.8, 61.5 80.6 C 58.6 85.2, 53.5 88.0, 48.0 88.0 C 42.5 88.0, 37.5 85.2, 34.5 80.6 C 29.2 81.8, 23.6 80.2, 19.7 76.3 C 15.8 72.5, 14.2 66.9, 15.4 61.5 C 10.8 58.6, 8.0 53.5, 8.0 48.0 C 8.0 42.5, 10.8 37.4, 15.4 34.5 Z M 64.0 32.0 L 40.0 32.0 C 35.6 32.0, 32.0 35.6, 32.0 40.0 C 32.0 44.4, 35.6 48.0, 40.0 48.0 L 56.0 48.0 C 60.4 48.0, 64.0 51.6, 64.0 56.0 C 64.0 60.4, 60.4 64.0, 56.0 64.0 L 32.0 64.0 M 48.0 72.0 L 48.0 24.0"/></svg><span>Dollar Badge</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 76.0 20.0 L 20.0 76.0 M 36.0 26.0 C 36.0 31.5, 31.5 36.0, 26.0 36.0 C 20.5 36.0, 16.0 31.5, 16.0 26.0 C 16.0 20.5, 20.5 16.0, 26.0 16.0 C 31.5 16.0, 36.0 20.5, 36.0 26.0 Z M 80.0 70.0 C 80.0 75.5, 75.5 80.0, 70.0 80.0 C 64.5 80.0, 60.0 75.5, 60.0 70.0 C 60.0 64.5, 64.5 60.0, 70.0 60.0 C 75.5 60.0, 80.0 64.5, 80.0 70.0 Z"/></svg><span>Percent</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 88.0 48.0 C 88.0 70.1, 70.1 88.0, 48.0 88.0 C 25.9 88.0, 8.0 70.1, 8.0 48.0 C 8.0 25.9, 25.9 8.0, 48.0 8.0 C 70.1 8.0, 88.0 25.9, 88.0 48.0 Z M 60.0 36.0 L 36.0 60.0 M 36.0 36.0 L 36.0 36.0 M 60.0 60.0 L 60.0 60.0"/></svg><span>Percent Circle</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 15.4 34.5 C 14.2 29.1, 15.8 23.6, 19.7 19.7 C 23.6 15.8, 29.2 14.2, 34.5 15.4 C 37.5 10.8, 42.5 8.0, 48.0 8.0 C 53.5 8.0, 58.5 10.8, 61.5 15.4 C 66.8 14.2, 72.4 15.8, 76.3 19.7 C 80.2 23.6, 81.8 29.2, 80.6 34.5 C 85.2 37.5, 88.0 42.5, 88.0 48.0 C 88.0 53.5, 85.2 58.5, 80.6 61.5 C 81.8 66.8, 80.2 72.4, 76.3 76.3 C 72.5 80.2, 66.9 81.8, 61.5 80.6 C 58.6 85.2, 53.5 88.0, 48.0 88.0 C 42.5 88.0, 37.5 85.2, 34.5 80.6 C 29.2 81.8, 23.6 80.2, 19.7 76.3 C 15.8 72.5, 14.2 66.9, 15.4 61.5 C 10.8 58.6, 8.0 53.5, 8.0 48.0 C 8.0 42.5, 10.8 37.4, 15.4 34.5 Z M 60.0 36.0 L 36.0 60.0 M 36.0 36.0 L 36.0 36.0 M 60.0 60.0 L 60.0 60.0"/></svg><span>Percent Badge</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 8.0 20.0 L 88.0 20.0 L 88.0 76.0 L 8.0 76.0 Z M 8.0 40.0 L 88.0 40.0"/></svg><span>Credit Card</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 16.0 8.0 L 16.0 88.0 L 24.0 84.0 L 32.0 88.0 L 40.0 84.0 L 48.0 88.0 L 56.0 84.0 L 64.0 88.0 L 72.0 84.0 L 80.0 88.0 L 80.0 8.0 L 72.0 12.0 L 64.0 8.0 L 56.0 12.0 L 48.0 8.0 L 40.0 12.0 L 32.0 8.0 L 24.0 12.0 Z M 64.0 32.0 L 40.0 32.0 C 35.6 32.0, 32.0 35.6, 32.0 40.0 C 32.0 44.4, 35.6 48.0, 40.0 48.0 L 56.0 48.0 C 60.4 48.0, 64.0 51.6, 64.0 56.0 C 64.0 60.4, 60.4 64.0, 56.0 64.0 L 32.0 64.0 M 48.0 70.0 L 48.0 26.0"/></svg><span>Receipt</span></div>
+    </div>
+    <div class="sec"><h2>INTERFACE</h2><span>27</span></div>
+    <div class="grid4">
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 80.0 24.0 L 36.0 68.0 L 16.0 48.0"/></svg><span>Check</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 72.0 24.0 L 24.0 72.0 M 24.0 24.0 L 72.0 72.0"/></svg><span>Close</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 20.0 48.0 L 76.0 48.0 M 48.0 20.0 L 48.0 76.0"/></svg><span>Plus</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 20.0 48.0 L 76.0 48.0"/></svg><span>Minus</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 84.0 84.0 L 66.6 66.6 M 76.0 44.0 C 76.0 61.7, 61.7 76.0, 44.0 76.0 C 26.3 76.0, 12.0 61.7, 12.0 44.0 C 12.0 26.3, 26.3 12.0, 44.0 12.0 C 61.7 12.0, 76.0 26.3, 76.0 44.0 Z"/></svg><span>Search</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 16.0 20.0 L 80.0 20.0 M 16.0 48.0 L 80.0 48.0 M 16.0 76.0 L 80.0 76.0"/></svg><span>Menu</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 52.0 48.0 C 52.0 50.2, 50.2 52.0, 48.0 52.0 C 45.8 52.0, 44.0 50.2, 44.0 48.0 C 44.0 45.8, 45.8 44.0, 48.0 44.0 C 50.2 44.0, 52.0 45.8, 52.0 48.0 Z M 80.0 48.0 C 80.0 50.2, 78.2 52.0, 76.0 52.0 C 73.8 52.0, 72.0 50.2, 72.0 48.0 C 72.0 45.8, 73.8 44.0, 76.0 44.0 C 78.2 44.0, 80.0 45.8, 80.0 48.0 Z M 24.0 48.0 C 24.0 50.2, 22.2 52.0, 20.0 52.0 C 17.8 52.0, 16.0 50.2, 16.0 48.0 C 16.0 45.8, 17.8 44.0, 20.0 44.0 C 22.2 44.0, 24.0 45.8, 24.0 48.0 Z"/></svg><span>More</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 38.7 16.5 C 39.1 11.7, 43.2 8.1, 48.0 8.1 C 52.8 8.1, 56.9 11.7, 57.3 16.5 C 57.6 19.6, 59.3 22.3, 62.0 23.8 C 64.6 25.4, 67.8 25.5, 70.6 24.2 C 75.0 22.2, 80.2 23.9, 82.6 28.0 C 85.0 32.2, 83.8 37.5, 79.9 40.3 C 77.4 42.1, 75.9 45.0, 75.9 48.0 C 75.9 51.0, 77.4 53.9, 79.9 55.7 C 83.8 58.5, 85.0 63.8, 82.6 68.0 C 80.2 72.1, 75.0 73.8, 70.6 71.8 C 67.8 70.5, 64.6 70.7, 62.0 72.2 C 59.3 73.7, 57.6 76.4, 57.3 79.5 C 56.9 84.3, 52.8 87.9, 48.0 87.9 C 43.2 87.9, 39.1 84.3, 38.7 79.5 C 38.4 76.4, 36.7 73.7, 34.0 72.2 C 31.4 70.6, 28.2 70.5, 25.4 71.8 C 21.0 73.8, 15.8 72.1, 13.4 68.0 C 11.0 63.8, 12.2 58.5, 16.1 55.7 C 18.6 53.9, 20.1 51.0, 20.1 48.0 C 20.1 45.0, 18.6 42.1, 16.1 40.3 C 12.2 37.5, 11.0 32.2, 13.4 28.1 C 15.8 23.9, 21.0 22.2, 25.4 24.2 C 28.2 25.5, 31.4 25.4, 34.0 23.8 C 36.7 22.3, 38.4 19.6, 38.7 16.5 M 60.0 48.0 C 60.0 54.6, 54.6 60.0, 48.0 60.0 C 41.4 60.0, 36.0 54.6, 36.0 48.0 C 36.0 41.4, 41.4 36.0, 48.0 36.0 C 54.6 36.0, 60.0 41.4, 60.0 48.0 Z"/></svg><span>Settings</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 40.0 32.0 L 88.0 32.0 C 88.0 32.0, 88.0 35.6, 88.0 40.0 L 88.0 88.0 C 88.0 88.0, 84.4 88.0, 80.0 88.0 L 32.0 88.0 C 32.0 88.0, 32.0 84.4, 32.0 80.0 L 32.0 32.0 C 32.0 32.0, 35.6 32.0, 40.0 32.0 Z M 16.0 64.0 C 11.6 64.0, 8.0 60.4, 8.0 56.0 L 8.0 16.0 C 8.0 11.6, 11.6 8.0, 16.0 8.0 L 56.0 8.0 C 60.4 8.0, 64.0 11.6, 64.0 16.0"/></svg><span>Copy</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 40.0 44.0 L 40.0 68.0 M 56.0 44.0 L 56.0 68.0 M 76.0 24.0 L 76.0 80.0 C 76.0 84.4, 72.4 88.0, 68.0 88.0 L 28.0 88.0 C 23.6 88.0, 20.0 84.4, 20.0 80.0 L 20.0 24.0 M 12.0 24.0 L 84.0 24.0 M 32.0 24.0 L 32.0 16.0 C 32.0 11.6, 35.6 8.0, 40.0 8.0 L 56.0 8.0 C 60.4 8.0, 64.0 11.6, 64.0 16.0 L 64.0 24.0"/></svg><span>Trash</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 84.7 27.3 C 89.1 22.9, 89.1 15.7, 84.7 11.3 C 80.3 6.9, 73.2 6.9, 68.8 11.3 L 15.4 64.7 C 14.4 65.6, 13.8 66.8, 13.4 68.0 L 8.1 85.4 C 7.9 86.1, 8.1 86.9, 8.6 87.4 C 9.1 87.9, 9.9 88.1, 10.6 87.9 L 28.0 82.6 C 29.2 82.3, 30.4 81.6, 31.3 80.6 Z M 60.0 20.0 L 76.0 36.0"/></svg><span>Pencil</span></div>
+        <div class="ic"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M 36.0 24.0 C 36.0 30.6, 30.6 36.0, 24.0 36.0 C 17.4 36.0, 12.0 30.6, 12.0 24.0 C 12.0 17.4, 17.4 12.0, 24.0 12.0 C 30.6 12.0, 36.0 17.4, 36.0 24.0 Z M 32.5 32.5 L 48.0 48.0 M 80.0 16.0 L 32.5 63.5 M 36.0 72.0 C 36.0 78.6, 30.6 84.0, 24.0 84.0 C 17.4 84.0, 12.0 78.6, 12.0 72.0 C 12.0 65.4, 17.4 60.0, 24.0 60.0 C 30.6 60.0, 36.0 65.4, 36.0 72.0 Z M 59.2 59.2 L 80.0 80.0"/></svg><span>Scissors</span></div>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>205 MARKS / 11 SETS</div><div>VECTOR · 24 GRID</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

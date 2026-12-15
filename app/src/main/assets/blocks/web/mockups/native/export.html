@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — export</title>
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.ttf'); font-weight: 200 800; }
+  @font-face { font-family: 'Mono'; src: url('../fonts/jetbrains-mono.ttf'); font-weight: 300 700; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:393px;height:852px;overflow:hidden}
+  body{font-family:'Jakarta',ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  html[data-theme="dark"]{
+    --bg:#0A0A0C; --ink:#F2EEE6; --muted:#8E8A93;
+    --line:rgba(242,238,230,.13); --line2:rgba(242,238,230,.22);
+    --glass:rgba(24,24,28,.6); --card:rgba(242,238,230,.045);
+    --accent:#FF6A2B; --lav:#E2B6F6; --cobalt:#638BFF;
+    --dot:rgba(242,238,230,.16); --grain:.11;
+    --paper:#F3EFE6; --paper-ink:#151513; --poster-bg:#111114;
+    --glass-shadow:0 22px 60px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  html[data-theme="light"]{
+    --bg:#EFECE4; --ink:#121211; --muted:#726E67;
+    --line:rgba(18,18,17,.14); --line2:rgba(18,18,17,.24);
+    --glass:rgba(255,255,255,.6); --card:rgba(255,255,255,.5);
+    --accent:#E75911; --lav:#B583CE; --cobalt:#2457D6;
+    --dot:rgba(18,18,17,.17); --grain:.08;
+    --paper:#FBF8F1; --paper-ink:#121211; --poster-bg:#FBF8F1;
+    --glass-shadow:0 22px 60px rgba(56,44,30,.16), inset 0 1px 0 #fff;
+  }
+  .grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:var(--grain);mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E")}
+  html[data-theme="light"] .grain{mix-blend-mode:multiply}
+  .di{fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.01 4.3}
+
+  .status{height:44px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:.01em;position:relative;z-index:6}
+  .status .sys{display:flex;align-items:center;gap:5px}
+  .status .sys svg{display:block}
+
+  .top{height:56px;padding:0 16px;display:flex;align-items:center;gap:10px;position:relative;z-index:6}
+  .back{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(18px);display:grid;place-items:center;color:var(--ink);flex:none}
+  .back svg{width:19px;height:19px}
+  .title{flex:1;min-width:0}
+  .title b{display:block;font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1}
+  .title span{display:block;margin-top:3px;font-family:'Mono';font-size:6.4px;letter-spacing:.15em;color:var(--muted)}
+  .close{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);display:grid;place-items:center;flex:none}
+  .close svg{width:14px;height:14px}
+
+  .tabs{display:flex;align-items:center;gap:2px;padding:0 16px;height:38px;border-bottom:1px solid var(--line);position:relative;z-index:6}
+  .tabs button{height:28px;padding:0 11px;border-radius:8px;border:1px solid transparent;background:none;font-family:'Jakarta';font-size:8.5px;font-weight:650;color:var(--muted);cursor:pointer}
+  .tabs button.on{background:var(--lav);color:#24152E;font-weight:750}
+
+  .body{padding:15px 16px 0;position:relative;z-index:5;display:flex;flex-direction:column;height:calc(852px - 138px)}
+  h1{font-size:27px;line-height:1.02;letter-spacing:-.05em;font-weight:800}
+  .sub{margin-top:5px;font-size:9.5px;line-height:1.4;color:var(--muted)}
+
+  .poster-wrap{margin-top:14px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--poster-bg);position:relative}
+  .poster{height:188px;padding:16px;position:relative;overflow:hidden;background:var(--paper);color:var(--paper-ink)}
+  .poster:before{content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(50% 60% at 88% 12%,rgba(226,182,246,.35),transparent 62%),
+      radial-gradient(45% 60% at 10% 100%,rgba(99,139,255,.22),transparent 60%)}
+  .p-brand{position:relative;font-family:'Mono';font-size:6px;letter-spacing:.22em;color:var(--accent);font-weight:700}
+  .p-title{position:relative;margin-top:7px;font-size:29px;line-height:.98;letter-spacing:-.055em;font-weight:800}
+  .p-card{position:relative;margin-top:12px;width:150px;border-radius:11px;background:#F1ECE2;padding:9px 10px;box-shadow:0 6px 16px rgba(32,24,16,.1)}
+  .p-card b{display:block;font-size:9px;font-weight:800;letter-spacing:-.02em}
+  .p-card span{display:block;margin-top:3px;font-size:5.8px;line-height:1.35;color:#7C7468;max-width:112px}
+  .p-card em{display:block;margin-top:9px;font-style:normal;font-family:'Mono';font-size:5.4px;letter-spacing:.06em;color:var(--accent);font-weight:600}
+  .p-orb{position:absolute;right:21px;top:78px;width:58px;height:58px;border-radius:14px;transform:rotate(12deg);background:linear-gradient(140deg,#B9B4AA,#8C8880)}
+  .p-dot{position:absolute;right:42px;top:39px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .p-scan{position:absolute;left:16px;bottom:12px;display:flex;gap:4px;align-items:center;font-family:'Mono';font-size:4.8px;letter-spacing:.12em;color:#8A8275}
+  .p-scan i{width:3px;height:3px;border-radius:50%;background:var(--accent);display:block}
+
+  .poster-bar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--glass);border-top:1px solid var(--line);font-family:'Mono';font-size:6.1px;letter-spacing:.12em;color:var(--muted)}
+  .poster-bar b{font-weight:500;color:var(--ink)}
+
+  .section{display:flex;align-items:baseline;justify-content:space-between;margin-top:13px}
+  .section h2{font-family:'Mono';font-size:6.4px;letter-spacing:.17em;color:var(--muted);font-weight:500}
+  .section span{font-family:'Mono';font-size:6px;letter-spacing:.1em;color:var(--muted);opacity:.8}
+  .formats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:7px}
+  .fmt{height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-family:'Mono';font-size:6px;letter-spacing:.06em;color:var(--muted)}
+  .fmt.on{background:var(--ink);color:var(--bg);border-color:transparent;font-weight:600}
+  .fmt svg{width:11px;height:11px}
+
+  .row{display:flex;align-items:center;justify-content:space-between;margin-top:11px;gap:12px}
+  .row .k{font-family:'Mono';font-size:6.4px;letter-spacing:.14em;color:var(--muted)}
+  .seg{display:flex;gap:2px;padding:2px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+  .seg span{height:22px;padding:0 8px;border-radius:6px;display:grid;place-items:center;font-family:'Mono';font-size:6.4px;letter-spacing:.05em;color:var(--muted)}
+  .seg span.on{background:var(--ink);color:var(--bg);font-weight:600}
+
+  .export{margin-top:14px;width:100%;height:42px;border-radius:12px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Jakarta';font-size:9px;font-weight:800;letter-spacing:-.01em;border:0}
+  .export svg{width:14px;height:14px}
+  .share{margin-top:7px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .share button{height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:'Jakarta';font-size:7.8px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+  .share svg{width:12px;height:12px}
+
+  .foot{position:absolute;left:16px;right:16px;bottom:24px;display:flex;align-items:center;justify-content:space-between;font-family:'Mono';font-size:6.2px;letter-spacing:.1em;color:var(--muted)}
+  .foot .state{display:flex;align-items:center;gap:6px}
+  .foot .state i{width:5px;height:5px;border-radius:50%;background:var(--cobalt);box-shadow:0 0 0 2px rgba(99,139,255,.16);display:block}
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:112px;height:4px;border-radius:9px;background:var(--ink);opacity:.3}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Export</b><span>EXPORT / POSTER</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs"><button class="on">Export</button><button>Motion</button></div>
+
+  <div class="body">
+    <h1>Take it with you.</h1>
+    <div class="sub">Poster, SVG, GSAP or Lottie. One board at a time.</div>
+
+    <div class="poster-wrap">
+      <div class="poster">
+        <div class="p-brand">MYDESIGNSYSTEM</div>
+        <div class="p-title">First board</div>
+        <div class="p-card"><b>Weekly report</b><span>Your highlights, summarised every Monday morning.</span><em>View report →</em></div>
+        <div class="p-orb"></div><div class="p-dot"></div>
+        <div class="p-scan"><i></i>393 × 852 · 1 ARTBOARD</div>
+      </div>
+      <div class="poster-bar"><span>POSTER / 393 × 852</span><b>100%</b></div>
+    </div>
+
+    <div class="section"><h2>FORMAT</h2><span>EXPORT</span></div>
+    <div class="formats">
+      <div class="fmt on"><svg class="di" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 4 4 2-2 3 3"/></svg>Poster</div>
+      <div class="fmt"><svg class="di" viewBox="0 0 24 24"><path d="M5 19c2-7 4-11 7-11s3 5 7 5"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="13" r="1.6"/></svg>SVG</div>
+      <div class="fmt"><svg class="di" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg>GSAP</div>
+      <div class="fmt"><svg class="di" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>Lottie</div>
+      <div class="fmt"><svg class="di" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Board</div>
+    </div>
+
+    <div class="row"><span class="k">SCALE</span><div class="seg"><span>1×</span><span class="on">2×</span><span>3×</span></div></div>
+    <div class="row"><span class="k">BACKGROUND</span><div class="seg"><span class="on">Paper</span><span>Dark</span><span>None</span></div></div>
+
+    <button class="export"><svg class="di" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Export poster</button>
+    <div class="share">
+      <button><svg class="di" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share poster</button>
+      <button><svg class="di" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy link</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>READY TO EXPORT</div><div>PNG · SVG · GSAP · LOTTIE · INK</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

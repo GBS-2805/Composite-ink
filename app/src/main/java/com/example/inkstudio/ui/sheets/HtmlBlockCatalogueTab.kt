@@ -1,5 +1,6 @@
 package com.example.inkstudio.ui.sheets
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,12 +22,17 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,25 +40,70 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.inkstudio.data.HtmlBlockCatalogue
+import com.example.inkstudio.data.KitsCard
+import com.example.inkstudio.data.KitsCatalogue
 import com.example.inkstudio.model.HtmlBlockRecord
-import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.viewmodel.StudioUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val KIT_BRANDS = listOf(
+    "motionlab" to "Motion Lab",
+    "bencho" to "Bencho",
+    "reactbits" to "Reactbits",
+    "blocksso" to "Blocks.so",
+    "beui" to "beUI"
+)
+
+private val BU_FAMS = listOf(
+    "components" to "Components",
+    "blocks" to "Blocks",
+    "charts" to "Charts",
+    "agents" to "Agents",
+    "micro" to "Micro"
+)
+
+private val BS_FAMS = listOf(
+    "ai" to "AI",
+    "chat" to "Chat",
+    "command-menu" to "Command",
+    "dashboard" to "Dashboard",
+    "dialog" to "Dialog",
+    "file-upload" to "File upload",
+    "form-layout" to "Forms",
+    "grid-list" to "Grid lists",
+    "login" to "Login",
+    "onboarding" to "Onboarding",
+    "sidebar" to "Sidebar",
+    "stats" to "Stats",
+    "table" to "Tables"
+)
+
+private val KIT_PURPOSES = listOf(
+    "sections" to "Sections",
+    "textfx" to "Text effects",
+    "backgrounds" to "Backgrounds",
+    "inputs" to "Inputs",
+    "feedback" to "Feedback",
+    "navigation" to "Navigation",
+    "ambient" to "Ambient"
+)
 
 /**
- * Kits tab, built from the web `StudioSheet.tsx` beUI / blocks.so sections and the
- * `.native-kits` rules in `src/ink/ink.css`: brand row, "Block Kit // brand" head,
- * family pills, tagline, two-column bench cards with the source badge and meta.
- * Every card is a bundled real page; tapping it drops that page as a live block.
+ * Kits tab, built from the web `StudioSheet.tsx` sections and `.native-kits`
+ * rules: all five sources, the web's own order, family pills and counts, and
+ * two-column cards with the web's real preview images for all 584 entries.
  */
 @Composable
 fun HtmlBlockCatalogueTab(
@@ -62,30 +113,17 @@ fun HtmlBlockCatalogueTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val records = if (state.htmlBlocks.isNotEmpty()) state.htmlBlocks else HtmlBlockCatalogue.load(context)
     var source by remember(initialBrand) { mutableStateOf(initialBrand) }
-    var family by remember(source) { mutableStateOf("all") }
-    val brandRecords = remember(records, source) { records.filter { it.brand == source } }
-    val families = remember(brandRecords) {
-        val counts = brandRecords.groupingBy { it.category }.eachCount()
-        listOf("all" to brandRecords.size) +
-            counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-                .map { it.key to it.value }
-    }
-    val visible = remember(brandRecords, family) {
-        if (family == "all") brandRecords else brandRecords.filter { it.category == family }
-    }
-    val previewImages = BlockPreviewStore.images
-    val beuiCount = remember(records) { records.count { it.brand == "beui" } }
-    val blockssoCount = remember(records) { records.count { it.brand == "blocksso" } }
     val pal = kitsPalette(state.themeDark)
 
-    LaunchedEffect(brandRecords) {
-        brandRecords.take(10).forEach { rec -> BlockPreviewStore.ensure(context, rec) }
-    }
+    val motionLab = remember { KitsCatalogue.motionLab(context) }
+    val beui = remember { KitsCatalogue.curatedSource(context, "beui") }
+    val blocksso = remember { KitsCatalogue.curatedSource(context, "blocksso") }
+    val reactbits = remember { KitsCatalogue.curatedSource(context, "reactbits") }
+    val bencho = remember { KitsCatalogue.benchoShelf(context) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Brand row: .k-brand pills (active cobalt per ink.css --k-accent).
+        // Brand row: .k-brand pills. Web has five labels, in this order.
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,103 +133,300 @@ fun HtmlBlockCatalogueTab(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            item {
-                BrandPill("beUI", source == "beui", pal, "catalogue_source_beui") { source = "beui" }
-            }
-            item {
-                BrandPill("Blocks.so", source == "blocksso", pal, "catalogue_source_blocksso") { source = "blocksso" }
+            items(KIT_BRANDS, key = { it.first }) { (bid, label) ->
+                BrandPill(
+                    label = label,
+                    selected = source == bid,
+                    pal = pal,
+                    tag = "catalogue_source_$bid"
+                ) { source = bid }
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Block Kit // " + if (source == "blocksso") "blocks.so" else "beUI",
-                fontFamily = Mono,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.7.sp,
-                color = pal.inkMuted,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
+        when (source) {
+            "motionlab" -> MotionLabSection(motionLab, pal, onDrop)
+            "bencho" -> ShelfSection(
+                cards = bencho,
+                headline = "Block Kit // bencho",
+                site = "bencho.dev",
+                tagline = "260 bencho · 30 sounds · MIT · props are the knobs",
+                initialShelf = "inputs",
+                tagPrefix = "bencho",
+                pal = pal,
+                onDrop = onDrop
             )
-            Text(
-                text = if (source == "blocksso") "blocks.so" else "beui.dev",
-                fontFamily = Mono,
-                fontSize = 8.5.sp,
-                color = pal.inkMuted,
-                maxLines = 1
+            "reactbits" -> ShelfSection(
+                cards = reactbits,
+                headline = "Block Kit // reactbits",
+                site = "reactbits.dev",
+                tagline = "16 reactbits · MIT · Commons Clause · props are the knobs",
+                initialShelf = "textfx",
+                tagPrefix = "reactbits",
+                pal = pal,
+                onDrop = onDrop
+            )
+            "blocksso" -> FamilySection(
+                cards = blocksso,
+                families = BS_FAMS,
+                headline = "Block Kit // blocks.so",
+                site = "blocks.so",
+                tagline = "81 blocks · MIT · full sections, live on the board, atoms editable",
+                tagPrefix = "blocksso",
+                pal = pal,
+                onDrop = onDrop
+            )
+            else -> FamilySection(
+                cards = beui,
+                families = BU_FAMS,
+                headline = "Block Kit // beUI",
+                site = "beui.dev",
+                tagline = "136 components · MIT · animated React, live on the board, atoms editable",
+                tagPrefix = "beui",
+                pal = pal,
+                onDrop = onDrop
             )
         }
+    }
+}
 
-        // Family pills with real counts, in the web order (biggest first).
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp)
-                .testTag("html_block_category_row"),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items(families, key = { it.first }) { (cat, count) ->
-                val selected = family == cat
-                val shape = RoundedCornerShape(999.dp)
-                Box(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clip(shape)
-                        .background(if (selected) pal.lav else pal.surface)
-                        .border(1.dp, if (selected) pal.lav else pal.lineStrong, shape)
-                        .clickable { family = cat }
-                        .padding(horizontal = 10.dp)
-                        .testTag("html_block_category_$cat"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (cat == "all") "All $count" else "${cat.replace('-', ' ')} $count",
-                        fontFamily = Mono,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (selected) Color(0xFF18181B) else pal.ink2,
-                        maxLines = 1
-                    )
+@Composable
+private fun MotionLabSection(
+    all: List<KitsCard>,
+    pal: KitsPalette,
+    onDrop: (HtmlBlockRecord) -> Unit
+) {
+    var brand by remember { mutableStateOf("all") }
+    var family by remember { mutableStateOf("all") }
+    var query by remember { mutableStateOf("") }
+
+    val brandItems = remember(all, brand) {
+        if (brand == "all") all else all.filter { it.record.brand == brand }
+    }
+    val families = remember(brandItems) {
+        val counts = brandItems.groupingBy { it.category }.eachCount()
+        counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .take(12)
+    }
+    val visible = remember(brandItems, family, query) {
+        val q = query.trim().lowercase()
+        brandItems.filter { card ->
+            (family == "all" || card.category == family) &&
+                (q.isEmpty() || card.name.lowercase().contains(q) ||
+                    card.category.lowercase().contains(q) ||
+                    card.description.lowercase().contains(q))
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        SectionHead("Block Kit // motion lab", "${visible.size} / ${all.size}", pal)
+        SearchField(query, { query = it }, "${all.size}", pal)
+        PillRow(Modifier.padding(top = 8.dp), tag = "motionlab_brand_row") {
+            item { SmallPill("All", brand == "all", pal, "motionlab_brand_all") { brand = "all" } }
+            items(listOf("beui" to "beUI", "reactbits" to "React Bits", "blocksso" to "blocks.so", "bencho" to "Bencho")) { (bid, label) ->
+                SmallPill(label, brand == bid, pal, "motionlab_brand_$bid") { brand = bid }
+            }
+        }
+        PillRow(Modifier.padding(top = 6.dp), tag = "motionlab_family_row") {
+            item { SmallPill("All", family == "all", pal, "motionlab_family_all") { family = "all" } }
+            items(families, key = { it.key }) { entry ->
+                SmallPill("${entry.key} ${entry.value}", family == entry.key, pal, "motionlab_family_${entry.key}") {
+                    family = entry.key
                 }
             }
         }
+        Tagline("584 blocks · four ecosystems · tap a card to drop it", pal)
+        CardGrid(visible, pal, "motionlab_grid", onDrop)
+    }
+}
 
+@Composable
+private fun ShelfSection(
+    cards: List<KitsCard>,
+    headline: String,
+    site: String,
+    tagline: String,
+    initialShelf: String,
+    tagPrefix: String,
+    pal: KitsPalette,
+    onDrop: (HtmlBlockRecord) -> Unit
+) {
+    var shelf by remember { mutableStateOf(initialShelf) }
+    var screen by remember { mutableStateOf("all") }
+    val shelves = remember(cards) {
+        KIT_PURPOSES.map { (pid, label) -> Triple(pid, label, cards.count { it.purpose == pid }) }
+            .filter { it.third > 0 }
+    }
+    val visible = remember(cards, shelf, screen) {
+        cards.filter { card ->
+            card.purpose == shelf && (screen == "all" || card.screens.contains(screen))
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        SectionHead(headline, site, pal)
+        PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_purpose_row") {
+            items(shelves, key = { it.first }) { (pid, label, count) ->
+                SmallPill("$label $count", shelf == pid, pal, "${tagPrefix}_purpose_$pid") { shelf = pid }
+            }
+        }
+        PillRow(Modifier.padding(top = 6.dp), tag = "${tagPrefix}_screen_row") {
+            items(listOf("all" to "All", "touch" to "touch", "hover" to "hover-only", "self" to "self-running")) { (sid, label) ->
+                ScreenPill(label, screen == sid, pal, "${tagPrefix}_screen_$sid") { screen = sid }
+            }
+        }
+        Tagline(tagline, pal)
+        CardGrid(visible, pal, "${tagPrefix}_grid", onDrop)
+    }
+}
+
+@Composable
+private fun FamilySection(
+    cards: List<KitsCard>,
+    families: List<Pair<String, String>>,
+    headline: String,
+    site: String,
+    tagline: String,
+    tagPrefix: String,
+    pal: KitsPalette,
+    onDrop: (HtmlBlockRecord) -> Unit
+) {
+    var family by remember { mutableStateOf("all") }
+    val pills = remember(cards, families) {
+        families.mapNotNull { (fid, label) ->
+            val n = cards.count { it.category == fid }
+            if (n == 0) null else Triple(fid, label, n)
+        }
+    }
+    val visible = remember(cards, family) {
+        if (family == "all") cards else cards.filter { it.category == family }
+    }
+    Column(Modifier.fillMaxSize()) {
+        SectionHead(headline, site, pal)
+        PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_family_row") {
+            items(pills, key = { it.first }) { (fid, label, count) ->
+                SmallPill("$label $count", family == fid, pal, "${tagPrefix}_family_$fid") { family = fid }
+            }
+        }
+        Tagline(tagline, pal)
+        CardGrid(visible, pal, "${tagPrefix}_grid", onDrop)
+    }
+}
+
+@Composable
+private fun SectionHead(title: String, right: String, pal: KitsPalette) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = "${brandRecords.size} components · MIT · animated React, live on the board, atoms editable",
+            text = title,
             fontFamily = Mono,
-            fontSize = 8.5.sp,
+            fontSize = 7.6.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
             color = pal.inkMuted,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
+            modifier = Modifier.weight(1f)
         )
+        Text(
+            text = right,
+            fontFamily = Mono,
+            fontSize = 6.2.sp,
+            color = pal.inkMuted,
+            maxLines = 1
+        )
+    }
+}
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 10.dp)
-                .testTag("html_block_grid"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 28.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(visible, key = { it.id }) { record ->
-                HtmlBlockCard(
-                    record = record,
-                    preview = previewImages[record.id],
-                    pal = pal,
-                    onDrop = onDrop
-                )
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, count: String, pal: KitsPalette) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 9.dp)
+            .height(40.dp)
+            .background(pal.surface, RoundedCornerShape(10.dp))
+            .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = pal.inkMuted,
+            modifier = Modifier.size(13.dp)
+        )
+        Box(Modifier.weight(1f).padding(start = 7.dp)) {
+            if (value.isEmpty()) {
+                Text("Search blocks", fontFamily = Jakarta, fontSize = 10.sp, color = pal.inkMuted)
             }
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 10.sp, color = pal.ink),
+                modifier = Modifier.fillMaxWidth().testTag("motionlab_search")
+            )
+        }
+        if (value.isNotEmpty()) {
+            IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = pal.inkMuted, modifier = Modifier.size(12.dp))
+            }
+        } else {
+            Text("⌘K", fontFamily = Mono, fontSize = 6.8.sp, color = pal.inkMuted)
+        }
+    }
+}
+
+@Composable
+private fun PillRow(
+    modifier: Modifier = Modifier,
+    tag: String,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth().testTag(tag),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+@Composable
+private fun Tagline(text: String, pal: KitsPalette) {
+    Text(
+        text = text,
+        fontFamily = Mono,
+        fontSize = 6.3.sp,
+        lineHeight = 9.2.sp,
+        color = pal.inkMuted,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+    )
+}
+
+@Composable
+private fun CardGrid(
+    cards: List<KitsCard>,
+    pal: KitsPalette,
+    tag: String,
+    onDrop: (HtmlBlockRecord) -> Unit
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 9.dp)
+            .testTag(tag),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(cards, key = { it.id }) { card ->
+            KitsCardView(card, pal, onDrop)
         }
     }
 }
@@ -255,23 +490,74 @@ private fun BrandPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
             text = label,
             fontFamily = Jakarta,
             fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-            color = if (selected) pal.cobaltInk else pal.inkMuted,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            color = if (selected) pal.cobaltInk else pal.ink2,
             maxLines = 1
         )
     }
 }
 
 @Composable
-private fun HtmlBlockCard(
-    record: HtmlBlockRecord,
-    preview: ImageBitmap?,
-    pal: KitsPalette,
-    onDrop: (HtmlBlockRecord) -> Unit
-) {
+private fun SmallPill(label: String, selected: Boolean, pal: KitsPalette, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .height(27.dp)
+            .clip(shape)
+            .background(if (selected) pal.lav else pal.surface)
+            .border(1.dp, if (selected) pal.lav else pal.line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Mono,
+            fontSize = 6.9.sp,
+            lineHeight = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color(0xFF18181B) else pal.ink2,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ScreenPill(label: String, selected: Boolean, pal: KitsPalette, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .height(25.dp)
+            .clip(shape)
+            .background(if (selected) pal.ink else pal.surface)
+            .border(1.dp, if (selected) pal.ink else pal.line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Mono,
+            fontSize = 6.6.sp,
+            lineHeight = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) pal.surface else pal.ink2,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun KitsCardView(card: KitsCard, pal: KitsPalette, onDrop: (HtmlBlockRecord) -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(record.id) {
-        BlockPreviewStore.ensure(context, record)
+    val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(card.previewAsset).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()
+        }
     }
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -280,43 +566,28 @@ private fun HtmlBlockCard(
             .clip(shape)
             .background(pal.surface)
             .border(1.dp, pal.line, shape)
-            .clickable { onDrop(record) }
-            .testTag("html_block_card_${record.id}")
+            .clickable { onDrop(card.record) }
+            .testTag("html_block_card_${card.id}")
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 6.dp, end = 6.dp, top = 6.dp)
-                .height(86.dp)
+                .height(92.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color.White)
-                .border(1.dp, Color(0x0D000000), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
+                .background(if (card.brandLabel == "bencho" || card.brandLabel == "React Bits") Color(0xFFCBCBCB) else pal.surface2)
+                .border(1.dp, Color(0x0D000000), RoundedCornerShape(8.dp))
         ) {
             if (preview != null) {
                 Image(
-                    bitmap = preview,
-                    contentDescription = "${record.name} real block preview",
+                    bitmap = preview!!,
+                    contentDescription = "${card.name} real block preview",
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
                     modifier = Modifier
                         .fillMaxSize()
-                        .testTag("block_preview_${record.id}")
+                        .testTag("block_preview_${card.id}")
                 )
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Text(
-                        text = "Rendering real block…",
-                        fontFamily = Mono,
-                        fontSize = 7.5.sp,
-                        lineHeight = 9.sp,
-                        color = Color(0xFF6B7280)
-                    )
-                }
             }
             val badgeShape = RoundedCornerShape(999.dp)
             Box(
@@ -324,27 +595,27 @@ private fun HtmlBlockCard(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(badgeShape)
-                    .background(pal.surface2.copy(alpha = 0.92f))
+                    .background(pal.surface2.copy(alpha = 0.90f))
                     .border(1.dp, pal.lineStrong, badgeShape)
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 1.5.dp)
             ) {
                 Text(
-                    text = record.brandLabel,
+                    text = card.brandLabel,
                     fontFamily = Mono,
-                    fontSize = 6.5.sp,
-                    lineHeight = 8.sp,
+                    fontSize = 5.6.sp,
+                    lineHeight = 7.sp,
                     color = pal.ink,
                     maxLines = 1
                 )
             }
         }
-        Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
+        Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = record.name,
+                    text = card.name,
                     fontFamily = Jakarta,
-                    fontSize = 11.5.sp,
-                    lineHeight = 13.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = pal.ink,
                     maxLines = 1,
@@ -353,20 +624,20 @@ private fun HtmlBlockCard(
                 )
                 Spacer(Modifier.size(4.dp))
                 Text(
-                    text = record.category.replace('-', ' '),
+                    text = card.category.replace('-', ' ').uppercase(),
                     fontFamily = Mono,
-                    fontSize = 6.8.sp,
-                    lineHeight = 9.sp,
+                    fontSize = 6.sp,
+                    lineHeight = 8.sp,
                     color = pal.ink,
                     maxLines = 1
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
-                text = record.description.ifBlank { record.category.replace('-', ' ') },
+                text = card.description.ifBlank { card.category.replace('-', ' ') },
                 fontFamily = Jakarta,
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
+                fontSize = 7.4.sp,
+                lineHeight = 9.5.sp,
                 color = pal.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

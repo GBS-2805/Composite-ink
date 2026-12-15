@@ -18,24 +18,25 @@ import org.junit.Test
 class HtmlBlockRulesTest {
     private val board = KitsRepository.ARTBOARD_PRESETS.first()
 
-    @Test fun defaultDropIsWebSizeAndCenteredBand() {
+    @Test fun defaultDropIsWebSizeAndPosition() {
         val zone = HtmlBlockRules.dropZone(board, CanvasViewport(panX = 0f, panY = 0f, zoom = 0.946f), 393f, 852f)
         val node = HtmlBlockRules.buildHtmlBlockNode("beui-select", "Select", board.id, zone, emptyList())
         assertEquals(420f, node.width)
-        assertEquals(262f, node.height)
+        assertEquals(640f, node.height)
         assertEquals(10f, node.cornerRadius)
         assertEquals("beui-select", node.htmlBlockId)
         assertEquals(NodeType.COMPONENT, node.type)
-        // Web formula: round(center.x - 210), round(center.y - 131).
-        assertEquals(kotlin.math.round(zone.centerX - 210f), node.x)
-        assertEquals(kotlin.math.round(zone.centerY - 131f), node.y)
+        // The web board lands every dropped block at top 65, X -15.
+        assertEquals(-15f, node.x)
+        assertEquals(65f, node.y)
     }
 
-    @Test fun placeClearOfMovesAwayFromExistingNode() {
+    @Test fun dropStaysAtWebPositionNextToExistingNode() {
         val zone = HtmlBlockRules.dropZone(board, CanvasViewport(zoom = 0.946f), 393f, 852f)
         val first = HtmlBlockRules.buildHtmlBlockNode("beui-select", "Select", board.id, zone, emptyList())
         val second = HtmlBlockRules.buildHtmlBlockNode("beui-tabs", "Tabs", board.id, zone, listOf(first))
-        assertTrue(kotlin.math.abs(second.x - first.x) >= 64f || kotlin.math.abs(second.y - first.y) >= 64f)
+        assertEquals(-15f, second.x)
+        assertEquals(65f, second.y)
         assertEquals(first.width, second.width)
         assertEquals(first.height, second.height)
     }

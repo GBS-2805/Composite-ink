@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — styles</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .swatches{display:flex;gap:8px;margin-top:8px}
+  .swatches .s{flex:1;min-width:0}
+  .swatches .s i{display:block;height:44px;border-radius:11px;border:1px solid var(--line)}
+  .swatches .s b{display:block;margin-top:4px;font-family:'Mono';font-size:4.9px;font-weight:500;letter-spacing:.02em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grad{position:relative;height:52px;border-radius:11px;border:1px solid var(--line);margin-top:8px;
+    background:linear-gradient(100deg,#FFC4C8 0%,#F6B3D4 42%,#C98FE0 66%,#638BFF 100%)}
+  .grad i{position:absolute;top:20px;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg);background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(20,18,16,.35)}
+  .gcols{display:flex;justify-content:space-between;margin-top:6px;font-family:'Mono';font-size:5.1px;letter-spacing:.04em;color:var(--muted)}
+  .specimen{display:flex;align-items:flex-end;gap:10px;border:1px solid var(--line);border-radius:13px;background:var(--card);padding:10px 12px 11px;margin-top:8px}
+  .specimen .aa{font-size:54px;line-height:.8;font-weight:800;letter-spacing:-.06em}
+  .specimen .tx{flex:1;padding-bottom:2px}
+  .specimen .tx b{display:block;font-size:8.2px;font-weight:700}
+  .specimen .tx span{display:block;margin-top:3px;font-family:'Mono';font-size:5.5px;letter-spacing:.05em;color:var(--muted)}
+  .types{margin-top:6px}
+  .types .row b{font-family:'Jakarta'}
+  .acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Styles</b><span>STYLES / COLOR &amp; TYPE</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Shapes</button><button class="on">Styles</button><button>Kits</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="h1">MYDESIGN SYSTEM</div>
+    <div class="sub">Five colors, one gradient, four type steps. Applied to every new board.</div>
+
+    <div class="sec"><h2>COLOR</h2><span>5 TOKENS</span></div>
+    <div class="swatches">
+      <div class="s"><i style="background:#FF6A2B"></i><b>FF6A2B</b></div>
+      <div class="s"><i style="background:#0A0A0C"></i><b>0A0A0C</b></div>
+      <div class="s"><i style="background:#EFECE4"></i><b>EFECE4</b></div>
+      <div class="s"><i style="background:#E2B6F6"></i><b>E2B6F6</b></div>
+      <div class="s"><i style="background:#638BFF"></i><b>638BFF</b></div>
+    </div>
+    <div class="card" style="margin-top:8px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left">Primary</div><span class="val ink">#FF6A2B</span></div>
+      <div class="row"><div class="left">Ink</div><span class="val ink">#0A0A0C</span></div>
+      <div class="row"><div class="left">Paper</div><span class="val ink">#EFECE4</span></div>
+    </div>
+
+    <div class="sec"><h2>GRADIENT</h2><span>108° · 4 STOPS</span></div>
+    <div class="grad"><i style="left:6%"></i><i style="left:42%"></i><i style="left:66%"></i><i style="left:88%"></i></div>
+    <div class="gcols"><span>0% FFC4C8</span><span>42% F6B3D4</span><span>66% C98FE0</span><span>100% 638BFF</span></div>
+
+    <div class="sec"><h2>TYPE</h2><span>JAKARTA</span></div>
+    <div class="specimen">
+      <div class="aa">Aa</div>
+      <div class="tx"><b>Plus Jakarta Sans</b><span>VARIABLE · 200–800 · 1.02 LH</span></div>
+      <div class="mono">14 STYLES</div>
+    </div>
+    <div class="card types" style="margin-top:7px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left"><b>Display</b></div><span class="val">44 / 800</span></div>
+      <div class="row"><div class="left"><b>Heading</b></div><span class="val">27 / 800</span></div>
+      <div class="row"><div class="left"><b>Body</b></div><span class="val">9.5 / 500</span></div>
+      <div class="row"><div class="left"><b>Mono</b></div><span class="val">6.4 / 500</span></div>
+    </div>
+
+    <div class="acts">
+      <button class="btn">Save style</button>
+      <button class="btn ink">Apply to selection</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>MYDESIGN SYSTEM</div><div>5 COLORS · 1 GRADIENT</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

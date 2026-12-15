@@ -449,10 +449,19 @@ data class HtmlBlockRecord(
     val slug: String,
     val name: String,
     val category: String,
-    val description: String
+    val description: String,
+    val assetPath: String? = null,
+    val previewAsset: String? = null
 ) {
-    val brandLabel: String get() = if (brand == "blocksso") "blocks.so" else "beUI"
-    val pageFile: String get() = "$brand/$slug.html"
+    val brandLabel: String get() = when (brand) {
+        "blocksso" -> "blocks.so"
+        "beui" -> "beUI"
+        "reactbits" -> "reactbits"
+        "bencho" -> "bencho"
+        "motionlab" -> "motion lab"
+        else -> brand
+    }
+    val pageFile: String get() = assetPath ?: "$brand/$slug.html"
 }
 
 /** Latest text and colour values read back from a live block page by the JS bridge. */

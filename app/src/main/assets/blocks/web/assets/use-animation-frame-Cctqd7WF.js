@@ -1,0 +1,1 @@
+import{a as e}from"./rolldown-runtime-DoHqwKmD.js";import{$n as t,Ln as n,Qn as r,Va as i}from"./block-preview-LALJAYkm.js";var a=e(i(),1);function o(e){let i=(0,a.useRef)(0),{isStatic:o}=(0,a.useContext)(n);(0,a.useEffect)(()=>{if(o)return;let n=({timestamp:t,delta:n})=>{i.current||(i.current=t),e(t-i.current,n)};return t.update(n,!0),()=>r(n)},[e])}export{o as t};

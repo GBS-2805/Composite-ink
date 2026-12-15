@@ -1,0 +1,1 @@
+import{InlineSlider as e}from"./range-slider-inline-Blx7n3uO.js";import{Ra as t}from"./block-preview-LALJAYkm.js";var n=t();function r(){return(0,n.jsx)(`div`,{className:`w-full max-w-sm`,children:(0,n.jsx)(e,{sound:!0,defaultValue:48,min:8,max:128,step:8,label:`Icon size`,"aria-label":`Icon size`,formatValueText:e=>`${e} pixels`})})}export{r as default};

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — asset library</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .media{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:7px}
+  .m{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+  .m .ph{height:56px;position:relative}
+  .m .ph.a{background:linear-gradient(150deg,#FFC4C8,#F6B3D4 48%,#638BFF)}
+  .m .ph.b{background:linear-gradient(160deg,#101014,#2A2630 55%,#FF6A2B)}
+  .m .ph.c{background:linear-gradient(140deg,#FFD8A8,#FF8A3D 50%,#FB4F8F)}
+  .m .ph.d{background:conic-gradient(from 210deg at 60% 40%,#E2B6F6,#638BFF,#0A0A0C,#E2B6F6)}
+  .m .ph.e{background:linear-gradient(180deg,#EFECE4,#CFC8B8)}
+  .m .ph.f{background:radial-gradient(circle at 35% 30%,#FF6A2B,#8B1E3F 60%,#0A0A0C)}
+  .m .ph.g{background:linear-gradient(180deg,#638BFF,#E2B6F6)}
+  .m .ph.h{background:linear-gradient(135deg,#0A0A0C,#41414D 55%,#EFECE4)}
+  .m .ph.i{background:repeating-linear-gradient(45deg,#EFECE4 0 6px,#DCD5C7 6px 12px)}
+  .m .ph i{position:absolute;left:5px;bottom:5px;font-family:'Mono';font-size:4.8px;font-style:normal;letter-spacing:.06em;background:rgba(10,10,12,.55);color:#F2EEE6;border-radius:3px;padding:1.5px 3px}
+  .m .cap{padding:3px 5px 4px;font-size:6.4px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:7px}
+  .icons div{height:42px;border:1px solid var(--line);border-radius:9px;background:var(--card);display:grid;place-items:center;color:var(--ink)}
+  .icons svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+  .snd{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 8px;display:flex;align-items:center;gap:8px;margin-top:6px}
+  .snd .pb{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+  .snd .pb svg{width:8px;height:8px;color:var(--ink)}
+  .snd .nm{width:48px;font-size:7.4px;font-weight:650;flex:none}
+  .snd .wave{display:flex;align-items:center;gap:1.5px;height:18px;flex:1}
+  .snd .wave i{width:1.6px;border-radius:2px;background:var(--line2);display:block}
+  .snd .len{font-family:'Mono';font-size:5.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Assets</b><span>LIBRARY / ALL MEDIA</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Images</button><button class="on">Icons</button><button>Kits</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="seg"><button>All</button><button class="on">Icons</button><button>Media</button><button>Sounds</button></div>
+
+    <div class="sec"><h2>MEDIA</h2><span>9 ITEMS</span></div>
+    <div class="media">
+      <div class="m"><div class="ph a"><i>1080</i></div><div class="cap">Poster 01</div></div>
+      <div class="m"><div class="ph b"><i>PNG</i></div><div class="cap">Night board</div></div>
+      <div class="m"><div class="ph c"><i>JPG</i></div><div class="cap">Thermal</div></div>
+      <div class="m"><div class="ph d"><i>SVG</i></div><div class="cap">Goo mark</div></div>
+      <div class="m"><div class="ph e"><i>WEBP</i></div><div class="cap">Paper grain</div></div>
+      <div class="m"><div class="ph f"><i>PNG</i></div><div class="cap">Lava blob</div></div>
+      <div class="m"><div class="ph g"><i>SVG</i></div><div class="cap">Ice gradient</div></div>
+      <div class="m"><div class="ph h"><i>JPG</i></div><div class="cap">Studio</div></div>
+      <div class="m"><div class="ph i"><i>WEBP</i></div><div class="cap">Stripe</div></div>
+    </div>
+
+    <div class="sec"><h2>ICONS</h2><span>205 MARKS</span></div>
+    <div class="icons">
+      <div><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></div>
+      <div><svg viewBox="0 0 24 24"><path d="M12 20.5 4.4 13a5 5 0 0 1 7.1-7.1l.5.5.5-.5A5 5 0 0 1 19.6 13Z"/></svg></div>
+      <div><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></div>
+      <div><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></div>
+      <div><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21h4"/></svg></div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="m4 15 5-4 4 3 3-2 4 3"/></svg></div>
+    </div>
+
+    <div class="sec"><h2>SOUNDS</h2><span>30 SYNTH</span></div>
+    <div class="snd"><div class="pb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div class="nm">tick</div><div class="wave"><i style="height:6px"></i><i style="height:12px"></i><i style="height:4px"></i><i style="height:15px"></i><i style="height:9px"></i><i style="height:3px"></i><i style="height:11px"></i><i style="height:6px"></i><i style="height:14px"></i><i style="height:5px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:4px"></i><i style="height:9px"></i><i style="height:6px"></i></div><div class="len">0.08s</div></div>
+    <div class="snd"><div class="pb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div class="nm">pop</div><div class="wave"><i style="height:4px"></i><i style="height:8px"></i><i style="height:14px"></i><i style="height:17px"></i><i style="height:10px"></i><i style="height:7px"></i><i style="height:12px"></i><i style="height:5px"></i><i style="height:3px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:4px"></i><i style="height:2px"></i><i style="height:5px"></i><i style="height:3px"></i></div><div class="len">0.16s</div></div>
+    <div class="snd"><div class="pb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div class="nm">click</div><div class="wave"><i style="height:5px"></i><i style="height:9px"></i><i style="height:6px"></i><i style="height:12px"></i><i style="height:7px"></i><i style="height:4px"></i><i style="height:8px"></i><i style="height:5px"></i><i style="height:10px"></i><i style="height:4px"></i><i style="height:3px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:2px"></i><i style="height:3px"></i></div><div class="len">0.12s</div></div>
+    <div class="snd"><div class="pb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div class="nm">swipe</div><div class="wave"><i style="height:3px"></i><i style="height:5px"></i><i style="height:8px"></i><i style="height:11px"></i><i style="height:13px"></i><i style="height:10px"></i><i style="height:7px"></i><i style="height:4px"></i><i style="height:3px"></i><i style="height:2px"></i><i style="height:3px"></i><i style="height:2px"></i><i style="height:1px"></i><i style="height:2px"></i><i style="height:1px"></i></div><div class="len">0.24s</div></div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>205 ICONS · 9 MEDIA · 30 SOUNDS</div><div>TAP TO PLACE</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>

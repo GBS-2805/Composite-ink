@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — block detail</title>
+<link rel="stylesheet" href="_sheet.css" />
+<style>
+  .bench{margin-top:10px;height:150px;border:1px solid var(--line);border-radius:14px;background:var(--bench);overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center}
+  .bench .tag{position:absolute;top:8px;right:8px;font-family:'Mono';font-size:5.4px;letter-spacing:.08em;color:#3B3833;border:1px solid rgba(20,18,16,.18);background:rgba(255,255,255,.7);border-radius:99px;padding:2.5px 5px}
+  .like{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E4E0D8;border-radius:14px;padding:11px 14px;box-shadow:0 8px 22px rgba(30,28,22,.12);position:relative}
+  .like .heart{width:34px;height:34px;border-radius:50%;background:#FFE8E2;display:grid;place-items:center;position:relative}
+  .like .heart svg{width:18px;height:18px;fill:#FF5C39;stroke:#FF5C39;stroke-width:1.6}
+  .like b{font-family:'Jakarta';font-size:15px;font-weight:800;color:#1C1B19;letter-spacing:-.02em}
+  .like span{font-family:'Mono';font-size:5.6px;color:#8C877D;letter-spacing:.08em;display:block;margin-top:2px}
+  .like .burst{position:absolute;inset:0;pointer-events:none}
+  .like .burst i{position:absolute;width:3px;height:3px;border-radius:50%;background:#FF5C39}
+  .head{display:flex;align-items:flex-start;gap:8px;margin-top:11px}
+  .head .nm{flex:1;min-width:0}
+  .head .nm b{display:block;font-size:15px;font-weight:800;letter-spacing:-.03em;line-height:1}
+  .head .nm span{display:block;margin-top:3px;font-size:7.6px;line-height:1.4;color:var(--muted)}
+  .mit{font-family:'Mono';font-size:5.4px;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 4px;flex:none}
+  .props{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+  .prop{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 8px;display:flex;align-items:center;justify-content:space-between;min-height:33px}
+  .prop i{font-family:'Mono';font-style:normal;font-size:5.3px;letter-spacing:.1em;color:var(--muted)}
+  .prop b{font-family:'Mono';font-size:7.6px;font-weight:500}
+  .prop .dot{width:12px;height:12px;border-radius:4px;background:#FF5C39;border:1px solid rgba(0,0,0,.15)}
+  .acts{display:grid;grid-template-columns:1.35fr 1fr;gap:7px;margin-top:9px}
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="sys">
+      <svg width="16" height="10" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" opacity=".45"/></svg>
+      <svg width="15" height="10" viewBox="0 0 16 11"><path d="M1 3.5a10 10 0 0 1 14 0M3.6 6.2a6.2 6.2 0 0 1 8.8 0M6.4 9a2.4 2.4 0 0 1 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="22" height="10" viewBox="0 0 24 11"><rect x=".7" y=".7" width="19.5" height="9.6" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6"/><rect x="2.4" y="2.4" width="14" height="6.2" rx="1.6" fill="currentColor"/><path d="M21.7 4v3a2 2 0 0 0 0-3" fill="currentColor" opacity=".55"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="back"><svg class="di" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+    <div class="title"><b>Like</b><span>BENCHO / BLOCK DETAIL</span></div>
+    <button class="close"><svg class="di" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+
+  <div class="tabs">
+    <button>Import</button><button>Board</button><button>Shapes</button><button class="on">Kits</button><button>Images</button><button>Motion</button>
+  </div>
+
+  <div class="body">
+    <div class="bench">
+      <div class="tag">bencho.dev</div>
+      <div class="like">
+        <div class="heart">
+          <svg viewBox="0 0 24 24"><path d="M12 20.5 4.4 13a5 5 0 0 1 7.1-7.1l.5.5.5-.5A5 5 0 0 1 19.6 13Z"/></svg>
+          <div class="burst"><i style="left:-7px;top:-4px"></i><i style="left:2px;top:-11px"></i><i style="left:12px;top:-9px"></i><i style="left:-12px;top:4px"></i><i style="left:-5px;bottom:-6px"></i><i style="left:9px;bottom:-7px"></i></div>
+        </div>
+        <div><b>128</b><span>LIKES · TAP TO BURST</span></div>
+      </div>
+    </div>
+
+    <div class="head">
+      <div class="nm"><b>Like</b><span>A like button that bursts into confetti when pressed.</span></div>
+      <div class="mit">MIT</div>
+    </div>
+
+    <div class="card" style="margin-top:9px;padding-top:1px;padding-bottom:1px">
+      <div class="row"><div class="left">Brand</div><span class="val ink">Bencho</span></div>
+      <div class="row"><div class="left">Category</div><span class="val ink">Press</span></div>
+      <div class="row"><div class="left">Kind</div><span class="val ink">ATOM</span></div>
+      <div class="row"><div class="left">Source</div><span class="val">src/components/bencho/like</span></div>
+    </div>
+
+    <div class="sec"><h2>PROPS</h2><span>4 KNOBS</span></div>
+    <div class="props">
+      <div class="prop"><i>COUNT</i><b>128</b></div>
+      <div class="prop"><i>SIZE</i><b>MD</b></div>
+      <div class="prop"><i>COLOR</i><div class="dot"></div></div>
+      <div class="prop"><i>CONFETTI</i><span class="switch on"></span></div>
+    </div>
+
+    <div class="sec"><h2>CODE</h2><span>MIT · 1 FILE</span></div>
+    <div class="code"><b>npx shadcn@latest add @bencho/like</b>
+import Like from '@/components/bencho/like'
+
+&lt;Like count={128} size="md" confetti /&gt;</div>
+
+    <div class="acts">
+      <button class="btn pri">Drop on board</button>
+      <button class="btn">Copy code</button>
+    </div>
+  </div>
+
+  <div class="foot"><div class="state"><i></i>1 BLOCK · BENCHO</div><div>MIT · PRESS</div></div>
+  <div class="homebar"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark';
+</script>
+</body>
+</html>
