@@ -38,6 +38,32 @@ import androidx.compose.ui.unit.sp
  * Keep the mockup's numbers here instead of re-inventing them per screen.
  */
 
+/** One sheet handle for every modal and full page; it follows the shared accent token. */
+@Composable
+fun MockupSheetHandle(
+    alpha: Float = 0.9f,
+    topPadding: Dp = 8.dp,
+    bottomPadding: Dp = 7.dp,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = topPadding, bottom = bottomPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(4.dp)
+                .background(
+                    MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                    RoundedCornerShape(99.dp)
+                )
+        )
+    }
+}
+
 @Composable
 fun MockupMono(
     text: String,
@@ -101,11 +127,20 @@ fun MockupPill(
     fontSize: TextUnit = 7.sp,
     mono: Boolean = true,
     inkSelected: Boolean = false,
+    cobaltSelected: Boolean = false,
     testTag: String? = null
 ) {
     val shape = RoundedCornerShape(99.dp)
-    val selectedBg = if (inkSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-    val selectedInk = if (inkSelected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onPrimary
+    val selectedBg = when {
+        cobaltSelected -> MaterialTheme.colorScheme.tertiary
+        inkSelected -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val selectedInk = when {
+        cobaltSelected -> MaterialTheme.colorScheme.onTertiary
+        inkSelected -> MaterialTheme.colorScheme.background
+        else -> MaterialTheme.colorScheme.onPrimary
+    }
     Surface(
         shape = shape,
         color = if (selected) selectedBg else Color.Transparent,
@@ -202,7 +237,7 @@ fun MockupMetaRow(
     }
 }
 
-/** The mockup .btn.ink / .btn.pri row. Amber is the one action colour. */
+/** The mockup .btn.ink / .btn.pri row. Editor primary actions use the mockup orange. */
 @Composable
 fun MockupActionButton(
     text: String,
@@ -295,7 +330,7 @@ fun MockupSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
             .width(31.dp)
             .height(18.dp)
             .background(
-                if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                if (checked) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
                 RoundedCornerShape(99.dp)
             )
             .clickable { onCheckedChange(!checked) }

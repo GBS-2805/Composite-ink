@@ -787,7 +787,7 @@ private fun StateCard(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (label == "ERROR") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (label == "ERROR") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -818,7 +818,7 @@ private fun StateCard(
                 .fillMaxWidth()
                 .height(26.dp)
                 .background(
-                    if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    if (primary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
                     RoundedCornerShape(7.dp)
                 )
                 .clickable(onClick = onAction)
@@ -830,7 +830,7 @@ private fun StateCard(
                 fontFamily = Jakarta,
                 fontSize = 6.6.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                color = if (primary) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
         }

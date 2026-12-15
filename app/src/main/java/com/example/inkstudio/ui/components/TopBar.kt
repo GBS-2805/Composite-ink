@@ -79,6 +79,7 @@ import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.sheets.BoardsSheetContent
 import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.MockupSheetHandle
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -356,7 +357,9 @@ fun StudioTopBar(
         ModalBottomSheet(
             onDismissRequest = { showBoards = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { MockupSheetHandle() }
         ) {
             BoardsSheetContent(
                 state = state,
@@ -375,7 +378,9 @@ fun StudioTopBar(
         ModalBottomSheet(
             onDismissRequest = { showArtboards = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { MockupSheetHandle() }
         ) {
             ArtboardsSheetContent(
                 state = state,
@@ -572,7 +577,9 @@ private fun MockupCanvasTopBar(
         ModalBottomSheet(
             onDismissRequest = { showBoards = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = surface
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = surface,
+            dragHandle = { MockupSheetHandle() }
         ) {
             BoardsSheetContent(
                 state = state,
@@ -590,7 +597,9 @@ private fun MockupCanvasTopBar(
         ModalBottomSheet(
             onDismissRequest = { showArtboards = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = surface
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = surface,
+            dragHandle = { MockupSheetHandle() }
         ) {
             ArtboardsSheetContent(
                 state = state,

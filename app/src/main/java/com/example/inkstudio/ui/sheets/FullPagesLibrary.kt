@@ -151,8 +151,8 @@ private fun libHeadline(title: String, sub: String, tag: String = "") {
     Text(
         text = sub,
         fontFamily = Jakarta,
-        fontSize = 8.4.sp,
-        lineHeight = 12.sp,
+        fontSize = 7.7.sp,
+        lineHeight = 11.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 5.dp)
     )
@@ -304,7 +304,7 @@ fun FullColorsTab(
         MockupSection(title = "Color systems", detail = "${KitsRepository.COLOR_SYSTEMS.size} systems", topPadding = 13.dp)
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             KitsRepository.COLOR_SYSTEMS.forEach { system ->
@@ -314,26 +314,26 @@ fun FullColorsTab(
                     modifier = Modifier
                         .height(27.dp)
                         .clip(shape)
-                        .background(if (on) MaterialTheme.colorScheme.onSurface else fullCard())
+                        .background(if (on) MaterialTheme.colorScheme.primary else fullCard())
                         .then(if (on) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape))
                         .clickable { onApplyTokens(system) }
-                        .padding(horizontal = 9.dp)
+                        .padding(horizontal = 7.dp)
                         .testTag("colors_system_${system.name.lowercase().replace(' ', '_')}"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(9.dp)
+                            .size(8.dp)
                             .background(parseHexColor(system.primaryHex, Color.Gray), CircleShape)
                             .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                     )
                     Text(
                         text = system.name,
                         fontFamily = Jakarta,
-                        fontSize = 7.sp,
+                        fontSize = 6.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
                 }

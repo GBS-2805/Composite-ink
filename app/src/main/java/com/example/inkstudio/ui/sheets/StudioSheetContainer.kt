@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupPill
+import com.example.inkstudio.ui.theme.MockupSheetHandle
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -76,18 +77,7 @@ fun StudioSheetOverlay(
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 8.dp, bottom = 7.dp)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            RoundedCornerShape(99.dp)
-                        )
-                )
-            }
+            dragHandle = { MockupSheetHandle() }
         ) {
             SheetInnerContent(activeTab = activeTab, state = state, vm = vm, isExpandedPane = false)
         }

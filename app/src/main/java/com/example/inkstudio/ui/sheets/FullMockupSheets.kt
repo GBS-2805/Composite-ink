@@ -90,6 +90,7 @@ import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupSection
+import com.example.inkstudio.ui.theme.MockupSheetHandle
 import com.example.inkstudio.ui.theme.MockupSwitch
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.StudioColors
@@ -299,18 +300,8 @@ internal fun FullSheetScaffold(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Amber sheet handle, then the mockup's 56 dp top bar.
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 1.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(38.dp)
-                    .height(4.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.92f), RoundedCornerShape(99.dp))
-            )
-        }
+        // Accent sheet handle, then the mockup's 56 dp top bar.
+        MockupSheetHandle(alpha = 0.92f, topPadding = 7.dp, bottomPadding = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
