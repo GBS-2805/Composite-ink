@@ -8,7 +8,7 @@ Bencho           260     260   ok
 ----------------------------------------
 total            584     584   ok
 
-preview JPGs in app/src/main/assets/kits_previews/: 587
+preview JPGs in app/src/main/assets/kits_previews/: 584
 icons in web_icons.json: 205
 ARTBOARD_PRESETS: 12
 
