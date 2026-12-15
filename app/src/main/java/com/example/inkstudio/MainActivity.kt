@@ -210,6 +210,7 @@ fun InkStudioApp(
                                 onBrandSelect = vm::setCatalogueBrandFilter,
                                 onCategorySelect = vm::setCatalogueCategoryFilter,
                                 onEditInBench = { vm.openItemInBench(it, navigateToBench = true) },
+                                onInspect = { vm.openCatalogueItemDetail(it) },
                                 onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
                                 onCopiedInstall = vm::announce,
                                 onBack = { vm.setDestination(StudioDestination.CANVAS) },

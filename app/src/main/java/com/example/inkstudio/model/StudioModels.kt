@@ -100,6 +100,8 @@ enum class SheetTab {
     FIGMA,
     MOTION,
     TIMELINE,
+    VECTOR,
+    BLOCK_DETAIL,
     LAYERS,
     SHARE,
     STATES,
