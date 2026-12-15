@@ -1,46 +1,43 @@
 package com.example.inkstudio.ui.studio
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddToQueue
+import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,10 +48,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,9 +65,23 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.CatalogueItem
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.MockupMono
+import com.example.inkstudio.ui.theme.MockupPill
+import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.ui.theme.PhotoBenchPaper
 import com.example.inkstudio.viewmodel.StudioUiState
+import kotlin.math.min
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Rebuilt from `public/mockups/native/kits.html`.
+ *
+ * Order: brand strip, BLOCK KIT // brand + count, search, source pills,
+ * family pills with real counts, count line, two-column card grid.
+ * A card tap drops the block on the board; a long press opens the bench.
+ * The small info mark keeps source/install available.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CatalogueScreen(
     state: StudioUiState,
@@ -78,9 +95,13 @@ fun CatalogueScreen(
 ) {
     val clipboard = LocalClipboardManager.current
     var inspectingItem by remember { mutableStateOf<CatalogueItem?>(null) }
-    var categoriesExpanded by remember { mutableStateOf(false) }
 
-    val filtered = remember(state.catalogueItems, state.catalogueSearch, state.catalogueBrandFilter, state.catalogueCategoryFilter) {
+    val filtered = remember(
+        state.catalogueItems,
+        state.catalogueSearch,
+        state.catalogueBrandFilter,
+        state.catalogueCategoryFilter
+    ) {
         val q = state.catalogueSearch.trim().lowercase()
         state.catalogueItems.filter { item ->
             val brandOk = state.catalogueBrandFilter == null || item.brand == state.catalogueBrandFilter
@@ -94,19 +115,25 @@ fun CatalogueScreen(
         }
     }
 
-    val categories = remember(state.catalogueItems, state.catalogueBrandFilter) {
-        state.catalogueItems
-            .asSequence()
-            .filter { state.catalogueBrandFilter == null || it.brand == state.catalogueBrandFilter }
-            .map { it.category }
-            .distinct()
-            .sorted()
-            .toList()
-    }
-
     val brandCounts = remember(state.catalogueItems) {
         BrandId.entries.associateWith { b -> state.catalogueItems.count { it.brand == b } }
     }
+
+    // Family counts come from the JSON catalogue, never from the mockup numbers.
+    val familyCounts = remember(state.catalogueItems, state.catalogueBrandFilter) {
+        state.catalogueItems
+            .asSequence()
+            .filter { state.catalogueBrandFilter == null || it.brand == state.catalogueBrandFilter }
+            .groupingBy { it.category }
+            .eachCount()
+            .toList()
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+    }
+
+    val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val benchPaper = if (darkSurface) PhotoBenchPaper else Color.White
+    val brandName = state.catalogueBrandFilter?.displayName() ?: "Motion Lab"
+    val sources = filtered.map { it.brand }.distinct().size
 
     Column(
         modifier = modifier
@@ -114,213 +141,238 @@ fun CatalogueScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 72.dp)
+            .padding(top = 70.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 900.dp)
-                .align(Alignment.CenterHorizontally)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            OutlinedTextField(
-                value = state.catalogueSearch,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Search ${state.catalogueItems.size} editable blocks...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search") },
-                trailingIcon = {
-                    if (state.catalogueSearch.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+            // Brand strip: quick ecosystem switch, same state as the pills below.
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(end = 24.dp)
+            ) {
+                item {
+                    MockupPill(
+                        label = "Motion Lab",
+                        selected = state.catalogueBrandFilter == null,
+                        onClick = { onBrandSelect(null) },
+                        height = 32.dp,
+                        fontSize = 9.sp,
+                        mono = false,
+                        testTag = "brand_filter_all"
+                    )
+                }
+                items(BrandId.entries) { brand ->
+                    MockupPill(
+                        label = brand.displayName(),
+                        selected = state.catalogueBrandFilter == brand,
+                        onClick = {
+                            onBrandSelect(if (state.catalogueBrandFilter == brand) null else brand)
+                        },
+                        height = 32.dp,
+                        fontSize = 9.sp,
+                        mono = false,
+                        testTag = "brand_strip_${brand.name}"
+                    )
+                }
+            }
+
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("catalogue_search_input")
-            )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
-                FilterChip(
-                    selected = state.catalogueBrandFilter == null,
-                    onClick = { onBrandSelect(null) },
-                    label = { Text("All (${state.catalogueItems.size})") },
-                    modifier = Modifier.testTag("brand_filter_all")
+                MockupMono(
+                    text = "BLOCK KIT // ${brandName.uppercase()}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    size = 6.8.sp,
+                    tracking = 1.1.sp,
+                    weight = FontWeight.Bold
                 )
-                BrandId.entries.forEach { brand ->
-                    val count = brandCounts[brand] ?: 0
-                    FilterChip(
-                        selected = state.catalogueBrandFilter == brand,
-                        onClick = { onBrandSelect(if (state.catalogueBrandFilter == brand) null else brand) },
-                        label = { Text("${brand.displayName()} ($count)") },
-                        modifier = Modifier.testTag("brand_filter_${brand.name}")
+                MockupMono(
+                    text = "${filtered.size} / ${state.catalogueItems.size}",
+                    size = 6.2.sp,
+                    tracking = 0.6.sp
+                )
+            }
+
+            // Search: 40 dp, 11 dp radius, 1 dp hairline. No fake key hint.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .height(40.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(11.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(11.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 7.dp)
+                ) {
+                    if (state.catalogueSearch.isEmpty()) {
+                        Text(
+                            text = "Search blocks",
+                            fontFamily = Jakarta,
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    BasicTextField(
+                        value = state.catalogueSearch,
+                        onValueChange = onSearchChange,
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontFamily = Jakarta,
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("catalogue_search_input")
+                    )
+                }
+                if (state.catalogueSearch.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    MockupMono(
+                        text = "${state.catalogueItems.size}",
+                        size = 5.8.sp,
+                        tracking = 0.5.sp
                     )
                 }
             }
 
-            if (categories.isNotEmpty()) {
-                // Keep the category chips behind one toggle so 28 categories do
-                // not push the block list below the fold on a 393 dp phone.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    FilterChip(
+            // Source pills, with counts from the loaded catalogue.
+            LazyRow(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(end = 24.dp)
+            ) {
+                item {
+                    MockupPill(
+                        label = "All ${state.catalogueItems.size}",
+                        selected = state.catalogueBrandFilter == null,
+                        onClick = { onBrandSelect(null) },
+                        height = 28.dp,
+                        fontSize = 6.6.sp,
+                        testTag = "brand_filter_all_pill"
+                    )
+                }
+                items(BrandId.entries) { brand ->
+                    MockupPill(
+                        label = "${brand.displayName()} ${brandCounts[brand] ?: 0}",
+                        selected = state.catalogueBrandFilter == brand,
+                        onClick = {
+                            onBrandSelect(if (state.catalogueBrandFilter == brand) null else brand)
+                        },
+                        height = 28.dp,
+                        fontSize = 6.6.sp,
+                        testTag = "brand_filter_${brand.name}"
+                    )
+                }
+            }
+
+            // Family pills, with real counts, one scrollable row.
+            LazyRow(
+                modifier = Modifier.padding(top = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(end = 24.dp)
+            ) {
+                item {
+                    MockupPill(
+                        label = "All",
                         selected = state.catalogueCategoryFilter == null,
                         onClick = { onCategorySelect(null) },
-                        label = { Text("All Categories") }
-                    )
-                    val selectedCategory = state.catalogueCategoryFilter
-                    if (selectedCategory != null) {
-                        FilterChip(
-                            selected = true,
-                            onClick = { onCategorySelect(null) },
-                            label = { Text(selectedCategory) }
-                        )
-                    }
-                    FilterChip(
-                        selected = categoriesExpanded,
-                        onClick = { categoriesExpanded = !categoriesExpanded },
-                        label = { Text(if (categoriesExpanded) "Hide categories" else "Filter (${categories.size})") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
+                        height = 25.dp,
+                        fontSize = 6.2.sp
                     )
                 }
-                if (categoriesExpanded) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        categories.forEach { cat ->
-                            FilterChip(
-                                selected = state.catalogueCategoryFilter == cat,
-                                onClick = {
-                                    onCategorySelect(if (state.catalogueCategoryFilter == cat) null else cat)
-                                    categoriesExpanded = false
-                                },
-                                label = { Text(cat) }
-                            )
-                        }
-                    }
+                items(familyCounts, key = { it.first }) { (category, count) ->
+                    MockupPill(
+                        label = "$category $count",
+                        selected = state.catalogueCategoryFilter == category,
+                        onClick = {
+                            onCategorySelect(if (state.catalogueCategoryFilter == category) null else category)
+                        },
+                        height = 25.dp,
+                        fontSize = 6.2.sp
+                    )
                 }
             }
+
+            MockupMono(
+                text = "${filtered.size} blocks · $sources ecosystem${if (sources == 1) "" else "s"} · tap a card to drop it",
+                size = 6.1.sp,
+                tracking = 0.25.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(filtered, key = { it.id }) { item ->
-                val defaultStyle = remember(item.id) { CatalogueRepository.defaultStyleFor(item) }
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${item.brand.displayName()} · ${item.category} · ${item.kind.uppercase()}",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = item.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            IconButton(
-                                onClick = { inspectingItem = item },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.Rounded.Info, contentDescription = "Inspect block metadata")
-                            }
-                        }
-
-                        Text(
-                            text = item.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        // Fit wide block stages to the card on a phone instead of
-                        // cropping their headline behind a nested horizontal scroll.
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        ) {
-                            val stageW = (item.frame ?: 320).coerceIn(280, 480)
-                            val previewWidth = minOf(stageW.dp, maxWidth - 20.dp).coerceAtLeast(240.dp)
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                EditableBlockRenderer(
-                                    item = item,
-                                    style = defaultStyle,
-                                    interactive = true,
-                                    modifier = Modifier.width(previewWidth)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { onEditInBench(item) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("catalogue_edit_bench_${item.id}")
-                            ) {
-                                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Edit in Bench", maxLines = 1)
-                            }
-                            Button(
-                                onClick = { onDropToCanvas(item) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("catalogue_drop_canvas_${item.id}")
-                            ) {
-                                Icon(Icons.Rounded.AddToQueue, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("To Canvas", maxLines = 1)
-                            }
-                        }
-                    }
+        if (filtered.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                MockupMono(text = "NO BLOCKS MATCH", size = 8.sp, tracking = 1.2.sp, weight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                MockupPill(
+                    label = "Clear filters",
+                    selected = true,
+                    onClick = {
+                        onSearchChange("")
+                        onBrandSelect(null)
+                        onCategorySelect(null)
+                    },
+                    height = 32.dp,
+                    fontSize = 8.sp
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 9.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    val defaultStyle = remember(item.id) { CatalogueRepository.defaultStyleFor(item) }
+                    CatalogueCard(
+                        item = item,
+                        style = defaultStyle,
+                        benchPaper = benchPaper,
+                        onDrop = { onDropToCanvas(item) },
+                        onEdit = { onEditInBench(item) },
+                        onInfo = { inspectingItem = item }
+                    )
                 }
             }
         }
@@ -329,38 +381,201 @@ fun CatalogueScreen(
     inspectingItem?.let { item ->
         AlertDialog(
             onDismissRequest = { inspectingItem = null },
-            title = { Text(item.name) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Column {
+                    Text(
+                        text = item.name,
+                        fontFamily = Jakarta,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp
+                    )
+                    MockupMono(
+                        text = "${item.brand.displayName().uppercase()} · ${item.category.uppercase()} · ${item.kind.uppercase()}",
+                        size = 6.2.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${item.brand.displayName()} · ${item.category}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                    Text(item.description, fontSize = 13.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        text = item.description,
+                        fontFamily = Jakarta,
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (item.source.isNotBlank()) {
-                        Text("Source: ${item.source}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        MockupMono(text = "SOURCE ${item.source}", size = 6.sp, maxLines = 2)
                     }
                     if (item.deps.isNotEmpty()) {
-                        Text("Deps: ${item.deps.joinToString(", ")}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        MockupMono(text = "DEPS ${item.deps.joinToString(", ")}", size = 6.sp, maxLines = 2)
                     }
                     if (item.install.isNotBlank()) {
-                        Text(item.install, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        MockupMono(text = item.install, size = 6.sp, maxLines = 2)
+                        TextButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(item.install))
+                                onCopiedInstall("Copied install command")
+                            },
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Copy install", fontFamily = Jakarta, fontSize = 8.sp)
+                        }
                     }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setText(AnnotatedString(item.install))
-                        onCopiedInstall("Copied install command")
                         inspectingItem = null
-                    }
+                        onEditInBench(item)
+                    },
+                    modifier = Modifier.testTag("catalogue_edit_bench_${item.id}")
                 ) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.ArrowOutward, contentDescription = null, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Copy Install")
+                    Text("Edit in Bench", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { inspectingItem = null }) { Text("Close") }
+                TextButton(onClick = { inspectingItem = null }) {
+                    Text("Close", fontFamily = Jakarta, fontSize = 8.sp)
+                }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CatalogueCard(
+    item: CatalogueItem,
+    style: com.example.inkstudio.model.BlockStyle,
+    benchPaper: Color,
+    onDrop: () -> Unit,
+    onEdit: () -> Unit,
+    onInfo: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(138.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = onDrop, onLongClick = onEdit)
+            .testTag("catalogue_drop_canvas_${item.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 6.dp, top = 6.dp)
+                .height(88.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(benchPaper)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                val density = LocalDensity.current
+                val blockWidth = 320.dp
+                val widthPx = with(density) { blockWidth.toPx() }
+                val targetHeightPx = with(density) { 88.dp.toPx() }
+                var contentHeightPx by remember(item.id) { mutableStateOf(0) }
+                val fitWidth = constraints.maxWidth.toFloat() / widthPx
+                val fitHeight = if (contentHeightPx > 0) targetHeightPx / contentHeightPx else 1f
+                val scale = min(fitWidth, fitHeight).coerceAtMost(1f)
+                EditableBlockRenderer(
+                    item = item,
+                    style = style,
+                    interactive = false,
+                    modifier = Modifier
+                        .width(blockWidth)
+                        .onSizeChanged { contentHeightPx = it.height }
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        )
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(3.dp)
+                    .size(20.dp)
+                    .background(Color.White.copy(alpha = 0.62f), RoundedCornerShape(99.dp))
+                    .clickable(onClick = onInfo)
+                    .testTag("catalogue_info_${item.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Info,
+                    contentDescription = "Block details",
+                    tint = Color(0xFF26242B),
+                    modifier = Modifier.size(11.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(start = 7.dp, end = 7.dp, top = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = item.name,
+                    fontFamily = Jakarta,
+                    fontSize = 9.5.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                MockupMono(
+                    text = item.kind.uppercase(),
+                    size = 5.2.sp,
+                    tracking = 0.5.sp,
+                    modifier = Modifier.padding(start = 3.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = item.category,
+                    fontFamily = Jakarta,
+                    fontSize = 7.2.sp,
+                    lineHeight = 8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                MockupMono(
+                    text = item.brand.displayName(),
+                    size = 5.2.sp,
+                    tracking = 0.4.sp,
+                    modifier = Modifier.padding(start = 3.dp)
+                )
+            }
+        }
     }
 }

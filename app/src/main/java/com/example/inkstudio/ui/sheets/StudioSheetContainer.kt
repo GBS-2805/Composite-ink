@@ -1,31 +1,37 @@
 package com.example.inkstudio.ui.sheets
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.MockupMono
+import com.example.inkstudio.ui.theme.MockupPill
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -59,14 +65,24 @@ fun StudioSheetOverlay(
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 8.dp, bottom = 7.dp)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                            RoundedCornerShape(99.dp)
+                        )
+                )
+            }
         ) {
             SheetInnerContent(activeTab = activeTab, state = state, vm = vm, isExpandedPane = false)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SheetInnerContent(
     activeTab: SheetTab,
@@ -96,31 +112,80 @@ private fun SheetInnerContent(
         SheetTab.SETTINGS to "Settings"
     )
 
+    val detail = when (activeTab) {
+        SheetTab.IMPORT -> "FILES / SOURCES"
+        SheetTab.INSPECTOR -> "${state.selectedIds.size} SELECTED"
+        SheetTab.COLORS -> state.tokens.name.uppercase()
+        SheetTab.SHAPES -> state.activeTool.label.uppercase()
+        SheetTab.STYLES -> "${state.styleSets.size} SETS"
+        SheetTab.KITS -> "ASSETS / BLOCK KITS"
+        SheetTab.BLOCKS -> "${state.catalogueItems.size} BLOCKS"
+        SheetTab.IMAGES -> "${state.nodes.count { it.imageUri != null }} IMAGES"
+        SheetTab.EXPORT -> "PNG / SVG / CODE"
+        SheetTab.ICONS -> "24-GRID MARKS"
+        SheetTab.FIGMA -> "PLUG-INS / VECTOR"
+        SheetTab.MOTION -> "${state.motion.bpm} BPM"
+        SheetTab.LAYERS -> "${state.nodes.size} LAYERS"
+        SheetTab.SHARE -> "LINK / COPY"
+        SheetTab.STATES -> "${state.artboards.size} BOARDS"
+        SheetTab.SETTINGS -> "APP / CANVAS"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight(if (isExpandedPane) 1f else 0.72f)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
         ) {
-            tabs.forEach { (tab, label) ->
-                FilterChip(
+            Text(
+                text = tabs.first { it.first == activeTab }.second,
+                fontFamily = Jakarta,
+                fontSize = 19.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.7).sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            MockupMono(
+                text = detail,
+                size = 7.5.sp,
+                tracking = 0.8.sp,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+        LazyRow(
+            modifier = Modifier.padding(top = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            items(tabs, key = { it.first }) { (tab, label) ->
+                MockupPill(
+                    label = label,
                     selected = activeTab == tab,
                     onClick = { vm.openSheet(tab) },
-                    label = { Text(label, fontSize = 10.sp) },
-                    modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
+                    height = 26.dp,
+                    fontSize = 7.5.sp,
+                    testTag = "sheet_tab_${tab.name.lowercase()}"
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outline)
+        )
+        Spacer(Modifier.height(8.dp))
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (activeTab) {
-            SheetTab.IMPORT -> ImportTabContent(
+            SheetTab.IMPORT -> MockupImportTab(
                 state = state,
                 onOpenImages = { vm.openSheet(SheetTab.IMAGES) },
                 onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) },
@@ -224,7 +289,7 @@ private fun SheetInnerContent(
                 state = state,
                 onAnnounce = vm::announce
             )
-            SheetTab.ICONS -> IconsTabContent(
+            SheetTab.ICONS -> MockupIconsTab(
                 onInsertIcon = vm::insertIconPath
             )
             SheetTab.SHARE -> ShareTabContent(
@@ -233,14 +298,14 @@ private fun SheetInnerContent(
                 onOpenMotion = { vm.openSheet(SheetTab.MOTION) },
                 onAnnounce = vm::announce
             )
-            SheetTab.STATES -> StatesTabContent(
+            SheetTab.STATES -> MockupStatesTab(
                 state = state,
                 onOpenShapes = { vm.openSheet(SheetTab.SHAPES) },
                 onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
                 onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) },
                 onOpenShare = { vm.openSheet(SheetTab.SHARE) }
             )
-            SheetTab.SETTINGS -> SettingsTabContent(
+            SheetTab.SETTINGS -> MockupSettingsTab(
                 state = state,
                 onToggleTheme = vm::toggleTheme,
                 onSetWheelPalette = vm::setWheelPalette,

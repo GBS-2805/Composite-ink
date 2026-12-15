@@ -317,7 +317,8 @@ fun StudioTopBar(
                 onRenameBoard = onRenameBoard,
                 onDuplicateBoard = onDuplicateBoard,
                 onDeleteBoard = onDeleteBoard,
-                onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) }
+                onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onToggleTheme = onToggleTheme
             )
         }
     }
