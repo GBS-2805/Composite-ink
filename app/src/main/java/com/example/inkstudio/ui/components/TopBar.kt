@@ -327,6 +327,11 @@ fun StudioTopBar(
                                 modifier = Modifier.testTag("top_menu_timeline")
                             )
                             DropdownMenuItem(
+                                text = { Text("Vector") },
+                                onClick = { showMoreMenu = false; onToggleSheet(SheetTab.VECTOR) },
+                                modifier = Modifier.testTag("top_menu_vector")
+                            )
+                            DropdownMenuItem(
                                 text = { Text(if (state.showTimelinePocket) "Hide Timeline Pocket" else "Show Timeline Pocket") },
                                 onClick = { showMoreMenu = false; onToggleTimelinePocket() }
                             )
@@ -536,6 +541,7 @@ private fun MockupCanvasTopBar(
                     Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
                     HorizontalDivider()
                     Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
+                    Item("Vector") { onToggleSheet(SheetTab.VECTOR) }
                     Item("Icons") { onToggleSheet(SheetTab.ICONS) }
                     Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
                     Item("Text tool") { onSelectTool(ToolId.TEXT) }

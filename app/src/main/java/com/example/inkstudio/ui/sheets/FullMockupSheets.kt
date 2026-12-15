@@ -103,21 +103,27 @@ val FullPageSheetTabs: Set<SheetTab> = setOf(
     SheetTab.STYLES,
     SheetTab.MOTION,
     SheetTab.IMAGES,
-    SheetTab.TIMELINE
+    SheetTab.TIMELINE,
+    SheetTab.INSPECTOR,
+    SheetTab.LAYERS,
+    SheetTab.EXPORT,
+    SheetTab.SHARE,
+    SheetTab.VECTOR,
+    SheetTab.BLOCK_DETAIL
 )
 
 private fun seconds(ms: Long): String = "%.2fs".format(ms / 1000f)
 private fun seconds2(ms: Long): String = "%.2f".format(ms / 1000f)
 
 @Composable
-private fun fullCobalt(): Color =
+internal fun fullCobalt(): Color =
     if (MaterialTheme.colorScheme.background.luminanceIsDark()) StudioColors.MockupCobalt else Color(0xFF2457D6)
 
 @Composable
-private fun fullLav(): Color =
+internal fun fullLav(): Color =
     if (MaterialTheme.colorScheme.background.luminanceIsDark()) Color(0xFFE2B6F6) else Color(0xFFB583CE)
 
-private fun Color.luminanceIsDark(): Boolean = (0.2126f * red + 0.7152f * green + 0.0722f * blue) < 0.5f
+internal fun Color.luminanceIsDark(): Boolean = (0.2126f * red + 0.7152f * green + 0.0722f * blue) < 0.5f
 
 /** dotted chevron from `_sheet.css .di` used on full-page back circles. */
 @Composable
@@ -167,7 +173,7 @@ private fun fullDashedBorder(color: Color, radius: Dp = 10.dp): Modifier =
     }
 
 @Composable
-private fun FullButton(
+internal fun FullButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -228,7 +234,7 @@ private fun FullButton(
 }
 
 @Composable
-private fun FullPill(
+internal fun FullPill(
     text: String,
     selected: Boolean = false,
     onClick: () -> Unit,
@@ -264,7 +270,7 @@ private fun FullPill(
 }
 
 @Composable
-private fun FullSheetScaffold(
+internal fun FullSheetScaffold(
     title: String,
     meta: String,
     tabs: List<Pair<String, SheetTab?>>,
