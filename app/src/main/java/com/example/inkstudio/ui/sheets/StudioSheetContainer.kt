@@ -36,6 +36,7 @@ import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
+import com.example.inkstudio.ui.studio.CatalogueScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +49,16 @@ fun StudioSheetOverlay(
     val activeTab = state.activeSheet ?: return
 
     BackHandler { vm.openSheet(null) }
+
+    if (activeTab in FullPageSheetTabs && !isExpandedPane) {
+        FullSheetOverlay(
+            activeTab = activeTab,
+            state = state,
+            vm = vm,
+            modifier = modifier.fillMaxWidth()
+        )
+        return
+    }
 
     if (isExpandedPane) {
         Surface(
@@ -80,6 +91,87 @@ fun StudioSheetOverlay(
         ) {
             SheetInnerContent(activeTab = activeTab, state = state, vm = vm, isExpandedPane = false)
         }
+    }
+}
+
+@Composable
+private fun FullSheetOverlay(
+    activeTab: SheetTab,
+    state: StudioUiState,
+    vm: StudioViewModel,
+    modifier: Modifier = Modifier
+) {
+    val close = { vm.openSheet(null) }
+    val onTab: (SheetTab?) -> Unit = { tab ->
+        if (tab == null) vm.openSheet(null) else vm.openSheet(tab)
+    }
+    when (activeTab) {
+        SheetTab.KITS -> CatalogueScreen(
+            state = state,
+            onSearchChange = vm::setCatalogueSearch,
+            onBrandSelect = vm::setCatalogueBrandFilter,
+            onCategorySelect = vm::setCatalogueCategoryFilter,
+            onEditInBench = { item ->
+                vm.openSheet(null)
+                vm.openItemInBench(item, navigateToBench = true)
+            },
+            onDropToCanvas = { vm.dropCatalogueItemOnCanvas(it) },
+            onCopiedInstall = vm::announce,
+            onBack = close,
+            onOpenSheet = { vm.openSheet(it) },
+            modifier = modifier
+        )
+        SheetTab.IMAGES -> FullAssetsTab(
+            state = state,
+            onPickImageUri = vm::insertImageUri,
+            onPickSvgUri = vm::importSvgUri,
+            onImportDocument = vm::importDocumentUri,
+            lastImportReport = state.lastImportReport,
+            svgError = state.svgError,
+            onClearSvgError = vm::clearSvgError,
+            onInsertIcon = vm::insertIconPath,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.STYLES -> FullStylesTab(
+            state = state,
+            onApplyTokens = vm::applyTokens,
+            onSaveStyleSet = vm::saveStyleSet,
+            onApplyStyleSet = vm::applyStyleSet,
+            onDeleteStyleSet = vm::deleteStyleSet,
+            onOpenKits = { vm.openSheet(SheetTab.KITS) },
+            onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.MOTION -> FullMotionTab(
+            state = state,
+            onSetMotionParams = vm::setMotionParams,
+            onSetMotionLoop = vm::setMotionLoop,
+            onAddKeyframe = vm::addKeyframeAtCurrentTime,
+            onApplyKineticPreset = vm::applyKineticPresetToSelected,
+            onApplyBreathingSpring = vm::applyBreathingSpringToSelected,
+            onToggleEffectAtom = vm::toggleEffectAtomOnSelected,
+            onTogglePlay = vm::togglePlayback,
+            onScrubTime = vm::setTimelineScrub,
+            onOpenTimeline = { vm.openSheet(SheetTab.TIMELINE) },
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        SheetTab.TIMELINE -> FullTimelineTab(
+            state = state,
+            onTogglePlay = vm::togglePlayback,
+            onScrubTime = vm::setTimelineScrub,
+            onSetMotionParams = vm::setMotionParams,
+            onSetMotionLoop = vm::setMotionLoop,
+            onAddKeyframe = vm::addKeyframeAtCurrentTime,
+            onAnnounce = vm::announce,
+            onBack = close,
+            onTab = onTab
+        )
+        else -> Unit
     }
 }
 
@@ -125,6 +217,7 @@ private fun SheetInnerContent(
         SheetTab.ICONS -> "24-GRID MARKS"
         SheetTab.FIGMA -> "PLUG-INS / VECTOR"
         SheetTab.MOTION -> "${state.motion.bpm} BPM"
+        SheetTab.TIMELINE -> "MOTION / KEYFRAMES"
         SheetTab.LAYERS -> "${state.nodes.size} LAYERS"
         SheetTab.SHARE -> "LINK / COPY"
         SheetTab.STATES -> "${state.artboards.size} BOARDS"
@@ -276,6 +369,7 @@ private fun SheetInnerContent(
                 onGroupSelected = vm::groupSelected,
                 onUngroupSelected = vm::ungroupSelected
             )
+            SheetTab.TIMELINE -> Unit
             SheetTab.MOTION -> MotionTabContent(
                 state = state,
                 onSetMotionParams = vm::setMotionParams,

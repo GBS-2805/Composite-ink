@@ -211,9 +211,9 @@ fun CatalogueScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                val tabs = listOf(
+                val tabs = listOf<Pair<String, SheetTab?>>(
                     "Import" to SheetTab.IMPORT,
-                    "Blocks" to SheetTab.BLOCKS,
+                    "Board" to null,
                     "Shapes" to SheetTab.SHAPES,
                     "Kits" to SheetTab.KITS,
                     "Images" to SheetTab.IMAGES,
@@ -228,7 +228,7 @@ fun CatalogueScreen(
                             .height(28.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable(enabled = !selected) { onOpenSheet(tab) }
+                            .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) }
                             .padding(horizontal = 9.dp),
                         contentAlignment = Alignment.Center
                     ) {
