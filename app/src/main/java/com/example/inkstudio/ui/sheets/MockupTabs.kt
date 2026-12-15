@@ -175,8 +175,8 @@ fun MockupImportTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                    .background(Color(0xFFA78BFA).copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+                    .border(1.5.dp, Color(0xFFA78BFA), RoundedCornerShape(18.dp))
                     .clickable { picker.launch(DOCUMENT_MIME_TYPES) }
                     .testTag("import_document_picker"),
                 verticalArrangement = Arrangement.Center,
@@ -185,13 +185,13 @@ fun MockupImportTab(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        .background(Color(0xFFA78BFA), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Rounded.UploadFile,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = Color(0xFF190D2E),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -200,7 +200,7 @@ fun MockupImportTab(
                     fontFamily = Jakarta,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = Color(0xFFA78BFA),
                     modifier = Modifier.padding(top = 7.dp)
                 )
                 Text(
@@ -219,6 +219,38 @@ fun MockupImportTab(
                     mono = false,
                     modifier = Modifier.padding(top = 5.dp)
                 )
+            }
+        }
+
+        item {
+            // import.html: code block + purple Map button. The block lists the accepted fields.
+            MockupSection(title = "Or paste", detail = "JSON / SVG")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 7.dp)
+                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(11.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(11.dp))
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("// target: active board · layers kept editable", fontFamily = Mono, fontSize = 6.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("{", fontFamily = Mono, fontSize = 6.4.sp, color = Color(0xFFA78BFA))
+                Text("  \"file\": \"*.json | *.svg | *.pdf | *.ai | *.psd\",", fontFamily = Mono, fontSize = 6.4.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("  \"into\": \"${state.artboard.name}\"", fontFamily = Mono, fontSize = 6.4.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("}", fontFamily = Mono, fontSize = 6.4.sp, color = Color(0xFFA78BFA))
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(35.dp)
+                    .background(Color(0xFFA78BFA), RoundedCornerShape(10.dp))
+                    .clickable { picker.launch(DOCUMENT_MIME_TYPES) }
+                    .testTag("import_map_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Map JSON / SVG to Board", fontFamily = Jakarta, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF190D2E))
             }
         }
 
@@ -561,15 +593,48 @@ fun MockupSettingsTab(
         }
 
         item {
-            MockupActionButton(
-                text = "Open Motion",
-                onClick = onOpenMotion,
-                modifier = Modifier.fillMaxWidth(),
-                height = 36.dp,
-                outlined = true,
-                testTag = "settings_open_motion"
-            )
+            MockupSection(title = "Shortcuts", detail = "GESTURES")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 10.dp)
+            ) {
+                SettingsInfoRow("Drop block", "Tap card")
+                SettingsInfoRow("Edit in Bench", "Long press")
+                SettingsInfoRow("Undo / Redo", "${if (state.canUndo) "Ready" else "Empty"} / ${if (state.canRedo) "Ready" else "Empty"}")
+                SettingsInfoRow("Motion sheet", "Motion tab")
+            }
         }
+        item {
+            MockupSection(title = "About", detail = "INK STUDIO")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 10.dp)
+            ) {
+                SettingsInfoRow("Boards", "${state.artboards.size} open")
+                SettingsInfoRow("Layers on board", "${state.nodes.size}")
+                SettingsInfoRow("Storage", "On this device")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(34.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontFamily = Jakarta, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontFamily = Mono, fontSize = 7.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -780,10 +845,7 @@ fun MockupIconsTab(
 ) {
     val context = LocalContext.current
     val entries = remember { WebIcons.entries(context) }
-    var query by remember { mutableStateOf("") }
-    val filtered = entries.filter { icon ->
-        query.isBlank() || icon.name.contains(query.trim(), ignoreCase = true)
-    }
+    val filtered = entries
     val groups = filtered.groupBy { it.category }.toList()
 
     LazyColumn(
@@ -791,25 +853,14 @@ fun MockupIconsTab(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
-            PageHeading(
-                title = "${entries.size} monoline marks.",
-                subtitle = "Tap one to drop it at the board center as a real vector path you can pull."
-            )
-        }
-        item {
-            CompactSearch(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = "Search icons",
-                tag = "icons_search"
-            )
-        }
-        item {
-            MockupMono(
-                text = "${filtered.size} SHOWN · TAP TO ADD",
-                size = 6.sp,
-                tracking = 0.7.sp,
-                modifier = Modifier.padding(top = 4.dp)
+            // icons.html: one small lead line, then the grouped 4-column grid.
+            Text(
+                text = "${entries.size} monoline marks on a 24 grid. Tap one to drop it as a real vector path you can pull.",
+                fontFamily = Jakarta,
+                fontSize = 8.6.sp,
+                lineHeight = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("icons_lead")
             )
         }
         groups.forEach { (category, icons) ->

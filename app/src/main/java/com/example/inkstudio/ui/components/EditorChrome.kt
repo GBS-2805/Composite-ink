@@ -1,6 +1,6 @@
 package com.example.inkstudio.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
@@ -34,10 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.example.inkstudio.R
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.theme.Jakarta
@@ -224,6 +227,7 @@ private data class WheelSlot(
 fun MockupCornerWheels(
     activeLeftAsset: LeftWheelAsset,
     activeTool: ToolId,
+    themeDark: Boolean,
     isDrawerOpen: Boolean,
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
@@ -237,29 +241,30 @@ fun MockupCornerWheels(
         WheelSlot("Kits", Icons.Rounded.Widgets, 50.dp, 188.dp, "left_wheel_orb_kits")
     )
     val rightSlots = listOf(
+        WheelSlot("Pen", Icons.Rounded.Edit, 140.dp, 132.dp, "right_wheel_orb_pen"),
         WheelSlot(
             if (activeTool == ToolId.DIRECT_SELECT) "Direct" else "Select",
             if (activeTool == ToolId.DIRECT_SELECT) Icons.Rounded.TouchApp else Icons.Rounded.NearMe,
-            140.dp, 132.dp, "right_wheel_orb_select"
+            131.dp, 161.dp, "right_wheel_orb_select"
         ),
-        WheelSlot(
-            if (activeTool == ToolId.CURVATURE_PEN) "Curve" else "Pen",
-            if (activeTool == ToolId.CURVATURE_PEN) Icons.Rounded.Draw else Icons.Rounded.Draw,
-            131.dp, 161.dp, "right_wheel_orb_pen"
-        ),
-        WheelSlot("Text", Icons.Rounded.TextFields, 124.dp, 188.dp, "right_wheel_orb_text")
+        WheelSlot("Curve", Icons.Rounded.Draw, 124.dp, 188.dp, "right_wheel_orb_curve")
     )
     val activeLeftIndex = leftAssets.indexOf(activeLeftAsset)
     val activeRightIndex = when (activeTool) {
-        ToolId.SELECT, ToolId.DIRECT_SELECT -> 0
-        ToolId.PEN, ToolId.CURVATURE_PEN -> 1
-        else -> 2
+        ToolId.PEN -> 0
+        ToolId.CURVATURE_PEN -> 2
+        else -> 1
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Left ASSETS fan
         Box(modifier = Modifier.align(Alignment.BottomStart).size(172.dp, 210.dp)) {
-            ThermalBlob(left = true)
+            Image(
+                painter = painterResource(if (themeDark) R.drawable.wheel_left_goo_dark else R.drawable.wheel_left_goo_light),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
             Text(
                 text = "ASSETS",
                 fontFamily = Mono,
@@ -283,7 +288,12 @@ fun MockupCornerWheels(
         }
         // Right TOOLS fan
         Box(modifier = Modifier.align(Alignment.BottomEnd).size(172.dp, 210.dp)) {
-            ThermalBlob(left = false)
+            Image(
+                painter = painterResource(if (themeDark) R.drawable.wheel_right_goo_dark else R.drawable.wheel_right_goo_light),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
             Text(
                 text = "TOOLS",
                 fontFamily = Mono,
@@ -299,49 +309,13 @@ fun MockupCornerWheels(
                     slot = slot,
                     active = idx == activeRightIndex,
                     onClick = { onRightToolTap(idx) },
-                    onDoubleTap = if (idx < 2) ({ onRightToolDoubleTap(idx) }) else null,
+                    onDoubleTap = { onRightToolDoubleTap(idx) },
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .offset(x = slot.cx - 24.dp, y = slot.cy - 24.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ThermalBlob(left: Boolean) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val center = if (left) Offset(w * 0.04f, h * 0.99f) else Offset(w * 0.96f, h * 0.99f)
-        val radius = w * 0.82f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to Color(0xFFEF4444),
-                    0.26f to Color(0xFFF97316),
-                    0.44f to Color(0xFFFACC15),
-                    0.62f to Color(0xFF22C55E),
-                    0.80f to Color(0xFF22D3EE),
-                    1.00f to Color(0xFF3B82F6).copy(alpha = 0f)
-                ),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center,
-            alpha = 0.96f
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
-                center = center,
-                radius = radius * 0.42f
-            ),
-            radius = radius * 0.42f,
-            center = center
-        )
     }
 }
 
