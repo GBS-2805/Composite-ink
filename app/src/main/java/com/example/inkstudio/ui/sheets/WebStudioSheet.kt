@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,6 +86,8 @@ import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
 import com.example.inkstudio.model.BlockAtom
+import com.example.inkstudio.model.EasingType
+import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PieceMotion
 import com.example.inkstudio.model.PieceSpring
@@ -99,7 +103,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /* Web phone sheet tokens: src/ink/ink.css .native-sheet and data-theme=dark. */
-private data class WebSheetPalette(
+internal data class WebSheetPalette(
     val bg: Color,
     val ink: Color,
     val muted: Color,
@@ -110,7 +114,7 @@ private data class WebSheetPalette(
     val lavInk: Color
 )
 
-private fun webSheetPalette(dark: Boolean): WebSheetPalette =
+internal fun webSheetPalette(dark: Boolean): WebSheetPalette =
     if (dark) WebSheetPalette(
         bg = Color(0xFF0A0A0C),
         ink = Color(0xFFF2EEE6),
@@ -131,13 +135,13 @@ private fun webSheetPalette(dark: Boolean): WebSheetPalette =
         lavInk = Color(0xFF24152E)
     )
 
-private val PIECE_FONTS = listOf(
+internal val PIECE_FONTS = listOf(
     Triple("sans", "Sans", "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif"),
     Triple("serif", "Serif", "Georgia, 'Times New Roman', serif"),
     Triple("mono", "Mono", "ui-monospace, SFMono-Regular, Menlo, monospace")
 )
 
-private val PIECE_MOTION_PRESETS = listOf(
+internal val PIECE_MOTION_PRESETS = listOf(
     "fade-up" to "Fade up",
     "fade-in" to "Fade in",
     "scale-in" to "Scale in",
@@ -146,22 +150,22 @@ private val PIECE_MOTION_PRESETS = listOf(
     "spring" to "Spring"
 )
 
-private val POPULAR_ICONS = listOf(
+internal val POPULAR_ICONS = listOf(
     "Arrow Right", "Check", "Plus", "X", "Star", "Heart", "Search", "Bell",
     "Mail", "Trash", "Download", "Play", "Settings", "Calendar", "User", "Lock"
 )
 
-private val HEX_PRESETS = listOf(
+internal val HEX_PRESETS = listOf(
     "#FFFFFF", "#F2EEE6", "#E2B6F6", "#E3B4F5", "#18181B", "#0A0A0C", "#638BFF", "#FF6A2B"
 )
 
-private data class WebSheetMeta(val title: String, val sub: String, val footL: String, val footR: String)
+internal data class WebSheetMeta(val title: String, val sub: String, val footL: String, val footR: String)
 
 private fun webSheetTabs(state: StudioUiState, hasBenchoColors: Boolean = false): List<Pair<SheetTab, String>> {
-    val single = state.selectedIds.size == 1
+    val existingSelected = state.nodes.count { it.id in state.selectedIds }
     val inspectorLabel = when {
-        single -> "Edit Item"
-        state.selectedIds.size >= 2 -> "${state.selectedIds.size} Selected"
+        existingSelected == 1 -> "Edit Item"
+        existingSelected >= 2 -> "$existingSelected Selected"
         else -> "Board"
     }
     val list = mutableListOf<Pair<SheetTab, String>>()
@@ -183,18 +187,24 @@ private fun webSheetTabs(state: StudioUiState, hasBenchoColors: Boolean = false)
     return list
 }
 
-private fun isVectorType(type: NodeType): Boolean = when (type) {
+internal fun isVectorType(type: NodeType): Boolean = when (type) {
     NodeType.RECT, NodeType.ELLIPSE, NodeType.LINE, NodeType.POLYGON, NodeType.STAR, NodeType.BLOB, NodeType.PATH -> true
     else -> false
 }
 
-private fun webSheetMeta(state: StudioUiState, tab: SheetTab, selectedNode: SceneNode?): WebSheetMeta {
+internal fun webSheetMeta(
+    state: StudioUiState,
+    tab: SheetTab,
+    selectedNode: SceneNode?,
+    timelineOpen: Boolean = false,
+    selectedEasing: EasingType = EasingType.SPRING
+): WebSheetMeta {
     val single = state.selectedIds.size == 1 && selectedNode != null
     return when (tab) {
         SheetTab.IMPORT -> WebSheetMeta("Import", "IMPORT / BOARD", "STAYS ON THIS DEVICE", "JSON · SVG · PDF · AI · PSD")
         SheetTab.INSPECTOR -> {
             if (single && selectedNode != null && isVectorType(selectedNode.type)) {
-                val count = selectedNode.anchors?.size ?: 4
+                val count = nodeAnchorCount(selectedNode)
                 WebSheetMeta("Vector", "BOARD / DIRECT SELECT", "$count NODES · 1 PATH", "DIRECT SELECT")
             } else {
                 WebSheetMeta(
@@ -225,11 +235,29 @@ private fun webSheetMeta(state: StudioUiState, tab: SheetTab, selectedNode: Scen
         SheetTab.EXPORT -> WebSheetMeta("Export", "EXPORT / POSTER", "READY TO EXPORT", "PNG · SVG · GSAP · LOTTIE · INK")
         SheetTab.FIGMA -> WebSheetMeta("Plug-ins", "ASSETS / PLUG-INS", "PLUG-INS", "INSTALLED")
         SheetTab.LAYERS -> WebSheetMeta("Layers", "BOARD / SCENE STACK", "${state.nodes.size} LAYERS", "REORDER · HIDE · LOCK")
-        SheetTab.MOTION -> WebSheetMeta(
-            "Motion", "MOTION / BOARD",
-            "${String.format(Locale.US, "%.2f", state.motion.currentTimeMs / 1000f)}S / ${String.format(Locale.US, "%.2f", state.motion.durationMs / 1000f)}S",
-            "GSAP · LOTTIE · TIMELINE"
-        )
+        SheetTab.MOTION -> {
+            if (timelineOpen) {
+                val kf = selectedNode?.keyframes ?: emptyMap()
+                val pos = ((kf[KeyframeProperty.X]?.size ?: 0) + (kf[KeyframeProperty.Y]?.size ?: 0)) > 0
+                val tracks = (if (pos) 1 else 0) + listOf(
+                    KeyframeProperty.SCALE, KeyframeProperty.ROTATION, KeyframeProperty.OPACITY, KeyframeProperty.MORPH
+                ).count { (kf[it]?.size ?: 0) > 0 }
+                val ease = selectedEasing.id.split("-").joinToString("-") { w ->
+                    w.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+                }.uppercase(Locale.US)
+                WebSheetMeta(
+                    "Timeline", "MOTION / KEYFRAMES",
+                    "${String.format(Locale.US, "%.2f", state.motion.durationMs / 1000f)}S · $tracks TRACK${if (tracks == 1) "" else "S"}",
+                    "$ease · ${state.motion.bpm} BPM"
+                )
+            } else {
+                WebSheetMeta(
+                    "Motion", "MOTION / BOARD",
+                    "${String.format(Locale.US, "%.2f", state.motion.currentTimeMs / 1000f)}S / ${String.format(Locale.US, "%.2f", state.motion.durationMs / 1000f)}S",
+                    "GSAP · LOTTIE · TIMELINE"
+                )
+            }
+        }
         else -> WebSheetMeta("Board", "BOARD", "", "")
     }
 }
@@ -251,7 +279,7 @@ internal fun colorFromHex(hex: String?, fallback: Color = Color.Transparent): Co
     return runCatching { Color(AndroidColor.parseColor(hex)) }.getOrDefault(fallback)
 }
 
-private fun normalizeHexInput(raw0: String): String {
+internal fun normalizeHexInput(raw0: String): String {
     val stripped = raw0.trim().removePrefix("#")
     val expanded = if (stripped.length == 3) stripped.map { "$it$it" }.joinToString("") else stripped
     val normalized = if (expanded.length == 6 && expanded.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
@@ -260,7 +288,7 @@ private fun normalizeHexInput(raw0: String): String {
     return normalized
 }
 
-private fun isHex6(value: String): Boolean =
+internal fun isHex6(value: String): Boolean =
     Regex("^#[0-9a-fA-F]{6}$").matches(value)
 
 @Composable
@@ -272,7 +300,12 @@ fun WebStudioPhoneSheet(
     val activeTab = state.activeSheet ?: return
     val pal = webSheetPalette(state.themeDark)
     var kitDetail by remember { mutableStateOf<KitsCard?>(null) }
-    LaunchedEffect(activeTab) { kitDetail = null }
+    var timelineOpen by remember { mutableStateOf(false) }
+    var selectedEasing by remember { mutableStateOf(EasingType.SPRING) }
+    LaunchedEffect(activeTab) {
+        kitDetail = null
+        timelineOpen = false
+    }
     if (kitDetail != null) {
         KitsBlockDetailScreen(
             card = kitDetail!!,
@@ -296,7 +329,7 @@ fun WebStudioPhoneSheet(
         BenchoSettings.hasColorPanel(BenchoSettings.spec(sheetContext, selectedNode?.benchoBlock))
     }
     val tabs = webSheetTabs(state, hasBenchoColors)
-    val meta = webSheetMeta(state, activeTab, selectedNode)
+    val meta = webSheetMeta(state, activeTab, selectedNode, timelineOpen, selectedEasing)
     val tabListState = rememberLazyListState()
     // Web tabRefs scrollIntoView({block:'nearest', inline:'nearest'}) scrolls the
     // inner strip only when the active tab is clipped by the scrollport (x 16..377.6);
@@ -311,14 +344,19 @@ fun WebStudioPhoneSheet(
         var item = info.visibleItemsInfo.firstOrNull { it.index == index }
         if (item == null) {
             // Off-screen active tab: bring it to the nearest edge like scrollIntoView.
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val fromRight = index > lastVisible
             tabListState.scrollToItem(index)
-            val info2 = tabListState.layoutInfo
-            item = info2.visibleItemsInfo.firstOrNull { it.index == index }
-            if (item != null && index > 0 && item.offset == 0) {
-                // scrollToItem put it at the start; web right-aligns a tab that was off the right edge.
-                val end = item.offset + item.size
-                if (end < info2.viewportEndOffset) {
-                    tabListState.animateScrollBy((info2.viewportEndOffset - end).toFloat())
+            if (fromRight) {
+                // scrollToItem left the tab at the leading edge; web aligns a tab that
+                // was off the right edge flush with the scrollport's trailing edge.
+                val info2 = tabListState.layoutInfo
+                val it2 = info2.visibleItemsInfo.firstOrNull { it.index == index }
+                if (it2 != null) {
+                    val targetOffset = info2.viewportEndOffset - it2.size
+                    if (it2.offset < targetOffset) {
+                        tabListState.animateScrollBy(-(targetOffset - it2.offset).toFloat())
+                    }
                 }
             }
         } else if (item.offset < viewportStart) {
@@ -351,7 +389,10 @@ fun WebStudioPhoneSheet(
                         .size(36.dp)
                         .clip(CircleShape)
                         .border(1.dp, pal.line, CircleShape)
-                        .clickable { vm.openSheet(null) }
+                        .clickable {
+                            if (activeTab == SheetTab.MOTION && timelineOpen) timelineOpen = false
+                            else vm.openSheet(null)
+                        }
                         .testTag("sheet_back"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -535,7 +576,17 @@ fun WebStudioPhoneSheet(
                             .fillMaxSize()
                             .padding(start = 16.dp, end = 16.dp, top = 15.dp)
                     ) {
-                        WebSheetTabBody(activeTab, state, vm, pal, selectedNode)
+                        WebSheetTabBody(
+                            activeTab = activeTab,
+                            state = state,
+                            vm = vm,
+                            pal = pal,
+                            selectedNode = selectedNode,
+                            timelineOpen = timelineOpen,
+                            selectedEasing = selectedEasing,
+                            onEasingChange = { selectedEasing = it },
+                            onOpenTimeline = { timelineOpen = true }
+                        )
                     }
                 }
             }
@@ -545,9 +596,9 @@ fun WebStudioPhoneSheet(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                // Web .ns-foot sits at y 818.7 on 393x852; 17dp bottom lands the
-                // dot at y 821-824 and the text at 820-824 in the native frame.
-                .padding(start = 16.dp, end = 16.dp, bottom = 17.dp)
+                // Web .ns-foot sits at bottom 24px (block top y 818.7 on 393x852);
+                // 26dp bottom lands the native glyphs at y 820.
+                .padding(start = 16.dp, end = 16.dp, bottom = 26.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -582,66 +633,38 @@ private fun WebSheetTabBody(
     state: StudioUiState,
     vm: StudioViewModel,
     pal: WebSheetPalette,
-    selectedNode: SceneNode?
+    selectedNode: SceneNode?,
+    timelineOpen: Boolean,
+    selectedEasing: EasingType,
+    onEasingChange: (EasingType) -> Unit,
+    onOpenTimeline: () -> Unit
 ) {
     when (activeTab) {
-        SheetTab.IMPORT -> Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Import", fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.ink)
-            Text(
-                "JSON · SVG · PDF · AI · PSD stay on this device.",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 7.5.sp,
-                color = pal.muted
-            )
-        }
-        SheetTab.INSPECTOR -> WebInspectorTab(state, vm, pal, selectedNode)
+        SheetTab.IMPORT -> WebImportTab(state, vm, pal, Modifier.fillMaxSize())
+        SheetTab.INSPECTOR -> WebInspectorTabB(state, vm, pal, selectedNode, Modifier.fillMaxSize())
         SheetTab.COLORS -> WebColorsTab(state, vm, selectedNode, Modifier.fillMaxSize())
         SheetTab.SHAPES -> WebShapesTab(state, vm, Modifier.fillMaxSize())
         SheetTab.STYLES -> WebStylesTab(state, vm, Modifier.fillMaxSize())
         SheetTab.IMAGES -> WebImagesTab(vm, Modifier.fillMaxSize())
-        SheetTab.EXPORT -> ExportTabContent(state = state, onAnnounce = vm::announce)
+        SheetTab.EXPORT -> WebExportTab(state, vm, pal, Modifier.fillMaxSize())
         SheetTab.ICONS -> WebIconsTab(vm, Modifier.fillMaxSize())
-        SheetTab.FIGMA -> FigmaTabContent(
-            state = state,
-            onImportRaw = vm::importFigmaOrSvg,
-            onFetchUrl = vm::fetchPluginFromUrl,
-            onRunPlugin = vm::runInstalledPlugin,
-            onRemovePlugin = vm::removeInstalledPlugin
-        )
-        SheetTab.MOTION -> MotionTabContent(
-            state = state,
-            onSetMotionParams = vm::setMotionParams,
-            onSetMotionLoop = vm::setMotionLoop,
-            onAddKeyframe = vm::addKeyframeAtCurrentTime,
-            onApplyKineticPreset = vm::applyKineticPresetToSelected,
-            onApplyBreathingSpring = vm::applyBreathingSpringToSelected,
-            onToggleEffectAtom = vm::toggleEffectAtomOnSelected
-        )
-        SheetTab.LAYERS -> Phase2LayersTab(state, vm, Modifier.fillMaxSize())
-        SheetTab.SHARE -> ShareTabContent(
-            state = state,
-            onOpenExport = { vm.openSheet(SheetTab.EXPORT) },
-            onOpenMotion = { vm.openSheet(SheetTab.MOTION) },
-            onAnnounce = vm::announce
-        )
-        SheetTab.STATES -> MockupStatesTab(
-            state = state,
-            onOpenShapes = { vm.openSheet(SheetTab.SHAPES) },
-            onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
-            onOpenPlugins = { vm.openSheet(SheetTab.FIGMA) },
-            onOpenShare = { vm.openSheet(SheetTab.SHARE) }
-        )
-        SheetTab.SETTINGS -> Phase2SettingsTab(state, vm, Modifier.fillMaxSize())
+        SheetTab.FIGMA -> WebPluginsTab(state, vm, pal, Modifier.fillMaxSize())
+        SheetTab.MOTION -> if (timelineOpen) {
+            WebTimelineTab(state, vm, pal, selectedNode, selectedEasing, onEasingChange, Modifier.fillMaxSize())
+        } else {
+            WebMotionTab(state, vm, pal, selectedNode, selectedEasing, onEasingChange, onOpenTimeline, Modifier.fillMaxSize())
+        }
+        SheetTab.LAYERS -> WebLayersTab(state, vm, Modifier.fillMaxSize())
+        SheetTab.SHARE -> WebShareTab(state, vm, pal, Modifier.fillMaxSize())
+        SheetTab.STATES -> WebStatesTab(state, vm, pal, Modifier.fillMaxSize())
+        SheetTab.SETTINGS -> WebSettingsTab(state, vm, pal, Modifier.fillMaxSize())
         else -> Box(Modifier.fillMaxSize())
     }
 }
 
 /* ----------------------------- Block piece (web StudioSheet lines 994-1210) */
 
-private fun cleanLabel(t: String): String {
+internal fun cleanLabel(t: String): String {
     val s = t.replace(Regex("\\s+"), " ").trim()
     if (s.length >= 4 && s.length % 2 == 0) {
         val half = s.substring(0, s.length / 2)
@@ -651,13 +674,14 @@ private fun cleanLabel(t: String): String {
 }
 
 @Composable
-private fun PieceLabel(text: String, pal: WebSheetPalette, modifier: Modifier = Modifier, width: Dp? = 64.dp) {
+internal fun PieceLabel(text: String, pal: WebSheetPalette, modifier: Modifier = Modifier, width: Dp? = 64.dp) {
     Text(
         text = text.uppercase(Locale.US),
         fontFamily = FontFamily.Monospace,
-        fontSize = 9.sp,
+        fontSize = 10.sp,
+        lineHeight = 15.sp,
         fontWeight = FontWeight.Normal,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.5.sp,
         color = pal.muted,
         maxLines = 1,
         softWrap = false,
@@ -667,7 +691,7 @@ private fun PieceLabel(text: String, pal: WebSheetPalette, modifier: Modifier = 
 }
 
 @Composable
-private fun PieceTextField(
+internal fun PieceTextField(
     initial: String,
     pal: WebSheetPalette,
     onCommit: (String) -> Unit,
@@ -683,22 +707,22 @@ private fun PieceTextField(
     val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
-            .height(32.dp)
+            .height(26.dp)
             .clip(shape)
             .background(pal.surface)
             .border(1.dp, pal.line, shape)
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .padding(horizontal = 8.dp, vertical = 0.dp)
             .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier),
         contentAlignment = Alignment.CenterStart
     ) {
         if (value.isEmpty() && placeholder.isNotEmpty()) {
-            Text(placeholder, fontSize = 12.sp, color = pal.muted.copy(alpha = 0.7f))
+            Text(placeholder, fontSize = 12.sp, lineHeight = 16.sp, color = pal.muted.copy(alpha = 0.7f), fontFamily = Jakarta)
         }
         BasicTextField(
             value = value,
             onValueChange = { value = it },
             singleLine = true,
-            textStyle = TextStyle(fontSize = 11.sp, color = pal.ink, fontFamily = Jakarta),
+            textStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = pal.ink, fontFamily = Jakarta),
             cursorBrush = SolidColor(pal.lav),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
@@ -723,7 +747,7 @@ private fun PieceTextField(
 }
 
 @Composable
-private fun PieceHexRow(
+internal fun PieceHexRow(
     label: String,
     cur: String,
     pal: WebSheetPalette,
@@ -778,7 +802,7 @@ private fun PieceHexRow(
 }
 
 @Composable
-private fun PieceRangeRow(
+internal fun PieceRangeRow(
     label: String,
     value: Float,
     min: Float,
@@ -815,7 +839,7 @@ private fun PieceRangeRow(
 }
 
 @Composable
-private fun WebRangeSlider(
+internal fun WebRangeSlider(
     value: Float,
     min: Float,
     max: Float,
@@ -827,7 +851,7 @@ private fun WebRangeSlider(
     val range = (max - min).coerceAtLeast(0.001f)
     Box(
         modifier = modifier
-            .height(24.dp)
+            .height(16.dp)
             .pointerInput(min, max) {
                 fun update(x: Float) {
                     val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -846,7 +870,7 @@ private fun WebRangeSlider(
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
             val cy = size.height / 2f
-            val r = 7.dp.toPx()
+            val r = 7.dp.toPx().coerceAtMost(size.height / 2f - 0.5f)
             val trackH = 4.dp.toPx()
             val x0 = r
             val x1 = size.width - r
@@ -870,7 +894,7 @@ private fun WebRangeSlider(
 }
 
 @Composable
-private fun PieceSelect(
+internal fun PieceSelect(
     options: List<Pair<String, String>>,
     selected: String,
     pal: WebSheetPalette,
@@ -883,18 +907,20 @@ private fun PieceSelect(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp)
+                .height(26.dp)
                 .clip(shape)
                 .background(pal.surface)
                 .border(1.dp, pal.line, shape)
                 .clickable { expanded = true }
-                .padding(horizontal = 8.dp, vertical = 2.dp),
+                .padding(horizontal = 8.dp, vertical = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = options.firstOrNull { it.first == selected }?.second ?: options.first().second,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 color = pal.ink,
+                fontFamily = Jakarta,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -920,7 +946,7 @@ private fun PieceSelect(
 }
 
 @Composable
-private fun PieceMotionControls(
+internal fun PieceMotionControls(
     nodeId: String,
     atomId: String,
     motion: PieceMotion?,
@@ -933,7 +959,7 @@ private fun PieceMotionControls(
         modifier = Modifier
             .fillMaxWidth()
             .clip(surfaceShape)
-            .background(pal.surface.copy(alpha = 0.55f))
+            .background(pal.surface)
             .border(1.dp, pal.line, surfaceShape)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -949,9 +975,10 @@ private fun PieceMotionControls(
                     "CLEAR",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
-                    letterSpacing = 1.sp,
+                    lineHeight = 15.sp,
+                    letterSpacing = 0.5.sp,
                     color = pal.muted,
-                    modifier = Modifier.clickable { setMotion(null) }
+                    modifier = Modifier.clickable { setMotion(null) }.testTag("piece_motion_clear")
                 )
             }
         }
@@ -1012,14 +1039,15 @@ private fun PieceMotionControls(
                         Text("✓", fontSize = 9.sp, color = Color(0xFF18181B), fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Loop", fontSize = 11.sp, color = pal.ink, fontFamily = Jakarta)
+                Text("Loop", fontSize = 11.sp, lineHeight = 16.5.sp, color = pal.ink, fontFamily = Jakarta)
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BlockPieceCard(
+internal fun BlockPieceCard(
     pick: AtomPick,
     node: SceneNode,
     pal: WebSheetPalette,
@@ -1031,16 +1059,33 @@ private fun BlockPieceCard(
     val label = cleanLabel(atom.text)
     val hasText = atom.kind == "text" || atom.text.isNotEmpty()
     val fp = AtomFingerprint(atom.tag, label, atom.kind)
+    val twDark = pal.bg == Color(0xFF0A0A0C)
+    val tw = webTwPalette(twDark)
+    // The web section uses Tailwind tokens: bg-surface-2 card, bg-surface fields, text-ink-2 / ink-muted.
+    val bpal = WebSheetPalette(
+        bg = tw.surface,
+        ink = tw.ink2,
+        muted = tw.muted,
+        line = tw.line,
+        card = tw.surface2,
+        lav = tw.accent,
+        surface = tw.surface,
+        lavInk = tw.accentInk
+    )
+    val accent = tw.accent
     val cardShape = RoundedCornerShape(12.dp)
-    val accent = Color(0xFFE3B4F5)
+    val iconContext = LocalContext.current
+    val webIcons = remember { WebIcons.entries(iconContext) }
+    val state = vm.uiState.value
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(pal.card)
-            .border(1.dp, pal.line, cardShape)
-            .padding(12.dp),
+            .background(tw.surface2)
+            .border(1.dp, tw.line, cardShape)
+            .padding(12.dp)
+            .testTag("block_piece_card"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -1048,49 +1093,65 @@ private fun BlockPieceCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Block piece", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+            Text("Block piece", fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "UNDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 1.sp,
-                    color = pal.muted.copy(alpha = if (vm.uiState.value.canUndo) 1f else 0.35f),
+                Box(
                     modifier = Modifier
-                        .then(if (vm.uiState.value.canUndo) Modifier.clickable { vm.undo() } else Modifier)
-                        .padding(horizontal = 6.dp, vertical = 8.dp)
-                )
-                Text(
-                    "REDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 1.sp,
-                    color = pal.muted.copy(alpha = if (vm.uiState.value.canRedo) 1f else 0.35f),
+                        .heightIn(min = 32.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .then(if (state.canUndo) Modifier.clickable { vm.undo() } else Modifier)
+                        .padding(horizontal = 6.dp)
+                        .testTag("piece_undo"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "UNDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp,
+                        color = tw.muted.copy(alpha = if (state.canUndo) 1f else 0.35f)
+                    )
+                }
+                Box(
                     modifier = Modifier
-                        .then(if (vm.uiState.value.canRedo) Modifier.clickable { vm.redo() } else Modifier)
-                        .padding(horizontal = 6.dp, vertical = 8.dp)
-                )
-                Text(
-                    "DONE", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 1.sp,
-                    color = pal.muted,
+                        .heightIn(min = 32.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .then(if (state.canRedo) Modifier.clickable { vm.redo() } else Modifier)
+                        .padding(horizontal = 6.dp)
+                        .testTag("piece_redo"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "REDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp,
+                        color = tw.muted.copy(alpha = if (state.canRedo) 1f else 0.35f)
+                    )
+                }
+                Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { vm.clearAtomPick() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                        .testTag("piece_done")
-                )
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .testTag("piece_done"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("DONE", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp, color = tw.muted)
+                }
             }
         }
         Text(
             text = "${atom.tag} · ${atom.text.ifEmpty { atom.kind }}",
             fontFamily = Jakarta,
             fontSize = 11.sp,
-            color = pal.muted,
+            lineHeight = 16.5.sp,
+            color = tw.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
         if (hasText) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PieceLabel("text", pal)
+                PieceLabel("text", bpal)
                 key(pick.atomId) {
                     PieceTextField(
                         initial = saved?.text ?: label,
-                        pal = pal,
+                        pal = bpal,
                         placeholder = label,
                         onCommit = { v -> vm.setAtomText(pick.nodeId, pick.atomId, v, fp) },
                         modifier = Modifier.weight(1f),
@@ -1098,45 +1159,45 @@ private fun BlockPieceCard(
                     )
                 }
             }
-            // font size 8..72, Npx
             val fontSize = (css["font-size"]?.removeSuffix("px")?.toFloatOrNull() ?: atom.fontSize)
                 .coerceIn(8f, 72f)
-            PieceRangeRow("font size", fontSize, 8f, 72f, "px", pal, { v ->
+            PieceRangeRow("font size", fontSize, 8f, 72f, "px", bpal, { v ->
                 vm.setAtomCss(pick.nodeId, pick.atomId, "font-size", "${Math.round(v)}px")
             }, valueWidth = 40.dp)
-            // weight 300..700
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PieceLabel("weight", pal)
+                PieceLabel("weight", bpal)
                 val currentWeight = css["font-weight"] ?: atom.fontWeight
                 listOf("300", "400", "500", "600", "700").forEach { w ->
                     val on = currentWeight == w
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (on) accent else pal.card)
+                            .background(if (on) accent else tw.surface2)
                             .clickable {
                                 vm.setAtomCss(pick.nodeId, pick.atomId, "font-weight", if (on) null else w)
                             }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("piece_weight_$w"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = w,
                             fontSize = 11.sp,
+                            lineHeight = 16.sp,
                             fontFamily = Jakarta,
-                            color = if (on) Color(0xFF18181B) else pal.ink,
+                            color = if (on) Color(0xFF18181B) else tw.ink2,
                             maxLines = 1
                         )
                     }
                 }
             }
-            // font select
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PieceLabel("font", pal)
+                PieceLabel("font", bpal)
                 val fontId = PIECE_FONTS.firstOrNull { it.third == css["font-family"] }?.first ?: ""
                 PieceSelect(
                     options = listOf("" to "Block font") + PIECE_FONTS.map { it.first to it.second },
                     selected = fontId,
-                    pal = pal,
+                    pal = bpal,
                     onSelect = { id ->
                         val stack = PIECE_FONTS.firstOrNull { it.first == id }?.third
                         vm.setAtomCss(pick.nodeId, pick.atomId, "font-family", stack)
@@ -1144,22 +1205,20 @@ private fun BlockPieceCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-            // line height 80..240%, stored /100
             val lhRaw = css["line-height"].orEmpty()
             val lhNum = lhRaw.removeSuffix("%").toFloatOrNull()
             val lineHeightPct = if (lhNum != null) Math.round(if (lhRaw.contains('%')) lhNum else lhNum * 100f).toFloat()
             else Math.round((atom.lineHeight ?: 1.5f) * 100f).toFloat()
-            PieceRangeRow("line height", lineHeightPct, 80f, 240f, "%", pal, { v ->
+            PieceRangeRow("line height", lineHeightPct, 80f, 240f, "%", bpal, { v ->
                 vm.setAtomCss(pick.nodeId, pick.atomId, "line-height", (Math.round(v) / 100f).toString())
             })
-            // tracking number -2..10 step .1
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PieceLabel("tracking", pal)
+                PieceLabel("tracking", bpal)
                 val spNum = css["letter-spacing"]?.removeSuffix("px")?.toFloatOrNull() ?: (atom.letterSpacing ?: 0f)
                 key(pick.atomId, spNum) {
                     PieceTextField(
                         initial = String.format(Locale.US, "%.2f", spNum).trimEnd('0').trimEnd('.'),
-                        pal = pal,
+                        pal = bpal,
                         numeric = true,
                         onCommit = { raw ->
                             val n = raw.toFloatOrNull() ?: return@PieceTextField
@@ -1171,50 +1230,120 @@ private fun BlockPieceCard(
                         tag = "piece_tracking"
                     )
                 }
-                Text("px", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = pal.muted)
+                Text("px", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = tw.muted)
             }
         }
 
-        PieceMotionControls(pick.nodeId, pick.atomId, saved?.motion, pal, vm)
+        PieceMotionControls(pick.nodeId, pick.atomId, saved?.motion, bpal, vm)
 
-        PieceHexRow("text color", css["color"] ?: atom.color, pal) { v ->
+        PieceHexRow("text color", css["color"] ?: atom.color, bpal) { v ->
             vm.setAtomCss(pick.nodeId, pick.atomId, "color", if (v == atom.color) null else v)
         }
         if (!atom.gradient) {
-            PieceHexRow("fill", css["background-color"] ?: atom.bg, pal) { v ->
+            PieceHexRow("fill", css["background-color"] ?: atom.bg, bpal) { v ->
                 vm.setAtomCss(pick.nodeId, pick.atomId, "background-color", if (v == atom.bg) null else v)
             }
         }
         val radiusValue = css["border-radius"]?.removeSuffix("px")?.toFloatOrNull() ?: atom.radius
-        PieceRangeRow("radius", radiusValue, 0f, 48f, "px", pal, { v ->
+        PieceRangeRow("radius", radiusValue, 0f, 48f, "px", bpal, { v ->
             vm.setAtomCss(pick.nodeId, pick.atomId, "border-radius", if (v == 0f) null else "${Math.round(v)}px")
         })
         val borderValue = css["border-width"]?.removeSuffix("px")?.toFloatOrNull() ?: atom.strokeW
-        PieceRangeRow("border", borderValue, 0f, 8f, "px", pal, { v ->
+        PieceRangeRow("border", borderValue, 0f, 8f, "px", bpal, { v ->
             vm.setAtomCss(pick.nodeId, pick.atomId, "border-width", if (v == 0f) null else "${Math.round(v)}px")
         })
         if (borderValue > 0f) {
             PieceHexRow(
                 "border color",
                 css["border-color"] ?: (if (atom.stroke == "transparent" || atom.stroke.isBlank()) "#888888" else atom.stroke),
-                pal
+                bpal
             ) { v -> vm.setAtomCss(pick.nodeId, pick.atomId, "border-color", v) }
         }
         val opacityRaw = css["opacity"]?.toFloatOrNull() ?: atom.opacity
         val opacityPct = if (opacityRaw <= 1f) opacityRaw * 100f else opacityRaw
-        PieceRangeRow("opacity", opacityPct, 10f, 100f, "%", pal, { v ->
+        PieceRangeRow("opacity", opacityPct, 10f, 100f, "%", bpal, { v ->
             vm.setAtomCss(pick.nodeId, pick.atomId, "opacity", if (v >= 100f) null else (v / 100f).toString())
         })
+        if (atom.kind == "icon") {
+            Column(
+                modifier = Modifier.fillMaxWidth().testTag("swap_icon_section"),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PieceLabel("swap icon", bpal, width = null)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().testTag("swap_icon_grid"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(modifier = Modifier.padding(bottom = 6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(tw.surface2)
+                                .clickable { vm.openSheet(SheetTab.ICONS) }
+                                .padding(horizontal = 8.dp)
+                                .testTag("swap_icon_all_libraries"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "All libraries",
+                                fontFamily = Jakarta,
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tw.ink2,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    POPULAR_ICONS.forEach { name ->
+                        val active = saved?.icon == name
+                        val entry = webIcons.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            ?: if (name == "X") webIcons.firstOrNull { it.name == "Close" } else null
+                        val vector = remember(entry?.id) { entry?.let { WebIcons.vector(iconContext, it.id) } }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (active) accent else tw.surface2)
+                                .clickable {
+                                    vm.setAtomIcon(pick.nodeId, pick.atomId, if (active) null else name, fp)
+                                }
+                                .testTag("swap_icon_${name.lowercase(Locale.US).replace(' ', '_')}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (vector != null) {
+                                Icon(
+                                    vector,
+                                    contentDescription = name,
+                                    tint = if (active) Color(0xFF18181B) else tw.ink2,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = name.take(2),
+                                    fontSize = 9.sp,
+                                    color = if (active) Color(0xFF18181B) else tw.ink2,
+                                    fontFamily = Jakarta
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (atom.kind == "image") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PieceLabel("image url", pal)
+                PieceLabel("image url", bpal)
                 key(pick.atomId, saved?.src) {
                     PieceTextField(
                         initial = saved?.src ?: atom.src.orEmpty(),
-                        pal = pal,
+                        pal = bpal,
                         placeholder = "https://...",
                         onCommit = { v -> vm.setAtomSrc(pick.nodeId, pick.atomId, v.trim().ifEmpty { null }) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        tag = "piece_image_url"
                     )
                 }
             }
@@ -1223,7 +1352,7 @@ private fun BlockPieceCard(
 }
 
 @Composable
-private fun SwapIconCard(
+internal fun SwapIconCard(
     pick: AtomPick,
     node: SceneNode,
     pal: WebSheetPalette,
@@ -1313,21 +1442,23 @@ private fun SwapIconCard(
 /* ----------------------------- True source + native inspector */
 
 @Composable
-private fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioViewModel) {
+internal fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioViewModel) {
     val context = LocalContext.current
     val record = HtmlBlockCatalogue.find(context, node.htmlBlockId)
     val brand = when {
         node.htmlBlockId?.startsWith("blocksso-") == true -> "blocks.so"
         else -> "beUI"
     }
+    val tw = webTwPalette(pal.bg == Color(0xFF0A0A0C))
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(pal.card)
-            .border(1.dp, pal.line, shape)
-            .padding(12.dp),
+            .background(tw.surface2)
+            .border(1.dp, tw.line, shape)
+            .padding(12.dp)
+            .testTag("true_source_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -1335,31 +1466,36 @@ private fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioView
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("True source", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
-            Text(
-                text = brand,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                letterSpacing = 0.5.sp,
-                color = pal.muted,
+            Text("True source", fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
+            Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(pal.card)
+                    .background(tw.ink.copy(alpha = 0.05f))
                     .padding(horizontal = 8.dp, vertical = 2.dp)
-            )
+            ) {
+                Text(
+                    text = brand,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp,
+                    letterSpacing = 0.5.sp,
+                    color = tw.muted
+                )
+            }
         }
         Text(
             "This is the block's own public code. Editing it re-renders the block from it.",
+            fontFamily = Jakarta,
             fontSize = 11.sp,
-            color = pal.muted,
-            fontFamily = Jakarta
+            lineHeight = 16.5.sp,
+            color = tw.muted
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(pal.lav)
+                .background(tw.accent)
                 .clickable { vm.openHtmlBlockSource(node.id) }
                 .testTag("block_source_button"),
             contentAlignment = Alignment.Center
@@ -1368,8 +1504,9 @@ private fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioView
                 text = "OPEN SOURCE",
                 fontFamily = Jakarta,
                 fontSize = 11.sp,
+                lineHeight = 16.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.9.sp,
+                letterSpacing = 0.55.sp,
                 color = Color(0xFF18181B)
             )
         }

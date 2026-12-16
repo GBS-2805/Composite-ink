@@ -523,8 +523,6 @@ fun VectorCanvasView(
                             .graphicsLayer {
                                 rotationZ = eval.rotation
                                 alpha = if (!isHtmlBlock) 1f else if (boardResting) eval.opacity else 0f
-                                clip = true
-                                shape = nodeShape
                             }
                     ) {
                         // Web LKLayer: the block wrapper is white and clips to the card radius.

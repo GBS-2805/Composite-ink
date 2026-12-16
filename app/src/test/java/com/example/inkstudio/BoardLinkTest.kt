@@ -12,6 +12,7 @@ import com.example.inkstudio.model.SceneNode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -85,20 +86,27 @@ class BoardLinkTest {
     }
 
     @Test
-    fun nativeLinkRoundTripsTheWholeBoardAndMotion() {
+    fun nativeLinkRoundTripsTheBoardInWebPayloadShape() {
         val source = snapshot()
-        val decoded = BoardLink.decode(BoardLink.encode(source))
+        val link = BoardLink.encode(source)
+        val decoded = BoardLink.decode(link)
 
         assertNotNull(decoded)
         assertEquals("Link board", decoded!!.artboards[0].name)
         assertEquals("n1", decoded.nodes[0].id)
         assertEquals(2, decoded.nodes[0].keyframes[KeyframeProperty.X]!!.size)
         assertEquals(240f, decoded.nodes[0].keyframes[KeyframeProperty.X]!![1].value, 0.001f)
-        assertEquals(4200L, decoded.motion.durationMs)
-        assertEquals(1200L, decoded.motion.currentTimeMs)
-        assertEquals(90, decoded.motion.bpm)
-        assertTrue(decoded.motion.beatSnap)
-        assertFalse(decoded.motion.loop)
+        // The link carries the board only, like web's SharedLink: { artboards, artboard, nodes, tokens }.
+        // Motion is not in the payload, so it opens with the defaults.
+        assertEquals(2400L, decoded.motion.durationMs)
+        assertEquals(0L, decoded.motion.currentTimeMs)
+        assertEquals(120, decoded.motion.bpm)
+        assertFalse(decoded.motion.beatSnap)
+        assertTrue(decoded.motion.loop)
+        val encoded = link.substringAfter("board=")
+        val padded = encoded + "=".repeat((4 - encoded.length % 4) % 4)
+        val text = String(Base64.getUrlDecoder().decode(padded), StandardCharsets.UTF_8)
+        assertEquals(listOf("artboards", "artboard", "nodes", "tokens"), Json.parseToJsonElement(text).jsonObject.keys.toList())
     }
 
     @Test

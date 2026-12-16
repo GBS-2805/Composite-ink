@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -192,6 +194,10 @@ object ScenePngExporter {
                     nodes.forEachIndexed { index, node ->
                         val owner = node.artboardId.ifBlank { artboard.id }
                         if (owner != artboard.id || !node.visible) return@forEachIndexed
+                        // Web poster clones the SVG only; live HTML/bencho blocks are overlays and do not ride along.
+                        if (node.type == NodeType.COMPONENT && (!node.htmlBlockId.isNullOrBlank() || node.benchoBlock != null)) {
+                            return@forEachIndexed
+                        }
                         val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
                         with(CanvasRenderer) {
                             drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
@@ -205,19 +211,47 @@ object ScenePngExporter {
                 }
             }
 
-            val mark = textMeasurer.measure(
-                AnnotatedString("INK STUDIO"),
-                TextStyle(
-                    color = markInk,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace
+            // Web poster clones the live board SVG, so the MY / + HUD pills ride along at top-left.
+            val hudMx = 148f
+            val hudMy = 17f
+            val hudMw = 48f
+            val hudH = 47f
+            drawRoundRect(
+                color = Color(0xFFC8AAE8),
+                topLeft = Offset(hudMx, hudMy),
+                size = Size(hudMw, hudH),
+                cornerRadius = CornerRadius(15f, 15f)
+            )
+            val myText = textMeasurer.measure(
+                AnnotatedString("MY"),
+                TextStyle(color = Color(0xFF2C1B44), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            )
+            drawText(
+                myText,
+                topLeft = Offset(
+                    hudMx + (hudMw - myText.size.width) / 2f,
+                    hudMy + (hudH - myText.size.height) / 2f
                 )
             )
-            val markX = POSTER_WIDTH - 36f - mark.size.width
-            val markY = POSTER_HEIGHT - 36f - mark.size.height
-            drawCircle(color = accent, radius = 6f, center = Offset(markX - 20f, markY + mark.size.height / 2f))
-            drawText(mark, topLeft = Offset(markX, markY))
+            val hudPx = hudMx + hudMw + 4f
+            val hudPw = 42f
+            drawRoundRect(
+                color = Color(0xFF25272A),
+                topLeft = Offset(hudPx, hudMy),
+                size = Size(hudPw, hudH),
+                cornerRadius = CornerRadius(15f, 15f)
+            )
+            drawRoundRect(
+                color = Color(0xFF3A3C40),
+                topLeft = Offset(hudPx, hudMy),
+                size = Size(hudPw, hudH),
+                cornerRadius = CornerRadius(15f, 15f),
+                style = Stroke(width = 2f)
+            )
+            val plusCx = hudPx + hudPw / 2f
+            val plusCy = hudMy + hudH / 2f
+            drawLine(Color(0xFFD3D3D6), Offset(plusCx - 8f, plusCy), Offset(plusCx + 8f, plusCy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+            drawLine(Color(0xFFD3D3D6), Offset(plusCx, plusCy - 8f), Offset(plusCx, plusCy + 8f), strokeWidth = 3.5f, cap = StrokeCap.Round)
         }
 
         val output = ByteArrayOutputStream()

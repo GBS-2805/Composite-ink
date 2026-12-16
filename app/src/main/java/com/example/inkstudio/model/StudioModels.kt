@@ -125,6 +125,16 @@ enum class AlignMode(val label: String) {
 }
 
 @Serializable
+data class NodeConstraints(
+    val h: String = "fixed",
+    val v: String = "fixed",
+    val left: Float = 0f,
+    val right: Float = 0f,
+    val top: Float = 0f,
+    val bottom: Float = 0f
+)
+
+@Serializable
 data class PathAnchor(
     val id: String,
     val x: Float,
@@ -240,7 +250,9 @@ data class SceneNode(
     /** Saved piece edits keyed by piece id (web atomEdits). */
     val atomEdits: Map<String, AtomEdit> = emptyMap(),
     /** Separate: the web atom rect this clone clips from its source block, plus the source block size. */
-    val pieceClip: PieceClip? = null
+    val pieceClip: PieceClip? = null,
+    /** Per-layer resize constraints (web Inspector CONSTRAINTS card). */
+    val constraints: NodeConstraints? = null
 )
 
 /** Web LKLayer pieceClip ({x,y,w,h} in 520px page coords) and the source block's world size. */
@@ -333,7 +345,8 @@ data class Artboard(
     val height: Float = 700f,
     val backgroundHex: String = "transparent",
     val group: String = "",
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val radius: Float = 16f
 )
 
 @Serializable
