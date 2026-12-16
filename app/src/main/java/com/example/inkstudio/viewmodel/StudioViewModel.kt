@@ -803,7 +803,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val existing = s.nodes.filter {
             !it.htmlBlockId.isNullOrBlank() && (it.artboardId == s.activeArtboardId || it.artboardId.isBlank())
         }
-        val node = HtmlBlockRules.buildHtmlBlockNode(record.id, record.name, s.activeArtboardId, zone, existing)
+        val benchoSlug = if (record.brand == "bencho" || record.id.startsWith("bencho-")) {
+            record.id.removePrefix("bencho-")
+        } else null
+        val node = HtmlBlockRules.buildHtmlBlockNode(record.id, record.name, s.activeArtboardId, zone, existing, benchoBlock = benchoSlug)
         pushSnapshot()
         val dropZoom = minOf(s.viewport.zoom, HtmlBlockRules.DROP_ZOOM).coerceAtLeast(0.25f)
         _uiState.update { it.copy(
@@ -1094,6 +1097,101 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         addNode(node)
         openSheet(null)
         announce("Added $name icon")
+    }
+
+    /**
+     * Web StudioSheet shapes tab dropShapeAtCenter: original size (112 x 112,
+     * line 160 x 4), board centre, active colour, 8 px radius on rectangle and
+     * a goo effect on the organic blob. Adds the real path anchors and selects it.
+     */
+    fun dropWebShape(shapeId: String, label: String) {
+        val state = _uiState.value
+        val ab = state.artboard
+        val w = if (shapeId == "line") 160f else 112f
+        val h = if (shapeId == "line") 4f else 112f
+        val type = when (shapeId) {
+            "polygon" -> NodeType.POLYGON
+            "ellipse" -> NodeType.ELLIPSE
+            "star" -> NodeType.STAR
+            "line" -> NodeType.LINE
+            "blob" -> NodeType.BLOB
+            else -> NodeType.RECT
+        }
+        val line = shapeId == "line"
+        val blob = shapeId == "blob"
+        val raw = SceneNode(
+            id = VectorMath.uid(shapeId),
+            name = label,
+            type = type,
+            x = Math.round(ab.x + ab.width / 2f - w / 2f).toFloat(),
+            y = Math.round(ab.y + ab.height / 2f - h / 2f).toFloat(),
+            width = w,
+            height = h,
+            fill = FillValue(if (line) "transparent" else state.activeColorHex),
+            strokeHex = if (line) state.activeColorHex else "transparent",
+            strokeWidth = if (line) 3f else 0f,
+            cornerRadius = if (shapeId == "rect") 8f else 0f,
+            sides = if (shapeId == "polygon") state.polygonSides else 6,
+            pointsCount = 5,
+            innerRadius = 0.45f,
+            closed = !line,
+            effects = if (blob) listOf(MotionAtomType.METABALL_GOO) else emptyList()
+        )
+        val anchors = VectorMath.nodeToAnchors(raw).first
+        val node = raw.copy(anchors = anchors)
+        addNode(node)
+        selectTool(ToolId.SELECT)
+        openSheet(null)
+        announce("Added $label to board")
+    }
+
+    /** Web Images tab dropPlate: 240 x 150 image at board centre, corner 12. */
+    fun insertPlate(assetFile: String, title: String) {
+        val ab = _uiState.value.artboard
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(context.filesDir, "plates").apply { mkdirs() }
+                    val target = java.io.File(dir, assetFile)
+                    context.assets.open("plates/$assetFile").use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    target
+                }.getOrNull()
+            }
+            if (file == null) {
+                announce("Could not read that image")
+                return@launch
+            }
+            val node = SceneNode(
+                id = VectorMath.uid("img"),
+                name = title,
+                type = NodeType.IMAGE,
+                x = Math.round(ab.x + ab.width / 2f - 120f).toFloat(),
+                y = Math.round(ab.y + ab.height / 2f - 75f).toFloat(),
+                width = 240f,
+                height = 150f,
+                fill = FillValue("#18181B"),
+                cornerRadius = 12f,
+                imageUri = Uri.fromFile(file).toString()
+            )
+            addNode(node)
+            openSheet(null)
+            announce("Added $title")
+        }
+    }
+
+    /** Web Colors tab onUpdateNode({ blockProps.colors / color prop }). */
+    fun setBlockColors(nodeId: String, colors: Map<String, String>, label: String? = null) {
+        val state = _uiState.value
+        val node = state.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.blockColors == colors) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(blockColors = colors) else it })
+        }
+        if (label != null) announce(label)
     }
 
     /** Writes the active named board, then keeps the old project.json backup. */

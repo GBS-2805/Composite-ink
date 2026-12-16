@@ -70,19 +70,14 @@ object StudioColors {
 val PhotoBenchPaper = StudioColors.PhotoBenchPaper
 val PhotoLightPaper = StudioColors.PhotoLightPaper
 
-val Jakarta = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold),
-    Font(R.font.plus_jakarta_sans, FontWeight.ExtraBold)
-)
+// Same single-face fonts the web app bundles (/fonts/*.ttf, weight 400). Web
+// declares one 400 face and lets the browser thicken bold runs, so listing the
+// file under the bold weights here would stop Compose from synthesising them.
+// With one Normal face, FontSynthesis.Weight fakes bold at 600+ with the 400
+// advances, matching the web's faux-bold widths and stroke.
+val Jakarta = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
 
-val Mono = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.Bold)
-)
+val Mono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
 private val BaseDarkPalette = darkColorScheme(
     secondary = StudioColors.MockupOrange,
@@ -167,11 +162,22 @@ val InkTypography = Typography(
         lineHeight = 19.sp,
         letterSpacing = (-0.2).sp
     ),
+    // Text() defaults to bodyLarge. Material's default 0.5 sp letter-spacing made
+    // every panel label ~3–5 % wider than the web's letter-spacing: normal.
+    // Leave lineHeight unspecified: Text() calls that override fontSize but not
+    // lineHeight then use natural font leading instead of a 24 sp line box.
+    bodyLarge = TextStyle(
+        fontFamily = Jakarta,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        letterSpacing = 0.sp
+    ),
     bodyMedium = TextStyle(
         fontFamily = Jakarta,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp
     ),
     labelMedium = TextStyle(
         fontFamily = Mono,
