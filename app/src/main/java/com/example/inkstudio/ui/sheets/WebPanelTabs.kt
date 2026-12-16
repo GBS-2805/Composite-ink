@@ -382,6 +382,9 @@ internal fun WebShapesTab(
             fontFamily = Jakarta,
             fontSize = 11.sp,
             lineHeight = 17.875.sp,
+            // Android rounds 11 sp glyph advances ~4 % tighter than Chromium; +0.2 sp
+            // restores web line widths so the copy breaks into the same 3 lines.
+            letterSpacing = 0.2.sp,
             color = PC.textMuted
         )
         Spacer(Modifier.height(24.dp))
@@ -1209,11 +1212,25 @@ private fun ColorRow(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(shape)
-                    .background(if (filled && hex != null) hexArgb(hex) else PC.card)
                     .border(0.8.dp, PC.lineStrong, shape)
                     .clickable(onClick = onClick)
-                    .testTag(tag)
-            )
+                    .testTag(tag),
+                contentAlignment = Alignment.Center
+            ) {
+                // Web uses <input type="color">: 32 px rounded box with a transparent
+                // 2–3 px gutter, then Chromium's 26.4 x 22.4 px swatch with a grey ring.
+                if (filled && hex != null) {
+                    val chip = RoundedCornerShape(1.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(26.4.dp)
+                            .height(22.4.dp)
+                            .clip(chip)
+                            .background(hexArgb(hex))
+                            .border(0.8.dp, Color(0xFF777777), chip)
+                    )
+                }
+            }
             Text(
                 text = label,
                 fontFamily = Jakarta,
