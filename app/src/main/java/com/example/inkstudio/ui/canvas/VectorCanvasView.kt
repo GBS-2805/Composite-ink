@@ -545,6 +545,8 @@ fun VectorCanvasView(
                                             pieceIds = node.pieceIds,
                                             atomEdits = node.atomEdits,
                                             pieceClip = node.pieceClip,
+                                            benchoBlock = node.benchoBlock,
+                                            blockColors = node.blockColors,
                                             onEngineState = { st -> latestOnBlockEngineState(node.id, st) },
                                             modifier = Modifier.fillMaxSize()
                                         )

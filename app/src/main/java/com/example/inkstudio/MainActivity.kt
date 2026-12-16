@@ -206,6 +206,7 @@ fun InkStudioApp(
                                 themeDark = state.themeDark,
                                 palette = state.wheelPalette,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
+                                paused = state.activeSheet != null,
                                 onLeftAssetTap = vm::selectLeftWheelAsset,
                                 onRightToolTap = { slotIdx ->
                                     when (slotIdx) {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.inkstudio.data.BenchoSettings
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.BlockAtom
@@ -111,7 +112,8 @@ private fun motionJson(m: com.example.inkstudio.model.PieceMotion): JSONObject {
 fun blockEngineConfigJson(
     nodeId: String,
     pieceIds: Map<String, String>,
-    atomEdits: Map<String, AtomEdit>
+    atomEdits: Map<String, AtomEdit>,
+    colorVars: Map<String, String> = emptyMap()
 ): String {
     val ids = JSONObject()
     pieceIds.forEach { (k, v) -> ids.put(k, v) }
@@ -134,7 +136,9 @@ fun blockEngineConfigJson(
         e.motion?.let { o.put("motion", motionJson(it)) }
         edits.put(id, o)
     }
-    return JSONObject().put("nodeId", nodeId).put("pieceIds", ids).put("atomEdits", edits).toString()
+    val vars = JSONObject()
+    colorVars.forEach { (k, v) -> vars.put(k, v) }
+    return JSONObject().put("nodeId", nodeId).put("pieceIds", ids).put("atomEdits", edits).put("colorVars", vars).toString()
 }
 
 /** Web LKLayer.tsx STRIP_CSS + BG_STRIP_CSS, and the blockAtoms engine loader. */
@@ -157,8 +161,18 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       (document.head || document.documentElement).appendChild(st2);
     }
   } catch(e) {}
-  var cfg = { pieceIds: {}, atomEdits: {} };
+  var cfg = { pieceIds: {}, atomEdits: {}, colorVars: {} };
   var timers = [];
+  function applyColorVars(vars){
+    try {
+      var el = document.getElementById('ink-color-vars');
+      if (!vars || !Object.keys(vars).length) { if (el) el.textContent = ''; return; }
+      if (!el) { el = document.createElement('style'); el.id = 'ink-color-vars'; (document.head || document.documentElement).appendChild(el); }
+      var body = '';
+      Object.keys(vars).forEach(function(k){ body += k + ':' + vars[k] + ' !important;'; });
+      el.textContent = 'html,body,#root,#root > *,#root .bencho-scope,.bencho-scope{' + body + '}';
+    } catch(e) {}
+  }
   function rootEl(){
     var pane = document.querySelector('[data-hook="pane.window"]');
     var rim = pane && pane.querySelector('.rim');
@@ -239,7 +253,8 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   window.__inkEngineSetConfig = function(json){
     try {
       var c = JSON.parse(json);
-      cfg = { pieceIds: c.pieceIds || {}, atomEdits: c.atomEdits || {} };
+      cfg = { pieceIds: c.pieceIds || {}, atomEdits: c.atomEdits || {}, colorVars: c.colorVars || {} };
+      applyColorVars(cfg.colorVars);
     } catch(e) {}
     report(true);
   };
@@ -299,6 +314,8 @@ fun LiveBlockWebSurface(
     pieceIds: Map<String, String>,
     atomEdits: Map<String, AtomEdit>,
     pieceClip: PieceClip? = null,
+    benchoBlock: String? = null,
+    blockColors: Map<String, String> = emptyMap(),
     onEngineState: (BlockAtomsState) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -306,7 +323,9 @@ fun LiveBlockWebSurface(
     val appContext = context.applicationContext
     val latestOnEngineState by rememberUpdatedState(onEngineState)
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val configJson = remember(pieceIds, atomEdits) { blockEngineConfigJson(nodeId, pieceIds, atomEdits) }
+    val benchoSpec = remember(benchoBlock) { BenchoSettings.spec(context, benchoBlock) }
+    val colorVars = remember(benchoSpec, blockColors) { BenchoSettings.cssVars(benchoSpec, blockColors) }
+    val configJson = remember(pieceIds, atomEdits, colorVars) { blockEngineConfigJson(nodeId, pieceIds, atomEdits, colorVars) }
     val webView = remember(record.id, nodeId) {
         RenderOnlyWebView(context).apply {
             configureBlockWebView(context, this, softwareLayer = false)

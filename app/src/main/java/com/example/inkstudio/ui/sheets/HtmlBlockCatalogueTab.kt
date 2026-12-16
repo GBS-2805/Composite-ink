@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.CatalogueRepository
@@ -166,7 +168,6 @@ fun HtmlBlockCatalogueTab(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 15.dp)
                 .testTag("catalogue_brand_row"),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -183,7 +184,7 @@ fun HtmlBlockCatalogueTab(
         }
 
         when (source) {
-            "motionlab" -> MotionLabSection(motionLab, pal, openCard)
+            "motionlab" -> MotionLabSection(motionLab, pal) { card -> onDrop(card.record) }
             "bencho" -> ShelfSection(
                 cards = bencho,
                 headline = "Block Kit // bencho",
@@ -232,7 +233,7 @@ fun HtmlBlockCatalogueTab(
 private fun MotionLabSection(
     all: List<KitsCard>,
     pal: KitsPalette,
-    onCard: (KitsCard) -> Unit
+    onDrop: (KitsCard) -> Unit
 ) {
     var brand by remember { mutableStateOf("all") }
     var family by remember { mutableStateOf("all") }
@@ -256,25 +257,42 @@ private fun MotionLabSection(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(top = 14.5.dp)) {
         SectionHead("Block Kit // motion lab", "${visible.size} / ${all.size}", pal)
-        SearchField(query, { query = it }, "${all.size}", pal)
-        PillRow(Modifier.padding(top = 8.dp), tag = "motionlab_brand_row") {
-            item { SmallPill("All", brand == "all", pal, "motionlab_brand_all") { brand = "all" } }
+        SearchField(query, { query = it }, "${all.size}", pal, Modifier.padding(top = 10.dp))
+        PillRow(Modifier.padding(top = 10.dp), tag = "motionlab_brand_row", gap = 5.dp) {
+            item { KitsPill("All", brand == "all", small = false, pal = pal, tag = "motionlab_brand_all") { brand = "all" } }
             items(listOf("beui" to "beUI", "reactbits" to "React Bits", "blocksso" to "blocks.so", "bencho" to "Bencho")) { (bid, label) ->
-                SmallPill(label, brand == bid, pal, "motionlab_brand_$bid") { brand = bid }
+                KitsPill(label, brand == bid, small = false, pal = pal, tag = "motionlab_brand_$bid") { brand = bid }
             }
         }
-        PillRow(Modifier.padding(top = 6.dp), tag = "motionlab_family_row") {
-            item { SmallPill("All", family == "all", pal, "motionlab_family_all") { family = "all" } }
+        PillRow(Modifier.padding(top = 10.dp), tag = "motionlab_family_row", gap = 5.dp) {
+            item { KitsPill("All", family == "all", small = true, pal = pal, tag = "motionlab_family_all") { family = "all" } }
             items(families, key = { it.key }) { entry ->
-                SmallPill("${entry.key} ${entry.value}", family == entry.key, pal, "motionlab_family_${entry.key}") {
+                KitsPill("${entry.key} ${entry.value}", family == entry.key, small = true, pal = pal, tag = "motionlab_family_${entry.key}") {
                     family = entry.key
                 }
             }
         }
-        Tagline("584 blocks · four ecosystems · tap a card to drop it", pal)
-        CardGrid(visible, pal, "motionlab_grid", onCard)
+        // Web's scrolled pill row keeps a 4.8 px horizontal scrollbar track.
+        Spacer(Modifier.height(5.dp))
+        CountLine(blocks = all.size, pal = pal)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset(y = (-5).dp)
+                    .testTag("motionlab_grid"),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                items(visible, key = { it.id }) { card ->
+                    MotionLabCardView(card, pal) { onDrop(card) }
+                }
+            }
+        }
     }
 }
 
@@ -300,7 +318,7 @@ private fun ShelfSection(
             card.purpose == shelf && (screen == "all" || card.screens.contains(screen))
         }
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
         SectionHead(headline, site, pal)
         PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_purpose_row") {
             items(shelves, key = { it.first }) { (pid, label, count) ->
@@ -338,7 +356,7 @@ private fun FamilySection(
     val visible = remember(cards, family) {
         if (family == "all") cards else cards.filter { it.category == family }
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
         SectionHead(headline, site, pal)
         PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_family_row") {
             items(pills, key = { it.first }) { (fid, label, count) ->
@@ -355,16 +373,18 @@ private fun SectionHead(title: String, right: String, pal: KitsPalette) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            // Web .k-head has the CSS `uppercase` class.
+            text = title.uppercase(java.util.Locale.US),
             fontFamily = Mono,
-            fontSize = 7.6.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.6.sp,
-            color = pal.inkMuted,
+            fontSize = 6.8.sp,
+            lineHeight = 9.3.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.088.sp,
+            color = pal.ink.copy(alpha = 0.8f),
             maxLines = 1,
             modifier = Modifier.weight(1f)
         )
@@ -372,6 +392,8 @@ private fun SectionHead(title: String, right: String, pal: KitsPalette) {
             text = right,
             fontFamily = Mono,
             fontSize = 6.2.sp,
+            lineHeight = 9.sp,
+            letterSpacing = 0.62.sp,
             color = pal.inkMuted,
             maxLines = 1
         )
@@ -379,41 +401,72 @@ private fun SectionHead(title: String, right: String, pal: KitsPalette) {
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, count: String, pal: KitsPalette) {
-    Row(
-        modifier = Modifier
+private fun SearchField(
+    value: String,
+    onChange: (String) -> Unit,
+    count: String,
+    pal: KitsPalette,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 9.dp)
+            .padding(start = 16.dp, end = 16.dp)
             .height(40.dp)
-            .background(pal.surface, RoundedCornerShape(10.dp))
-            .border(1.dp, pal.line, RoundedCornerShape(10.dp))
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            tint = pal.inkMuted,
-            modifier = Modifier.size(13.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(pal.card)
+                .border(1.dp, pal.line, shape)
         )
-        Box(Modifier.weight(1f).padding(start = 7.dp)) {
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 9.dp)
+                .size(12.dp)
+        ) {
+            val tint = pal.inkMuted
+            val sw = 1.4.dp.toPx()
+            drawCircle(tint, radius = size.width * 0.30f, center = Offset(size.width * 0.43f, size.height * 0.43f), style = Stroke(sw))
+            drawLine(tint, Offset(size.width * 0.64f, size.height * 0.64f), Offset(size.width * 0.93f, size.height * 0.93f), sw, StrokeCap.Round)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 26.dp, end = 38.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
             if (value.isEmpty()) {
-                Text("Search blocks", fontFamily = Jakarta, fontSize = 10.sp, color = pal.inkMuted)
+                Text("Search blocks", fontFamily = Jakarta, fontSize = 9.sp, lineHeight = 12.sp, color = pal.inkMuted)
             }
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 10.sp, color = pal.ink),
+                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 9.sp, lineHeight = 12.sp, color = pal.ink),
                 modifier = Modifier.fillMaxWidth().testTag("motionlab_search")
             )
         }
-        if (value.isNotEmpty()) {
-            IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = pal.inkMuted, modifier = Modifier.size(12.dp))
-            }
-        } else {
-            Text("⌘K", fontFamily = Mono, fontSize = 6.8.sp, color = pal.inkMuted)
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 9.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(pal.bg)
+                .border(0.8.dp, pal.line, RoundedCornerShape(4.dp))
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+            Text(
+                "⌘K",
+                fontFamily = Mono,
+                fontSize = 5.8.sp,
+                lineHeight = 8.7.sp,
+                letterSpacing = 0.232.sp,
+                color = pal.inkMuted
+            )
         }
     }
 }
@@ -422,14 +475,35 @@ private fun SearchField(value: String, onChange: (String) -> Unit, count: String
 private fun PillRow(
     modifier: Modifier = Modifier,
     tag: String,
+    gap: androidx.compose.ui.unit.Dp = 6.dp,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth().testTag(tag),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
         content = content
+    )
+}
+
+@Composable
+private fun CountLine(blocks: Int, pal: KitsPalette) {
+    Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = pal.ink, fontWeight = FontWeight.Medium)) {
+                append("$blocks blocks")
+            }
+            append(" · four ecosystems · tap a card to drop it")
+        },
+        fontFamily = Mono,
+        fontSize = 6.1.sp,
+        lineHeight = 9.15.sp,
+        letterSpacing = 0.244.sp,
+        color = pal.inkMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
     )
 }
 
@@ -524,7 +598,7 @@ private fun BrandPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
         modifier = Modifier
             .height(32.dp)
             .clip(shape)
-            .background(if (selected) pal.cobalt else pal.surface)
+            .background(if (selected) pal.cobalt else pal.card)
             .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp)
@@ -535,8 +609,44 @@ private fun BrandPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
             text = label,
             fontFamily = Jakarta,
             fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            color = if (selected) pal.cobaltInk else pal.ink2,
+            lineHeight = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) pal.cobaltInk else pal.inkMuted,
+            maxLines = 1
+        )
+    }
+}
+
+/** Web LabCatalogue .k-pill / .k-pill-sm (ink active, mono 6.6 / 6.2). */
+@Composable
+private fun KitsPill(
+    label: String,
+    selected: Boolean,
+    small: Boolean,
+    pal: KitsPalette,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .height(if (small) 25.dp else 28.dp)
+            .clip(shape)
+            .background(if (selected) pal.ink else pal.card)
+            .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (small) 8.dp else 9.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Mono,
+            fontSize = if (small) 6.2.sp else 6.6.sp,
+            lineHeight = if (small) 9.3.sp else 9.9.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = if (small) 0.248.sp else 0.264.sp,
+            color = if (selected) pal.bg else pal.inkMuted,
             maxLines = 1
         )
     }
@@ -1255,6 +1365,111 @@ private fun KitInfoRow(label: String, value: String, pal: KitsPalette) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * Web LabCatalogue card: cream bench with the real preview, then name + kind
+ * and category + brand name. Tapping drops the real block on the board.
+ */
+@Composable
+private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(card.previewAsset).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.card)
+            .border(1.dp, pal.line, shape)
+            .clickable(onClick = onClick)
+            .testTag("html_block_card_${card.id}")
+    ) {
+        val benchShape = RoundedCornerShape(8.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 6.dp, top = 6.dp)
+                .height(88.dp)
+                .clip(benchShape)
+                .background(Color(0xFFF7F5EF))
+                .border(1.dp, pal.line, benchShape)
+        ) {
+            if (preview != null) {
+                val bmp = preview!!
+                // Web live previews crop tall components from their top edge, but
+                // fit wide compact blocks (e.g. Command Palette) whole inside the bench.
+                val tall = bmp.height.toFloat() / bmp.width.toFloat() >= 0.54f
+                Image(
+                    bitmap = bmp,
+                    contentDescription = "${card.name} real block preview",
+                    contentScale = if (tall) ContentScale.Crop else ContentScale.Fit,
+                    alignment = if (tall) Alignment.TopCenter else Alignment.Center,
+                    modifier = Modifier.fillMaxSize().testTag("block_preview_${card.id}")
+                )
+            }
+        }
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 5.dp, bottom = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = card.name,
+                    fontFamily = Jakarta,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.7.sp,
+                    fontWeight = FontWeight(750),
+                    letterSpacing = (-0.19).sp,
+                    color = Color(0xFFF1F1F2),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = card.kind.uppercase(),
+                    fontFamily = Mono,
+                    fontSize = 5.2.sp,
+                    lineHeight = 7.8.sp,
+                    letterSpacing = 0.468.sp,
+                    color = pal.inkMuted,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = card.category,
+                    fontFamily = Jakarta,
+                    fontSize = 7.2.sp,
+                    lineHeight = 10.8.sp,
+                    color = pal.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = card.brandKey.uppercase(),
+                    fontFamily = Mono,
+                    fontSize = 5.2.sp,
+                    lineHeight = 7.8.sp,
+                    letterSpacing = 0.416.sp,
+                    color = pal.inkMuted.copy(alpha = 0.85f),
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 

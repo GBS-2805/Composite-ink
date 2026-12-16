@@ -32,22 +32,23 @@ data class KitDefinition(
 
 object KitsRepository {
 
+    /** Web's default board token set (StudioSheet Styles shows Industrial Steel). */
     val STARTER_TOKENS = DesignTokens(
-        name = "Obsidian Cream",
-        primaryHex = "#EB631B",
-        accentHex = "#2563EB",
-        surfaceHex = "#F4EFE6",
-        inkHex = "#18181B",
+        name = "Industrial Steel",
+        primaryHex = "#F59E0B",
+        accentHex = "#EB631B",
+        surfaceHex = "#18181B",
+        inkHex = "#F4F4F5",
         mutedHex = "#71717A",
-        radius = 16f,
-        spacing = 16f
+        radius = 4f,
+        spacing = 12f
     )
 
     val COLOR_SYSTEMS = listOf(
-        DesignTokens("Industrial Steel", "#F59E0B", "#EB631B", "#18181B", "#F4F4F5", "#71717A", 4f, 12f),
+        STARTER_TOKENS,
         DesignTokens("Hazard Amber", "#EB631B", "#F59E0B", "#F4F4F5", "#111214", "#52525B", 4f, 12f),
         DesignTokens("Blueprint Mono", "#3B82F6", "#0EA5E9", "#0F172A", "#F8FAFC", "#64748B", 4f, 12f),
-        STARTER_TOKENS
+        DesignTokens("Obsidian Cream", "#EB631B", "#2563EB", "#F4EFE6", "#18181B", "#71717A", 16f, 16f)
     )
 
     /** Phone (3), Tablet (1), Desktop (2), Canvas & Print (6) — 12 presets in 4 groups. */
