@@ -139,25 +139,16 @@ object CanvasRenderer {
         fontScale: Float,
         showLabel: Boolean = true
     ) {
-        val borderColor = if (themeDark) Color(0x33FFFFFF) else Color(0x3313151A)
-        val bgColor = if (artboard.backgroundHex.equals("transparent", true)) {
-            if (themeDark) Color(0xFF141417).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.82f)
-        } else {
-            parseHexColor(artboard.backgroundHex)
+        // Web VectorCanvas.tsx artboard frame: rx 16, fill none when the
+        // artboard background is transparent, and stroke="none" always.
+        if (!artboard.backgroundHex.equals("transparent", true)) {
+            drawRoundRect(
+                color = parseHexColor(artboard.backgroundHex),
+                topLeft = Offset(artboard.x, artboard.y),
+                size = Size(artboard.width, artboard.height),
+                cornerRadius = CornerRadius(16f, 16f)
+            )
         }
-        drawRoundRect(
-            color = bgColor,
-            topLeft = Offset(artboard.x, artboard.y),
-            size = Size(artboard.width, artboard.height),
-            cornerRadius = CornerRadius(10f, 10f)
-        )
-        drawRoundRect(
-            color = borderColor,
-            topLeft = Offset(artboard.x, artboard.y),
-            size = Size(artboard.width, artboard.height),
-            cornerRadius = CornerRadius(10f, 10f),
-            style = Stroke(width = 1.5f)
-        )
         val tagText = artboard.tags.take(2).joinToString(" · ") { it.uppercase() }
         val label = buildString {
             append(artboard.name)

@@ -382,11 +382,21 @@ fun VectorCanvasView(
                             state.nodes.forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
-                                    val eval = MotionEngine.evaluateNodeAtTime(
-                                        node,
-                                        state.motion.currentTimeMs,
-                                        idx
-                                    )
+                                    // Web VectorCanvas.tsx line 1794: keyframes only apply
+                                    // while playing or after time has moved past 0.
+                                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                                    } else {
+                                        MotionEngine.EvaluatedTransform(
+                                            x = node.x,
+                                            y = node.y,
+                                            scaleX = node.scaleX,
+                                            scaleY = node.scaleY,
+                                            rotation = node.rotation,
+                                            opacity = node.opacity,
+                                            anchors = node.anchors
+                                        )
+                                    }
                                     drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, node.htmlBlockId?.let { blockPreviewImages[it] })
                                 }
                             }
@@ -468,7 +478,19 @@ fun VectorCanvasView(
                     if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
                     val owner = node.artboardId.ifBlank { state.activeArtboardId }
                     if (owner != board.id) return@forEachIndexed
-                    val eval = MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                    } else {
+                        MotionEngine.EvaluatedTransform(
+                            x = node.x,
+                            y = node.y,
+                            scaleX = node.scaleX,
+                            scaleY = node.scaleY,
+                            rotation = node.rotation,
+                            opacity = node.opacity,
+                            anchors = node.anchors
+                        )
+                    }
                     val screenTopDp = canvasWorldToScreen(
                         CanvasPoint(eval.x, eval.y),
                         state.viewport,

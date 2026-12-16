@@ -108,10 +108,12 @@ fun StudioTopBar(
     onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
     onSelectTool: (ToolId) -> Unit = {},
+    showArtboards: Boolean = false,
+    onShowArtboardsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (state.destination == StudioDestination.CANVAS) {
-        MockupCanvasTopBar(
+        WebBoardChromeTopBar(
             state = state,
             onDestinationChange = onDestinationChange,
             onSwitchArtboard = onSwitchArtboard,
@@ -133,6 +135,8 @@ fun StudioTopBar(
             onOpenBoardLink = onOpenBoardLink,
             onToggleTimelinePocket = onToggleTimelinePocket,
             onSelectTool = onSelectTool,
+            showArtboards = showArtboards,
+            onShowArtboardsChange = onShowArtboardsChange,
             modifier = modifier
         )
         return
@@ -614,7 +618,7 @@ private fun MockupCanvasTopBar(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ArtboardsSheetContent(
+fun ArtboardsSheetContent(
     state: StudioUiState,
     onSwitchArtboard: (String) -> Unit,
     onAddArtboard: (Artboard) -> Unit,
