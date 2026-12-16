@@ -113,7 +113,8 @@ fun blockEngineConfigJson(
     nodeId: String,
     pieceIds: Map<String, String>,
     atomEdits: Map<String, AtomEdit>,
-    colorVars: Map<String, String> = emptyMap()
+    colorVars: Map<String, String> = emptyMap(),
+    iconPaths: Map<String, String> = emptyMap()
 ): String {
     val ids = JSONObject()
     pieceIds.forEach { (k, v) -> ids.put(k, v) }
@@ -138,7 +139,9 @@ fun blockEngineConfigJson(
     }
     val vars = JSONObject()
     colorVars.forEach { (k, v) -> vars.put(k, v) }
-    return JSONObject().put("nodeId", nodeId).put("pieceIds", ids).put("atomEdits", edits).put("colorVars", vars).toString()
+    val icons = JSONObject()
+    iconPaths.forEach { (k, v) -> icons.put(k, v) }
+    return JSONObject().put("nodeId", nodeId).put("pieceIds", ids).put("atomEdits", edits).put("colorVars", vars).put("iconPaths", icons).toString()
 }
 
 /** Web LKLayer.tsx STRIP_CSS + BG_STRIP_CSS, and the blockAtoms engine loader. */
@@ -161,7 +164,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       (document.head || document.documentElement).appendChild(st2);
     }
   } catch(e) {}
-  var cfg = { pieceIds: {}, atomEdits: {}, colorVars: {} };
+  var cfg = { pieceIds: {}, atomEdits: {}, colorVars: {}, iconPaths: {} };
   var timers = [];
   function applyColorVars(vars){
     try {
@@ -239,7 +242,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       ed.textContent = M.editsToCssRules(remap.eff, '');
       var live = {};
       Object.keys(remap.eff || {}).forEach(function(k){ if (!remap.skip || !remap.skip.has(k)) live[k] = remap.eff[k]; });
-      M.applyDirectEdits(root, live);
+      M.applyDirectEdits(root, live, cfg.iconPaths || undefined);
     }
     return { natH: h, atoms: atoms, map: map };
   }
@@ -253,7 +256,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   window.__inkEngineSetConfig = function(json){
     try {
       var c = JSON.parse(json);
-      cfg = { pieceIds: c.pieceIds || {}, atomEdits: c.atomEdits || {}, colorVars: c.colorVars || {} };
+      cfg = { pieceIds: c.pieceIds || {}, atomEdits: c.atomEdits || {}, colorVars: c.colorVars || {}, iconPaths: c.iconPaths || {} };
       applyColorVars(cfg.colorVars);
     } catch(e) {}
     report(true);
@@ -325,7 +328,8 @@ fun LiveBlockWebSurface(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val benchoSpec = remember(benchoBlock) { BenchoSettings.spec(context, benchoBlock) }
     val colorVars = remember(benchoSpec, blockColors) { BenchoSettings.cssVars(benchoSpec, blockColors) }
-    val configJson = remember(pieceIds, atomEdits, colorVars) { blockEngineConfigJson(nodeId, pieceIds, atomEdits, colorVars) }
+    val iconPaths = remember { WebIcons.iconPaths(appContext) }
+    val configJson = remember(pieceIds, atomEdits, colorVars, iconPaths) { blockEngineConfigJson(nodeId, pieceIds, atomEdits, colorVars, iconPaths) }
     val webView = remember(record.id, nodeId) {
         RenderOnlyWebView(context).apply {
             configureBlockWebView(context, this, softwareLayer = false)
