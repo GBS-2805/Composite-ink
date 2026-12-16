@@ -144,7 +144,7 @@ data class StudioUiState(
     val isFetchingPlugin: Boolean = false,
     val svgError: String? = null,
     val lastImportReport: ImportReport? = null,
-    val wheelPalette: WheelPalette = WheelPalette.THERMAL,
+    val wheelPalette: WheelPalette = WheelPalette.GOO,
     val styleSets: List<SavedStyleSet> = emptyList(),
     // Real HTML block catalogue, runtime bridge state and source panel
     val htmlBlocks: List<HtmlBlockRecord> = emptyList(),
@@ -356,15 +356,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     /**
      * Left Wheel (ASSETS):
      * - Double-tap MUST NOT exist.
-     * - Tapping an inactive orb selects & rotates to it silently.
-     * - Single-tapping the already-active orb opens/toggles its Assets drawer.
-     * - Snapping alone never auto-opens drawers.
+     * - Single tap on any orb selects it and opens its Assets sheet (web parity).
+     * - Single-tapping the orb whose sheet is open closes that sheet again.
+     * - Snapping alone never auto-opens drawers; it only selects the orb.
      */
-    fun selectLeftWheelAsset(asset: LeftWheelAsset, toggleIfAlreadyActive: Boolean) {
+    fun selectLeftWheelAsset(asset: LeftWheelAsset, fromTap: Boolean) {
         val current = _uiState.value
-        if (toggleIfAlreadyActive && current.activeLeftAsset == asset) {
+        if (fromTap) {
             val nextSheet = if (current.activeSheet == asset.tab) null else asset.tab
-            _uiState.update { it.copy(activeSheet = nextSheet) }
+            _uiState.update { it.copy(activeLeftAsset = asset, activeSheet = nextSheet) }
         } else {
             _uiState.update { it.copy(activeLeftAsset = asset) }
         }

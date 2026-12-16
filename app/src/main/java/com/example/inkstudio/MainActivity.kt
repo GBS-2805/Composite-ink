@@ -47,7 +47,7 @@ import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.EditorLayersChip
-import com.example.inkstudio.ui.components.MockupCornerWheels
+import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
 import com.example.inkstudio.ui.sheets.BlockSourcePanelOverlay
@@ -170,25 +170,43 @@ fun InkStudioApp(
                                 )
                             }
 
-                            // Mockup corner fans sit under the zoom pill and history row (z-index 11 vs 13).
-                            MockupCornerWheels(
+                            // Web corner wheels: same 172 x 210 goo box, three visible
+                            // orbs and ASSETS / TOOLS captions as GooeyToolWheel.tsx.
+                            CornerThermalWheelsOverlay(
                                 activeLeftAsset = state.activeLeftAsset,
                                 activeTool = state.activeTool,
                                 themeDark = state.themeDark,
+                                palette = state.wheelPalette,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
                                 onLeftAssetTap = vm::selectLeftWheelAsset,
                                 onRightToolTap = { slotIdx ->
-                                    val chosen = when (slotIdx) {
-                                        0 -> state.lastPrimaryPenTool
-                                        1 -> state.lastPrimarySelectTool
-                                        else -> if (state.activeTool == ToolId.CURVATURE_PEN) ToolId.PEN else ToolId.CURVATURE_PEN
+                                    when (slotIdx) {
+                                        0 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.DIRECT_SELECT) ToolId.DIRECT_SELECT else ToolId.SELECT
+                                        )
+                                        1 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.PEN || state.activeTool == ToolId.CURVATURE_PEN) {
+                                                ToolId.SELECT
+                                            } else {
+                                                state.lastPrimaryPenTool
+                                            }
+                                        )
+                                        2 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.TEXT) ToolId.SELECT else ToolId.TEXT
+                                        )
+                                        3 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.EYEDROPPER) ToolId.SELECT else ToolId.EYEDROPPER
+                                        )
                                     }
-                                    vm.selectTool(chosen)
                                 },
                                 onRightToolDoubleTap = { slotIdx ->
                                     when (slotIdx) {
-                                        0 -> vm.selectTool(if (state.activeTool == ToolId.PEN) ToolId.CURVATURE_PEN else ToolId.PEN)
-                                        1 -> vm.selectTool(if (state.activeTool == ToolId.SELECT) ToolId.DIRECT_SELECT else ToolId.SELECT)
+                                        0 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.DIRECT_SELECT) ToolId.SELECT else ToolId.DIRECT_SELECT
+                                        )
+                                        1 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.CURVATURE_PEN) ToolId.PEN else ToolId.CURVATURE_PEN
+                                        )
                                         else -> Unit
                                     }
                                 },
