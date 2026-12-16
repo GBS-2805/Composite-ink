@@ -248,23 +248,20 @@ internal fun WebGlyph(
                 line(15.4f, 6.5f, 8.6f, 10.5f)
             }
             "link" -> {
+                // Lucide Link2: M9 17H7A5 5 0 0 1 7 7h2 / M15 7h2a5 5 0 1 1 0 10h-2 / M8 12h8
                 path {
-                    moveTo(10f * s, 13.5f * s)
-                    quadraticBezierTo(12.5f * s, 16f * s, 15f * s, 13.5f * s)
-                    lineTo(19f * s, 9.5f * s)
-                    quadraticBezierTo(21.5f * s, 7f * s, 19f * s, 4.5f * s)
-                    quadraticBezierTo(16.5f * s, 2f * s, 14f * s, 4.5f * s)
-                    lineTo(12f * s, 6.5f * s)
+                    moveTo(9f * s, 17f * s)
+                    lineTo(7f * s, 17f * s)
+                    arcTo(Rect(2f * s, 7f * s, 12f * s, 17f * s), 90f, 180f, false)
+                    lineTo(9f * s, 7f * s)
                 }
                 path {
-                    moveTo(14f * s, 10.5f * s)
-                    quadraticBezierTo(11.5f * s, 8f * s, 9f * s, 10.5f * s)
-                    lineTo(5f * s, 14.5f * s)
-                    quadraticBezierTo(2.5f * s, 17f * s, 5f * s, 19.5f * s)
-                    quadraticBezierTo(7.5f * s, 22f * s, 10f * s, 19.5f * s)
-                    lineTo(12f * s, 17.5f * s)
+                    moveTo(15f * s, 7f * s)
+                    lineTo(17f * s, 7f * s)
+                    arcTo(Rect(12f * s, 7f * s, 22f * s, 17f * s), 270f, 180f, false)
+                    lineTo(15f * s, 17f * s)
                 }
-                line(8f, 16f, 16f, 8f)
+                line(8f, 12f, 16f, 12f)
             }
             "trash" -> {
                 line(3f, 6f, 21f, 6f)
