@@ -1,9 +1,6 @@
 package com.example.inkstudio.ui.components
 
 import android.graphics.Bitmap
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,10 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -35,6 +33,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,8 @@ import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.theme.Mono
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
@@ -77,9 +80,14 @@ import kotlin.math.sin
  * the same ASSETS / TOOLS caption row. The only native substitution is a CPU
  * raster of the web fragment shader, because the editor canvas is not WebGL.
  */
-private const val MAX_BLOBS = 34
-private const val WHEEL_WIDTH_DP = 172f
-private const val WHEEL_HEIGHT_DP = 210f
+internal const val MAX_BLOBS = 34
+internal const val WHEEL_WIDTH_DP = 172f
+internal const val WHEEL_HEIGHT_DP = 210f
+
+// WebGL renders the wheel canvas at CSS size * min(dpr, 2) = 344 x 420.
+// Native GL renders into the same backing grid, so the goo edge, thermal edge
+// and riso grain have the same sampling density and aspect as the web canvas.
+internal const val WHEEL_BUFFER_SCALE = 2f
 private const val CORNER_DISTANCE_DP = 4f
 private const val BASE_ORBIT_DP = 92f
 private const val DOCK_ORBIT_DP = 58f
@@ -216,8 +224,23 @@ private data class WheelFrame(
     val hotY: Float,
     val hotRadius: Float,
     val heatOn: Float,
+    val time: Float,
     val exclusions: List<WheelExclusion>
 )
+
+/** Per-wheel refs mirroring the web component's refs (angle, velocity, drag, snap, heat). */
+private class WheelMotion {
+    var angle = 0f
+    var velocity = 0f
+    var dragging = false
+    var moved = false
+    var wasDragged = false
+    var snapTarget: Float? = null
+    var lastAngle = 0f
+    var lastTimeMs = 0L
+    var lastLockedItemId: String? = null
+    var heatLevel = 1f
+}
 
 private data class WheelGeometry(
     val width: Float = WHEEL_WIDTH_DP,
@@ -374,17 +397,29 @@ private fun computeFrame(
     activeId: String?,
     angle: Float,
     isLeft: Boolean,
-    exclusions: List<WheelExclusion>
+    exclusions: List<WheelExclusion>,
+    timeSec: Float,
+    velocity: Float,
+    dragging: Boolean,
+    moved: Boolean,
+    heatLevel: Float,
+    heatFactor: Float
 ): WheelFrame {
     val g = WheelGeometry(isLeft = isLeft)
     val blobs = ArrayList<WheelBlob>(40)
     val spots = ArrayList<IconSpot>(slots.size)
+    val anchorX = if (isLeft) 20f else g.width - 20f
+    val anchorY = g.height - 5f
 
-    WHEEL_SILHOUETTE.forEach { b ->
+    // Web computeBlobState: reservoir wobble, same 1.1/0.9/1.3 hz phases,
+    // 1.0 / 0.8 px amplitudes.
+    WHEEL_SILHOUETTE.forEachIndexed { i, b ->
+        val wx = sin(timeSec * 1.1f + i * 0.9f) * 1.0f
+        val wy = cos(timeSec * 0.9f + i * 1.3f) * 0.8f
         blobs.add(
             WheelBlob(
-                x = (if (isLeft) b[0] else g.width - b[0]),
-                y = g.height - b[1],
+                x = (if (isLeft) b[0] else g.width - b[0]) + (if (isLeft) wx else -wx),
+                y = g.height - b[1] + wy,
                 sigma = b[2],
                 weight = b[3],
                 cool = 0f
@@ -467,16 +502,18 @@ private fun computeFrame(
         val thetaDeg = (idx.toFloat() / slots.size.coerceAtLeast(1)) * 360f + angle
         val theta = thetaDeg * PI.toFloat() / 180f
         val rSlot = g.radiusForDeg(thetaDeg)
+        val wx = sin(timeSec * 1.25f + idx * 1.7f) * 1.0f
+        val wy = cos(timeSec * 1.05f + idx * 2.1f) * 1.0f
 
-        var bx = g.pivotX + cos(theta) * rSlot
-        var by = g.pivotY + sin(theta) * rSlot
+        var bx = g.pivotX + cos(theta) * rSlot + wx
+        var by = g.pivotY + sin(theta) * rSlot + wy
         var orbScale = 1f
         if (show3.contains(idx)) {
             val flow = trioFlowFor(idx)
             orbScale = flow.third
             if (idx != nearestIdx) {
-                bx = flow.first
-                by = flow.second
+                bx = flow.first + wx
+                by = flow.second + wy
             }
         }
 
@@ -518,7 +555,7 @@ private fun computeFrame(
         }
     }
 
-    if (!activeSpotFound) {
+    if (!activeSpotFound || (dragging && moved)) {
         hotX = nearestX
         hotY = nearestY
     }
@@ -526,18 +563,22 @@ private fun computeFrame(
     // Viscous tendril bridges, exactly as the web wheel adds them. With the
     // 33-blob reservoir these normally do not fit under MAX_BLOBS, but keeping
     // the same guards means the native field cannot drift from the web field.
+    val speedNorm = min(1f, abs(velocity) / 6.0f)
+    val trailShiftRad = -velocity * 0.032f
     for (i in visiblePoints.indices) {
         for (j in i + 1 until visiblePoints.size) {
             val a = visiblePoints[i]
             val b = visiblePoints[j]
             val distAB = hypot(b.x - a.x, b.y - a.y)
             if (distAB < 72f && blobs.size < MAX_BLOBS - 3) {
+                val mx = (a.x + b.x) * 0.5f + sin(timeSec * 1.8f + (i + j).toFloat()) * 1.1f
+                val my = (a.y + b.y) * 0.5f + cos(timeSec * 1.5f + (i + j).toFloat()) * 1.1f
                 blobs.add(
                     WheelBlob(
-                        x = (a.x + b.x) * 0.5f,
-                        y = (a.y + b.y) * 0.5f,
-                        sigma = 11.4f,
-                        weight = 0.58f,
+                        x = mx,
+                        y = my,
+                        sigma = 11.4f + speedNorm * 3.4f,
+                        weight = 0.58f + speedNorm * 0.24f,
                         cool = (a.cool + b.cool) / 2f
                     )
                 )
@@ -546,13 +587,11 @@ private fun computeFrame(
     }
 
     if (blobs.size < MAX_BLOBS - 2) {
-        val anchorX = if (isLeft) 20f else g.width - 20f
-        val anchorY = g.height - 5f
         blobs.add(
             WheelBlob(
-                x = anchorX * 0.46f + hotX * 0.54f,
+                x = anchorX * 0.46f + hotX * 0.54f + trailShiftRad * 16f,
                 y = anchorY * 0.46f + hotY * 0.54f,
-                sigma = 14.5f,
+                sigma = 14.5f + speedNorm * 2.4f,
                 weight = 0.74f,
                 cool = 0f
             )
@@ -561,12 +600,13 @@ private fun computeFrame(
 
     if (blobs.size < MAX_BLOBS) {
         val satAngle = (
-            g.crestDeg + (if (isLeft) 28f else -28f)
+            g.crestDeg + (if (isLeft) 28f else -28f) + sin(timeSec * 0.85f) * 10f
             ) * PI.toFloat() / 180f
+        val satRadius = g.radiusForDeg(satAngle) - 26f
         blobs.add(
             WheelBlob(
-                x = g.pivotX + cos(satAngle) * (g.radiusForDeg(satAngle * 180f / PI.toFloat()) - 26f),
-                y = g.pivotY + sin(satAngle) * (g.radiusForDeg(satAngle * 180f / PI.toFloat()) - 26f),
+                x = g.pivotX + cos(satAngle) * satRadius,
+                y = g.pivotY + sin(satAngle) * satRadius,
                 sigma = 8.8f,
                 weight = 0.60f,
                 cool = 0.55f
@@ -574,100 +614,66 @@ private fun computeFrame(
         )
     }
 
+    // Guaranteed thermal retention, per-frame 0.24 heat easing.
+    val hasAnyActive = activeIdx >= 0
+    val lockProximity = max(0f, 1f - abs(nearestDist) / 16f)
+    val targetHeat = when {
+        hasAnyActive -> 1f
+        dragging && moved -> 0.58f + 0.34f * lockProximity
+        else -> 0f
+    }
+    val nextHeat = heatLevel + (targetHeat - heatLevel) * heatFactor
+
     return WheelFrame(
         blobs = blobs.take(MAX_BLOBS),
         spots = spots,
         hotX = hotX,
         hotY = hotY,
         hotRadius = 33f,
-        heatOn = if (activeIdx >= 0) 1f else 0f,
+        heatOn = nextHeat,
+        time = timeSec,
         exclusions = exclusions
     )
 }
 
-private fun renderWheelBitmap(
-    frame: WheelFrame,
-    widthPx: Int,
-    heightPx: Int,
-    palette: WheelPalette
-): ImageBitmap {
-    // The web shader runs on WebGL; its CPU fallback rasterises at roughly
-    // width/1.9 x height/2.6. Native uses a slightly denser raster so the
-    // silhouette edge stays soft without turning into a visible staircase.
-    val pw = max(60, (widthPx / 1.6f).roundToInt())
-    val ph = max(46, (heightPx / 2.0f).roundToInt())
-    // Blob coordinates are in the web wheel's 172 x 210 dp space, not pixels.
-    val sx = WHEEL_WIDTH_DP / pw
-    val sy = WHEEL_HEIGHT_DP / ph
-    val pixels = IntArray(pw * ph)
-    val edge = 0.40f
-    val heat = palette == WheelPalette.THERMAL
-    val fw = if (heat) 0.042f else 0.085f
-    val blobs = frame.blobs
-
-    for (py in 0 until ph) {
-        val y = (py + 0.5f) * sy
-        for (px in 0 until pw) {
-            val x = (px + 0.5f) * sx
-            var field = 0f
-            var coolAcc = 0f
-            for (b in blobs) {
-                val dx = x - b.x
-                val dy = y - b.y
-                val g = b.weight * exp(-(dx * dx + dy * dy) / (2f * b.sigma * b.sigma))
-                field += g
-                coolAcc += b.cool * g
-            }
-            // The web wheel carves itself around the undo/redo controls.
-            for (e in frame.exclusions) {
-                val qx = abs(x - e.cx) - e.hx
-                val qy = abs(y - e.cy) - e.hy
-                val dx = max(qx, 0f)
-                val dy = max(qy, 0f)
-                val d = hypot(dx, dy) + min(max(qx, qy), 0f)
-                field -= 1.4f * exp(-max(d, 0f) / 7f)
-            }
-
-            val aNorm = ((field - (edge - fw)) / (fw * 2f)).coerceIn(0f, 1f)
-            val alpha = aNorm * aNorm * (3f - 2f * aNorm)
-            if (alpha <= 0.004f) continue
-
-            val dxH = x - frame.hotX
-            val dyH = y - frame.hotY
-            val distH = hypot(dxH, dyH)
-            val col: FloatArray
-            if (heat) {
-                val rCore = max(12f, frame.hotRadius * 0.35f)
-                val coreFall = exp(-(distH * distH) / (2f * rCore * rCore))
-                val r = max(90f, frame.hotRadius * 4.2f)
-                val radial = (1f - distH / r).coerceIn(0f, 1f)
-                val reveal = (radial + 0.26f * coreFall * frame.heatOn * frame.heatOn)
-                    .coerceIn(0f, 1f)
-                val t = (1f - reveal).pow(0.90f)
-                val ramp = thermalRamp(t)
-                // Riso grain from the web shader, frozen at t = 0 for a still frame.
-                val gn = (sin(x * 12.9898f + y * 78.233f) * 43758.5453f).let { it - floor(it) }
-                val mut = (0.85f + 0.15f * frame.heatOn) * (0.94f + 0.12f * gn)
-                col = floatArrayOf(ramp[0] * mut, ramp[1] * mut, ramp[2] * mut)
-            } else {
-                val disc = exp(-(distH * distH) / (2f * frame.hotRadius * frame.hotRadius))
-                val reveal = (disc * frame.heatOn).coerceIn(0f, 1f)
-                col = gooColor(field, edge, reveal)
-            }
-
-            val coolMask = if (field > 0.0001f) (coolAcc / field).coerceIn(0f, 1f) else 0f
-            val alphaOut = alpha * (1f - 0.38f * coolMask)
-            val a = (alphaOut * 255f).roundToInt().coerceIn(0, 255)
-            val r = (col[0] * 255f).roundToInt().coerceIn(0, 255)
-            val g = (col[1] * 255f).roundToInt().coerceIn(0, 255)
-            val b = (col[2] * 255f).roundToInt().coerceIn(0, 255)
-            pixels[py * pw + px] = (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
+/** Pack the frame exactly as the web uploads uniforms (34 slots, zero padded). */
+private fun WheelFrame.toGlState(palette: WheelPalette, exclusions: List<WheelExclusion>): WheelGlState {
+    val blobData = FloatArray(MAX_BLOBS * 4)
+    val coolData = FloatArray(MAX_BLOBS)
+    val count = min(blobs.size, MAX_BLOBS)
+    for (i in 0 until count) {
+        val b = blobs[i]
+        blobData[i * 4] = b.x
+        blobData[i * 4 + 1] = b.y
+        blobData[i * 4 + 2] = b.sigma
+        blobData[i * 4 + 3] = b.weight
+        coolData[i] = b.cool
     }
-
-    val bitmap = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
-    bitmap.setPixels(pixels, 0, pw, 0, 0, pw, ph)
-    return bitmap.asImageBitmap()
+    val excl = FloatArray(8)
+    exclusions.getOrNull(0)?.let {
+        excl[0] = it.cx
+        excl[1] = it.cy
+        excl[2] = it.hx
+        excl[3] = it.hy
+    }
+    exclusions.getOrNull(1)?.let {
+        excl[4] = it.cx
+        excl[5] = it.cy
+        excl[6] = it.hx
+        excl[7] = it.hy
+    }
+    return WheelGlState(
+        blobData = blobData,
+        coolData = coolData,
+        count = count,
+        hotX = hotX,
+        hotY = hotY,
+        hotRadius = hotRadius,
+        heatOn = heatOn,
+        time = time,
+        heat = palette == WheelPalette.THERMAL,
+        excl = excl
+    )
 }
 
 /**
@@ -686,6 +692,7 @@ fun CornerThermalWheelsOverlay(
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
     onRightToolDoubleTap: (Int) -> Unit,
+    wheelClockOverrideMs: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val leftItems = remember {
@@ -746,6 +753,7 @@ fun CornerThermalWheelsOverlay(
             enableDoubleTap = false,
             testTagPrefix = "left_wheel",
             exclusions = leftExclusions,
+            clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ ->
                 leftItems[idx].asset?.let { onLeftAssetTap(it, true) }
             },
@@ -765,6 +773,7 @@ fun CornerThermalWheelsOverlay(
             enableDoubleTap = true,
             testTagPrefix = "right_wheel",
             exclusions = rightExclusions,
+            clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ -> onRightToolTap(idx) },
             onDoubleTap = { idx -> onRightToolDoubleTap(idx) },
             onSnap = { idx -> onRightToolTap(idx) },
@@ -784,6 +793,7 @@ private fun WebCornerWheel(
     enableDoubleTap: Boolean,
     testTagPrefix: String,
     exclusions: List<WheelExclusion>,
+    clockOverrideMs: Long?,
     onSelect: (Int, Boolean) -> Unit,
     onDoubleTap: (Int) -> Unit,
     onSnap: (Int) -> Unit,
@@ -793,43 +803,125 @@ private fun WebCornerWheel(
         if (items.isNotEmpty() && items.size <= 5) items + items + items else items
     }
     val activeId = items.getOrNull(activeIndex)?.id
+    val itemCount = items.size.coerceAtLeast(1)
     val crest = if (isLeft) -50f else -130f
-    var angle by remember { mutableFloatStateOf(initialAngle(slots, activeId, isLeft)) }
-    var snapTarget by remember { mutableStateOf<Float?>(null) }
+    val motion = remember {
+        WheelMotion().apply {
+            angle = initialAngle(slots, activeId, isLeft)
+            heatLevel = if (activeId != null && slots.any { it.id == activeId }) 1f else 0f
+        }
+    }
+    val initialFrame = remember {
+        computeFrame(
+            slots, activeId, motion.angle, isLeft, exclusions,
+            timeSec = 0f, velocity = 0f, dragging = false, moved = false,
+            heatLevel = motion.heatLevel, heatFactor = 0.24f
+        )
+    }
+    var frame by remember { mutableStateOf(initialFrame) }
     val density = LocalDensity.current
-    val widthPx = with(density) { WHEEL_WIDTH_DP.dp.toPx() }.roundToInt()
-    val heightPx = with(density) { WHEEL_HEIGHT_DP.dp.toPx() }.roundToInt()
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    val frame = remember(angle, activeId, slots, exclusions) {
-        computeFrame(slots, activeId, angle, isLeft, exclusions)
-    }
+    val currentSlots by rememberUpdatedState(slots)
+    val currentActiveId by rememberUpdatedState(activeId)
+    val currentExclusions by rememberUpdatedState(exclusions)
+    val currentClock by rememberUpdatedState(clockOverrideMs)
+    val currentOnSnap by rememberUpdatedState(onSnap)
 
-    LaunchedEffect(frame, widthPx, heightPx, palette) {
-        bitmap = withContext(Dispatchers.Default) {
-            renderWheelBitmap(frame, widthPx, heightPx, palette)
-        }
-    }
-
-    LaunchedEffect(activeId, slots.size) {
-        val idx = nearestMatchingSlotIndex(slots, activeId, angle, isLeft)
+    LaunchedEffect(activeId, slots) {
+        val idx = nearestMatchingSlotIndex(slots, activeId, motion.angle, isLeft)
         if (idx >= 0) {
+            motion.lastLockedItemId = slots[idx].id
             val desired = desiredAngle(slots, idx, isLeft)
-            val diff = wrapAngleDeg(desired - angle)
-            if (abs(diff) > 1f) snapTarget = angle + diff
+            val diff = wrapAngleDeg(desired - motion.angle)
+            if (!motion.dragging && abs(diff) > 1f) {
+                motion.snapTarget = motion.angle + diff
+            }
         }
     }
 
-    LaunchedEffect(snapTarget) {
-        val target = snapTarget ?: return@LaunchedEffect
-        animate(
-            initialValue = angle,
-            targetValue = target,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-        ) { value, _ ->
-            angle = value
+    // Web render loop, ported 1:1: snapTarget pull 0.28/frame, fling decay
+    // 0.85/frame above 0.08 deg/frame, magnetic pull 0.26/frame below 2.4,
+    // slot lock inside 0.18 deg, and per-frame heat easing. Steps run at web's
+    // 60 hz rAF cadence from real elapsed time, so slow frames (software GL)
+    // catch up instead of stretching the fling/snap timings.
+    LaunchedEffect(isLeft) {
+        val stepMs = 1000f / 60f
+        var startNanos: Long? = null
+        var lastNanos = 0L
+        var accumMs = 0f
+        while (isActive) {
+            val frameNanos = withFrameNanos { it }
+            if (startNanos == null) {
+                startNanos = frameNanos
+                lastNanos = frameNanos
+            }
+            val elapsedMs = (frameNanos - startNanos) / 1_000_000.0
+            val nowMs = currentClock?.toDouble() ?: elapsedMs
+            val timeSec = (nowMs * 0.001).toFloat()
+            val list = currentSlots
+            val dtMs = ((frameNanos - lastNanos) / 1_000_000.0).coerceIn(0.0, 100.0).toFloat()
+            lastNanos = frameNanos
+            accumMs += dtMs
+            var steps = 0
+            while (accumMs >= stepMs && steps < 6) {
+                accumMs -= stepMs
+                steps++
+                if (!motion.dragging) {
+                    val snap = motion.snapTarget
+                    if (snap != null) {
+                        val diff = snap - motion.angle
+                        if (abs(diff) < 0.2f) {
+                            motion.angle = snap
+                            motion.snapTarget = null
+                        } else {
+                            motion.angle += diff * 0.28f
+                        }
+                        motion.velocity = 0f
+                    } else {
+                        if (abs(motion.velocity) > 0.08f) {
+                            motion.angle += motion.velocity
+                            motion.velocity *= 0.85f
+                        } else {
+                            motion.velocity = 0f
+                        }
+                        if (abs(motion.velocity) < 2.4f) {
+                            var bestDiff = 999f
+                            var bestIdx = 0
+                            list.forEachIndexed { idx, _ ->
+                                val thetaDeg = (idx.toFloat() / list.size.coerceAtLeast(1)) * 360f + motion.angle
+                                val d = wrapAngleDeg(crest - thetaDeg)
+                                if (abs(d) < abs(bestDiff)) {
+                                    bestDiff = d
+                                    bestIdx = idx
+                                }
+                            }
+                            if (abs(bestDiff) > 0.18f) {
+                                motion.angle += bestDiff * 0.26f
+                            } else {
+                                motion.angle += bestDiff
+                            }
+                            if (abs(bestDiff) < 2.4f && motion.wasDragged) {
+                                val lockedItem = list.getOrNull(bestIdx)
+                                if (lockedItem != null && motion.lastLockedItemId != lockedItem.id) {
+                                    motion.lastLockedItemId = lockedItem.id
+                                    motion.wasDragged = false
+                                    currentOnSnap(bestIdx % itemCount)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // N applications of the web's 0.24 heat easing = 1 - 0.76^N.
+            val heatFactor = if (steps > 0) 1f - 0.76f.pow(steps) else 0f
+            val f = computeFrame(
+                list, currentActiveId, motion.angle, isLeft, currentExclusions,
+                timeSec, motion.velocity, motion.dragging, motion.moved,
+                motion.heatLevel, heatFactor
+            )
+            motion.heatLevel = f.heatOn
+            frame = f
         }
-        snapTarget = null
     }
 
     Box(
@@ -837,60 +929,68 @@ private fun WebCornerWheel(
             .width(WHEEL_WIDTH_DP.dp)
             .height(WHEEL_HEIGHT_DP.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            bitmap?.let { image ->
-                drawImage(
-                    image = image,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                    filterQuality = FilterQuality.Medium
-                )
-            }
-        }
+        val shownFrame = frame
+        AndroidView(
+            factory = { ctx -> WheelGlTextureView(ctx) },
+            update = { view -> view.submit(shownFrame.toGlState(palette, currentExclusions)) },
+            modifier = Modifier.fillMaxSize()
+        )
 
         // Drag layer: the web wheel's corner hit region. Icons sit above it and
-        // keep their own taps; empty goo area spins the wheel.
+        // keep their own taps; empty goo area spins the wheel. Pointer physics
+        // match web: 12 px travel threshold, dt floor 8 ms, velocity
+        // (delta / dt) * 16 deg/frame, wrapped +-180 deg deltas, and no snap on
+        // release (the frame loop applies inertia, then the magnetic pull).
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(slots.size, activeId) {
+                .pointerInput(isLeft) {
                     awaitEachGesture {
                         val down = awaitFirstDown(
                             requireUnconsumed = false,
                             pass = PointerEventPass.Initial
                         )
-                        // Consume the down so the board underneath cannot start
-                        // panning while the wheel is being spun.
                         down.consume()
-                        snapTarget = null
-                        var lastAngle = pointerAngle(down.position, isLeft)
-                        var dragging = false
-                        var moved = false
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (change.changedToUpIgnoreConsumed()) break
-                            if (!dragging) {
-                                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                    dragging = true
-                                    moved = true
-                                    lastAngle = pointerAngle(change.position, isLeft)
+                        val d = density.density
+                        val downDp = Offset(down.position.x / d, down.position.y / d)
+                        motion.dragging = true
+                        motion.moved = false
+                        motion.wasDragged = false
+                        motion.snapTarget = null
+                        motion.lastLockedItemId = null
+                        motion.velocity = 0f
+                        motion.lastAngle = pointerAngle(downDp, isLeft)
+                        motion.lastTimeMs = System.nanoTime() / 1_000_000L
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val up = change.changedToUpIgnoreConsumed()
+                                if (up) break
+                                val posDp = Offset(change.position.x / d, change.position.y / d)
+                                if (!motion.moved) {
+                                    if ((posDp - downDp).getDistance() < 12f) continue
+                                    motion.moved = true
+                                    motion.wasDragged = true
+                                    motion.lastAngle = pointerAngle(posDp, isLeft)
+                                    motion.lastTimeMs = System.nanoTime() / 1_000_000L
+                                    change.consume()
+                                    continue
                                 }
-                            }
-                            if (dragging) {
                                 change.consume()
-                                val next = pointerAngle(change.position, isLeft)
-                                var delta = next - lastAngle
+                                val next = pointerAngle(posDp, isLeft)
+                                var delta = next - motion.lastAngle
                                 if (delta > 180f) delta -= 360f
                                 if (delta < -180f) delta += 360f
-                                lastAngle = next
-                                angle += delta
+                                val now = System.nanoTime() / 1_000_000L
+                                val dt = max(8L, now - motion.lastTimeMs)
+                                motion.velocity = (delta / dt) * 16f
+                                motion.lastAngle = next
+                                motion.lastTimeMs = now
+                                motion.angle += delta
                             }
-                        }
-                        if (moved) {
-                            val idx = nearestSlotIndex(slots, angle, isLeft)
-                            snapTarget = desiredAngle(slots, idx, isLeft)
-                            onSnap(idx)
+                        } finally {
+                            motion.dragging = false
                         }
                     }
                 }
@@ -923,21 +1023,23 @@ private fun WebCornerWheel(
             val cy = spot.y.coerceIn(22f, WHEEL_HEIGHT_DP - 22f)
             Box(
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (cx - 22f).dp.roundToPx(),
-                            (cy - 22f).dp.roundToPx()
-                        )
+                    // Layer translation instead of relayout: the blurred icon
+                    // shadows stay cached while the orb wobbles/rotates.
+                    .graphicsLayer {
+                        translationX = (cx - 22f).dp.toPx()
+                        translationY = (cy - 22f).dp.toPx()
                     }
                     .size(44.dp)
                     .pointerInput(item.id, active, enableDoubleTap) {
                         detectTapGestures(
                             onTap = {
-                                snapTarget = desiredAngle(slots, idx, isLeft)
-                                onSelect(idx, active)
+                                motion.lastLockedItemId = item.id
+                                val diff = wrapAngleDeg(desiredAngle(slots, idx, isLeft) - motion.angle)
+                                if (abs(diff) > 1f) motion.snapTarget = motion.angle + diff
+                                onSelect(idx % itemCount, active)
                             },
                             onDoubleTap = if (enableDoubleTap) {
-                                { onDoubleTap(idx) }
+                                { onDoubleTap(idx % itemCount) }
                             } else {
                                 null
                             }
@@ -947,12 +1049,21 @@ private fun WebCornerWheel(
                     .testTag("${testTagPrefix}_orb_${item.id}"),
                 contentAlignment = Alignment.Center
             ) {
-                // Web scales each icon by its orb scale (1.30 at the crest),
-                // switches stroke 2.1 -> 2.5 when active, and adds a drop
-                // shadow: 0 1px 4px black/75 active, 0 1px 2px black/65 idle.
-                val iconSize = ((if (active) 19f else 16f) * spot.scale).dp
+                // Web scales each icon by its orb scale (1.30 at the crest)
+                // with a CSS transform on the glyph span, switches stroke
+                // 2.1 -> 2.5 when active, and adds a drop shadow: 0 1px 4px
+                // black/75 active, 0 1px 2px black/65 idle. Kept as a layer
+                // scale so the size never relayouts during rotation.
+                val iconSize = (if (active) 19f else 16f).dp
                 val vector = if (active) item.icon.active else item.icon.normal
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = spot.scale
+                        scaleY = spot.scale
+                        transformOrigin = TransformOrigin.Center
+                    }
+                ) {
                     Icon(
                         imageVector = vector,
                         contentDescription = null,
