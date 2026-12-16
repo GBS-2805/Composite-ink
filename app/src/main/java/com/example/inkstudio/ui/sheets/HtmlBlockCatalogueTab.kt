@@ -1375,10 +1375,11 @@ private fun KitInfoRow(label: String, value: String, pal: KitsPalette) {
 @Composable
 private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> Unit) {
     val context = LocalContext.current
-    val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
+    val previewAsset = card.benchFrame ?: card.previewAsset
+    val preview by produceState<ImageBitmap?>(initialValue = null, previewAsset) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.assets.open(card.previewAsset).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+                context.assets.open(previewAsset).use { BitmapFactory.decodeStream(it).asImageBitmap() }
             }.getOrNull()
         }
     }
@@ -1404,9 +1405,11 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
         ) {
             if (preview != null) {
                 val bmp = preview!!
-                // Web live previews crop tall components from their top edge, but
-                // fit wide compact blocks (e.g. Command Palette) whole inside the bench.
-                val tall = bmp.height.toFloat() / bmp.width.toFloat() >= 0.54f
+                // Web bench frames (480 x 258, cropped 1 px inside the bench border)
+                // already hold the live component at card scale; fit them whole.
+                // Older tall page captures still crop from their top edge.
+                val isBenchFrame = card.benchFrame != null
+                val tall = !isBenchFrame && bmp.height.toFloat() / bmp.width.toFloat() >= 0.54f
                 Image(
                     bitmap = bmp,
                     contentDescription = "${card.name} real block preview",
