@@ -128,7 +128,8 @@ object HtmlBlockRules {
         recordName: String,
         artboardId: String,
         zone: HtmlBlockDropZone,
-        existing: List<SceneNode>
+        existing: List<SceneNode>,
+        benchoBlock: String? = null
     ): SceneNode {
         val base = SceneNode(
             id = VectorMath.uid("html"),
@@ -143,6 +144,7 @@ object HtmlBlockRules {
             strokeWidth = 0f,
             cornerRadius = CORNER_RADIUS,
             htmlBlockId = recordId,
+            benchoBlock = benchoBlock,
             artboardId = artboardId
         )
         // Web drops every block at the same board position (top 65, X -15).

@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.BenchoSettings
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.KitsCard
 import com.example.inkstudio.model.AtomEdit
@@ -156,7 +157,7 @@ private val HEX_PRESETS = listOf(
 
 private data class WebSheetMeta(val title: String, val sub: String, val footL: String, val footR: String)
 
-private fun webSheetTabs(state: StudioUiState): List<Pair<SheetTab, String>> {
+private fun webSheetTabs(state: StudioUiState, hasBenchoColors: Boolean = false): List<Pair<SheetTab, String>> {
     val single = state.selectedIds.size == 1
     val inspectorLabel = when {
         single -> "Edit Item"
@@ -166,6 +167,7 @@ private fun webSheetTabs(state: StudioUiState): List<Pair<SheetTab, String>> {
     val list = mutableListOf<Pair<SheetTab, String>>()
     list += SheetTab.IMPORT to "Import"
     list += SheetTab.INSPECTOR to inspectorLabel
+    if (hasBenchoColors) list += SheetTab.COLORS to "Colors"
     list += SheetTab.SHAPES to "Shapes"
     list += SheetTab.STYLES to "Styles"
     list += SheetTab.KITS to "Kits"
@@ -212,7 +214,10 @@ private fun webSheetMeta(state: StudioUiState, tab: SheetTab, selectedNode: Scen
             "Settings", "STUDIO / PREFERENCES", "SETTINGS SAVED",
             "${if (state.themeDark) "DARK" else "LIGHT"} · ${state.wheelPalette.name} · ${state.gridMode.name}"
         )
-        SheetTab.STYLES -> WebSheetMeta("Styles", "STYLES / COLOR & TYPE", state.tokens.name.uppercase(Locale.US), "5 COLORS · 1 GRADIENT")
+        SheetTab.STYLES -> {
+            val grads = state.nodes.count { it.fill.gradient != null }
+            WebSheetMeta("Styles", "STYLES / COLOR & TYPE", state.tokens.name.uppercase(Locale.US), "5 COLORS · ${grads.coerceAtLeast(1)} GRADIENT")
+        }
         SheetTab.SHAPES -> WebSheetMeta("Shapes", "ASSETS / SHAPES", "SHAPES", "TAP TO DRAW")
         SheetTab.KITS, SheetTab.BLOCKS -> WebSheetMeta("Kits", "ASSETS / BLOCK KITS", "584 BLOCKS / 4 SOURCES", "MIT · TAP TO DROP")
         SheetTab.IMAGES -> WebSheetMeta("Assets", "LIBRARY / ALL MEDIA", "205 ICONS · 3 MEDIA", "TAP TO PLACE")
@@ -229,7 +234,7 @@ private fun webSheetMeta(state: StudioUiState, tab: SheetTab, selectedNode: Scen
     }
 }
 
-private fun colorFromHex(hex: String?, fallback: Color = Color.Transparent): Color {
+internal fun colorFromHex(hex: String?, fallback: Color = Color.Transparent): Color {
     if (hex.isNullOrBlank() || hex == "transparent") return fallback
     val rgb = Regex("^rgba?\\(([^)]+)\\)$").find(hex.trim())
     if (rgb != null) {
@@ -286,7 +291,11 @@ fun WebStudioPhoneSheet(
     val selectedNode = if (state.selectedIds.size == 1) {
         state.nodes.firstOrNull { it.id == state.selectedIds[0] }
     } else null
-    val tabs = webSheetTabs(state)
+    val sheetContext = LocalContext.current
+    val hasBenchoColors = remember(selectedNode?.id, selectedNode?.benchoBlock) {
+        BenchoSettings.hasColorPanel(BenchoSettings.spec(sheetContext, selectedNode?.benchoBlock))
+    }
+    val tabs = webSheetTabs(state, hasBenchoColors)
     val meta = webSheetMeta(state, activeTab, selectedNode)
     val tabListState = rememberLazyListState()
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -321,9 +330,7 @@ fun WebStudioPhoneSheet(
             .testTag("phase2_sheet")
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) {
             // .ns-top: 56px, padding 0 16px, gap 10px.
             Row(
@@ -344,7 +351,8 @@ fun WebStudioPhoneSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.size(18.dp)) {
-                        val stroke = 2.15.dp.toPx()
+                        // Lucide 2.15 stroke inside an 18 dp (24 unit) box.
+                        val stroke = (2.15f * 18f / 24f).dp.toPx()
                         val w = size.width
                         val h = size.height
                         val path = androidx.compose.ui.graphics.Path().apply {
@@ -396,10 +404,12 @@ fun WebStudioPhoneSheet(
                         .testTag("sheet_close"),
                     contentAlignment = Alignment.Center
                 ) {
-                    androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-                        val stroke = 2.dp.toPx()
-                        val a = size.width * 0.14f
-                        val b = size.width * 0.86f
+                    androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp).offset(x = 0.75.dp)) {
+                        // Lucide X: stroke 2 in a 24 unit box, path 6..18 → 0.25..0.75.
+                        // +0.75 dp lands the glyph on web's measured centre (360.5 px).
+                        val stroke = (2f * 14f / 24f).dp.toPx()
+                        val a = size.width * 0.25f
+                        val b = size.width * 0.75f
                         drawLine(pal.muted, androidx.compose.ui.geometry.Offset(a, a), androidx.compose.ui.geometry.Offset(b, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
                         drawLine(pal.muted, androidx.compose.ui.geometry.Offset(b, a), androidx.compose.ui.geometry.Offset(a, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
                     }
@@ -409,7 +419,10 @@ fun WebStudioPhoneSheet(
             // .ns-tabs: 38px, padding 0 16px, border-bottom 1px line.
             // Web keeps Separate pinned at the right of the tab row, above
             // every tab. It sits after a divider and before the close button.
-            val showSeparate = selectedNode?.htmlBlockId != null && selectedNode.pieceClip == null
+            // Web StudioSheet shows Separate only for LandingKit / blocks.so / beUI cards
+            // (selOneBlock); a dropped Bencho wake-slider card does not show it.
+            val showSeparate = selectedNode?.htmlBlockId != null &&
+                selectedNode.benchoBlock == null && selectedNode.pieceClip == null
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -522,8 +535,9 @@ fun WebStudioPhoneSheet(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                // Web .ns-foot sits at y 818.7 on 393x852; 17dp bottom lands the
+                // dot at y 821-824 and the text at 820-824 in the native frame.
+                .padding(start = 16.dp, end = 16.dp, bottom = 17.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -574,37 +588,12 @@ private fun WebSheetTabBody(
             )
         }
         SheetTab.INSPECTOR -> WebInspectorTab(state, vm, pal, selectedNode)
-        SheetTab.COLORS -> Phase2ColorsTab(state, vm, Modifier.fillMaxSize())
-        SheetTab.SHAPES -> ShapesTabContent(
-            state = state,
-            onSelectTool = { tool ->
-                vm.selectTool(tool)
-                if (tool != ToolId.POLYGON) vm.openSheet(null)
-            },
-            onPolygonSidesChange = vm::setPolygonSides,
-            onApplyBooleanOp = vm::applyBooleanOp,
-            modifier = Modifier.fillMaxSize()
-        )
-        SheetTab.STYLES -> StylesTabContent(
-            state = state,
-            onApplyTokens = vm::applyTokens,
-            onSaveStyleSet = vm::saveStyleSet,
-            onApplyStyleSet = vm::applyStyleSet,
-            onDeleteStyleSet = vm::deleteStyleSet,
-            onOpenKits = { vm.openSheet(SheetTab.KITS) },
-            onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
-            onAnnounce = vm::announce
-        )
-        SheetTab.IMAGES -> ImagesTabContent(
-            onPickImageUri = vm::insertImageUri,
-            onPickSvgUri = vm::importSvgUri,
-            onImportDocument = vm::importDocumentUri,
-            lastImportReport = state.lastImportReport,
-            svgError = state.svgError,
-            onClearSvgError = vm::clearSvgError
-        )
+        SheetTab.COLORS -> WebColorsTab(state, vm, selectedNode, Modifier.fillMaxSize())
+        SheetTab.SHAPES -> WebShapesTab(state, vm, Modifier.fillMaxSize())
+        SheetTab.STYLES -> WebStylesTab(state, vm, Modifier.fillMaxSize())
+        SheetTab.IMAGES -> WebImagesTab(vm, Modifier.fillMaxSize())
         SheetTab.EXPORT -> ExportTabContent(state = state, onAnnounce = vm::announce)
-        SheetTab.ICONS -> MockupIconsTab(onInsertIcon = vm::insertIconPath)
+        SheetTab.ICONS -> WebIconsTab(vm, Modifier.fillMaxSize())
         SheetTab.FIGMA -> FigmaTabContent(
             state = state,
             onImportRaw = vm::importFigmaOrSvg,

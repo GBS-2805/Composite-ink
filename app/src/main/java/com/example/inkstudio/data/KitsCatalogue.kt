@@ -31,7 +31,9 @@ data class KitsCard(
     val previewAsset: String,
     val record: HtmlBlockRecord,
     val purpose: String = "ambient",
-    val screens: List<String> = emptyList()
+    val screens: List<String> = emptyList(),
+    val kind: String = "",
+    val brandKey: String = ""
 )
 
 /**
@@ -111,7 +113,9 @@ object KitsCatalogue {
                 description = item.description,
                 brandLabel = item.brand.displayName(),
                 previewAsset = preview,
-                record = record
+                record = record,
+                kind = item.kind,
+                brandKey = item.brand.displayName()
             )
         }
 

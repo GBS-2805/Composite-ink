@@ -689,6 +689,7 @@ fun CornerThermalWheelsOverlay(
     themeDark: Boolean,
     palette: WheelPalette = WheelPalette.GOO,
     isDrawerOpen: Boolean,
+    paused: Boolean = false,
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
     onRightToolDoubleTap: (Int) -> Unit,
@@ -753,6 +754,7 @@ fun CornerThermalWheelsOverlay(
             enableDoubleTap = false,
             testTagPrefix = "left_wheel",
             exclusions = leftExclusions,
+            paused = paused,
             clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ ->
                 leftItems[idx].asset?.let { onLeftAssetTap(it, true) }
@@ -773,6 +775,7 @@ fun CornerThermalWheelsOverlay(
             enableDoubleTap = true,
             testTagPrefix = "right_wheel",
             exclusions = rightExclusions,
+            paused = paused,
             clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ -> onRightToolTap(idx) },
             onDoubleTap = { idx -> onRightToolDoubleTap(idx) },
@@ -793,6 +796,7 @@ private fun WebCornerWheel(
     enableDoubleTap: Boolean,
     testTagPrefix: String,
     exclusions: List<WheelExclusion>,
+    paused: Boolean = false,
     clockOverrideMs: Long?,
     onSelect: (Int, Boolean) -> Unit,
     onDoubleTap: (Int) -> Unit,
@@ -844,7 +848,22 @@ private fun WebCornerWheel(
     // slot lock inside 0.18 deg, and per-frame heat easing. Steps run at web's
     // 60 hz rAF cadence from real elapsed time, so slow frames (software GL)
     // catch up instead of stretching the fling/snap timings.
-    LaunchedEffect(isLeft) {
+    LaunchedEffect(isLeft, paused) {
+        // A full-screen studio sheet hides the wheels; stop stepping the loop
+        // so the software-GL emulator is not busy recomposing behind the sheet.
+        if (paused) return@LaunchedEffect
+        // A fixed proof clock draws one static frame and stops: proof captures
+        // must not keep the software-GL emulator busy recomposing forever.
+        if (clockOverrideMs != null) {
+            val t = clockOverrideMs * 0.001f
+            motion.heatLevel = if (activeId != null && slots.any { it.id == activeId }) 1f else 0f
+            frame = computeFrame(
+                slots, activeId, motion.angle, isLeft, exclusions,
+                timeSec = t, velocity = 0f, dragging = false, moved = false,
+                heatLevel = motion.heatLevel, heatFactor = 0f
+            )
+            return@LaunchedEffect
+        }
         val stepMs = 1000f / 60f
         var startNanos: Long? = null
         var lastNanos = 0L

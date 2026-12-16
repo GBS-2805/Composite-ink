@@ -128,85 +128,100 @@ fun EditorBottomControls(
     onZoomIn: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Web App.tsx phone controls at 393 x 852: the zoom pill is fixed
+    // bottom-[87px] (y 727-765) and the undo/redo row is fixed bottom-[4px]
+    // (40 px buttons, y 809-849, gap 16). Both are separate fixed layers, not
+    // a stacked column, so the 43 px gap between them matches web.
     Box(modifier = modifier.fillMaxSize()) {
-        androidx.compose.foundation.layout.Column(
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(bottom = 87.dp)
+                .background(
+                    if (themeDark) Color(0xF026262C) else Color(0xF09B9BA1),
+                    RoundedCornerShape(999.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             androidx.compose.foundation.layout.Row(
-                modifier = Modifier
-                    .padding(bottom = 7.dp)
-                    .background(
-                        if (themeDark) Color(0xF038383C) else Color(0xF09B9BA1),
-                        RoundedCornerShape(999.dp)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)
             ) {
                 val pillTint = if (themeDark) Color(0xFFA8A8B2) else Color.White
-                Box(
+                androidx.compose.foundation.Canvas(
                     modifier = Modifier
                         .size(18.dp)
                         .clickable(onClick = onZoomOut)
-                        .testTag("zoom_out_button"),
-                    contentAlignment = Alignment.Center
+                        .testTag("zoom_out_button")
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "Zoom out", tint = pillTint, modifier = Modifier.size(18.dp))
+                    val s = 2.dp.toPx()
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width * 6f / 24f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * 18f / 24f, size.height / 2f), s, androidx.compose.ui.graphics.StrokeCap.Round)
                 }
-                Box(
+                androidx.compose.foundation.Canvas(
                     modifier = Modifier
                         .size(18.dp)
                         .clickable(onClick = onZoomFit)
-                        .testTag("zoom_fit_button"),
-                    contentAlignment = Alignment.Center
+                        .testTag("zoom_fit_button")
                 ) {
-                    Icon(Icons.Rounded.CenterFocusStrong, contentDescription = "Zoom to fit", tint = pillTint, modifier = Modifier.size(18.dp))
+                    val s = 2.dp.toPx()
+                    val w = size.width
+                    val h = size.height
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    drawCircle(pillTint, radius = w * 3.4f / 24f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(s))
+                    val inner = w * 3f / 24f
+                    val outer = w * 9f / 24f
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx, cy - inner), androidx.compose.ui.geometry.Offset(cx, cy - outer), s, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx, cy + inner), androidx.compose.ui.geometry.Offset(cx, cy + outer), s, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx - inner, cy), androidx.compose.ui.geometry.Offset(cx - outer, cy), s, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx + inner, cy), androidx.compose.ui.geometry.Offset(cx + outer, cy), s, androidx.compose.ui.graphics.StrokeCap.Round)
                 }
-                Box(
+                androidx.compose.foundation.Canvas(
                     modifier = Modifier
                         .size(18.dp)
                         .clickable(onClick = onZoomIn)
-                        .testTag("zoom_in_button"),
-                    contentAlignment = Alignment.Center
+                        .testTag("zoom_in_button")
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Zoom in", tint = pillTint, modifier = Modifier.size(18.dp))
+                    val s = 2.dp.toPx()
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 5f / 24f), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 19f / 24f), s, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width * 5f / 24f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * 19f / 24f, size.height / 2f), s, androidx.compose.ui.graphics.StrokeCap.Round)
                 }
             }
-            androidx.compose.foundation.layout.Row(
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+        }
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 4.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable(enabled = canUndo, onClick = onUndo)
+                    .testTag("undo_button"),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable(enabled = canUndo, onClick = onUndo)
-                        .testTag("undo_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Undo,
-                        contentDescription = "Undo",
-                        tint = Color(0xFF8E8A93),
-                        modifier = Modifier.size(22.dp).alpha(if (canUndo) 1f else 0.4f)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable(enabled = canRedo, onClick = onRedo)
-                        .testTag("redo_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Redo,
-                        contentDescription = "Redo",
-                        tint = Color(0xFF8E8A93),
-                        modifier = Modifier.size(22.dp).alpha(if (canRedo) 1f else 0.4f)
-                    )
-                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.Undo,
+                    contentDescription = "Undo",
+                    tint = Color(0xFF8E8A93),
+                    modifier = Modifier.size(22.dp).alpha(if (canUndo) 1f else 0.35f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable(enabled = canRedo, onClick = onRedo)
+                    .testTag("redo_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Redo,
+                    contentDescription = "Redo",
+                    tint = Color(0xFF8E8A93),
+                    modifier = Modifier.size(22.dp).alpha(if (canRedo) 1f else 0.35f)
+                )
             }
         }
     }

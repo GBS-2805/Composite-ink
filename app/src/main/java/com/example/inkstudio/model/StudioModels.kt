@@ -226,6 +226,10 @@ data class SceneNode(
     val groupId: String? = null,
     /** Real HTML block (beUI or blocks.so) rendered by the in-app block renderer. */
     val htmlBlockId: String? = null,
+    /** Web benchoBlock slug (for example "wake-slider") when this is a Bencho block. */
+    val benchoBlock: String? = null,
+    /** Per-block swatch overrides keyed by swatch key or color prop name (web blockProps). */
+    val blockColors: Map<String, String> = emptyMap(),
     /** Legacy JS-bridge fields kept so old board JSON still loads. Not used by the editor. */
     val htmlTitle: String? = null,
     val htmlText: String? = null,
