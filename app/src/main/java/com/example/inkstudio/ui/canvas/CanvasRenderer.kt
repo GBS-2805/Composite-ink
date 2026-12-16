@@ -21,7 +21,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -40,6 +42,7 @@ import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.R
 import com.example.inkstudio.ui.theme.StudioColors
 import kotlin.math.roundToInt
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -49,6 +52,12 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+
+// The bundled Jakarta/Mono files are static Regular (weight 400). Web browsers
+// fake-bold them for 600/700; a single-weight family lets Compose do the same
+// synthesis on canvas text instead of matching a fake Bold entry to Regular.
+private val CanvasJakarta = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
+private val CanvasMono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
 object CanvasRenderer {
 
@@ -338,80 +347,109 @@ object CanvasRenderer {
                     }
                 }
                 NodeType.TEXT -> {
-                    // A text node with no explicit ink uses its fill. parseHexColor(null)
-                    // is transparent, so resolve the fallback here instead.
+                    // Web VectorCanvas text: Plus Jakarta Sans (or Mono), SVG whitespace
+                    // collapse, web tracking (0.08em small / -0.025em large), baseline y=fs*0.95.
                     val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
                     val fam = when (node.fontFamily) {
                         "Serif" -> FontFamily.Serif
-                        "Mono", "Monospace" -> FontFamily.Monospace
+                        "Mono", "Monospace" -> CanvasMono
                         "Cursive" -> FontFamily.Cursive
-                        "Default" -> FontFamily.Default
-                        else -> FontFamily.SansSerif
+                        else -> CanvasJakarta
                     }
-                    val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else FontWeight.Normal
+                    val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
+                    val fs = node.fontSize.coerceIn(10f, 96f)
+                    val raw = (node.text ?: node.name).replace(Regex("\\s+"), " ").trim()
+                    val tracking = if (fs < 16f) fs * 0.08f else -fs * 0.025f
                     val measured = textMeasurer.measure(
-                        text = node.text ?: node.name,
+                        text = raw,
                         style = TextStyle(
                             color = txtColor.copy(alpha = eval.opacity),
-                            fontSize = worldSp(node.fontSize.coerceIn(10f, 96f), fontScale),
+                            fontSize = worldSp(fs, fontScale),
                             fontWeight = fw,
-                            fontFamily = fam
+                            fontFamily = fam,
+                            letterSpacing = worldSp(tracking, fontScale)
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         constraints = Constraints(maxWidth = w.roundToInt().coerceAtLeast(1))
                     )
-                    drawText(measured)
+                    drawText(measured, topLeft = Offset(0f, fs * 0.95f - measured.firstBaseline))
                 }
                 NodeType.CARD -> {
+                    // Web VectorCanvas card rules (title 17 world px Jakarta Bold, baseline
+                    // y=34; subtitle 11.5 world px / 15.525 line-height at y=44; action
+                    // 11 world px JetBrains Mono Bold baseline h-15; padX 18 for wide cards).
+                    val fillHex = node.fill.solidHex.uppercase()
+                    val isDarkCard = fillHex in setOf("#18181B", "#0F172A", "#111214", "#27272A", "#111827", "#13151A")
+                    val isAmberOrBlue = fillHex in setOf("#F59E0B", "#EB631B", "#FF4D1A", "#1D4ED8", "#2563EB", "#3B82F6")
+                    val isAmber = fillHex == "#F59E0B" || fillHex == "#EB631B"
                     val cardBg = if (solidColor != Color.Transparent) solidColor else Color(0xFFF4EFE6)
-                    val onCard = if (cardBg.red * 0.299f + cardBg.green * 0.587f + cardBg.blue * 0.114f < 0.52f) Color(0xFFF4EFE6) else Color(0xFF141417)
+                    val titleColor = if (!node.textColorHex.isNullOrBlank()) parseHexColor(node.textColorHex, Color(0xFF18181B))
+                        else parseHexColor(if (isAmber) "#111214" else if (isDarkCard || isAmberOrBlue) "#F4F4F5" else "#18181B")
+                    val subColor = if (!node.textColorHex.isNullOrBlank()) parseHexColor(node.textColorHex, Color(0xFF52525B))
+                        else parseHexColor(if (isDarkCard) "#D4D4D8" else "#52525B")
+                    val actionColor = parseHexColor(if (isAmber) "#111214" else if (isAmberOrBlue) "#FFFFFF" else if (isDarkCard) "#F59E0B" else "#EB631B")
+                    val eyebrowColor = parseHexColor(if (isDarkCard) "#F59E0B" else "#EB631B")
                     drawRoundRect(cardBg.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = CornerRadius(node.cornerRadius, node.cornerRadius))
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
                         drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = CornerRadius(node.cornerRadius, node.cornerRadius), style = Stroke(node.strokeWidth))
                     }
-                    var cursorY = 14f
+                    val hasSub = !node.cardSubtitle.isNullOrEmpty()
+                    val hasEye = !node.cardEyebrow.isNullOrEmpty()
+                    val isCompactButton = !hasSub && !hasEye && h <= 56f
+                    val padX = if (w < 130f) 12f else 18f
+                    val titleSize = if (isCompactButton) 12.5f else if (w < 130f) 18f else if (hasEye) 18f else 17f
                     node.cardEyebrow?.let { ey ->
+                        val eyeSize = if (w < 130f) 8.5f else 9.5f
                         val res = textMeasurer.measure(
                             ey,
-                            style = TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = worldSp(9f, fontScale), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                            style = TextStyle(color = eyebrowColor.copy(alpha = eval.opacity), fontSize = worldSp(eyeSize, fontScale), fontFamily = CanvasMono, fontWeight = FontWeight.SemiBold, letterSpacing = worldSp(eyeSize * 0.08f, fontScale)),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                            overflow = TextOverflow.Clip
                         )
-                        drawText(res, topLeft = Offset(14f, cursorY))
-                        cursorY += 16f
+                        drawText(res, topLeft = Offset(padX, 23f - res.firstBaseline))
                     }
-                    node.cardTitle?.let { t ->
-                        val res = textMeasurer.measure(
-                            t,
-                            style = TextStyle(color = onCard.copy(alpha = eval.opacity), fontSize = worldSp(15f, fontScale), fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
-                        )
-                        drawText(res, topLeft = Offset(14f, cursorY))
-                        cursorY += 22f
-                    }
+                    val titleText = node.cardTitle ?: "Card"
+                    val titleY = if (hasEye) 48f else if (hasSub) 34f else h / 2f + 5f
+                    val titleFam = if (isCompactButton) CanvasMono else CanvasJakarta
+                    val titleTrack = if (isCompactButton) 0.06f * titleSize else -0.02f * titleSize
+                    val titleRes = textMeasurer.measure(
+                        titleText,
+                        style = TextStyle(color = titleColor.copy(alpha = eval.opacity), fontSize = worldSp(titleSize, fontScale), fontWeight = FontWeight.Bold, fontFamily = titleFam, letterSpacing = worldSp(titleTrack, fontScale), fontSynthesis = FontSynthesis.Weight),
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip
+                    )
+                    drawText(titleRes, topLeft = Offset(padX, titleY - titleRes.firstBaseline))
                     node.cardSubtitle?.let { sub ->
-                        val res = textMeasurer.measure(
-                            sub.take(70),
-                            style = TextStyle(color = onCard.copy(alpha = 0.72f * eval.opacity), fontSize = worldSp(11f, fontScale)),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
-                        )
-                        drawText(res, topLeft = Offset(14f, cursorY))
+                        if (sub.isNotEmpty()) {
+                            val subX = padX
+                            val subY = if (hasEye) 58f else 44f
+                            val subW = max(40f, w - padX * 2f)
+                            val subH = max(24f, h - (if (hasEye) 88f else 76f))
+                            val lineH = 15.525f
+                            val maxLines = floor(subH / lineH).toInt().coerceAtLeast(1)
+                            val res = textMeasurer.measure(
+                                sub,
+                                style = TextStyle(color = subColor.copy(alpha = eval.opacity), fontSize = worldSp(11.5f, fontScale), lineHeight = worldSp(lineH, fontScale), fontFamily = CanvasJakarta, fontWeight = FontWeight.Normal, letterSpacing = worldSp(0.15f, fontScale)),
+                                maxLines = maxLines,
+                                overflow = TextOverflow.Clip,
+                                constraints = Constraints(maxWidth = subW.roundToInt().coerceAtLeast(1))
+                            )
+                            drawText(res, topLeft = Offset(subX, subY))
+                        }
                     }
-                    node.cardAction?.let { act ->
+                    node.cardAction?.let { rawAct ->
+                        val act = rawAct.replace("->", "→")
+                        val actSize = 11f
                         val res = textMeasurer.measure(
                             act,
-                            style = TextStyle(color = StudioColors.PrimaryOrange.copy(alpha = eval.opacity), fontSize = worldSp(11f, fontScale), fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace),
+                            style = TextStyle(color = actionColor.copy(alpha = eval.opacity), fontSize = worldSp(actSize, fontScale), fontWeight = FontWeight.Bold, fontFamily = CanvasMono, fontSynthesis = FontSynthesis.Weight),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = (w - 28f).roundToInt().coerceAtLeast(1))
+                            overflow = TextOverflow.Clip
                         )
-                        drawText(res, topLeft = Offset(14f, max(cursorY, h - 24f)))
+                        val actX = if (isCompactButton) w - padX - res.size.width else padX
+                        val actY = if (isCompactButton) h / 2f + 4f else h - 15f
+                        drawText(res, topLeft = Offset(actX, actY - res.firstBaseline))
                     }
                 }
                 NodeType.IMAGE -> {
