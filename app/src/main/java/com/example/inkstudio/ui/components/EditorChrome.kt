@@ -71,8 +71,8 @@ fun EditorLayersChip(
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 300.dp, end = 12.dp)
+                .align(Alignment.BottomEnd)
+                .padding(bottom = 220.dp, end = 12.dp)
                 .size(40.dp)
         ) {
             Box(
