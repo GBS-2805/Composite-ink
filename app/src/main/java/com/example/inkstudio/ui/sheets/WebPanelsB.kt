@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -1057,7 +1058,6 @@ internal fun WebShareTab(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val tw = webTwPalette(state.themeDark)
     val artboard = state.artboard
     val snapshot = currentSnapshot(state)
     val encoded = BoardLink.encode(snapshot).substringAfter("board=")
@@ -1096,9 +1096,13 @@ internal fun WebShareTab(
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
     ) {
-        WebPanelTitle("Send the board.", pal, "Poster sharing is live. The board link carries a copy of this board.", uppercaseTitle = true)
+        MockTitle(
+            text = "Send the board.",
+            sub = "One link, view-only by default. Turn on comments when you want notes.",
+            pal = pal
+        )
 
-        // Board card
+        // .board: 56dp gradient thumb, live name/size, chip.
         val boardShape = RoundedCornerShape(13.dp)
         Row(
             modifier = Modifier
@@ -1115,25 +1119,21 @@ internal fun WebShareTab(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(pal.bg)
-                    .border(1.dp, pal.line, RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                // Web's Share card renders its thumbnail from the Export tab's posterUrl,
-                // which is null until Export renders one; the card shows the size label.
-                Text(
-                    text = "${Math.round(artboard.width)}×${Math.round(artboard.height)}",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 5.sp,
-                    color = pal.muted
-                )
-            }
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFFFC4C8), Color(0xFFF6B3D4), Color(0xFF638BFF)),
+                            start = Offset(0f, 0f), end = Offset(56f, 56f)
+                        )
+                    )
+                    .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+            )
             Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
                 Text(
                     text = artboard.name,
                     fontFamily = Jakarta,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight(750),
+                    letterSpacing = (-0.14).sp,
                     color = pal.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1151,10 +1151,11 @@ internal fun WebShareTab(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(5.dp))
+                    .border(1.dp, mockLine2(pal), RoundedCornerShape(5.dp))
                     .padding(horizontal = 5.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = "POSTER",
+                    text = "LIVE",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 5.3.sp,
                     letterSpacing = 0.53.sp,
@@ -1163,146 +1164,143 @@ internal fun WebShareTab(
             }
         }
 
-        WebLiSec("LINK", "SHARED COPY", pal)
-        Box(
+        // .linkbox: real board link on one ellipsised line + cobalt Copy button.
+        WebLiSec("LINK", "PUBLIC URL", pal)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(pal.bg)
-                .border(1.dp, pal.line, RoundedCornerShape(8.dp))
-                .padding(7.dp)
-        ) {
-            Text(
-                text = webBreakAll(link),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 5.6.sp,
-                lineHeight = 8.4.sp,
-                color = pal.muted,
-                maxLines = 6,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 52.dp).clipToBounds().testTag("share_link_code")
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                .padding(top = 7.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                .padding(start = 9.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
+            Text(
+                text = link,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 6.4.sp,
+                letterSpacing = 0.128.sp,
+                color = pal.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).widthIn(min = 0.dp).testTag("share_link_code")
+            )
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(pal.card)
-                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(mockCobalt(pal))
                     .clickable {
                         clipboard.setText(AnnotatedString(link))
                         vm.announce("Board link copied")
                     }
+                    .padding(horizontal = 10.dp)
                     .testTag("share_copy_link"),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Copy link", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(pal.ink)
-                    .clickable {
-                        clipboard.setText(AnnotatedString(embed))
-                        vm.announce("Embed code copied")
-                    }
-                    .testTag("share_copy_embed"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Copy embed", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.bg)
+                Text(
+                    text = "Copy",
+                    fontFamily = Jakarta,
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = mockCobaltInk(),
+                    maxLines = 1
+                )
             }
         }
         WebNote("Opens a copy of this board — edits stay on your device.", pal, Modifier.padding(top = 8.dp))
+
+        // EMBED: mockup .code box + web's Copy embed control.
         WebLiSec("EMBED", "IFRAME · 100% × 640", pal)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(pal.bg)
-                .border(1.dp, pal.line, RoundedCornerShape(8.dp))
-                .padding(7.dp)
+                .padding(top = 7.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (mockIsDark(pal)) Color(0x33000000) else Color(0x0B121211))
+                .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                .padding(horizontal = 9.dp, vertical = 8.dp)
         ) {
             Text(
                 text = webBreakAll(embed),
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.6.sp,
-                lineHeight = 8.4.sp,
+                fontSize = 5.8.sp,
+                lineHeight = 9.3.sp,
                 color = pal.muted,
                 maxLines = 6,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 52.dp).clipToBounds()
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            MockBtn(
+                label = "Copy embed",
+                style = MockBtnStyle.CARD,
+                pal = pal,
+                onClick = {
+                    clipboard.setText(AnnotatedString(embed))
+                    vm.announce("Embed code copied")
+                },
+                modifier = Modifier.width(124.dp),
+                tag = "share_copy_embed"
+            )
+        }
 
-        // WHAT IS REAL
+        // WHAT IS REAL (web capability, kept in the mockup row language).
         WebLiSec("WHAT IS REAL", "POSTER", pal)
         Column(
-            modifier = webCardModifier(pal, 10, 7).padding(horizontal = 9.dp, vertical = 8.dp)
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("FILE", fontFamily = FontFamily.Monospace, fontSize = 5.4.sp, letterSpacing = 0.54.sp, color = pal.muted)
-                Text(
-                    "PNG poster · ${Math.round(artboard.width)} × ${Math.round(artboard.height)}",
-                    fontFamily = FontFamily.Monospace, fontSize = 6.6.sp, color = pal.ink, maxLines = 1
-                )
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("SHARE", fontFamily = FontFamily.Monospace, fontSize = 5.4.sp, letterSpacing = 0.54.sp, color = pal.muted)
-                Text("System share sheet", fontFamily = FontFamily.Monospace, fontSize = 6.6.sp, color = pal.ink, maxLines = 1)
-            }
+            ShareRow("File", "PNG poster · ${Math.round(artboard.width)} × ${Math.round(artboard.height)}", pal, first = true)
+            ShareRow("Share", "System share sheet", pal, first = false)
         }
+
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(pal.card)
-                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
-                    .clickable {
-                        doPosterShare("Export poster", "Exported poster")
-                    }
-                    .testTag("share_export_poster"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Export poster", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(pal.ink)
-                    .clickable {
-                        doPosterShare("Share poster", "Shared poster")
-                    }
-                    .testTag("share_share_poster"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Share poster", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.bg)
-            }
+            MockBtn(
+                label = "Export poster",
+                style = MockBtnStyle.CARD,
+                pal = pal,
+                onClick = { doPosterShare("Export poster", "Exported poster") },
+                modifier = Modifier.weight(1f),
+                tag = "share_export_poster"
+            )
+            MockBtn(
+                label = "Share poster",
+                style = MockBtnStyle.PRI,
+                pal = pal,
+                onClick = { doPosterShare("Share poster", "Shared poster") },
+                modifier = Modifier.weight(1.3f),
+                tag = "share_share_poster"
+            )
         }
+    }
+}
+
+@Composable
+private fun ShareRow(label: String, value: String, pal: WebSheetPalette, first: Boolean) {
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 29.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontFamily = Jakarta, fontSize = 7.8.sp, color = pal.muted)
+        Text(
+            value,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 6.2.sp,
+            letterSpacing = 0.372.sp,
+            color = pal.ink,
+            maxLines = 1
+        )
     }
 }
 
@@ -1360,7 +1358,7 @@ private fun StateCard(
     val shape = RoundedCornerShape(13.dp)
     Column(
         modifier = modifier
-            .height(206.dp)
+            .height(212.dp)
             .clip(shape)
             .background(pal.card)
             .border(1.dp, pal.line, shape)
@@ -1379,7 +1377,8 @@ private fun StateCard(
                 .padding(top = 6.dp)
                 .height(86.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(pal.bg)
+                .background(mockCard2(pal))
+                .border(1.dp, pal.line, RoundedCornerShape(9.dp))
                 .then(artModifier),
             contentAlignment = Alignment.Center
         ) { art() }
@@ -1389,6 +1388,7 @@ private fun StateCard(
             fontSize = 8.8.sp,
             lineHeight = 9.68.sp,
             fontWeight = FontWeight(750),
+            letterSpacing = (-0.088).sp,
             color = pal.ink,
             modifier = Modifier.padding(top = 7.dp)
         )
@@ -1459,14 +1459,13 @@ internal fun WebStatesTab(
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
     ) {
-        WebPanelTitle(
-            "Four states, one voice.",
-            pal,
-            "Every panel uses these. Same frame, same copy, same weight.",
-            uppercaseTitle = true
+        MockTitle(
+            text = "Four states, one voice.",
+            sub = "Every panel uses these. Same frame, same copy, same weight.",
+            pal = pal
         )
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -1478,9 +1477,18 @@ internal fun WebStatesTab(
                     art = {
                         if (state.nodes.isEmpty()) {
                             Box(
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .webDashedBorder(mockLine2(pal), 999.dp, 1.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text("+", fontSize = 16.sp, color = pal.muted) }
+                            ) {
+                                Canvas(Modifier.size(11.dp)) {
+                                    val sw = 1.4.dp.toPx()
+                                    drawLine(pal.muted, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), sw, StrokeCap.Round)
+                                    drawLine(pal.muted, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), sw, StrokeCap.Round)
+                                }
+                            }
                         } else {
                             Text("${state.nodes.size}", fontSize = 22.sp, fontWeight = FontWeight(750), color = pal.ink)
                         }
@@ -1501,23 +1509,38 @@ internal fun WebStatesTab(
                     tag = "LOADING",
                     art = {
                         if (readState == "loading") {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Box(Modifier.fillMaxSize()) {
                                 Column(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    listOf(1f, 0.82f, 0.64f, 0.44f).forEach { f ->
+                                    listOf(1f to 0.75f, 0.70f to 0.55f, 0.48f to 0.4f).forEach { (f, a) ->
                                         Box(
                                             Modifier
                                                 .fillMaxWidth(f)
-                                                .height(5.dp)
+                                                .height(6.dp)
                                                 .clip(RoundedCornerShape(3.dp))
-                                                .background(pal.muted.copy(alpha = 0.45f))
+                                                .background(mockLine2(pal).copy(alpha = a))
                                         )
                                     }
+                                }
+                                Canvas(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 9.dp, bottom = 8.dp)
+                                        .size(14.dp)
+                                ) {
+                                    val sw = 1.5.dp.toPx()
+                                    drawCircle(mockLine2(pal), radius = size.width / 2f - sw / 2f, style = Stroke(sw))
+                                    drawArc(
+                                        mockCobalt(pal), startAngle = -90f, sweepAngle = 100f, useCenter = false,
+                                        topLeft = Offset(sw / 2f, sw / 2f),
+                                        size = Size(size.width - sw, size.height - sw),
+                                        style = Stroke(sw, cap = StrokeCap.Round)
+                                    )
                                 }
                             }
                         } else if (readState == "ready") {
@@ -1613,10 +1636,12 @@ internal fun WebStatesTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .webDashedBorder(mockLine2(pal), 10.dp, 1.dp)
                 .padding(horizontal = 9.dp, vertical = 7.dp)
         ) {
             Text(
-                text = "COPY · SHORT TITLE, ONE LINE OF HELP, NEVER BLAME THE PERSON.",
+                text = "COPY: SHORT TITLE, ONE LINE OF HELP. NEVER BLAME THE PERSON.",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 5.8.sp,
                 lineHeight = 9.28.sp,
@@ -1660,15 +1685,14 @@ private fun SettingRow(
 ) {
     if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 29.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = key,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 5.4.sp,
-            letterSpacing = 0.54.sp,
+            fontFamily = Jakarta,
+            fontSize = 7.8.sp,
             color = pal.muted
         )
         trailing()
@@ -1685,12 +1709,37 @@ internal fun WebSettingsTab(
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
     ) {
-        WebLiSec("THEME", "REAL", pal)
-        Column(
-            modifier = webCardModifier(pal, 10, 7).padding(horizontal = 9.dp, vertical = 8.dp)
+        // Mockup top segmented theme control. Web has Dark / Light only (no System).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(33.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+                .padding(2.5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            SettingRow("MODE", pal, true) {
-                TogglePill(if (state.themeDark) "Dark" else "Light", state.themeDark, pal, { vm.toggleTheme() }, "settings_theme")
+            listOf("Dark" to true, "Light" to false).forEach { (label, wantDark) ->
+                val on = state.themeDark == wantDark
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(25.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (on) pal.ink else Color.Transparent)
+                        .clickable { if (state.themeDark != wantDark) vm.toggleTheme() }
+                        .testTag(if (wantDark) "settings_theme_dark" else "settings_theme_light"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = Jakarta,
+                        fontSize = 7.2.sp,
+                        fontWeight = FontWeight(650),
+                        color = if (on) pal.bg else pal.muted
+                    )
+                }
             }
         }
 
@@ -1754,6 +1803,7 @@ internal fun WebSettingsTab(
                             color = pal.ink,
                             maxLines = 1
                         )
+                        Spacer(Modifier.height(1.dp))
                         Text(
                             text = sub,
                             fontFamily = FontFamily.Monospace,
@@ -1770,24 +1820,29 @@ internal fun WebSettingsTab(
 
         WebLiSec("GRID", "BOARD", pal)
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp)
+                .height(33.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+                .padding(2.5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             listOf(
                 GridMode.DOTS to "Dots",
                 GridMode.LINES to "Lines",
                 GridMode.ISOMETRIC to "Iso",
-                GridMode.NONE to "None"
+                GridMode.NONE to "Off"
             ).forEach { (mode, label) ->
                 val on = state.gridMode == mode
-                val shape = RoundedCornerShape(8.dp)
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 30.dp)
-                        .clip(shape)
-                        .background(if (on) pal.ink else pal.card)
-                        .border(1.dp, if (on) Color.Transparent else pal.line, shape)
+                        .height(25.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (on) pal.ink else Color.Transparent)
                         .clickable { vm.setGridMode(mode) }
                         .testTag("settings_grid_${mode.name.lowercase(Locale.US)}"),
                     contentAlignment = Alignment.Center
@@ -1795,42 +1850,118 @@ internal fun WebSettingsTab(
                     Text(
                         text = label,
                         fontFamily = Jakarta,
-                        fontSize = 6.6.sp,
+                        fontSize = 7.2.sp,
+                        fontWeight = FontWeight(650),
                         color = if (on) pal.bg else pal.muted
                     )
                 }
             }
         }
+        // Mockup .gridprev: 34dp board grid preview with 8 PX label; reflects real gridMode.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = mockLine2(pal)
+                when (state.gridMode) {
+                    GridMode.DOTS -> {
+                        val step = 9.dp.toPx()
+                        var y = step / 2f
+                        while (y < size.height) {
+                            var x = step / 2f
+                            while (x < size.width) {
+                                drawCircle(c, 0.8.dp.toPx(), Offset(x, y)); x += step
+                            }
+                            y += step
+                        }
+                    }
+                    GridMode.LINES -> {
+                        val step = 9.dp.toPx()
+                        var x = step
+                        while (x < size.width) { drawLine(c, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
+                        var y = step
+                        while (y < size.height) { drawLine(c, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                    }
+                    GridMode.ISOMETRIC -> {
+                        val step = 9.dp.toPx()
+                        var x = -size.height
+                        while (x < size.width) {
+                            drawLine(c, Offset(x, size.height), Offset(x + size.height, 0f), 1f)
+                            drawLine(c, Offset(x + size.height, size.height), Offset(x, 0f), 1f)
+                            x += step
+                        }
+                    }
+                    GridMode.NONE -> Unit
+                }
+            }
+            Text(
+                text = "8 PX",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 5.sp,
+                letterSpacing = 0.4.sp,
+                color = pal.muted,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp)
+            )
+        }
 
         WebLiSec("SNAP", "3 RULES", pal)
         Column(
-            modifier = webCardModifier(pal, 10, 7).padding(horizontal = 9.dp, vertical = 8.dp)
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
-            SettingRow("SNAP TO GRID", pal, true) {
-                TogglePill(if (state.snapToGrid) "On" else "Off", state.snapToGrid, pal, { vm.setSnapToGrid(!state.snapToGrid) }, "settings_snap_grid")
+            SettingRow("Snap to grid", pal, true) {
+                MockSwitch(state.snapToGrid, pal, { vm.setSnapToGrid(!state.snapToGrid) }, "settings_snap_grid")
             }
-            SettingRow("SNAP TO PIXEL", pal, false) {
-                TogglePill(if (state.snapToPixel) "On" else "Off", state.snapToPixel, pal, { vm.setSnapToPixel(!state.snapToPixel) }, "settings_snap_pixel")
+            SettingRow("Snap to pixel", pal, false) {
+                MockSwitch(state.snapToPixel, pal, { vm.setSnapToPixel(!state.snapToPixel) }, "settings_snap_pixel")
             }
-            SettingRow("SMART GUIDES", pal, false) {
-                TogglePill(if (state.smartGuidesEnabled) "On" else "Off", state.smartGuidesEnabled, pal, { vm.setSmartGuidesEnabled(!state.smartGuidesEnabled) }, "settings_snap_guides")
+            SettingRow("Smart guides", pal, false) {
+                MockSwitch(state.smartGuidesEnabled, pal, { vm.setSmartGuidesEnabled(!state.smartGuidesEnabled) }, "settings_snap_guides")
             }
         }
 
         WebLiSec("SHORTCUTS", "KEYBOARD", pal)
         Column(
-            modifier = webCardModifier(pal, 10, 7).padding(horizontal = 9.dp, vertical = 8.dp)
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
             listOf("Undo" to "⌘ Z", "Redo" to "⇧ ⌘ Z", "Duplicate" to "⌘ D", "Deselect" to "ESC").forEachIndexed { i, (k, v) ->
-                SettingRow(k, pal, i == 0) {
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = v,
+                        text = k,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.6.sp,
-                        color = pal.ink
+                        fontSize = 6.2.sp,
+                        letterSpacing = 0.31.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = pal.muted
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(pal.card)
+                            .border(1.dp, pal.line, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = v,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 5.8.sp,
+                            color = pal.muted,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
+        Spacer(Modifier.height(28.dp))
     }
 }

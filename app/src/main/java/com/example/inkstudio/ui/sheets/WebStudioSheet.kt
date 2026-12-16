@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.BenchoSettings
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.KitsCard
+import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
@@ -218,7 +219,7 @@ internal fun webSheetMeta(
             }
         }
         SheetTab.COLORS -> WebSheetMeta("Colors", "STYLES / COLOR", "STYLE TOKENS", "MYDESIGN SYSTEM")
-        SheetTab.SHARE -> WebSheetMeta("Share", "BOARD / LINK & ACCESS", "POSTER SHARE", "BOARD LINK · EMBED")
+        SheetTab.SHARE -> WebSheetMeta("Share", "BOARD / LINK & ACCESS", "LINK LIVE · VIEW ONLY", "1 OWNER · 1 VIEWER")
         SheetTab.STATES -> WebSheetMeta("States", "SYSTEM / EMPTY TO ERROR", "4 STATES · ONE SYSTEM", "EMPTY · LOAD · OFF · ERR")
         SheetTab.SETTINGS -> WebSheetMeta(
             "Settings", "STUDIO / PREFERENCES", "SETTINGS SAVED",
@@ -298,6 +299,7 @@ fun WebStudioPhoneSheet(
     modifier: Modifier = Modifier
 ) {
     val activeTab = state.activeSheet ?: return
+    setWebPanelTabsDark(state.themeDark)
     val pal = webSheetPalette(state.themeDark)
     var kitDetail by remember { mutableStateOf<KitsCard?>(null) }
     var timelineOpen by remember { mutableStateOf(false) }
@@ -305,21 +307,6 @@ fun WebStudioPhoneSheet(
     LaunchedEffect(activeTab) {
         kitDetail = null
         timelineOpen = false
-    }
-    if (kitDetail != null) {
-        KitsBlockDetailScreen(
-            card = kitDetail!!,
-            dark = state.themeDark,
-            onBack = { kitDetail = null },
-            onClose = { vm.openSheet(null) },
-            onDrop = { record ->
-                kitDetail = null
-                vm.dropHtmlBlock(record)
-            },
-            onAnnounce = vm::announce,
-            modifier = Modifier.fillMaxSize()
-        )
-        return
     }
     val selectedNode = if (state.selectedIds.size == 1) {
         state.nodes.firstOrNull { it.id == state.selectedIds[0] }
@@ -329,7 +316,24 @@ fun WebStudioPhoneSheet(
         BenchoSettings.hasColorPanel(BenchoSettings.spec(sheetContext, selectedNode?.benchoBlock))
     }
     val tabs = webSheetTabs(state, hasBenchoColors)
-    val meta = webSheetMeta(state, activeTab, selectedNode, timelineOpen, selectedEasing)
+    val detailCard = kitDetail
+    val meta = if (detailCard != null) {
+        val brand = detailCard.brandLabel.uppercase(Locale.US)
+        WebSheetMeta(
+            detailCard.name,
+            "$brand / BLOCK DETAIL",
+            "1 BLOCK · $brand",
+            "MIT · ${detailCard.category.uppercase(Locale.US)}"
+        )
+    } else {
+        webSheetMeta(state, activeTab, selectedNode, timelineOpen, selectedEasing)
+    }
+    // Wheel palette accent: goo (purple wheels) = lavender, thermal = amber.
+    val accent = when (state.wheelPalette) {
+        WheelPalette.THERMAL -> if (state.themeDark) Color(0xFFF59E0B) else Color(0xFFB45309)
+        else -> pal.lav
+    }
+    val accentInk = if (state.wheelPalette == WheelPalette.THERMAL) Color(0xFF18181B) else pal.lavInk
     val tabListState = rememberLazyListState()
     // Web tabRefs scrollIntoView({block:'nearest', inline:'nearest'}) scrolls the
     // inner strip only when the active tab is clipped by the scrollport (x 16..377.6);
@@ -390,7 +394,8 @@ fun WebStudioPhoneSheet(
                         .clip(CircleShape)
                         .border(1.dp, pal.line, CircleShape)
                         .clickable {
-                            if (activeTab == SheetTab.MOTION && timelineOpen) timelineOpen = false
+                            if (kitDetail != null) kitDetail = null
+                            else if (activeTab == SheetTab.MOTION && timelineOpen) timelineOpen = false
                             else vm.openSheet(null)
                         }
                         .testTag("sheet_back"),
@@ -495,7 +500,7 @@ fun WebStudioPhoneSheet(
                             modifier = Modifier
                                 .heightIn(min = 28.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) pal.lav else Color.Transparent)
+                                .background(if (selected) accent else Color.Transparent)
                                 .clickable { vm.openSheet(tab) }
                                 .padding(horizontal = 9.dp),
                             contentAlignment = Alignment.Center
@@ -505,7 +510,7 @@ fun WebStudioPhoneSheet(
                                 fontFamily = Jakarta,
                                 fontSize = 8.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (selected) pal.lavInk else pal.muted,
+                                color = if (selected) accentInk else pal.muted,
                                 maxLines = 1,
                                 modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
                             )
@@ -520,7 +525,7 @@ fun WebStudioPhoneSheet(
                             .padding(start = 6.dp, end = 8.dp)
                             .height(32.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(pal.lav)
+                            .background(accent)
                             .clickable {
                                 vm.clearAtomPick()
                                 vm.exitAtomMode()
@@ -535,7 +540,7 @@ fun WebStudioPhoneSheet(
                             fontFamily = Jakarta,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF18181B),
+                            color = accentInk,
                             maxLines = 1
                         )
                     }
@@ -550,7 +555,21 @@ fun WebStudioPhoneSheet(
                     .fillMaxWidth()
                     .padding(bottom = 95.dp)
             ) {
-                when (activeTab) {
+                if (kitDetail != null) {
+                    KitsBlockDetailScreen(
+                        card = kitDetail!!,
+                        dark = state.themeDark,
+                        onBack = { kitDetail = null },
+                        onClose = { vm.openSheet(null) },
+                        onDrop = { record ->
+                            kitDetail = null
+                            vm.dropHtmlBlock(record)
+                        },
+                        onAnnounce = vm::announce,
+                        embedded = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else when (activeTab) {
                     SheetTab.KITS -> Box(Modifier.fillMaxSize().padding(top = 15.dp)) {
                         HtmlBlockCatalogueTab(
                             state = state,

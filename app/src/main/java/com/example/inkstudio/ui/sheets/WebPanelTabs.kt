@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -92,24 +93,29 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/* Computed web panel colours at data-theme=dark (Tailwind ink tokens + --ns-*). */
+/* Web panel colours: dark tokens plus the mockup's light tokens. */
 private object PC {
-    val bg = Color(0xFF0A0A0C)
-    val ink = Color(0xFFF2EEE6)          // --ns-ink
-    val textInk = Color(0xFFF1F1F2)      // text-ink
-    val ink2 = Color(0xFFD3D3D6)         // text-ink-2
-    val textMuted = Color(0xFFA4A4A8)    // text-ink-muted
-    val muted = Color(0xFF8E8A93)        // --ns-muted
-    val line = Color(0x21F2EEE6)         // --ns-line rgba(242,238,230,.13)
-    val lineStrong = Color(0x2EFFFFFF)   // border-line-strong rgba(255,255,255,.18)
-    val tailLine = Color(0x1AFFFFFF)     // border-line rgba(255,255,255,.10)
-    val card = Color(0x0BF2EEE6)         // --ns-card rgba(242,238,230,.045)
-    val surface = Color(0xFF17181B)
-    val surface2 = Color(0xFF1E2024)
-    val accent = Color(0xFFC9A6E8)       // --wheel-accent
-    val cobalt = Color(0xFF3466E8)
-    val cobaltInk = Color(0xFFF7F4FF)
-    val bench = Color(0xFFF7F5EF)
+    @Volatile var dark: Boolean = true
+    val bg: Color get() = if (dark) Color(0xFF0A0A0C) else Color(0xFFEFECE4)
+    val ink: Color get() = if (dark) Color(0xFFF2EEE6) else Color(0xFF121211)       // --ns-ink
+    val textInk: Color get() = if (dark) Color(0xFFF1F1F2) else Color(0xFF121211)   // text-ink
+    val ink2: Color get() = if (dark) Color(0xFFD3D3D6) else Color(0xFF3F3B36)
+    val textMuted: Color get() = if (dark) Color(0xFFA4A4A8) else Color(0xFF726E67)
+    val muted: Color get() = if (dark) Color(0xFF8E8A93) else Color(0xFF726E67)     // --ns-muted
+    val line: Color get() = if (dark) Color(0x21F2EEE6) else Color(0x24121211)      // --ns-line
+    val lineStrong: Color get() = if (dark) Color(0x2EFFFFFF) else Color(0x3D121211)
+    val tailLine: Color get() = if (dark) Color(0x1AFFFFFF) else Color(0x24121211)
+    val card: Color get() = if (dark) Color(0x0BF2EEE6) else Color(0x80FFFFFF)      // --ns-card
+    val surface: Color get() = if (dark) Color(0xFF17181B) else Color(0xFFFFFFFF)
+    val surface2: Color get() = if (dark) Color(0xFF1E2024) else Color(0xFFF3F3F3)
+    val accent: Color get() = if (dark) Color(0xFFC9A6E8) else Color(0xFFB583CE)
+    val cobalt: Color get() = if (dark) Color(0xFF3466E8) else Color(0xFF2457D6)
+    val cobaltInk: Color get() = if (dark) Color(0xFFF7F4FF) else Color(0xFFF7F4FF)
+    val bench: Color get() = if (dark) Color(0xFFF7F5EF) else Color(0xFFFFFFFF)
+}
+
+internal fun setWebPanelTabsDark(dark: Boolean) {
+    PC.dark = dark
 }
 
 private fun hexArgb(hex: String, fallback: Color = Color.Transparent): Color =
@@ -580,35 +586,34 @@ internal fun WebImagesTab(
             .verticalScroll(rememberScrollState())
             .testTag("web_images_tab")
     ) {
-        // .as-seg
+        // Mockup `.seg`: 2.5px pad, 25dp buttons, radius 9 / 7, Jakarta 7.2 weight 650.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(33.6.dp)
+                .height(33.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(PC.card)
-                .border(0.8.dp, PC.line, RoundedCornerShape(9.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .border(1.dp, PC.line, RoundedCornerShape(9.dp))
+                .padding(2.5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             listOf("all" to "All", "icons" to "Icons", "media" to "Media").forEach { (id, label) ->
                 val on = assetTab == id
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .height(25.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(if (on) PC.ink else Color.Transparent)
                         .clickable { assetTab = id }
                         .testTag("asset_seg_$id"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = label.uppercase(Locale.US),
-                        fontFamily = Mono,
-                        fontSize = 5.8.sp,
-                        lineHeight = 8.7.sp,
-                        letterSpacing = 0.464.sp,
+                        text = label,
+                        fontFamily = Jakarta,
+                        fontSize = 7.2.sp,
+                        fontWeight = FontWeight(650),
                         color = if (on) PC.bg else PC.muted
                     )
                 }
@@ -656,21 +661,10 @@ internal fun WebImagesTab(
 
         if (assetTab != "icons") {
             Spacer(Modifier.height(13.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text("MEDIA", fontFamily = Jakarta, fontSize = 15.sp, lineHeight = 19.5.sp, letterSpacing = (-0.075).sp, color = PC.textInk)
-                Text(
-                    "${media.size} ITEM${if (media.size == 1) "" else "S"}",
-                    fontFamily = Mono,
-                    fontSize = 6.sp,
-                    lineHeight = 9.sp,
-                    letterSpacing = 0.6.sp,
-                    color = PC.muted
-                )
-            }
+            AssetSec(
+                "MEDIA",
+                "${media.size} ITEM${if (media.size == 1) "" else "S"}"
+            )
             Spacer(Modifier.height(7.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -804,21 +798,7 @@ internal fun WebImagesTab(
 
         if (assetTab != "media") {
             Spacer(Modifier.height(13.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text("ICONS", fontFamily = Jakarta, fontSize = 15.sp, lineHeight = 19.5.sp, letterSpacing = (-0.075).sp, color = PC.textInk)
-                Text(
-                    "${entries.size} MARKS",
-                    fontFamily = Mono,
-                    fontSize = 6.sp,
-                    lineHeight = 9.sp,
-                    letterSpacing = 0.6.sp,
-                    color = PC.muted
-                )
-            }
+            AssetSec("ICONS", "${entries.size} MARKS")
             Spacer(Modifier.height(7.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -854,6 +834,35 @@ internal fun WebImagesTab(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun AssetSec(title: String, right: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            text = title.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 6.5.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 1.105.sp,
+            fontWeight = FontWeight.Medium,
+            color = PC.ink.copy(alpha = 0.82f),
+            maxLines = 1
+        )
+        Text(
+            text = right.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 6.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.muted,
+            maxLines = 1
+        )
     }
 }
 
@@ -1349,6 +1358,8 @@ internal fun WebStylesTab(
     vm: StudioViewModel,
     modifier: Modifier = Modifier
 ) {
+    val panelPal = webSheetPalette(state.themeDark)
+
     val tokens = state.tokens
     val clipboard = LocalClipboardManager.current
     var styleName by remember { mutableStateOf("") }
@@ -1393,23 +1404,25 @@ internal fun WebStylesTab(
         Text(
             text = tokens.name.uppercase(Locale.US),
             fontFamily = Jakarta,
-            fontSize = 16.sp,
-            lineHeight = 19.2.sp,
+            fontSize = 20.sp,
+            lineHeight = 20.8.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.16).sp,
+            letterSpacing = (-0.9).sp,
             color = PC.ink,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            modifier = Modifier.height(20.8.dp)
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
-            text = "${colors.size} colors, ${if (storedGrad != null) 1 else 1} gradient, ${typeStyles.size} type ${if (typeStyles.size == 1) "step" else "steps"}. Built from this board's real values.",
+            text = "${colors.size} colors, 1 gradient, ${typeStyles.size} type ${if (typeStyles.size == 1) "step" else "steps"}. Applied from this board's real values.",
             fontFamily = Jakarta,
-            fontSize = 7.8.sp,
-            lineHeight = 11.31.sp,
+            fontSize = 8.4.sp,
+            lineHeight = 12.18.sp,
             color = PC.muted
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(13.dp))
 
         // Saved styles (web StyleSets)
         PanelSectionHead("SAVED STYLES", "${state.styleSets.size} ${if (state.styleSets.size == 1) "SET" else "SETS"}")
@@ -1713,48 +1726,38 @@ internal fun WebStylesTab(
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().height(36.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            val shape = RoundedCornerShape(10.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(PC.card)
-                    .border(0.8.dp, PC.line, shape)
-                    .clickable {
-                        val css = buildString {
-                            append(":root {\n")
-                            colors.forEach { (name, hex) ->
-                                append("  --${name.lowercase(Locale.US)}: $hex;\n")
-                            }
-                            append("}")
+            MockBtn(
+                label = "Copy tokens",
+                style = MockBtnStyle.CARD,
+                pal = panelPal,
+                onClick = {
+                    val css = buildString {
+                        append(":root {\n")
+                        colors.forEach { (name, hex) ->
+                            append("  --${name.lowercase(Locale.US)}: $hex;\n")
                         }
-                        clipboard.setText(AnnotatedString(css))
-                        vm.announce("Style tokens copied")
+                        append("}")
                     }
-                    .testTag("style_copy_tokens"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Copy tokens", fontFamily = Jakarta, fontSize = 8.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, color = PC.ink)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(PC.ink)
-                    .clickable {
-                        vm.applyTokens(tokens)
-                        vm.announce("Style tokens applied to the board")
-                    }
-                    .testTag("style_apply_board"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Apply to board", fontFamily = Jakarta, fontSize = 8.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, color = PC.bg)
-            }
+                    clipboard.setText(AnnotatedString(css))
+                    vm.announce("Style tokens copied")
+                },
+                modifier = Modifier.weight(1f),
+                tag = "style_copy_tokens"
+            )
+            MockBtn(
+                label = "Apply to board",
+                style = MockBtnStyle.INK,
+                pal = panelPal,
+                onClick = {
+                    vm.applyTokens(tokens)
+                    vm.announce("Style tokens applied to the board")
+                },
+                modifier = Modifier.weight(1f),
+                tag = "style_apply_board"
+            )
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -1763,25 +1766,28 @@ internal fun WebStylesTab(
 @Composable
 private fun PanelSectionHead(title: String, right: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(19.5.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text = title,
-            fontFamily = Jakarta,
-            fontSize = 15.sp,
-            lineHeight = 19.5.sp,
-            letterSpacing = (-0.075).sp,
-            color = PC.textInk
+            text = title.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 6.5.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 1.105.sp,
+            fontWeight = FontWeight.Medium,
+            color = PC.ink.copy(alpha = 0.82f),
+            maxLines = 1
         )
         Text(
-            text = right,
+            text = right.uppercase(Locale.US),
             fontFamily = Mono,
             fontSize = 6.sp,
-            lineHeight = 9.sp,
+            lineHeight = 8.sp,
             letterSpacing = 0.6.sp,
-            color = PC.muted
+            color = PC.muted,
+            maxLines = 1
         )
     }
 }

@@ -720,7 +720,8 @@ internal fun KitsBlockDetailScreen(
     onClose: () -> Unit,
     onDrop: (HtmlBlockRecord) -> Unit,
     onAnnounce: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val pal = kitsPalette(dark)
@@ -808,10 +809,10 @@ internal fun KitsBlockDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(pal.bg)
-            .navigationBarsPadding()
+            .then(if (embedded) Modifier else Modifier.background(pal.bg).navigationBarsPadding())
             .testTag("kit_detail_panel")
     ) {
+        if (!embedded) {
         // Same sheet header as web: back circle, block name + meta, close circle.
         Row(
             modifier = Modifier
@@ -886,6 +887,7 @@ internal fun KitsBlockDetailScreen(
                 }
             }
         }
+        }
 
         Column(
             modifier = Modifier
@@ -901,7 +903,7 @@ internal fun KitsBlockDetailScreen(
                         .fillMaxWidth()
                         .height(150.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFE8E4DC))
+                        .background(if (dark) Color(0xFFF7F5EF) else Color(0xFFFFFFFF))
                         .border(1.dp, pal.line, RoundedCornerShape(14.dp))
                         .testTag("kit_detail_preview")
                 ) {
@@ -981,10 +983,10 @@ internal fun KitsBlockDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 9.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(13.dp))
                         .background(pal.card)
-                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 9.dp, vertical = 1.dp)
+                        .border(1.dp, pal.line, RoundedCornerShape(13.dp))
+                        .padding(horizontal = 11.dp, vertical = 1.dp)
                 ) {
                     KitDetailInfoRow("Brand", brandText, pal, mono = false)
                     Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
@@ -1050,26 +1052,30 @@ internal fun KitsBlockDetailScreen(
 
                 // CODE: install command + real component source file.
                 KitDetailSectionHeader("CODE", "MIT · 1 FILE", pal)
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 7.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(pal.card)
+                        .background(if (dark) Color(0x33000000) else Color(0x0B121211))
                         .border(1.dp, pal.line, RoundedCornerShape(10.dp))
                         .padding(horizontal = 9.dp, vertical = 8.dp)
                         .testTag("kit_detail_code")
                 ) {
-                    Text(
-                        text = codeText,
-                        fontFamily = Mono,
-                        fontSize = 6.1.sp,
-                        lineHeight = 9.8.sp,
-                        color = pal.ink
-                    )
+                    val lines = codeText.lines()
+                    lines.forEachIndexed { idx, line ->
+                        Text(
+                            text = line,
+                            fontFamily = Mono,
+                            fontSize = 5.8.sp,
+                            lineHeight = 9.86.sp,
+                            fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
+                            color = if (idx == 0) pal.ink else pal.inkMuted
+                        )
+                    }
                 }
 
-                // .bd-acts: Drop on board in web ink/cream, Copy code in card.
+                // .bd-acts: Drop on board (mockup .btn.pri cobalt), Copy code (card).
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -1077,9 +1083,9 @@ internal fun KitsBlockDetailScreen(
                     Box(
                         modifier = Modifier
                             .weight(1.35f)
-                            .height(36.dp)
+                            .height(35.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(pal.ink)
+                            .background(if (dark) Color(0xFF638BFF) else Color(0xFF2457D6))
                             .clickable { onDrop(card.record) }
                             .testTag("kit_detail_drop"),
                         contentAlignment = Alignment.Center
@@ -1087,16 +1093,16 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = "Drop on board",
                             fontFamily = Jakarta,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = pal.bg,
+                            fontSize = 7.8.sp,
+                            fontWeight = FontWeight(750),
+                            color = Color(0xFF08102A),
                             maxLines = 1
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .height(35.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.card)
                             .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1110,8 +1116,8 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = "Copy code",
                             fontFamily = Jakarta,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 7.8.sp,
+                            fontWeight = FontWeight(750),
                             color = pal.ink,
                             maxLines = 1
                         )
@@ -1130,19 +1136,22 @@ private fun KitDetailSectionHeader(title: String, chip: String, pal: KitsPalette
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text = title,
-            fontFamily = Jakarta,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = pal.ink,
+            text = title.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 6.5.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 1.105.sp,
+            fontWeight = FontWeight.Medium,
+            color = pal.ink.copy(alpha = 0.82f),
             maxLines = 1
         )
         Text(
             text = chip.uppercase(Locale.US),
             fontFamily = Mono,
             fontSize = 6.sp,
+            lineHeight = 8.sp,
             letterSpacing = 0.6.sp,
-            color = pal.inkMuted.copy(alpha = 0.8f),
+            color = pal.inkMuted,
             maxLines = 1
         )
     }
@@ -1157,23 +1166,24 @@ private fun KitDetailInfoRow(
     code: Boolean = false
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 29.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 7.4.sp,
+            fontSize = 7.8.sp,
             color = pal.inkMuted,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            fontFamily = if (mono) Mono else Jakarta,
-            fontSize = if (code) 6.1.sp else if (mono) 6.6.sp else 7.4.sp,
-            fontWeight = if (mono) FontWeight.Medium else FontWeight.Normal,
-            color = if (code) pal.ink.copy(alpha = 0.85f) else pal.ink,
+            fontFamily = Mono,
+            fontSize = 6.2.sp,
+            letterSpacing = 0.372.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (code) pal.inkMuted else pal.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
