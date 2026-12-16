@@ -298,28 +298,33 @@ fun WebStudioPhoneSheet(
     val tabs = webSheetTabs(state, hasBenchoColors)
     val meta = webSheetMeta(state, activeTab, selectedNode)
     val tabListState = rememberLazyListState()
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    // Keep the active tab in view like the web tabRefs scrollIntoView: only scroll when it is clipped.
+    // Web tabRefs scrollIntoView({block:'nearest', inline:'nearest'}) scrolls the
+    // inner strip only when the active tab is clipped by the scrollport (x 16..377.6);
+    // otherwise it leaves the scroll offset alone. No extra padding is subtracted.
     LaunchedEffect(activeTab, tabs.size) {
         val index = tabs.indexOfFirst { it.first == activeTab }
         if (index < 0) return@LaunchedEffect
         kotlinx.coroutines.delay(40)
         val info = tabListState.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-        val pad = with(density) { 16.dp.roundToPx() }
-        val leftEdge = info.viewportStartOffset + pad
-        val rightEdge = info.viewportEndOffset - pad
+        val viewportStart = info.viewportStartOffset
+        val viewportEnd = info.viewportEndOffset
+        var item = info.visibleItemsInfo.firstOrNull { it.index == index }
         if (item == null) {
+            // Off-screen active tab: bring it to the nearest edge like scrollIntoView.
             tabListState.scrollToItem(index)
             val info2 = tabListState.layoutInfo
-            val item2 = info2.visibleItemsInfo.firstOrNull { it.index == index }
-            if (item2 != null && item2.offset + item2.size > rightEdge) {
-                tabListState.animateScrollBy((item2.offset + item2.size - rightEdge).toFloat())
+            item = info2.visibleItemsInfo.firstOrNull { it.index == index }
+            if (item != null && index > 0 && item.offset == 0) {
+                // scrollToItem put it at the start; web right-aligns a tab that was off the right edge.
+                val end = item.offset + item.size
+                if (end < info2.viewportEndOffset) {
+                    tabListState.animateScrollBy((info2.viewportEndOffset - end).toFloat())
+                }
             }
-        } else if (item.offset < leftEdge) {
-            tabListState.animateScrollBy((item.offset - leftEdge).toFloat())
-        } else if (item.offset + item.size > rightEdge) {
-            tabListState.animateScrollBy((item.offset + item.size - rightEdge).toFloat())
+        } else if (item.offset < viewportStart) {
+            tabListState.animateScrollBy((item.offset - viewportStart).toFloat())
+        } else if (item.offset + item.size > viewportEnd) {
+            tabListState.animateScrollBy((item.offset + item.size - viewportEnd).toFloat())
         }
     }
 
@@ -426,7 +431,8 @@ fun WebStudioPhoneSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp),
+                    .height(38.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LazyRow(
@@ -435,8 +441,11 @@ fun WebStudioPhoneSheet(
                         .weight(1f)
                         .height(38.dp)
                         .testTag("sheet_tab_row"),
-                    contentPadding = PaddingValues(start = 16.dp, end = if (showSeparate) 6.dp else 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    // Web's inner strip uses gap-1 (4 CSS px between buttons). At 420 dpi
+                    // 4.dp rounds to 11 px (4.19 dp) and tabs drift ~2.4 px by Export;
+                    // 3.9.dp rounds to 10 px, keeping tab boxes within ~0.5 px of web.
+                    horizontalArrangement = Arrangement.spacedBy(3.9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     itemsIndexed(tabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
@@ -463,6 +472,7 @@ fun WebStudioPhoneSheet(
                     }
                 }
                 if (showSeparate) {
+                    Spacer(Modifier.width(2.dp))
                     Box(modifier = Modifier.size(1.dp, 18.dp).background(pal.line))
                     Box(
                         modifier = Modifier

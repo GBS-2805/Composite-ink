@@ -33,7 +33,10 @@ data class KitsCard(
     val purpose: String = "ambient",
     val screens: List<String> = emptyList(),
     val kind: String = "",
-    val brandKey: String = ""
+    val brandKey: String = "",
+    // Sharp 480 x 258 PNG frames captured from web's live Motion Lab bench
+    // (cropped 1 px inside the bench border) for the first visible cards.
+    val benchFrame: String? = null
 )
 
 /**
@@ -94,6 +97,8 @@ object KitsCatalogue {
     fun motionLab(context: Context): List<KitsCard> =
         CatalogueRepository.loadItems(context).map { item ->
             val preview = highResPreview(context, item.brand.name, item.id) ?: "kits_previews/${item.id}.jpg"
+            val frameAsset = "kits_frames/${item.id}.png"
+            val benchFrame = if (hasAsset(context, frameAsset)) frameAsset else null
             val record = HtmlBlockCatalogue.find(context, item.id)
                 ?: HtmlBlockRecord(
                     id = item.id,
@@ -115,7 +120,8 @@ object KitsCatalogue {
                 previewAsset = preview,
                 record = record,
                 kind = item.kind,
-                brandKey = item.brand.displayName()
+                brandKey = item.brand.displayName(),
+                benchFrame = benchFrame
             )
         }
 
