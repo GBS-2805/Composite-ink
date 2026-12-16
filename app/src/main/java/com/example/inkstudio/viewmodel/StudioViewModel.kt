@@ -118,7 +118,7 @@ data class StudioUiState(
     val gridMode: GridMode = GridMode.DOTS,
     val gridSize: Float = 8f,
     val snapToGrid: Boolean = true,
-    val snapToPixel: Boolean = false,
+    val snapToPixel: Boolean = true,
     val smartGuidesEnabled: Boolean = true,
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
@@ -142,6 +142,7 @@ data class StudioUiState(
     // Figma plugins
     val installedPlugins: List<InstalledPlugin> = emptyList(),
     val isFetchingPlugin: Boolean = false,
+    val pluginError: String? = null,
     val svgError: String? = null,
     val lastImportReport: ImportReport? = null,
     val wheelPalette: WheelPalette = WheelPalette.GOO,
@@ -2253,11 +2254,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun fetchPluginFromUrl(url: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isFetchingPlugin = true) }
+            _uiState.update { it.copy(isFetchingPlugin = true, pluginError = null) }
             val result = FigmaBridge.importFromUrl(url)
             _uiState.update { s ->
-                val updatedPlugins = if (result.plugin != null) listOf(result.plugin) + s.installedPlugins else s.installedPlugins
-                s.copy(isFetchingPlugin = false, installedPlugins = updatedPlugins)
+                val updatedPlugins = if (result.plugin != null) {
+                    listOf(result.plugin) + s.installedPlugins.filter { it.sourceUrl != result.plugin.sourceUrl && it.id != result.plugin.id }
+                } else s.installedPlugins
+                val err = if (result.plugin == null && result.importedNodes.isEmpty()) {
+                    result.error ?: "Could not fetch plugin from that link."
+                } else null
+                s.copy(isFetchingPlugin = false, installedPlugins = updatedPlugins, pluginError = err)
             }
             if (result.importedNodes.isNotEmpty()) {
                 addNodes(result.importedNodes, "Imported ${result.importedNodes.size} node(s) from URL")

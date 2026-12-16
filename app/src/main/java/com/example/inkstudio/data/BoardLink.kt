@@ -21,13 +21,15 @@ object BoardLink {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        explicitNulls = false
     }
 
+    // Same key order and fields as web SharedLink: { artboards, artboard, nodes, tokens }.
     @Serializable
     private data class Payload(
-        val nodes: List<SceneNode>? = null,
         val artboards: List<Artboard>? = null,
         val artboard: Artboard? = null,
+        val nodes: List<SceneNode>? = null,
         val tokens: DesignTokens? = null,
         val motion: MotionSnapshot? = null,
         val activeArtboardId: String? = null
@@ -37,12 +39,10 @@ object BoardLink {
         val active = snapshot.artboards.firstOrNull { it.id == snapshot.activeArtboardId }
             ?: snapshot.artboards.first()
         val payload = Payload(
-            nodes = snapshot.nodes,
             artboards = snapshot.artboards,
             artboard = active,
-            tokens = snapshot.tokens,
-            motion = snapshot.motion,
-            activeArtboardId = snapshot.activeArtboardId
+            nodes = snapshot.nodes,
+            tokens = snapshot.tokens
         )
         val encoded = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(json.encodeToString(Payload.serializer(), payload).toByteArray(StandardCharsets.UTF_8))
