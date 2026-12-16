@@ -140,6 +140,239 @@ internal fun nodeAnchorCount(node: SceneNode): Int = VectorMath.nodeToAnchors(no
 internal fun webLineStrong(pal: WebSheetPalette): Color =
     if (pal.bg == Color(0xFF0A0A0C)) Color(0x2EFFFFFF) else Color(0x3D121211)
 
+/* Mockup native _sheet.css tokens that are not in WebSheetPalette. */
+internal fun mockIsDark(pal: WebSheetPalette): Boolean = pal.bg == Color(0xFF0A0A0C)
+
+/** `--card2`: rgba(242,238,230,.08) dark, rgba(255,255,255,.75) light. */
+internal fun mockCard2(pal: WebSheetPalette): Color =
+    if (mockIsDark(pal)) Color(0x14F2EEE6) else Color(0xBFFFFFFF)
+
+/** `--line2`: rgba(242,238,230,.22) dark, rgba(18,18,17,.24) light. */
+internal fun mockLine2(pal: WebSheetPalette): Color =
+    if (mockIsDark(pal)) Color(0x38F2EEE6) else Color(0x3D121211)
+
+/** `--cobalt`: #638BFF dark, #2457D6 light. */
+internal fun mockCobalt(pal: WebSheetPalette): Color =
+    if (mockIsDark(pal)) Color(0xFF638BFF) else Color(0xFF2457D6)
+
+internal fun mockCobaltInk(): Color = Color(0xFF08102A)
+
+/** `--accent`: #FF6A2B dark, #E75911 light. */
+internal fun mockAccent(pal: WebSheetPalette): Color =
+    if (mockIsDark(pal)) Color(0xFFFF6A2B) else Color(0xFFE75911)
+
+/** Mockup `.h1` + `.sub` title block (20px / 800 / -.045em, sub 8.4px). */
+@Composable
+internal fun MockTitle(
+    text: String,
+    sub: String,
+    pal: WebSheetPalette,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            fontFamily = Jakarta,
+            fontSize = 20.sp,
+            lineHeight = 20.8.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.9).sp,
+            color = pal.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            modifier = Modifier.height(20.8.dp)
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = sub,
+            fontFamily = Jakarta,
+            fontSize = 8.4.sp,
+            lineHeight = 12.18.sp,
+            color = pal.muted,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            modifier = Modifier.heightIn(min = 12.18.dp)
+        )
+    }
+}
+
+/** Mockup `.switch`: 31 x 18 pill, white 14 knob, cobalt when on. */
+@Composable
+internal fun MockSwitch(
+    on: Boolean,
+    pal: WebSheetPalette,
+    onClick: () -> Unit,
+    tag: String = "",
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(31.dp, 18.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (on) mockCobalt(pal) else mockLine2(pal))
+            .clickable { onClick() }
+            .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(start = if (on) 15.dp else 2.dp, top = 2.dp)
+                .size(14.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White)
+        )
+    }
+}
+
+internal enum class MockBtnStyle { CARD, INK, PRI }
+
+/** Mockup `.btn`: 35 high, radius 10, Jakarta 7.8 weight 750. */
+@Composable
+internal fun MockBtn(
+    label: String,
+    style: MockBtnStyle,
+    pal: WebSheetPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String = "",
+    enabled: Boolean = true
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val bg = when (style) {
+        MockBtnStyle.CARD -> pal.card
+        MockBtnStyle.INK -> pal.ink
+        MockBtnStyle.PRI -> mockCobalt(pal)
+    }
+    val fg = when (style) {
+        MockBtnStyle.CARD -> pal.ink
+        MockBtnStyle.INK -> pal.bg
+        MockBtnStyle.PRI -> mockCobaltInk()
+    }
+    Box(
+        modifier = modifier
+            .height(35.dp)
+            .clip(shape)
+            .background(bg)
+            .then(if (style == MockBtnStyle.CARD) Modifier.border(1.dp, pal.line, shape) else Modifier)
+            .clickable(enabled = enabled) { onClick() }
+            .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 7.8.sp,
+            lineHeight = 10.sp,
+            fontWeight = FontWeight(750),
+            color = fg,
+            maxLines = 1
+        )
+    }
+}
+
+/** Mockup `.pill`: 25 high, radius 99, Jakarta 7.2 weight 650. */
+@Composable
+internal fun MockPill(
+    label: String,
+    on: Boolean,
+    pal: WebSheetPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String = ""
+) {
+    Box(
+        modifier = modifier
+            .height(25.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(if (on) pal.ink else pal.card)
+            .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp)
+            .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 7.2.sp,
+            fontWeight = FontWeight(650),
+            color = if (on) pal.bg else pal.muted,
+            maxLines = 1
+        )
+    }
+}
+
+/** Mockup `.seg`: 2.5px padding, 25px buttons, active ink. */
+@Composable
+internal fun MockSeg(
+    options: List<Pair<String, Boolean>>,
+    pal: WebSheetPalette,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    tags: List<String> = emptyList()
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(33.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(pal.card)
+            .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+            .padding(2.5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        options.forEachIndexed { i, (label, on) ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(25.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (on) pal.ink else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .then(if (i < tags.size && tags[i].isNotBlank()) Modifier.testTag(tags[i]) else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = Jakarta,
+                    fontSize = 7.2.sp,
+                    fontWeight = FontWeight(650),
+                    color = if (on) pal.bg else pal.muted,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** Mockup `.code` box: radius 10, dark rgba(0,0,0,.2), mono 5.8 / 1.7 muted. */
+@Composable
+internal fun MockCodeBox(
+    text: String,
+    pal: WebSheetPalette,
+    modifier: Modifier = Modifier,
+    textColor: Color = pal.muted,
+    onText: (@Composable () -> Unit)? = null,
+    tag: String = ""
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (mockIsDark(pal)) Color(0x33000000) else Color(0x0B121211))
+            .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 8.dp)
+            .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier)
+    ) {
+        if (onText != null) onText() else Text(
+            text = text,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 5.8.sp,
+            lineHeight = 9.86.sp,
+            color = textColor
+        )
+    }
+}
+
 internal fun Modifier.webDashedBorder(color: Color, radius: Dp, stroke: Dp = 1.dp): Modifier =
     this.drawWithCache {
         val strokePx = stroke.toPx()
@@ -473,26 +706,26 @@ internal fun WebSecRow(
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.4.sp,
-            lineHeight = 7.68.sp,
-            letterSpacing = 1.088.sp,
+            fontSize = 6.5.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
-            color = pal.muted,
+            color = pal.ink.copy(alpha = 0.82f),
             maxLines = 1
         )
         Text(
             text = right.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
             fontSize = 6.sp,
-            lineHeight = 9.sp,
+            lineHeight = 8.sp,
             letterSpacing = 0.6.sp,
-            color = pal.muted.copy(alpha = 0.8f),
+            color = pal.muted,
             maxLines = 1
         )
     }
 }
 
-// Web `.li-sec` on Share/States/Settings: Jakarta 15px regular heading with a mono micro label.
+// Mockup `.sec` on Share/States/Settings: mono 6.5 tracked heading with a mono micro label.
 @Composable
 internal fun WebLiSec(
     title: String,
@@ -503,29 +736,27 @@ internal fun WebLiSec(
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(top = top),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text = title,
-            fontFamily = Jakarta,
-            fontSize = 15.sp,
-            lineHeight = 19.5.sp,
-            letterSpacing = (-0.075).sp,
-            fontWeight = FontWeight.Normal,
-            color = Color(0xFFF1F1F2),
-            maxLines = 1,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.alignByBaseline()
+            text = title.uppercase(Locale.US),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 6.5.sp,
+            lineHeight = 8.sp,
+            letterSpacing = 1.105.sp,
+            fontWeight = FontWeight.Medium,
+            color = pal.ink.copy(alpha = 0.82f),
+            maxLines = 1
         )
         Text(
-            text = right,
+            text = right.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
             fontSize = 6.sp,
-            lineHeight = 9.sp,
+            lineHeight = 8.sp,
             letterSpacing = 0.6.sp,
-            color = pal.muted.copy(alpha = 0.8f),
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline()
+            color = pal.muted,
+            maxLines = 1
         )
     }
 }
