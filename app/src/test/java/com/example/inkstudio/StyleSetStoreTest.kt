@@ -73,13 +73,13 @@ class StyleSetStoreTest {
 
     @Test
     fun appSettingsRoundTripAndDefaults() {
-        assertEquals(WheelPalette.THERMAL, AppSettings().wheelPalette)
+        assertEquals(WheelPalette.GOO, AppSettings().wheelPalette)
 
         val decoded = AppSettingsStore.decode(AppSettingsStore.encode(AppSettings(WheelPalette.GOO)))
         assertEquals(WheelPalette.GOO, decoded?.wheelPalette)
 
         val fallback = AppSettingsStore.decode("broken") ?: AppSettings()
-        assertEquals(WheelPalette.THERMAL, fallback.wheelPalette)
-        assertTrue(AppSettingsStore.encode(AppSettings()).contains("THERMAL"))
+        assertEquals(WheelPalette.GOO, fallback.wheelPalette)
+        assertTrue(AppSettingsStore.encode(AppSettings()).contains("GOO"))
     }
 }

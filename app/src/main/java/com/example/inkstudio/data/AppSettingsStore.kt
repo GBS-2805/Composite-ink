@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** The two wheel palettes the web offers. Thermal is the native default. */
+/** The two wheel palettes the web offers. Goo (pink/violet) is the web default. */
 @Serializable
 enum class WheelPalette {
     GOO,
@@ -14,7 +14,7 @@ enum class WheelPalette {
 
 @Serializable
 data class AppSettings(
-    val wheelPalette: WheelPalette = WheelPalette.THERMAL
+    val wheelPalette: WheelPalette = WheelPalette.GOO
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */
