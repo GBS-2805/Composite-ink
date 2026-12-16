@@ -70,8 +70,8 @@ difference > 30).
 | `06-plugins.png` | Plug-ins | Plug-ins / ASSETS / PLUG-INS | 16 / 17 | 112 / 114 | 7.69 | 6.7% |
 | `07-motion.png` | Motion | Motion / MOTION / BOARD | 16 / 17 | 113 / 113 | 5.14 | 4.7% |
 | `08-motion-empty.png` | Motion (no keyframes) | Motion / MOTION / BOARD | 16 / 17 | 113 / 113 | 4.58 | 3.8% |
-| `09-layers.png` | Layers | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 9.82 | 8.5% |
-| `10-layers-selected.png` | Layers (selected) | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 9.90 | 8.9% |
+| `09-layers.png` | Layers | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 8.58 | 7.9% |
+| `10-layers-selected.png` | Layers (selected) | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 9.17 | 8.5% |
 | `11-share.png` | Share | Share / BOARD / LINK & ACCESS | 16 / 17 | 112 / 113 | 7.67 | 7.6% |
 | `12-states.png` | States | States / SYSTEM / EMPTY TO ERROR | 16 / 17 | 112 / 113 | 6.83 | 5.2% |
 | `13-settings.png` | Settings | Settings / STUDIO / PREFERENCES | 16 / 17 | 126 / 128 | 4.21 | 3.3% |
@@ -85,10 +85,13 @@ difference > 30).
   Import, Export, Motion are 0). Inside the States panel the card grid starts 6 px
   lower even though the footer still ends within 1 px. Cause: native line heights round
   up by a fraction of a pixel per text block; positions were not forced with offsets.
-- **Tab strip scroll position.** Order, labels, pill size and selected style match, but
-  the horizontal scroll offset in each capture depends on the taps that reached that
-  panel (web `scrollIntoView({inline:'nearest'})` vs the native strip). This is the
-  largest part of the Δ on Layers (09/10), Timeline (14) and Plug-ins (06).
+- **Tab strip scroll position.** Order, labels, pill size and selected style match.
+  On 9 pairs the strip lines up with web within 1 px horizontally (01, 02, 03, 04, 07,
+  09, 10, 13, 14) and 12-states is 55 px right of web with the same labels. On 4 pairs
+  the horizontal scroll offset differs because the capture taps reached the panel along
+  a different path: 05-export (+16 px), 06-plugins (different position), 08-motion-empty
+  (different position), 11-share (different position). The strip is vertical ±1 px
+  everywhere.
 - **Share link text.** Native shows the canonical host
   `https://motionlab.studio/studio#board=…`; the web capture was taken on the preview
   host (`https://pv-…freebuff.site/studio#board=…`). The payload after `#board=` uses
@@ -100,9 +103,14 @@ difference > 30).
   monospace captions are ±1 px wider/narrower because of font advance rounding. The
   native screenshots include the Android gesture bar at y ≈ 841; web has no browser
   status area because the sheet hides it.
-- `09-layers` / `10-layers-selected` native captures were taken earlier in the pass;
-  the Layers tab code was not changed afterwards. `01`, `02`, `03`, `04`, `11` and `12`
-  native captures were retaken after the `--ns-line-strong` fixes above.
+- **Layers drift.** Inside the Layers panel native rows sit 1–4 px lower than web
+  (artboard preset rows +1…+4 px, Scene Stack rows +2…+5 px); the title and footer stay
+  within 1 px. The 09/10 tab strip now matches web's position (Styles clipped at the
+  left, active Layers pill flush right; horizontal offset 0, vertical −1 px).
+- Native captures were retaken after the `--ns-line-strong` fixes above for 01, 02, 03,
+  04, 11 and 12. 09 and 10 were retaken again with the final APK and with the tab strip
+  scrolled to web's position (pair and 3× crop regenerated). The other pairs are
+  unchanged from the pass above.
 
 ## Real tap checks on device
 
@@ -162,10 +170,10 @@ keyframe chips, Timeline scrub and add/remove keyframe, SVG/GSAP/Lottie export b
 | `07-motion.png` | 796 × 916 | 165522 |
 | `08-motion-empty-crop3x.png` | 2430 × 1264 | 407709 |
 | `08-motion-empty.png` | 796 × 916 | 135076 |
-| `09-layers-crop3x.png` | 2430 × 1144 | 269561 |
-| `09-layers.png` | 796 × 916 | 189729 |
-| `10-layers-selected-crop3x.png` | 2430 × 1144 | 267670 |
-| `10-layers-selected.png` | 796 × 916 | 191288 |
+| `09-layers-crop3x.png` | 2430 × 1144 | 269427 |
+| `09-layers.png` | 796 × 916 | 189894 |
+| `10-layers-selected-crop3x.png` | 2430 × 1144 | 269864 |
+| `10-layers-selected.png` | 796 × 916 | 191647 |
 | `11-share-crop3x.png` | 2430 × 1144 | 557651 |
 | `11-share.png` | 796 × 916 | 265235 |
 | `12-states-crop3x.png` | 2430 × 1144 | 331163 |
