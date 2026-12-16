@@ -1,0 +1,824 @@
+package com.example.inkstudio.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.WheelPalette
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.model.StudioDestination
+import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasPoint
+import com.example.inkstudio.ui.canvas.canvasWorldToScreen
+import com.example.inkstudio.ui.sheets.BoardsSheetContent
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.ui.theme.MockupSheetHandle
+import com.example.inkstudio.viewmodel.StudioUiState
+import kotlin.math.roundToInt
+
+/* Web tokens from src/styles.css :root[data-theme='dark'] / light defaults. */
+private object WebChromeColors {
+    val DarkCanvas = Color(0xFF0E0E10)
+    val DarkSurface = Color(0xFF17181B)
+    val DarkSurface2 = Color(0xFF1E2024)
+    val DarkLine = Color(0x1AFFFFFF)
+    val DarkInk = Color(0xFFF1F1F2)
+    val DarkMuted = Color(0xFFA4A4A8)
+
+    val LightCanvas = Color(0xFFF9F9F9)
+    val LightSurface = Color(0xFFFFFFFF)
+    val LightSurface2 = Color(0xFFF3F3F3)
+    val LightLine = Color(0x14000000)
+    val LightInk = Color(0xFF141414)
+    val LightMuted = Color(0xFF6B6B6B)
+}
+
+private fun chromeInk(dark: Boolean) = if (dark) WebChromeColors.DarkInk else WebChromeColors.LightInk
+private fun chromeMuted(dark: Boolean) = if (dark) WebChromeColors.DarkMuted else WebChromeColors.LightMuted
+private fun chromeSurface(dark: Boolean) = if (dark) WebChromeColors.DarkSurface else WebChromeColors.LightSurface
+private fun chromeSurface2(dark: Boolean) = if (dark) WebChromeColors.DarkSurface2 else WebChromeColors.LightSurface2
+private fun chromeLine(dark: Boolean) = if (dark) WebChromeColors.DarkLine else WebChromeColors.LightLine
+private fun chromeCanvas(dark: Boolean) = if (dark) WebChromeColors.DarkCanvas else WebChromeColors.LightCanvas
+
+/* ------------------------------------------------------------------ glyphs */
+
+private fun DrawScope.strokeStyle(viewBox: Float, width: Float) =
+    Stroke(
+        width = width * (size.width / viewBox),
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+
+private fun DrawScope.pt(x: Float, y: Float): Offset {
+    val s = size.width / 24f
+    return Offset(x * s, y * s)
+}
+
+@Composable
+private fun SunGlyph(sizeDp: Dp, color: Color, strokeWidth: Float) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val s = this.size.width / 24f
+        val style = strokeStyle(24f, strokeWidth)
+        drawCircle(color = color, radius = 4.2f * s, center = Offset(12f * s, 12f * s), style = style)
+        fun ray(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, Offset(x1 * s, y1 * s), Offset(x2 * s, y2 * s), strokeWidth = style.width, cap = StrokeCap.Round)
+        }
+        ray(12f, 2.5f, 12f, 4.7f)
+        ray(12f, 19.3f, 12f, 21.5f)
+        ray(2.5f, 12f, 4.7f, 12f)
+        ray(19.3f, 12f, 21.5f, 12f)
+        ray(5.2f, 5.2f, 6.8f, 6.8f)
+        ray(17.2f, 17.2f, 18.8f, 18.8f)
+        ray(18.8f, 5.2f, 17.2f, 6.8f)
+        ray(6.8f, 17.2f, 5.2f, 18.8f)
+    }
+}
+
+@Composable
+private fun BackGlyph(sizeDp: Dp, color: Color, strokeWidth: Float) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val style = strokeStyle(24f, strokeWidth)
+        val w = style.width
+        drawLine(color, pt(19f, 12f), pt(5f, 12f), strokeWidth = w, cap = StrokeCap.Round)
+        val p = Path().apply {
+            moveTo(11f * size.width / 24f, 6f * size.height / 24f)
+            lineTo(5f * size.width / 24f, 12f * size.height / 24f)
+            lineTo(11f * size.width / 24f, 18f * size.height / 24f)
+        }
+        drawPath(p, color, style = style)
+    }
+}
+
+@Composable
+private fun DownloadGlyph(sizeDp: Dp, color: Color, strokeWidth: Float, up: Boolean) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val style = strokeStyle(24f, strokeWidth)
+        val w = style.width
+        if (!up) {
+            drawLine(color, pt(12f, 4f), pt(12f, 15f), strokeWidth = w, cap = StrokeCap.Round)
+            val p = Path().apply {
+                moveTo(7.5f * size.width / 24f, 10.5f * size.height / 24f)
+                lineTo(12f * size.width / 24f, 15f * size.height / 24f)
+                lineTo(16.5f * size.width / 24f, 10.5f * size.height / 24f)
+            }
+            drawPath(p, color, style = style)
+        } else {
+            drawLine(color, pt(12f, 15f), pt(12f, 4f), strokeWidth = w, cap = StrokeCap.Round)
+            val p = Path().apply {
+                moveTo(7.5f * size.width / 24f, 8.5f * size.height / 24f)
+                lineTo(12f * size.width / 24f, 4f * size.height / 24f)
+                lineTo(16.5f * size.width / 24f, 8.5f * size.height / 24f)
+            }
+            drawPath(p, color, style = style)
+        }
+        drawLine(color, pt(5f, 19.5f), pt(19f, 19.5f), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun ShareGlyph(sizeDp: Dp, color: Color, strokeWidth: Float) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val s = size.width / 24f
+        val style = strokeStyle(24f, strokeWidth)
+        val w = style.width
+        drawLine(color, pt(12f, 14f), pt(12f, 3.5f), strokeWidth = w, cap = StrokeCap.Round)
+        val arrow = Path().apply {
+            moveTo(8.5f * s, 6.5f * s)
+            lineTo(12f * s, 3f * s)
+            lineTo(15.5f * s, 6.5f * s)
+        }
+        drawPath(arrow, color, style = style)
+        // Tray: M8.5 9.5H7a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5
+        val tray = Path().apply {
+            moveTo(8.5f * s, 9.5f * s)
+            lineTo(7f * s, 9.5f * s)
+            cubicTo(5.9f * s, 9.5f * s, 5f * s, 10.4f * s, 5f * s, 11.5f * s)
+            lineTo(5f * s, 18f * s)
+            cubicTo(5f * s, 19.1f * s, 5.9f * s, 20f * s, 7f * s, 20f * s)
+            lineTo(17f * s, 20f * s)
+            cubicTo(18.1f * s, 20f * s, 19f * s, 19.1f * s, 19f * s, 18f * s)
+            lineTo(19f * s, 11.5f * s)
+            cubicTo(19f * s, 10.4f * s, 18.1f * s, 9.5f * s, 17f * s, 9.5f * s)
+            lineTo(15.5f * s, 9.5f * s)
+        }
+        drawPath(tray, color, style = style)
+    }
+}
+
+@Composable
+private fun MoreDotsGlyph(sizeDp: Dp, color: Color) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val s = size.width / 24f
+        drawCircle(color, 1.7f * s, Offset(5f * s, 12f * s))
+        drawCircle(color, 1.7f * s, Offset(12f * s, 12f * s))
+        drawCircle(color, 1.7f * s, Offset(19f * s, 12f * s))
+    }
+}
+
+@Composable
+private fun ImageGlyph(sizeDp: Dp, color: Color, strokeWidth: Float) {
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val s = size.width / 24f
+        val style = strokeStyle(24f, strokeWidth)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(3f * s, 3f * s),
+            size = Size(18f * s, 18f * s),
+            cornerRadius = CornerRadius(2f * s, 2f * s),
+            style = style
+        )
+        drawCircle(color, 2f * s, Offset(9f * s, 9f * s), style = style)
+        val p = Path().apply {
+            moveTo(21f * s, 15f * s)
+            lineTo(17.4f * s, 11.4f * s)
+            quadraticBezierTo(16f * s, 10.3f * s, 14.6f * s, 11.4f * s)
+            lineTo(6f * s, 21f * s)
+        }
+        drawPath(p, color, style = style)
+    }
+}
+
+/* --------------------------------------------------------------- site bar */
+
+/** Web SiteChrome.tsx: 56px row + 1px bottom border, canvas/85, px-4 gap-3. */
+@Composable
+fun SiteChromeBar(
+    themeDark: Boolean,
+    onWordmarkClick: () -> Unit,
+    onStudioClick: () -> Unit,
+    onExploreClick: () -> Unit,
+    onThemeToggle: () -> Unit
+) {
+    val ink = chromeInk(themeDark)
+    val muted = chromeMuted(themeDark)
+    val surface2 = chromeSurface2(themeDark)
+    val line = chromeLine(themeDark)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(chromeCanvas(themeDark))
+            .testTag("site_chrome")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable(onClick = onWordmarkClick)
+                    .padding(horizontal = 4.dp)
+                    .testTag("site_wordmark"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(ink, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Motion Lab",
+                    fontFamily = Jakarta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.15).sp,
+                    color = ink,
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(surface2)
+                        .border(1.dp, line, RoundedCornerShape(7.dp))
+                        .clickable(onClick = onStudioClick)
+                        .padding(horizontal = 10.dp)
+                        .testTag("site_tab_studio"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Studio",
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ink,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(onClick = onExploreClick)
+                        .padding(horizontal = 10.dp)
+                        .testTag("site_tab_explore"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Explore",
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = muted,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable(onClick = onThemeToggle)
+                    .testTag("site_theme_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                if (themeDark) {
+                    SunGlyph(sizeDp = 16.dp, color = muted, strokeWidth = 2f)
+                } else {
+                    Icon(
+                        Icons.Rounded.DarkMode,
+                        contentDescription = "Switch to dark mode",
+                        tint = muted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(line)
+        )
+    }
+}
+
+/* ------------------------------------------------------ phone board header */
+
+/** Web TopBar.tsx phone variant: h-[52px], px-[18px], exact 21px line icons. */
+@Composable
+private fun PhoneIconButton(
+    tag: String,
+    description: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+fun BoardPhoneHeader(
+    state: StudioUiState,
+    importMode: Boolean,
+    onBack: () -> Unit,
+    onBoardNameClick: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onExport: () -> Unit,
+    onModeToggle: () -> Unit,
+    onShare: () -> Unit,
+    onMore: () -> Unit,
+    moreMenu: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dark = state.themeDark
+    val ink = chromeInk(dark)
+    val muted = chromeMuted(dark)
+    val surface = chromeSurface(dark)
+    val line = chromeLine(dark)
+    val track = when (state.wheelPalette) {
+        WheelPalette.GOO -> Color(0x8CF2A6C8)
+        WheelPalette.THERMAL -> Color(0x80FF323C)
+    }
+    val dot = when (state.wheelPalette) {
+        WheelPalette.GOO -> Color(0xFFC9A6E8)
+        WheelPalette.THERMAL -> Color(0xFF78D7FF)
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .padding(start = 12.dp, end = 18.dp)
+            .testTag("board_phone_header"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .clickable(onClick = onBack)
+                .testTag("top_back_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            BackGlyph(sizeDp = 22.dp, color = ink, strokeWidth = 1.7f)
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = state.artboard.name,
+            fontFamily = Jakarta,
+            fontSize = 14.5.sp,
+            lineHeight = 21.75.sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = 0.145.sp,
+            color = muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(7.dp))
+                .clickable(onClick = onBoardNameClick)
+                .testTag("artboard_menu_button")
+        )
+        Row(
+            modifier = Modifier.padding(end = 4.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PhoneIconButton(
+                tag = "top_theme_button",
+                description = if (dark) "Switch to light mode" else "Switch to dark mode",
+                onClick = onToggleTheme
+            ) {
+                if (dark) {
+                    SunGlyph(sizeDp = 21.dp, color = ink, strokeWidth = 1.7f)
+                } else {
+                    Icon(
+                        Icons.Rounded.DarkMode,
+                        contentDescription = "Switch to dark mode",
+                        tint = ink,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+            PhoneIconButton(
+                tag = "top_export_button",
+                description = if (importMode) "Import image onto board" else "Export poster",
+                onClick = onExport
+            ) {
+                DownloadGlyph(sizeDp = 21.dp, color = ink, strokeWidth = 1.7f, up = importMode)
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 14.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable(onClick = onModeToggle)
+                    .testTag("top_mode_toggle"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 4.dp, height = 15.dp)
+                        .background(track, RoundedCornerShape(999.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = (-0.5).dp, y = if (importMode) 9.dp else (-1).dp)
+                            .size(5.dp)
+                            .background(dot, CircleShape)
+                    )
+                }
+            }
+            PhoneIconButton(
+                tag = "top_share_button",
+                description = "Share poster",
+                onClick = onShare
+            ) {
+                ShareGlyph(sizeDp = 21.dp, color = ink, strokeWidth = 1.7f)
+            }
+            Box {
+                PhoneIconButton(
+                    tag = "top_more_button",
+                    description = "More studio actions",
+                    onClick = onMore
+                ) {
+                    MoreDotsGlyph(sizeDp = 21.dp, color = ink)
+                }
+                moreMenu()
+            }
+        }
+    }
+}
+
+/* ----------------------------------------------------- whole canvas chrome */
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WebBoardChromeTopBar(
+    state: StudioUiState,
+    onDestinationChange: (StudioDestination) -> Unit,
+    onSwitchArtboard: (String) -> Unit,
+    onAddArtboard: (Artboard) -> Unit,
+    onDeleteArtboard: (String) -> Unit,
+    onDeleteSelected: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onToggleSheet: (SheetTab) -> Unit,
+    onDuplicateSelected: () -> Unit,
+    onZoomFit: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onSave: () -> Unit,
+    onOpenBoard: (String) -> Unit,
+    onCreateBoard: () -> Unit,
+    onRenameBoard: (String, String) -> Unit,
+    onDuplicateBoard: (String) -> Unit,
+    onDeleteBoard: (String) -> Unit,
+    onOpenBoardLink: (String) -> Unit,
+    onToggleTimelinePocket: () -> Unit,
+    onSelectTool: (ToolId) -> Unit = {},
+    showArtboards: Boolean,
+    onShowArtboardsChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showBoards by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var importMode by remember { mutableStateOf(false) }
+    val surface = chromeSurface(state.themeDark)
+    val line = chromeLine(state.themeDark)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SiteChromeBar(
+            themeDark = state.themeDark,
+            onWordmarkClick = { onDestinationChange(StudioDestination.CANVAS) },
+            onStudioClick = { onDestinationChange(StudioDestination.CANVAS) },
+            onExploreClick = { onDestinationChange(StudioDestination.CATALOGUE) },
+            onThemeToggle = onToggleTheme
+        )
+        BoardPhoneHeader(
+            state = state,
+            importMode = importMode,
+            onBack = { showBoards = true },
+            onBoardNameClick = { onShowArtboardsChange(true) },
+            onToggleTheme = onToggleTheme,
+            onExport = {
+                if (importMode) onToggleSheet(SheetTab.IMAGES) else onToggleSheet(SheetTab.EXPORT)
+            },
+            onModeToggle = { importMode = !importMode },
+            onShare = { onToggleSheet(SheetTab.SHARE) },
+            onMore = { showMoreMenu = !showMoreMenu },
+            moreMenu = {
+                DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false },
+                    containerColor = surface
+                ) {
+                    @Composable
+                    fun Item(label: String, enabled: Boolean = true, action: () -> Unit) {
+                        DropdownMenuItem(
+                            text = { Text(label, fontFamily = Jakarta, fontSize = 12.sp) },
+                            enabled = enabled,
+                            onClick = { showMoreMenu = false; action() }
+                        )
+                    }
+                    Item("Artboards") { onShowArtboardsChange(true) }
+                    Item("Boards") { showBoards = true }
+                    Item("Inspector") { onToggleSheet(SheetTab.INSPECTOR) }
+                    Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
+                    HorizontalDivider()
+                    Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
+                    Item("Vector") { onToggleSheet(SheetTab.VECTOR) }
+                    Item("Icons") { onToggleSheet(SheetTab.ICONS) }
+                    Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
+                    Item("Text tool") { onSelectTool(ToolId.TEXT) }
+                    Item("Eyedropper") { onSelectTool(ToolId.EYEDROPPER) }
+                    HorizontalDivider()
+                    Item("Bench") { onDestinationChange(StudioDestination.BENCH) }
+                    Item("Catalogue") { onDestinationChange(StudioDestination.CATALOGUE) }
+                    HorizontalDivider()
+                    Item("Undo", enabled = state.canUndo) { onUndo() }
+                    Item("Redo", enabled = state.canRedo) { onRedo() }
+                    Item("Zoom to Fit") { onZoomFit() }
+                    Item("Save project") { onSave() }
+                    Item("Export") { onToggleSheet(SheetTab.EXPORT) }
+                    Item("Share board") { onToggleSheet(SheetTab.SHARE) }
+                    Item("Share code") { onToggleSheet(SheetTab.MOTION) }
+                    Item("Motion Studio") { onToggleSheet(SheetTab.MOTION) }
+                    Item(if (state.showTimelinePocket) "Hide Timeline" else "Show Timeline") { onToggleTimelinePocket() }
+                    if (state.selectedIds.isNotEmpty()) {
+                        Item("Delete selection") { onDeleteSelected() }
+                        Item("Duplicate selection") { onDuplicateSelected() }
+                    }
+                }
+            }
+        )
+    }
+
+    if (showBoards) {
+        ModalBottomSheet(
+            onDismissRequest = { showBoards = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = surface,
+            dragHandle = { MockupSheetHandle() }
+        ) {
+            BoardsSheetContent(
+                state = state,
+                onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
+                onCreateBoard = onCreateBoard,
+                onRenameBoard = onRenameBoard,
+                onDuplicateBoard = onDuplicateBoard,
+                onDeleteBoard = onDeleteBoard,
+                onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onToggleTheme = onToggleTheme
+            )
+        }
+    }
+    if (showArtboards) {
+        ModalBottomSheet(
+            onDismissRequest = { onShowArtboardsChange(false) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = surface,
+            dragHandle = { MockupSheetHandle() }
+        ) {
+            ArtboardsSheetContent(
+                state = state,
+                onSwitchArtboard = onSwitchArtboard,
+                onAddArtboard = onAddArtboard,
+                onDeleteArtboard = onDeleteArtboard,
+                onFit = onZoomFit
+            )
+        }
+    }
+}
+
+/* -------------------------------------------------- web board chrome pieces */
+
+/** Web App.tsx asset yard tab: right edge, top 38%, 32x36, rounded-l-xl. */
+@Composable
+fun AssetYardTab(
+    themeDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val line = chromeLine(themeDark)
+    val ink = chromeInk(themeDark)
+    val shape = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+    // Web uses bg-surface/90 + backdrop-blur over the paragraph. A translucent
+    // fill lets the text bleed through on native, so paint the blurred result
+    // opaque: lighter over the white pill on the left, surface tone at the edge.
+    val background: Brush = if (themeDark) {
+        Brush.horizontalGradient(
+            0f to Color(0xFF2B2C2E),
+            0.66f to Color(0xFF2A2B2D),
+            1f to Color(0xFF1D1E21)
+        )
+    } else {
+        Brush.horizontalGradient(0f to Color(0xFFF4F4F4), 1f to Color(0xFFECECEC))
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(y = maxHeight * 0.38f)
+                .size(width = 32.dp, height = 36.dp)
+                .clip(shape)
+                .background(background)
+                .border(1.dp, line, shape)
+                .clickable(onClick = onClick)
+                .testTag("asset_yard_tab"),
+            contentAlignment = Alignment.Center
+        ) {
+            ImageGlyph(sizeDp = 15.dp, color = ink, strokeWidth = 1.75f)
+        }
+    }
+}
+
+/**
+ * Web VectorCanvas artboard tags: active artboard gets the accent label chip
+ * (16 + label.length * 6.2 wide, 24 high, radius 7) plus the 24px add chip 6px
+ * to its right. Both hang 26px above the frame and are pushed below the
+ * 74px canvas-local header guard.
+ */
+@Composable
+fun ArtboardTagRow(
+    state: StudioUiState,
+    onTagClick: () -> Unit,
+    onAddArtboard: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val accent = when (state.wheelPalette) {
+        WheelPalette.GOO -> Color(0xFFC9A6E8)
+        WheelPalette.THERMAL -> Color(0xFFF59E0B)
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val widthDp = constraints.maxWidth / density.density
+        val heightDp = constraints.maxHeight / density.density
+        val activeBoard = state.artboard
+        val zoom = state.viewport.zoom
+        val label = (activeBoard.name.split(' ').firstOrNull() ?: "AB").uppercase().take(6)
+        val tagW = 16f + label.length * 6.2f
+        val boardTop = canvasWorldToScreen(
+            CanvasPoint(activeBoard.x, activeBoard.y),
+            state.viewport,
+            activeBoard,
+            widthDp,
+            heightDp
+        )
+        val tagScreenY = boardTop.y - 26f
+        val tagPush = if (tagScreenY < 74f) (74f - tagScreenY).roundToInt().toFloat() else 0f
+        val tagTop = tagScreenY + tagPush
+        val left = boardTop.x
+        // Other artboards (if any) keep the same hanging placement, neutral ink.
+        state.artboards.filter { it.id != activeBoard.id }.forEach { ab ->
+            val otherTop = canvasWorldToScreen(
+                CanvasPoint(ab.x, ab.y),
+                state.viewport,
+                activeBoard,
+                widthDp,
+                heightDp
+            )
+            val otherTagScreenY = otherTop.y - 26f
+            val otherPush = if (otherTagScreenY < 74f) (74f - otherTagScreenY).roundToInt().toFloat() else 0f
+            val otherLabel = (ab.name.split(' ').firstOrNull() ?: "AB").uppercase().take(6)
+            val otherW = 16f + otherLabel.length * 6.2f
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((otherTop.x * density.density).roundToInt(), ((otherTagScreenY + otherPush) * density.density).roundToInt()) }
+                    .size(otherW.dp, 24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFF2C2C31))
+                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(7.dp))
+                    .clickable(onClick = onTagClick)
+            ) {
+                Text(
+                    text = otherLabel,
+                    fontFamily = Mono,
+                    fontSize = 10.sp,
+                    lineHeight = 13.6.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.4.sp,
+                    color = Color(0xFFA8A5AF),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 8.dp)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((left * density.density).roundToInt(), (tagTop * density.density).roundToInt()) }
+                .size(width = (tagW + 6f + 24f).dp, height = 24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(tagW.dp, 24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(accent)
+                    .clickable(onClick = onTagClick)
+                    .testTag("artboard_tag_active")
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = Mono,
+                    fontSize = 10.sp,
+                    lineHeight = 13.6.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.4.sp,
+                    color = Color(0xFF13151A),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 8.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .offset(x = (tagW + 6f).dp)
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFF2C2C31))
+                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(7.dp))
+                    .clickable(onClick = onAddArtboard)
+                    .testTag("artboard_add_chip")
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val px = 1.dp.toPx()
+                    drawLine(
+                        color = accent,
+                        start = Offset(6f * px, 12f * px),
+                        end = Offset(18f * px, 12f * px),
+                        strokeWidth = 2f * px,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = accent,
+                        start = Offset(12f * px, 6f * px),
+                        end = Offset(12f * px, 18f * px),
+                        strokeWidth = 2f * px,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+    }
+}

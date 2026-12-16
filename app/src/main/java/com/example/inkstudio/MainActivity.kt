@@ -12,9 +12,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -40,11 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
+import com.example.inkstudio.ui.components.ArtboardTagRow
+import com.example.inkstudio.ui.components.AssetYardTab
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.EditorLayersChip
 import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
@@ -87,6 +95,7 @@ fun InkStudioApp(
     val initialBoardLink = (androidx.compose.ui.platform.LocalContext.current as? MainActivity)
         ?.intent?.dataString
     var boardLinkHandled by rememberSaveable { mutableStateOf(false) }
+    var showArtboardsSheet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialBoardLink, state.activeBoardId) {
         // Wait for the on-device board list before opening a cold-start link.
         if (!boardLinkHandled && !initialBoardLink.isNullOrBlank() && state.activeBoardId.isNotBlank()) {
@@ -109,9 +118,10 @@ fun InkStudioApp(
                 val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
                 bars.isAppearanceLightStatusBars = !state.themeDark
                 bars.isAppearanceLightNavigationBars = !state.themeDark
-                // Web sheets start at the top of the 393x852 viewport with no
-                // Android status bar pushing the header down.
-                if (isPhase2Sheet) {
+                // Web sheets and the board canvas start at the top of the
+                // 393x852 viewport with no Android status bar pushing the
+                // web-copied SiteChrome header down.
+                if (isPhase2Sheet || state.destination == StudioDestination.CANVAS) {
                     bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 } else {
                     bars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
@@ -127,6 +137,14 @@ fun InkStudioApp(
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     when (state.destination) {
                         StudioDestination.CANVAS -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(if (state.themeDark) Color(0xFF0E0E10) else Color(0xFFF9F9F9))
+                            ) {
+                                // SiteChrome row: 56dp + 1dp bottom border, matching web.
+                                Spacer(modifier = Modifier.fillMaxWidth().height(57.dp))
+                                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                             VectorCanvasView(
                                 state = state,
                                 onViewportChange = vm::setViewport,
@@ -238,6 +256,24 @@ fun InkStudioApp(
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
+
+                            // Web artboard tag row: MY accent chip + add chip above the board.
+                            ArtboardTagRow(
+                                state = state,
+                                onTagClick = { showArtboardsSheet = true },
+                                onAddArtboard = { vm.addArtboard(KitsRepository.ARTBOARD_PRESETS.first()) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // Web right-edge asset yard tab (top 38%, 32x36), which
+                            // also sits over the right end of the Review resource line.
+                            AssetYardTab(
+                                themeDark = state.themeDark,
+                                onClick = { vm.openSheet(SheetTab.IMAGES) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                                }
+                            }
                         }
 
                         StudioDestination.BENCH -> {
@@ -321,6 +357,8 @@ fun InkStudioApp(
                     onOpenBoardLink = vm::openBoardLink,
                     onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
                     onSelectTool = vm::selectTool,
+                    showArtboards = showArtboardsSheet,
+                    onShowArtboardsChange = { showArtboardsSheet = it },
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
