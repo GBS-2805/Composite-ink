@@ -198,7 +198,7 @@ val InkShapes = Shapes(
 @Composable
 fun InkStudioTheme(
     darkTheme: Boolean,
-    wheelPalette: WheelPalette = WheelPalette.THERMAL,
+    wheelPalette: WheelPalette = WheelPalette.GOO,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when (wheelPalette) {
