@@ -495,13 +495,14 @@ fun BlockDetailPreview(
 }
 
 /**
- * Hosts the live WebView at the web iframe's natural 520 x 325 dp CSS viewport and scales
- * it down as one Android view to the canvas node's zoomed box.
+ * Web LkFrame parity: the page always lays out in a 520 x 325 CSS viewport,
+ * then the whole WebView scales (node.width / 520, node.height / 325) from
+ * the top-left corner, clipped to the node box.
  */
 private class ScaledBlockContainer(context: Context, private val child: WebView) : android.widget.FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
-    private var targetH = (325f * density).roundToInt().coerceAtLeast(325)
+    private val targetH = (325f * density).roundToInt().coerceAtLeast(325)
 
     init {
         clipChildren = true
@@ -509,18 +510,10 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
         addView(child, LayoutParams(targetW, targetH))
     }
 
-    private fun sizedTargetH(w: Int, h: Int): Int {
-        if (w <= 0 || h <= 0) return targetH
-        // Keep the WebView's CSS viewport at the node's real aspect ratio, so
-        // the page lays out once and scales uniformly with no stretch.
-        return (targetW.toFloat() * h / w).roundToInt().coerceAtLeast(1)
-    }
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
-        targetH = sizedTargetH(w, h)
         child.measure(
             MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY)
@@ -530,7 +523,6 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val w = right - left
         val h = bottom - top
-        targetH = sizedTargetH(w, h)
         child.layout(0, 0, targetW, targetH)
         child.pivotX = 0f
         child.pivotY = 0f
@@ -542,9 +534,9 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
 }
 
 /**
- * Separate piece: renders the whole source block at 520 CSS wide, scaled so
- * the piece's atom rect fills the clone, clipped to the clone's box (web LKLayer
- * pieceClip transform).
+ * Web LKLayer pieceClip parity: the page lays out in a 520 x 325 CSS viewport,
+ * then scales uniformly by (node.width / clip.w) and translates by
+ * (-clip.x * scale, -clip.y * scale), clipped to the piece node box.
  */
 private class ScaledPieceContainer(
     context: Context,
@@ -553,7 +545,7 @@ private class ScaledPieceContainer(
 ) : android.widget.FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
-    private val targetH = (targetW.toFloat() * clip.blockH / maxOf(1f, clip.blockW)).roundToInt().coerceAtLeast(1)
+    private val targetH = (325f * density).roundToInt().coerceAtLeast(325)
 
     init {
         clipChildren = true
