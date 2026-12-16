@@ -72,7 +72,10 @@ fun EditorLayersChip(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = 220.dp, end = 12.dp)
+                // Chip right edge at 365 dp, badge right edge at 369 dp: 24 dp
+                // clear of the 393 dp screen edge, 10 dp above the wheel box top
+                // (642 dp) and 56 dp above the measured blob top edge (~688 dp).
+                .padding(bottom = 220.dp, end = 28.dp)
                 .size(40.dp)
         ) {
             Box(

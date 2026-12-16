@@ -92,8 +92,18 @@ fun InkStudioApp(
     LaunchedEffect(configuration.orientation, configuration.screenWidthDp) {
         vm.refitForConfiguration(configuration.orientation, configuration.screenWidthDp)
     }
-    val initialBoardLink = (androidx.compose.ui.platform.LocalContext.current as? MainActivity)
-        ?.intent?.dataString
+    val hostContext = androidx.compose.ui.platform.LocalContext.current
+    val hostIntent = (hostContext as? MainActivity)?.intent
+    val initialBoardLink = hostIntent?.dataString
+    // Debug-only proof clock: `--es wheel_clock_ms 150` freezes the wobble
+    // and grain phase at an exact web timestamp without changing UI or timings.
+    val debuggable = (hostContext.applicationInfo.flags and
+        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val wheelClockOverrideMs = if (debuggable) {
+        hostIntent?.getStringExtra("wheel_clock_ms")?.toLongOrNull()
+    } else {
+        null
+    }
     var boardLinkHandled by rememberSaveable { mutableStateOf(false) }
     var showArtboardsSheet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialBoardLink, state.activeBoardId) {
@@ -228,6 +238,7 @@ fun InkStudioApp(
                                         else -> Unit
                                     }
                                 },
+                                wheelClockOverrideMs = wheelClockOverrideMs,
                                 modifier = Modifier.fillMaxSize()
                             )
 
