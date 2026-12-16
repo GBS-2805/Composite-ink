@@ -461,6 +461,7 @@ fun VectorCanvasView(
                 modifier = Modifier
                     .offset { IntOffset(boardTopPx.x.roundToInt(), boardTopPx.y.roundToInt()) }
                     .size(boardWidthDp.dp, boardHeightDp.dp)
+                    .clipToBounds()
             ) {
                 state.nodes.forEachIndexed { idx, node ->
                     if (!node.visible) return@forEachIndexed
@@ -509,6 +510,7 @@ fun VectorCanvasView(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(nodeShape)
+                                .clipToBounds()
                                 .background(if (isHtmlBlock) Color.White else Color.Transparent)
                         ) {
                             if (isHtmlBlock) {
