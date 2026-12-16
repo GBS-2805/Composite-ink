@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -497,7 +498,8 @@ internal fun WebPluginsTab(
                                     lineHeight = 16.sp,
                                     color = tw.muted,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip
                                 )
                             }
                             BasicTextField(
@@ -515,10 +517,10 @@ internal fun WebPluginsTab(
                     val fetchDisabled = state.isFetchingPlugin || pluginUrl.trim().isEmpty()
                     Row(
                         modifier = Modifier
+                            .alpha(if (fetchDisabled) 0.4f else 1f)
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(tw.accent)
-                            .alpha(if (fetchDisabled) 0.4f else 1f)
                             .clickable(enabled = !fetchDisabled) {
                                 fetchRequested = true
                                 vm.fetchPluginFromUrl(pluginUrl.trim())
@@ -863,13 +865,13 @@ internal fun WebLayersTab(
         "Canvas and print" to listOf("ab-square", "ab-poster", "ab-story", "ab-feed", "ab-a4", "ab-banner")
     )
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+        modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Artboard Frame
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TwH3("Artboard Frame", tw)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
                 groups.forEach { (label, ids) ->
                     val items = ids.mapNotNull { webPresetForId(it) }
                     if (items.isNotEmpty()) {
@@ -1464,7 +1466,7 @@ internal fun WebStatesTab(
             uppercaseTitle = true
         )
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(

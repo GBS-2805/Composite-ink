@@ -15,6 +15,31 @@ right (x 403–795). Each `NN-*-crop3x.png` is the header and top rows of both s
 the web side is a native 1179 px (3×) capture; the native side is resampled 2× from 590 px so it is
 softer than the web side at 3×.
 
+## Review fixes in this pass
+
+1. **06 Plug-ins.** The disabled Fetch button now fades as a whole: `Modifier.alpha(0.4f)`
+   is applied before `clip` / `background`, so the 0.4 layer blends the lavender fill and
+   the dark label with the sheet background. Native pixel readback of the disabled
+   button: fill `rgb(86, 72, 100)`, label `rgb(16, 16, 18)`; web: fill `rgb(86, 72, 100)`,
+   label `rgb(15, 15, 18)`. The field icon now uses web's Lucide `Link2` geometry (two
+   5-unit links with a centre bar) instead of the diagonal two-loop path that read as a
+   paperclip. The placeholder is drawn with `softWrap = false` and `TextOverflow.Clip`,
+   so it clips at the field edge with no ellipsis, as on web. `06-plugins.png` and
+   `06-plugins-crop3x.png` recaptured.
+2. **12 States.** The States grid's top padding is 10 dp (was 11 dp). Measured at card
+   border rows in the 3× resamples (web px → native px): card row 1 top border 464 → 467
+   (+1.0 px; was 471, +2.3 px), row 1 bottom 1080 → 1082 (+0.7), row 2 top 1107 → 1109
+   (+0.7), row 2 bottom 1621 → 1626 (+1.7), note box top 1656 → 1662 (+2.0), title
+   +1.0 px, sub-line +1.3 px. `12-states.png` and its crop recaptured.
+3. **09 / 10 Layers.** The Layers column is offset −1.33 dp and the four preset groups
+   use 9.2 dp spacing (was 10 dp). Measured card border rows (web → native, 3× px):
+   Phone cards 463 → 465/466 (+0.7/+1.0 px), Flip 600 → 604 (+1.3), iPad 801 → 806
+   (+1.7), Desktop/Laptop 1005 → 1008 (+1.0), Canvas cards 1207/1346/1483 →
+   1210/1348/1486 (+0.7…+1.0), Scene Stack row 1 top 1735 → 1740 (+1.7), row 2 top
+   1915 → 1916 (+0.3), row 3 top 2095 → 2094 (−0.3); card bottoms are +0.7…+1.3 px and
+   Scene row bottoms −1.2…−0.7 px. All Layers card and row edges are now within 1.7 px
+   of web. `09-layers.png`, `10-layers-selected.png` and their crops recaptured.
+
 ## Changes in this pass
 
 1. **New panel code, ported from web.** `ui/sheets/WebPanelsB.kt` (Import, Plug-ins,
@@ -67,30 +92,30 @@ difference > 30).
 | `03-edit-item.png` | Edit Item (Weekly report) | Layer inspector / INSPECTOR / BOARD | 16 / 17 | 117 / 120 | 4.29 | 3.6% |
 | `04-vector.png` | Vector (Muted Pebble Blob) | Vector / BOARD / DIRECT SELECT | 16 / 17 | 112 / 115 | 5.64 | 4.7% |
 | `05-export.png` | Export | Export / EXPORT / POSTER | 16 / 17 | 113 / 113 | 5.12 | 4.4% |
-| `06-plugins.png` | Plug-ins | Plug-ins / ASSETS / PLUG-INS | 16 / 17 | 112 / 114 | 7.69 | 6.7% |
+| `06-plugins.png` | Plug-ins | Plug-ins / ASSETS / PLUG-INS | 16 / 17 | 112 / 114 | 6.49 | 5.7% |
 | `07-motion.png` | Motion | Motion / MOTION / BOARD | 16 / 17 | 113 / 113 | 5.14 | 4.7% |
 | `08-motion-empty.png` | Motion (no keyframes) | Motion / MOTION / BOARD | 16 / 17 | 113 / 113 | 4.58 | 3.8% |
-| `09-layers.png` | Layers | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 8.58 | 7.9% |
-| `10-layers-selected.png` | Layers (selected) | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 9.17 | 8.5% |
+| `09-layers.png` | Layers | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 6.46 | 6.1% |
+| `10-layers-selected.png` | Layers (selected) | Layers / BOARD / SCENE STACK | 19 / 20 | 113 / 115 | 7.24 | 6.9% |
 | `11-share.png` | Share | Share / BOARD / LINK & ACCESS | 16 / 17 | 112 / 113 | 7.67 | 7.6% |
-| `12-states.png` | States | States / SYSTEM / EMPTY TO ERROR | 16 / 17 | 112 / 113 | 6.83 | 5.2% |
+| `12-states.png` | States | States / SYSTEM / EMPTY TO ERROR | 16 / 17 | 112 / 113 | 5.96 | 4.3% |
 | `13-settings.png` | Settings | Settings / STUDIO / PREFERENCES | 16 / 17 | 126 / 128 | 4.21 | 3.3% |
 | `14-timeline.png` | Timeline | Timeline / MOTION / KEYFRAMES | 16 / 17 | 112 / 115 | 8.71 | 6.0% |
 
 ## What still differs (pixels)
 
 - **Small downward drift on the back-arrow header panels.** Top-bar title glyphs sit
-  1 px lower on native (web 16–19, native 17–20). Content headings then start 0–3 px
-  lower (Plug-ins +2, Vector +3, Timeline +3, Inspector +3, Layers +2, Settings +2;
-  Import, Export, Motion are 0). Inside the States panel the card grid starts 6 px
-  lower even though the footer still ends within 1 px. Cause: native line heights round
-  up by a fraction of a pixel per text block; positions were not forced with offsets.
+  1 px lower on native (web 16–19, native 17–20). Content headings start 0–3 px lower
+  (Plug-ins +2, Vector +3, Timeline +3, Inspector +3, Settings +2; Import, Export,
+  Motion 0). Layers and States are within 1.7 px after the fixes above (see Review
+  fixes). Cause: native line heights round up by a fraction of a pixel per text block;
+  positions are not forced with offsets except on Layers.
 - **Tab strip scroll position.** Order, labels, pill size and selected style match.
-  On 9 pairs the strip lines up with web within 1 px horizontally (01, 02, 03, 04, 07,
-  09, 10, 13, 14) and 12-states is 55 px right of web with the same labels. On 4 pairs
-  the horizontal scroll offset differs because the capture taps reached the panel along
-  a different path: 05-export (+16 px), 06-plugins (different position), 08-motion-empty
-  (different position), 11-share (different position). The strip is vertical ±1 px
+  On the recaptured 06, 09, 10 and 12 pairs the visible tabs and active pill line up
+  with web within ~8 dp (font advance rounding shifts the strip a few px; the leftmost
+  and rightmost labels are cut at the same place). On the older pairs the horizontal
+  scroll offset differs because the capture taps reached the panel along a different
+  path: 05-export (+16 px), 08-motion-empty, 11-share. The strip is vertical ±1 px
   everywhere.
 - **Share link text.** Native shows the canonical host
   `https://motionlab.studio/studio#board=…`; the web capture was taken on the preview
@@ -103,40 +128,64 @@ difference > 30).
   monospace captions are ±1 px wider/narrower because of font advance rounding. The
   native screenshots include the Android gesture bar at y ≈ 841; web has no browser
   status area because the sheet hides it.
-- **Layers drift.** Inside the Layers panel native rows sit 1–4 px lower than web
-  (artboard preset rows +1…+4 px, Scene Stack rows +2…+5 px); the title and footer stay
-  within 1 px. The 09/10 tab strip now matches web's position (Styles clipped at the
-  left, active Layers pill flush right; horizontal offset 0, vertical −1 px).
-- Native captures were retaken after the `--ns-line-strong` fixes above for 01, 02, 03,
-  04, 11 and 12. 09 and 10 were retaken again with the final APK and with the tab strip
-  scrolled to web's position (pair and 3× crop regenerated). The other pairs are
-  unchanged from the pass above.
+- **States inner art box.** Inside each States card the art box sits ~1 px higher and is
+  ~1.3 px shorter on native than web (web `.stt-art` height 86 px; native 86 dp box with
+  its border drawn inside), while the card borders themselves are within 1.7 px and the
+  grid, copy and buttons line up.
+- Recapture note: 06, 09, 10 and 12 were retaken with the final APK (the review fixes
+  above); the other pairs are unchanged from the previous pass.
 
 ## Real tap checks on device
 
-All taps are `adb shell input tap` on the installed debug APK; state changes were read
-back from the board file (`run-as … cat files/boards/b971c02f3b1154e0f.json`) or from the
-written export file. The clean board was restored afterwards (identical contents except
-`savedAt`).
+All taps are `adb shell input tap` on the installed debug APK; text was entered by
+tapping the on-screen keyboard. State was read back from the board file
+(`run-as … cat files/boards/b971c02f3b1154e0f.json`), cache export files,
+`files/app-settings.json`, or the screen where the state is display-only (selected chip,
+pill label, footer). The clean board was restored afterwards. The emulator's system ANR
+dialog appeared between some steps (the debug build is slow under emulation); it was
+dismissed with Wait before each tap and is not part of any proof capture.
 
-| Control | Tap | Result |
+| Control | Tap | State read back |
 |---|---|---|
 | All 14 panel tabs | tap each tab / Layers button | every pair's native side is the screen after that tap |
-| Layers row → selection | tap "Muted Pebble Blob" row, then "Weekly report" row | opened Vector (04) and Edit Item (03); tab 2 reads Edit Item |
-| Inspector LOCKED pill | On → Off, Off → On | board JSON `card_22825b7.locked` false then true; pill follows |
-| Inspector VISIBLE pill | On → Off, Off → On | board JSON `card_22825b7.visible` false then true; pill follows; card hides and returns |
-| Inspector X field | tap field | field takes focus and the numeric keyboard opens; typing through `adb shell input` keyevents did not change the value on this emulator, so **field text entry was not verified end to end** |
-| Motion → Timeline | tap TIMELINE | Timeline panel opens (14) |
-| Live block ATOMS | tap ATOMS pill on Wake slider, pick a text atom | Block piece card opens with UNDO / REDO / DONE, font, weight, size; DONE closes and persists (15, shot 1) |
-| SWAP ICON | temporary Asset swap block: ATOMS → icon atom → tap Star in SWAP ICON grid | `atomEdits.p3.icon = "Star"` saved; Star highlighted; live block icon repainted as a star after the `iconPaths` fix (15, shots 2–4). Board restored afterwards |
-| Export poster | tap Export poster | `cache/exports/my-first-board-poster-1080x1350.png` rewritten (49,846 bytes, 1080 × 1350, mtime 17:33) — shown in 16 |
-| Settings SNAP TO PIXEL | tap pill On → Off → On | pill switched Off and back; screenshots checked |
+| Layers row name | tap "Weekly report" row | layer selected (row border accent) and Edit Item opens; tab 2 reads Edit Item |
+| Inspector LOCKED pill | tap On → Off → On | board JSON `card_22825b7.locked` false then true; pill label follows |
+| Inspector VISIBLE pill | tap On → Off → On | board JSON `card_22825b7.visible` false then true; card hides and returns |
+| Inspector field typing | tap X field in Edit Item, tap 3× backspace and 2, 0, 0 on the numeric keyboard | field X reads 200; board JSON `SVG Rect.x` 135.0 → 200.0; shape moved on canvas. (`adb shell input keyevent` text injection did not reach Compose's numeric field on this emulator; real key taps did.) |
+| Layers eye | tap eye icon on Weekly report row | row icon eye → eye-off; board JSON `card_22825b7.visible` true → false → true after second tap |
+| Layers lock | tap lock icon on Muted Pebble Blob row | lock icon closes; board JSON `blob_03e285b.locked` false → true → false |
+| Layers reorder | tap up arrow on Weekly report row, then down arrow on the moved row | board JSON node order swapped Weekly report / Muted Pebble Blob, then restored |
+| Share Copy embed | tap Copy embed on Share | clipboard held the `<iframe src="https://motionlab.studio/studio#board=…" …></iframe>`; pasted into the Plug-ins URL field (Ctrl+V) and the field showed it ending `— Ink Studio board"></iframe>` |
+| Share Copy link | tap Copy link | clipboard held `https://motionlab.studio/studio#board=…` (Gboard clipboard chip showed `https://motion…`); tapping the chip pasted the link into the Plug-ins field and enabled Fetch |
+| Share Share poster | tap Share poster | `cache/exports/my-first-board-poster-1080x1350.png` rewritten (49,846 bytes); Android chooser `com.android.intentresolver/.ChooserActivityLauncher` opened showing the poster preview; Back returned to Share |
+| States Read board | tap Read board | loading state read "Loading board / Reading 5 layers and the 390 × 700 square / Cancel" with skeleton; after 0.9 s "Board is ready / 5 layers read from the saved copy. / Read again" with ✓ |
+| States Check now | airplane mode on → tap Check now; airplane mode off → tap Check now | card read OFFLINE / "You are offline" (pink) while detached, then ONLINE / "You are online" |
+| States Open share | tap Open share | sheet switched to the Share panel ("Send the board."); Share pill active |
+| Plug-ins Fetch | type `https://example.com` in the URL field, tap Fetch | network fetch succeeded: "Installed Plug-ins (1)" with `example.com · SCRIPT · Fetched from example.com` and Run on Board; field cleared; back on the empty field Fetch is the muted disabled state again |
+| Import file picker | tap Upload file, DocumentsUI picker (`PickActivity`) opened, tap `import-test.svg` in Downloads | sheet closed; canvas layers 5 → 6 with the new lavender rect selected; board JSON nodes 5 → 6, new node `SVG Rect` |
+| Motion easing chip | tap Expo-Out chip | selected chip highlight moved Spring → Expo-Out (screenshot) |
+| Motion stagger chip | tap 30ms then 50ms | board JSON `card_22825b7.staggerMs` 60 → 30 → 50 |
+| Motion keyframe chip | tap scale chip | board JSON `card_22825b7.keyframes.SCALE` 0 → 1; chip label +0 → +1 |
+| Motion kinetic chip | tap Elastic Pop | board JSON keyframes changed (MORPH 1, SCALE 2, ROTATION 2) and playback started |
+| Timeline Play/Pause | tap Pause while playing | transport switched to Play; footer time stopped |
+| Timeline scrub | tap the SCALE keyframe diamond at 0.75 s | footer read `0.75s / 2.40s`, playhead at 0.75 s; board JSON `motion.currentTimeMs` 750 |
+| Timeline add keyframe | tap Add keyframe at 0.75 s | board JSON `card_22825b7.keyframes` gained X 1 and Y 1 at 750 ms; new diamond visible on the POSITION track at the playhead |
+| Timeline remove keyframe | **no control exists** | Neither web (`StudioSheet.tsx` Timeline tab: diamonds only seek, plus "Add keyframe") nor native has a remove-keyframe control. Nothing to tap; it cannot work because the feature is absent in the web reference too. |
+| Export SVG | tap SVG format chip, tap Export SVG | `cache/exports/my-first-board-board.svg` written (2,048 bytes, 19:33); share chooser opened |
+| Export GSAP | tap GSAP chip, tap Export GSAP; in the code dialog tap Download timeline.ts | dialog showed "GSAP 3 Timeline Code" with the live keyframes; `cache/exports/timeline.ts` written (763 bytes, 19:36); share chooser opened |
+| Export Lottie | tap Lottie chip, tap Export LOTTIE; in the dialog tap Download animation.json | dialog showed "Lottie JSON (v5.7)" (v 5.7.14, fr 60, ip 0, op 144, 390 × 700); `cache/exports/animation.json` written (3,710 bytes, 19:38); share chooser opened |
+| Export poster | tap Export poster (earlier pass) | `cache/exports/my-first-board-poster-1080x1350.png` rewritten (49,846 bytes, 1080 × 1350) — shown in 16 |
+| Settings THEME MODE | tap Dark → Light → Dark | sheet went light (bg `rgb(247, 246, 242)`), pill read "Light", footer `LIGHT · GOO · DOTS`; second tap restored dark (bg `rgb(20, 20, 21)`, footer `DARK · …`) |
+| Settings WHEELS | tap Thermal card, then Goo card | selection border moved; footer `DARK · THERMAL · DOTS` then `DARK · GOO · DOTS`; `files/app-settings.json` `{"wheelPalette":"THERMAL"}` then `{"wheelPalette":"GOO"}` |
+| Settings GRID | tap Lines, then Dots | button highlight Dots → Lines → Dots; footer `DARK · GOO · LINES` then `DARK · GOO · DOTS` |
+| Settings SNAP TO GRID | tap pill On → Off → On | pill read On → Off → On |
+| Settings SNAP TO PIXEL | tap pill On → Off → On | pill read On → Off → On |
+| Settings SMART GUIDES | tap pill On → Off → On | pill read On → Off → On |
+| Live block ATOMS / SWAP ICON | earlier pass (15) | `atomEdits.p3.icon = "Star"` saved; live block repainted as a star |
 
-Not exercised with taps (layout and state match web, behaviour not checked here):
-Inspector number/color entry from the keyboard, Layers eye/lock toggles and row
-reorder, Share Copy link / Copy embed / Share poster, States Read board / Check now /
-Open share, other Settings rows, Plug-ins Fetch, Import file picker, Motion easing and
-keyframe chips, Timeline scrub and add/remove keyframe, SVG/GSAP/Lottie export buttons.
+The only requested control that could not work is **Timeline remove keyframe**: no
+such control exists in the web editor or the native port. Everything else in the list
+took the tap and changed the state shown above.
 
 ## Native-only extras
 
@@ -164,20 +213,20 @@ keyframe chips, Timeline scrub and add/remove keyframe, SVG/GSAP/Lottie export b
 | `04-vector.png` | 796 × 916 | 138418 |
 | `05-export-crop3x.png` | 2430 × 1249 | 303513 |
 | `05-export.png` | 796 × 916 | 136839 |
-| `06-plugins-crop3x.png` | 2430 × 1129 | 435863 |
-| `06-plugins.png` | 796 × 916 | 148134 |
+| `06-plugins-crop3x.png` | 2430 × 1129 | 435791 |
+| `06-plugins.png` | 796 × 916 | 148048 |
 | `07-motion-crop3x.png` | 2430 × 1144 | 362181 |
 | `07-motion.png` | 796 × 916 | 165522 |
 | `08-motion-empty-crop3x.png` | 2430 × 1264 | 407709 |
 | `08-motion-empty.png` | 796 × 916 | 135076 |
-| `09-layers-crop3x.png` | 2430 × 1144 | 269427 |
-| `09-layers.png` | 796 × 916 | 189894 |
-| `10-layers-selected-crop3x.png` | 2430 × 1144 | 269864 |
-| `10-layers-selected.png` | 796 × 916 | 191647 |
+| `09-layers-crop3x.png` | 2430 × 1144 | 270075 |
+| `09-layers.png` | 796 × 916 | 188760 |
+| `10-layers-selected-crop3x.png` | 2430 × 1144 | 270513 |
+| `10-layers-selected.png` | 796 × 916 | 190382 |
 | `11-share-crop3x.png` | 2430 × 1144 | 557651 |
 | `11-share.png` | 796 × 916 | 265235 |
-| `12-states-crop3x.png` | 2430 × 1144 | 331163 |
-| `12-states.png` | 796 × 916 | 146934 |
+| `12-states-crop3x.png` | 2430 × 1144 | 332513 |
+| `12-states.png` | 796 × 916 | 146143 |
 | `13-settings-crop3x.png` | 2430 × 1129 | 272640 |
 | `13-settings.png` | 796 × 916 | 121456 |
 | `14-timeline-crop3x.png` | 2430 × 1144 | 282577 |
