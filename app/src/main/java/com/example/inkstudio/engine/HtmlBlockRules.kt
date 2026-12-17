@@ -139,10 +139,12 @@ object HtmlBlockRules {
             y = DEFAULT_Y,
             width = DEFAULT_WIDTH,
             height = DEFAULT_HEIGHT,
-            fill = FillValue("#FFFFFF"),
+            // True block drop: no wrapper card or browser chrome around the
+            // block; only the block's own code paints the node.
+            fill = FillValue("transparent"),
             strokeHex = "transparent",
             strokeWidth = 0f,
-            cornerRadius = CORNER_RADIUS,
+            cornerRadius = 0f,
             htmlBlockId = recordId,
             benchoBlock = benchoBlock,
             artboardId = artboardId

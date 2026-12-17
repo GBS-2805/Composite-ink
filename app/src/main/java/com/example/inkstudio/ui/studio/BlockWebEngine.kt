@@ -222,7 +222,15 @@ object BlockPreviewEngine {
         appContext = context.applicationContext
         webView = view
         val client = BlockAssetClient(context.applicationContext)
-        client.onFinished = { if (current != null) poll(generation) }
+        client.onFinished = {
+            if (current != null) {
+                view.evaluateJavascript(
+                    "(function(){var s=document.createElement('style');s.textContent='html,body{background:transparent!important}';document.head&&document.head.appendChild(s);})()",
+                    null
+                )
+                poll(generation)
+            }
+        }
         view.webViewClient = client
         drain()
     }
@@ -300,7 +308,6 @@ object BlockPreviewEngine {
             view.scrollTo(0, 0)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            canvas.drawColor(AndroidColor.WHITE)
             view.draw(canvas)
             bmp
         } catch (_: Throwable) {
@@ -328,10 +335,12 @@ object BlockPreviewEngine {
             var x = 0
             while (x < bmp.width) {
                 val p = bmp.getPixel(x, y)
-                val r = AndroidColor.red(p)
-                val g = AndroidColor.green(p)
-                val b = AndroidColor.blue(p)
-                if (r < 242 || g < 242 || b < 242) count++
+                if (AndroidColor.alpha(p) > 16) {
+                    val r = AndroidColor.red(p)
+                    val g = AndroidColor.green(p)
+                    val b = AndroidColor.blue(p)
+                    if (r < 242 || g < 242 || b < 242) count++
+                }
                 x += stepX
             }
             y += stepY
@@ -347,6 +356,7 @@ fun BlockPreviewHost() {
         factory = { ctx ->
             WebView(ctx).apply {
                 configureBlockWebView(ctx, this, softwareLayer = true)
+                setBackgroundColor(AndroidColor.TRANSPARENT)
                 BlockPreviewEngine.attach(ctx, this)
             }
         },
