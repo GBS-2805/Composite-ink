@@ -15,6 +15,16 @@ settle (the app resizes the WebView to the reported natH), then checks:
     Disabled, pointer-events:none, controls behind a default-open overlay and
     controls only clipped by their own component are recorded but not failed.
 
+Open overlays: the resting check also covers overlays that are open by
+default (dialogs, command menus, autoplay popups). After that, the script
+opens overlays from their triggers (sheets, dialogs, selects, date pickers,
+popovers, dropdown menus - up to --max-overlays per block, default 2): it
+moves over the trigger (hover popovers) and taps it with a touch event,
+detects the new overlay, settles the height, runs the same clipped-atom and
+failing-control check in the open state, and closes the overlay with Escape
+(click outside, then page reload as fallbacks). Each result lands under the
+block's "overlays" list with the trigger text, kind, natH and check results.
+
 The layout viewport is kept at max(325, natH): the 325 CSS baseline that
 vh-sized block code (bottom sheets, snap panels) lays out against. The node
 box in the app clips that viewport to natH, so the visible box is natH tall.
@@ -32,6 +42,7 @@ Usage:
   python3 tools/block_check.py --out proof/block-check/baseline.json --label baseline
   python3 tools/block_check.py --engine-rev HEAD --out proof/block-check/baseline.json  # old engine
   python3 tools/block_check.py --compare proof/block-check/baseline.json  # diff vs a run
+  python3 tools/block_check.py --max-overlays 0             # resting state only
 """
 import argparse
 import concurrent.futures
@@ -291,10 +302,22 @@ CHECK_JS = r"""(function(){
   try { atoms = M.collectBlockAtoms(window, document.body, location.href, W, natH) || []; }
   catch(e){ err = String(e); }
   function scrollable(el, axis){
+    /* A user-scrollable ancestor: overflow auto/scroll, real scroll range and
+       a box that is at least partly inside the visible box (otherwise the
+       node clips it and no scroll can reveal the atom). */
     var p = el && el.parentElement;
     while (p && p !== document.body && p !== document.documentElement) {
-      if (axis === 'y' && p.scrollHeight > p.clientHeight + 3) return true;
-      if (axis === 'x' && p.scrollWidth > p.clientWidth + 3) return true;
+      var cs = getComputedStyle(p);
+      var ov = axis === 'y' ? cs.overflowY : cs.overflowX;
+      if (/auto|scroll/.test(ov)) {
+        var can = axis === 'y'
+          ? (p.clientHeight > 0 && p.scrollHeight > p.clientHeight + 3)
+          : (p.clientWidth > 0 && p.scrollWidth > p.clientWidth + 3);
+        if (can) {
+          var r = p.getBoundingClientRect();
+          if (axis === 'y' ? (r.top < H - 4 && r.bottom > 4) : (r.left < W - 4 && r.right > 4)) return true;
+        }
+      }
       p = p.parentElement;
     }
     return false;
@@ -343,8 +366,9 @@ CHECK_JS = r"""(function(){
     for (var i = chain.length - 1; i >= 0; i--) {
       var a = chain[i];
       if (a === document.body || a === document.documentElement) continue;
-      var canY = a.scrollHeight > a.clientHeight + 2;
-      var canX = a.scrollWidth > a.clientWidth + 2;
+      var acs = getComputedStyle(a);
+      var canY = /auto|scroll/.test(acs.overflowY) && a.clientHeight > 0 && a.scrollHeight > a.clientHeight + 2;
+      var canX = /auto|scroll/.test(acs.overflowX) && a.clientWidth > 0 && a.scrollWidth > a.clientWidth + 2;
       if (!canY && !canX) continue;
       var r = el.getBoundingClientRect(), ar = a.getBoundingClientRect();
       if (canY && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) {
@@ -358,20 +382,27 @@ CHECK_JS = r"""(function(){
   }
   var MODAL = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-modal="true"]';
   function overlayRoot(node){
+    /* Topmost element belongs to an open overlay: a modal role, a fixed
+       inset-0 backdrop, or a plain fixed full-viewport click-catcher (Base UI
+       menus and selects put one over the page while open). */
     var n = node;
     while (n && n !== document.body) {
-      if (n.matches && (n.matches(MODAL) || (/\bfixed\b/.test(n.className || '') && /\binset-0\b/.test(n.className || '')))) return n;
+      if (n.matches && n.matches(MODAL)) return n;
+      if (n.matches && /\bfixed\b/.test(n.className || '') && /\binset-0\b/.test(n.className || '')) return n;
+      var ncs = getComputedStyle(n);
+      if (ncs.position === 'fixed') {
+        var nr = n.getBoundingClientRect();
+        if (nr.width >= innerWidth * 0.9 && nr.height >= Math.max(160, H * 0.6)) return n;
+      }
       n = n.parentElement;
     }
     return null;
   }
   function pointerNone(el){
-    var n = el;
-    while (n && n !== document.body) {
-      if (getComputedStyle(n).pointerEvents === 'none') return true;
-      n = n.parentElement;
-    }
-    return false;
+    /* pointer-events inherits, so the element's own computed value covers
+       ancestors; a child inside a pointer-events:none wrapper can restore
+       pointer-events:auto (Radix popovers do this). */
+    return getComputedStyle(el).pointerEvents === 'none';
   }
   var ctrls = [], failing = [], behind = [], ownclip = [], nControls = 0, nDisabled = 0, nScrolled = 0, nPassive = 0;
   Array.prototype.forEach.call(document.querySelectorAll(SEL), function(el){
@@ -459,134 +490,316 @@ def compare_runs(old_path, new_path):
     return 0 if not (nf - of) else 1
 
 
-def probe_block(dt: DevTools, block: dict, engine: str, settle_timeout=3.0):
-    res = {"id": block["id"], "url": block["url"]}
-    t0 = time.time()
+# Page state used by the overlay pass: visible modal roots, a visible overlay
+# signature (to detect what a trigger opened and whether it closed) and the
+# overlay triggers that can be clicked right now (inside the open modal when
+# one is open, hit-testable, not destructive).
+STATE_JS = r"""(function(){
+  function vis(e, minW, minH){
+    if(!e) return false;
+    var cs=getComputedStyle(e), r=e.getBoundingClientRect();
+    return cs.display!=='none' && cs.visibility!=='hidden' && parseFloat(cs.opacity)>0.02 && r.width>minW && r.height>minH;
+  }
+  var MOD='[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-modal="true"]';
+  var mods=Array.from(document.querySelectorAll(MOD)).filter(function(e){return vis(e,30,20);});
+  var SIG='[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-modal="true"],[data-state="open"],[data-radix-popper-content-wrapper]';
+  var sig=[];
+  function add(kind, r){ sig.push(kind+'@'+Math.round(r.left)+','+Math.round(r.top)+','+Math.round(r.width)+'x'+Math.round(r.height)); }
+  Array.from(document.querySelectorAll(SIG)).forEach(function(e){
+    if(!vis(e,30,20)) return;
+    add(e.getAttribute('role')||e.getAttribute('data-state')||'radix', e.getBoundingClientRect());
+  });
+  Array.from(document.querySelectorAll('body *')).forEach(function(e){
+    if(e.getAttribute('role')==='dialog') return;
+    var cs=getComputedStyle(e); if(cs.position!=='fixed' || !vis(e,30,20)) return;
+    var r=e.getBoundingClientRect(); if(r.width>5000) return;
+    add('fixed', r);
+  });
+  var RE=/^(open|show|choose|select|pick|options|more|edit|view|date|time|filter|sort|invite|schedule|book|preview|details|menu)\b/i;
+  var BAD=/\b(delete|remove|sign out|log out|pay|buy|checkout|submit|publish|deploy|install|uninstall|reset|clear|close|cancel|dismiss|continue|confirm|agree|accept|download|export|print|upload)\b/i;
+  var cands=[];
+  Array.from(document.querySelectorAll('button,[role="button"],input[role="combobox"],[role="combobox"],[aria-haspopup],[aria-expanded]')).forEach(function(e,i){
+    if(e.tagName==='A') return;
+    if(!vis(e,4,4)) return;
+    if(e.disabled || e.getAttribute('aria-disabled')==='true') return;
+    if(getComputedStyle(e).pointerEvents==='none') return;
+    var txt=(e.getAttribute('aria-label')||e.innerText||e.textContent||e.value||'').trim().replace(/\s+/g,' ').slice(0,40);
+    if(BAD.test(txt)) return;
+    var hp=e.getAttribute('aria-haspopup')||'', ex=e.getAttribute('aria-expanded')||'';
+    if(ex==='true') return;
+    var pri=0;
+    if(hp==='dialog'||hp==='listbox'||hp==='menu'||hp==='true') pri=1;
+    else if(e.getAttribute('role')==='combobox') pri=2;
+    else if(ex==='false') pri=2;
+    else if(RE.test(txt)) pri=3;
+    else return;
+    if(e.tagName==='BUTTON' && e.form && (e.getAttribute('type')||'submit').toLowerCase()==='submit' && pri!==1) return;
+    var r=e.getBoundingClientRect();
+    var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    if(cx<2||cy<2||cx>=innerWidth-2||cy>=innerHeight-2) return;
+    if(mods.length){
+      var inside=false;
+      for(var mi=0; mi<mods.length; mi++){ if(mods[mi].contains(e)){ inside=true; break; } }
+      if(!inside) return;
+    }
+    var top=document.elementFromPoint(cx,cy);
+    if(!top) return;
+    var hit=(top===e || e.contains(top) || (top.closest && top.closest('button,[role="button"],input,[role="combobox"],[aria-haspopup],[aria-expanded]')===e));
+    if(!hit) return;
+    cands.push({i:i, pri:pri, txt:txt, tag:e.tagName, x:Math.round(cx*100)/100, y:Math.round(cy*100)/100});
+  });
+  cands.sort(function(a,b){ return a.pri-b.pri || a.i-b.i; });
+  var seen={}, uniq=[];
+  cands.forEach(function(c){ var k=c.tag+'|'+c.txt+'|'+Math.round(c.x/10); if(seen[k]) return; seen[k]=1; uniq.push(c); });
+  return JSON.stringify({modals: mods.length, sig: sig.slice(0,12), triggers: uniq.slice(0,4)});
+})()"""
+
+
+def _touch_tap(dt, x, y):
+    """Finger tap, like the app forwards to the live WebView (some Base UI
+    selects open on touch/pointer but not on synthetic mouse clicks)."""
+    dt.call("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    time.sleep(0.05)
+    dt.call("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
+def _escape(dt):
+    for kind in ("keyDown", "keyUp"):
+        dt.call("Input.dispatchKeyEvent", {"type": kind, "key": "Escape", "code": "Escape",
+                                        "windowsVirtualKeyCode": 27, "nativeVirtualKeyCode": 27})
+
+
+def load_block(dt, block, engine):
+    """Navigate the WebView target to the block page and boot the engine."""
     try:
-        # Every block starts from the same 520 x 325 layout viewport.
+        dt.call("Emulation.setDeviceMetricsOverride", {
+            "width": 520, "height": 325, "deviceScaleFactor": 1, "mobile": False})
+    except Exception:
+        pass
+    dt.call("Page.navigate", {"url": block["url"]})
+    for _ in range(80):
         try:
-            dt.call("Emulation.setDeviceMetricsOverride", {
-                "width": 520, "height": 325, "deviceScaleFactor": 1,
-                "mobile": False,
-            })
+            st = dt.evaluate("JSON.stringify({rs:document.readyState, href:location.href})", timeout=5)
+            if st:
+                d = json.loads(st)
+                if d["rs"] == "complete" and d["href"].endswith(block["url"].split("/")[-1]):
+                    break
         except Exception:
             pass
-        dt.call("Page.navigate", {"url": block["url"]})
-        # Wait for the new document.
-        for _ in range(80):
-            try:
-                st = dt.evaluate(
-                    "JSON.stringify({rs:document.readyState, href:location.href})", timeout=5)
-                if st:
-                    d = json.loads(st)
-                    if d["rs"] == "complete" and d["href"].endswith(block["url"].split("/")[-1]):
-                        break
-            except Exception:
-                pass
+        time.sleep(0.1)
+    else:
+        return "page did not load"
+    time.sleep(0.15)
+    dt.evaluate(engine, timeout=10)
+    loaded = False
+    for _ in range(60):
+        if dt.evaluate("!!(window.InkBlockAtoms && window.__inkEngineSetConfig)"):
+            loaded = True
+            break
+        time.sleep(0.1)
+    if not loaded:
+        return "engine did not boot"
+    dt.evaluate("window.__inkEngineSetConfig && window.__inkEngineSetConfig('{\"nodeId\":\"x\",\"pieceIds\":{},\"atomEdits\":{},\"colorVars\":{},\"iconPaths\":{}}')")
+    return None
+
+
+def settle_height(dt, set_h, min_time=0.7, timeout=3.0):
+    """Follow the reported natH with the layout viewport max(325, natH)."""
+    last_nat = None
+    stable = 0
+    report = None
+    t_loop = time.time()
+    deadline = t_loop + timeout
+    settled = False
+    while time.time() < deadline:
+        raw = dt.evaluate("(function(){window.__inkEngineCollect&&window.__inkEngineCollect();return JSON.stringify({rep:window.__inkReport||null});})()")
+        d = json.loads(raw)
+        if not d.get("rep"):
             time.sleep(0.1)
+            continue
+        report = json.loads(d["rep"])
+        nat = report.get("natH") or 0
+        h = max(1, int(round(nat)))
+        vh = max(325, h)
+        if vh != set_h:
+            dt.call("Emulation.setDeviceMetricsOverride", {
+                "width": 520, "height": vh, "deviceScaleFactor": 1, "mobile": False})
+            set_h = vh
+            stable = 0
+            last_nat = None
+            time.sleep(0.12)
+            continue
+        if last_nat is not None and abs(nat - last_nat) <= 1.0:
+            stable += 1
         else:
-            res["error"] = "page did not load"
-            return res
-        time.sleep(0.15)
-        dt.evaluate(engine, timeout=10)
-        # Wait for blockAtoms.js (the engine loads it from appassets).
-        loaded = False
-        for _ in range(60):
-            v = dt.evaluate("!!(window.InkBlockAtoms && window.__inkEngineSetConfig)")
-            if v:
-                loaded = True
-                break
-            time.sleep(0.1)
-        if not loaded:
-            res["error"] = "engine did not boot"
-            return res
-        dt.evaluate("window.__inkEngineSetConfig && window.__inkEngineSetConfig('{\"nodeId\":\"x\",\"pieceIds\":{},\"atomEdits\":{},\"colorVars\":{},\"iconPaths\":{}}')")
-        # Size the page layout viewport to max(325, natH) (the WebView's own
-        # size inside the node) and repeat until the height settles.
-        last_nat = None
-        stable = 0
+            stable = 0
+        last_nat = nat
+        if stable >= 2 and (time.time() - t_loop) >= min_time:
+            settled = True
+            break
+        time.sleep(0.1)
+    return report, settled, set_h
+
+
+def run_check(dt, set_h, attempts=3, gap=0.25):
+    """Sync the height, run CHECK_JS and retry transient faults."""
+    last_c = None
+    clean = False
+    for attempt in range(attempts):
+        dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
+        time.sleep(0.08)
+        raw = dt.evaluate("JSON.stringify({rep:window.__inkReport||null})")
+        d = json.loads(raw)
         report = None
-        t_loop = time.time()
-        deadline = t_loop + settle_timeout
-        settled = False
-        set_h = 325
-        while time.time() < deadline:
-            raw = dt.evaluate("(function(){window.__inkEngineCollect&&window.__inkEngineCollect();return JSON.stringify({rep:window.__inkReport||null, ih:innerHeight, iw:innerWidth});})()")
-            d = json.loads(raw)
-            if not d.get("rep"):
-                time.sleep(0.1)
-                continue
+        if d.get("rep"):
             report = json.loads(d["rep"])
-            nat = report.get("natH") or 0
-            h = max(1, int(round(nat)))
-            # Layout viewport stays at least 325 (vh-based block code); the
-            # visible box clips it to natH.
-            vh = max(325, h)
+            vh = max(325, int(round(report.get("natH") or 1)))
             if vh != set_h:
                 dt.call("Emulation.setDeviceMetricsOverride", {
-                    "width": 520, "height": vh, "deviceScaleFactor": 1,
-                    "mobile": False,
-                })
+                    "width": 520, "height": vh, "deviceScaleFactor": 1, "mobile": False})
                 set_h = vh
-                stable = 0
-                last_nat = None
                 time.sleep(0.12)
-                continue
-            if last_nat is not None and abs(nat - last_nat) <= 1.0:
-                stable += 1
+                dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
+                time.sleep(0.08)
             else:
-                stable = 0
-            last_nat = nat
-            if stable >= 2 and (time.time() - t_loop) >= 0.7:
-                settled = True
+                dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
+        check = dt.evaluate(CHECK_JS, timeout=15)
+        if not check:
+            return None, False, attempt + 1, set_h, report
+        c = json.loads(check)
+        last_c = c
+        if not c.get("clipped") and not c.get("failing") and not c.get("err"):
+            clean = True
+            break
+        time.sleep(gap)
+    return last_c, clean, attempt + 1, set_h, report
+
+
+def get_state(dt):
+    try:
+        return json.loads(dt.evaluate(STATE_JS, timeout=10)) or {}
+    except Exception:
+        return {}
+
+
+def probe_overlays(dt, block, engine, set_h, max_overlays=2):
+    """Click overlay triggers (sheets, dialogs, selects, date pickers ...),
+    settle the height, check the open state and close the overlay again."""
+    out = []
+    tried = set()
+    for _ in range(max(0, max_overlays)):
+        st = get_state(dt)
+        picked = None
+        for c in st.get("triggers", []):
+            key = "%s|%s" % (c.get("tag"), c.get("txt"))
+            if key in tried:
+                continue
+            picked = c
+            tried.add(key)
+            break
+        if not picked:
+            break
+        before = set(st.get("sig", []))
+        x, y = picked["x"], picked["y"]
+        # Hover first (hover popovers), then click if nothing opened.
+        dt.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+        time.sleep(0.18)
+        new = [s for s in get_state(dt).get("sig", []) if s not in before]
+        if not new:
+            _touch_tap(dt, x, y)
+            deadline = time.time() + 1.2
+            while time.time() < deadline:
+                time.sleep(0.12)
+                new = [s for s in get_state(dt).get("sig", []) if s not in before]
+                if new:
+                    break
+        if not new:
+            out.append({"trigger": picked.get("txt"), "tag": picked.get("tag"),
+                        "opened": False, "ok": True})
+            continue
+        time.sleep(0.22)
+        _, _, set_h = settle_height(dt, set_h, min_time=0.4, timeout=1.6)
+        c, clean, attempts, set_h, report = run_check(dt, set_h, attempts=3, gap=0.35)
+        if c is None:
+            out.append({"trigger": picked.get("txt"), "opened": True,
+                        "error": "check script returned nothing", "ok": False})
+            continue
+        ov = {
+            "trigger": picked.get("txt"), "tag": picked.get("tag"), "opened": True,
+            "kind": new[0].split("@")[0],
+            "natH": c.get("natH"), "vpW": c.get("vpW"), "vpH": c.get("vpH"),
+            "atoms": c.get("atoms"), "controls": c.get("controls"),
+            "clipped": c.get("clipped", []), "clippedText": c.get("clippedText", []),
+            "failing": c.get("failing", []), "behind": c.get("behind", []),
+            "attempts": attempts, "ok": clean,
+        }
+        if c.get("err"):
+            ov["error"] = c["err"]
+        out.append(ov)
+        # Close: Escape, then click outside, then reload as a last resort.
+        _escape(dt)
+        time.sleep(0.35)
+        st2 = get_state(dt)
+        still = [s for s in st2.get("sig", []) if s not in before]
+        if still:
+            dt.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 3, "y": 3})
+            _touch_tap(dt, 3, 3)
+            time.sleep(0.3)
+            still = [s for s in get_state(dt).get("sig", []) if s not in before]
+        if still:
+            _escape(dt)
+            time.sleep(0.3)
+            still = [s for s in get_state(dt).get("sig", []) if s not in before]
+        if still:
+            err = load_block(dt, block, engine)
+            if err:
+                out.append({"trigger": "reset", "opened": False, "ok": False, "error": err})
                 break
-            time.sleep(0.1)
+            _, _, set_h = settle_height(dt, 325, min_time=0.4, timeout=2.0)
+        else:
+            _, _, set_h = settle_height(dt, set_h, min_time=0.25, timeout=1.2)
+    return out, set_h
+
+
+EVAL_REPORT_JS = "(function(){window.__inkEngineCollect&&window.__inkEngineCollect();return window.__inkReport||'{}';})()"
+
+
+def probe_block(dt: DevTools, block: dict, engine: str, settle_timeout=3.0, max_overlays=2):
+    res = {"id": block["id"], "url": block["url"]}
+    try:
+        # Every block starts from the same 520 x 325 layout viewport.
+        err = load_block(dt, block, engine)
+        if err:
+            res["error"] = err
+            res["ok"] = False
+            return res
+        report, settled, set_h = settle_height(dt, 325, min_time=0.7, timeout=settle_timeout)
         # Demo pages autoplay (delete button, combobox, morphing modal ...), so
         # a page can keep changing: record that as info and take a bounded
         # snapshot instead of waiting for a stillness the page never reaches.
         if not settled:
             res["moving"] = True
-        # Final size sync, then check; a transient animation frame that clips
-        # or covers a control is retried twice so only persistent faults count.
-        last_c = None
-        clean = False
-        for attempt in range(3):
-            dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
-            time.sleep(0.1)
-            raw = dt.evaluate("JSON.stringify({rep:window.__inkReport||null, ih:innerHeight, iw:innerWidth})")
-            d = json.loads(raw)
-            if d.get("rep"):
-                report = json.loads(d["rep"])
-                h = max(1, int(round(report.get("natH") or 1)))
-                vh = max(325, h)
-                if vh != set_h:
-                    dt.call("Emulation.setDeviceMetricsOverride", {
-                        "width": 520, "height": vh, "deviceScaleFactor": 1,
-                        "mobile": False,
-                    })
-                    set_h = vh
-                    time.sleep(0.12)
-                    dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
-                    time.sleep(0.08)
-            dt.evaluate("window.__inkEngineCollect && window.__inkEngineCollect()")
-            check = dt.evaluate(CHECK_JS, timeout=15)
-            if not check:
-                res["error"] = "check script returned nothing"
-                return res
-            c = json.loads(check)
-            last_c = c
-            if not c.get("clipped") and not c.get("failing") and not c.get("err"):
-                clean = True
-                break
-            time.sleep(0.25)
-        c = last_c
+        # Resting state check (also covers overlays that are open by default).
+        c, clean, attempts, set_h, report = run_check(dt, set_h, attempts=3, gap=0.25)
+        if c is None:
+            res["error"] = "check script returned nothing"
+            res["ok"] = False
+            return res
         res.update(c)
         res["settled"] = settled
-        res["attempts"] = attempt + 1
+        res["attempts"] = attempts
         res["nat_engine"] = report.get("natH") if report else None
         res["ok"] = clean
         if c.get("err"):
             res["error"] = c["err"]
+        st0 = get_state(dt)
+        res["default_overlay"] = bool(st0.get("modals"))
+        # Open the overlays served by triggers and check each open state.
+        overlays, set_h = probe_overlays(dt, block, engine, set_h, max_overlays)
+        res["overlays"] = overlays
+        bad_ov = [o for o in overlays if o.get("opened") and not o.get("ok")]
+        if bad_ov:
+            res["ok"] = False
     except Exception as e:
         res["error"] = "%s: %s" % (type(e).__name__, e)
         res["ok"] = False
@@ -627,6 +840,8 @@ def main():
                     help="use the WebView pages already open in the app")
     ap.add_argument("--compare", metavar="OLD_JSON",
                     help="after the run, diff --out against an old run JSON")
+    ap.add_argument("--max-overlays", type=int, default=2,
+                    help="open up to this many trigger overlays per block (0 = resting state only)")
     args = ap.parse_args()
 
     blocks = load_catalogue()
@@ -736,6 +951,7 @@ def main():
         return {
             "label": args.label, "when": time.strftime("%Y-%m-%d %H:%M:%S"),
             "engine": args.engine_rev or "working-tree",
+            "max_overlays": args.max_overlays,
             "total": len(ordered_now), "failed": len(bad_now),
             "blocks": ordered_now,
         }
@@ -755,7 +971,7 @@ def main():
                 r = None
                 for attempt in range(3):
                     try:
-                        r = probe_block(dt, b, engine)
+                        r = probe_block(dt, b, engine, max_overlays=args.max_overlays)
                         if r.get("error") and attempt < 2:
                             time.sleep(0.5)
                             continue
@@ -789,10 +1005,12 @@ def main():
                         results[r["id"]] = r
                     done_count[0] += 1
                     save_progress()
+                    ovs = [o for o in (r or {}).get("overlays", []) if o.get("opened")]
+                    tag = ("+%d" % len(ovs)) if ovs else ""
                     print("[%d/%d %.0fs] %-38s %s" % (
                         done_count[0], len(todo), time.time() - t_start, b["id"],
-                        "ok" if r and r.get("ok") else
-                        ("ERR " + str((r or {}).get("error", ""))[:70] if not r or r.get("error") else "FAIL")), flush=True)
+                        ("ok" if r and r.get("ok") else
+                         ("ERR " + str((r or {}).get("error", ""))[:70] if not r or r.get("error") else "FAIL")) + tag), flush=True)
         finally:
             dt.close()
             release(ws)
@@ -806,8 +1024,11 @@ def main():
         summary = build_summary()
     ordered = summary["blocks"]
     bad = [r for r in ordered if not r.get("ok")]
-    print("%s: %d blocks, %d failed, %d passed -> %s" %
-          (args.label or "check", len(ordered), len(bad), len(ordered) - len(bad), args.out))
+    n_open = sum(1 for r in ordered for o in r.get("overlays", []) if o.get("opened"))
+    n_default = sum(1 for r in ordered if r.get("default_overlay"))
+    print("%s: %d blocks, %d failed, %d passed, %d default overlays, %d trigger overlays opened -> %s" %
+          (args.label or "check", len(ordered), len(bad), len(ordered) - len(bad),
+           n_default, n_open, args.out))
     for r in bad:
         why = []
         if r.get("error"):
@@ -818,6 +1039,16 @@ def main():
             why.append("CLIPPED[%d] %s" % (len(r["clipped"]), "; ".join(r["clipped"][:3])))
         if r.get("failing"):
             why.append("CTRL[%d] %s" % (len(r["failing"]), "; ".join(r["failing"][:3])))
+        for o in r.get("overlays", []):
+            if o.get("opened") and not o.get("ok"):
+                ow = []
+                if o.get("error"):
+                    ow.append("ERR " + str(o["error"])[:100])
+                if o.get("clipped"):
+                    ow.append("CLIPPED[%d] %s" % (len(o["clipped"]), "; ".join(o["clipped"][:2])))
+                if o.get("failing"):
+                    ow.append("CTRL[%d] %s" % (len(o["failing"]), "; ".join(o["failing"][:2])))
+                why.append("OPEN(%s) natH=%s %s" % (o.get("trigger"), o.get("natH"), " ".join(ow)))
         print("  FAIL %-36s natH=%s %s" % (r["id"], r.get("natH"), " | ".join(why)))
     regressed = False
     if args.compare:
