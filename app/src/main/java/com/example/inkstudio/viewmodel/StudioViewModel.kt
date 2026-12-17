@@ -940,15 +940,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(pieceIds = pieceIds) else it }
             changedNodes = true
         }
-        // Web App.tsx handleNaturalSize: fit the node height to the page content.
+        // Fit the node height to the page content. There is no 325 px layout
+        // floor: a short block keeps its own height. The WebView viewport
+        // follows natH, so a tight tolerance keeps the node, the live page and
+        // the atom overlay on the same box when the block grows or shrinks.
         val target = nextNodes.firstOrNull { it.id == nodeId } ?: node
-        if (natH > 40f && natH < 4200f) {
-            val h = maxOf(48f, Math.round(natH * (target.width / 520f)).toFloat())
-            if (abs(h - target.height) > 4f) {
+        if (natH >= 1f && natH < 4200f) {
+            val h = maxOf(8f, Math.round(natH * (target.width / 520f)).toFloat())
+            if (abs(h - target.height) > 1f) {
                 nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(height = h) else it }
                 changedNodes = true
             }
-        } else {
         }
         val atomsChanged = s.blockAtoms[nodeId] != atoms
         val natChanged = s.blockAtomNatH[nodeId] != natH
