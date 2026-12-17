@@ -30,7 +30,8 @@ class PdfVectorImporterTest {
             context,
             Uri.fromFile(copyFixture("fixtures/vector-paths.pdf")),
             "vector-paths.pdf",
-            listOf(board)
+            listOf(board),
+            darkTheme = false
         )
 
         assertNull(result.fallbackReason)
@@ -82,6 +83,25 @@ class PdfVectorImporterTest {
         assertEquals("#0000FF", line.strokeHex)
         assertEquals(6f, line.strokeWidth, 0.05f)
         assertFalse(line.closed)
+    }
+
+    @Test
+    fun vectorPdfFlipsDarkInksOnDarkTheme() {
+        val result = PdfVectorImporter.import(
+            context,
+            Uri.fromFile(copyFixture("fixtures/vector-paths.pdf")),
+            "vector-paths.pdf",
+            listOf(board),
+            darkTheme = true
+        )
+
+        val nodes = result.artwork!!.nodes
+        // Same luminance rule as web inkOnDark.ts: red and blue flip, green and the mid blue stay.
+        assertEquals("#00ffff", nodes[0].fill.solidHex)
+        assertEquals("#00B366", nodes[1].fill.solidHex)
+        assertEquals("#2659F2", nodes[2].fill.solidHex)
+        assertEquals("#ffff00", nodes[3].strokeHex)
+        assertEquals("transparent", nodes[3].fill.solidHex)
     }
 
     @Test

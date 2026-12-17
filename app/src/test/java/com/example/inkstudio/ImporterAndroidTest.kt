@@ -56,6 +56,13 @@ class ImporterAndroidTest {
         assertFalse(hidden.visible)
         assertEquals(215f, hidden.x, 0.5f)
         assertEquals(250f, hidden.y, 0.5f)
+        // Why the eye toggle cannot show it over the white block: PSD blend mode Screen.
+        assertEquals(BlendModeType.SCREEN, hidden.blendMode)
+        assertEquals(1f, hidden.opacity, 0.01f)
+        assertTrue(hidden.imageUri!!.startsWith("file:"))
+        // Dark-theme flip skips image nodes, as on the web.
+        assertEquals("transparent", hidden.fill.solidHex)
+        assertEquals("transparent", red.strokeHex)
     }
 
     @Test
@@ -84,7 +91,8 @@ class ImporterAndroidTest {
             context,
             Uri.fromFile(copyFixture("fixtures/three-paths.ai", ".ai")),
             "three-paths.ai",
-            listOf(board)
+            listOf(board),
+            darkTheme = false
         )
 
         assertEquals(1, result.artboards.size)
@@ -102,6 +110,37 @@ class ImporterAndroidTest {
         assertEquals(100f, triangle.width, 0.5f)
         assertEquals(80f, triangle.height, 0.5f)
         assertEquals("#FF0000", triangle.fill.solidHex)
+    }
+
+    @Test
+    fun aiImporterFlipsDarkInksOnDarkTheme() {
+        val result = IllustratorImporter.import(
+            context,
+            Uri.fromFile(copyFixture("fixtures/three-paths.ai", ".ai")),
+            "three-paths.ai",
+            listOf(board),
+            darkTheme = true
+        )
+
+        val byName = result.nodes.associateBy { it.name }
+        assertEquals("#00ffff", byName.getValue("Illustrator Path 1").fill.solidHex)
+        assertEquals("#00FF00", byName.getValue("Illustrator Path 2").fill.solidHex)
+        assertEquals("#ffff00", byName.getValue("Illustrator Path 3").fill.solidHex)
+    }
+
+    @Test
+    fun aiPlacedImageKeepsItsPixelsOnDarkTheme() {
+        val result = IllustratorImporter.import(
+            context,
+            Uri.fromFile(copyFixture("fixtures/placed-image.ai", ".ai")),
+            "placed-image.ai",
+            listOf(board),
+            darkTheme = true
+        )
+
+        val image = result.nodes.single()
+        assertEquals(NodeType.IMAGE, image.type)
+        assertEquals("transparent", image.fill.solidHex)
     }
 
     private fun copyFixture(path: String, suffix: String): File {
