@@ -301,6 +301,12 @@ internal fun WebImportTab(
             }
         }
 
+        state.lastImportReport?.let { report ->
+            Box(modifier = Modifier.padding(top = 12.dp)) {
+                ImportReportCard(report)
+            }
+        }
+
         WebSecRow("SUPPORTED", "MAX 50 MB", pal, top = 16.dp)
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),

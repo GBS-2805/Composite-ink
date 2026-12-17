@@ -21,9 +21,9 @@ data class ImportedDocument(
 )
 
 /**
- * Flat PDF page importer. PDF stays an honest page-1 image because only
- * PDF-compatible Illustrator files go through the vector parser
- * (`IllustratorImporter`) and layered PSD files go through `PsdImporter`.
+ * Flat PDF page importer: the fallback when `PdfVectorImporter` finds no
+ * extractable vectors on page 1. PDF-compatible Illustrator files go through
+ * `IllustratorImporter`, and layered PSD files go through `PsdImporter`.
  *
  * If a PSD reaches this object by mistake, it is rejected instead of being
  * pretending to be a page image.
