@@ -190,7 +190,7 @@ fun parseBlockAtomsState(raw: String?): BlockAtomsState? {
             }
         }
         BlockAtomsState(
-            natH = o.optDouble("natH", 325.0).toFloat(),
+            natH = o.optDouble("natH", 1.0).toFloat(),
             atoms = atoms,
             pieceIds = map
         )
@@ -254,7 +254,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   }
   window.__inkEngineBooted = true;
   var STRIP = '[data-hook="pane.window"] .rim > div:first-child{display:none!important}[data-hook="pane.window"] .rim{aspect-ratio:auto!important;border-radius:0!important;border-width:0!important;box-shadow:none!important}[data-hook="pane.window"] .rim::before,[data-hook="pane.window"] .rim::after{display:none!important}';
-  var BG = 'html{color-scheme:light!important}html,body{background:transparent!important}#root > div[style*="min-height: 240px"] > div{max-width:100%!important;min-width:0!important}[data-hook="pane.window"]{background:transparent!important}[data-hook="pane.window"] .rim{background:transparent!important}[data-hook="pane.window"] .rim > *{background:transparent!important}[data-hook="pane.window"] .rim [data-style]{background:transparent!important}[data-hook="pane.window"] .rim [data-ready]{background:transparent!important}';
+  var BG = 'html{color-scheme:light!important}html,body{background:transparent!important}#root > div[style*="min-height: 240px"]{min-height:0!important}#root > div[style*="min-height: 240px"] > div{max-width:100%!important;min-width:0!important}[data-hook="pane.window"]{background:transparent!important}[data-hook="pane.window"] .rim{background:transparent!important}[data-hook="pane.window"] .rim > *{background:transparent!important}[data-hook="pane.window"] .rim [data-style]{background:transparent!important}[data-hook="pane.window"] .rim [data-ready]{background:transparent!important}';
   try {
     if (!document.getElementById('lk-strip')) {
       var st = document.createElement('style'); st.id = 'lk-strip'; st.textContent = STRIP;
@@ -317,12 +317,21 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       var dh = d ? Math.ceil(d.getBoundingClientRect().height) : 0;
       var h = Math.max(bh, dh);
       if (ms && ms.parentNode) ms.parentNode.removeChild(ms);
-      /* Web LKLayer lays blocks out in a 520 x 325 CSS px viewport; vh-based
-         block code (snap sheets, full-screen dialogs) needs that baseline.
-         Portal panels (dialogs, command menus, modals) center in the
-         viewport, so grow the layout box to the tallest fixed panel. A fixed
-         inset-0 backdrop fills the viewport and would lock the height to
-         itself, so measure its visible content instead. */
+      /* Fit the block to its own content: there is no 325 CSS floor in the
+         reported height, so a short block (a switch, a badge, a button) gets
+         its real height and no viewport is added around it. The page's
+         natural height was measured above with the 100vh/min-h-screen rules
+         stripped, so full-height block code still reports its content, not
+         the viewport. The WebView keeps a 325 CSS layout viewport for vh-based
+         block code (bottom sheets, snap panels); the node clips that viewport
+         to this height, so the extra layout space is never visible.
+         Fixed portal panels (dialogs, command menus, modals) can stick out of
+         the flow, so the height also grows to hold them:
+         - inset-0 backdrops stretch to the viewport and would lock the height
+           to themselves; measure their visible content instead;
+         - other fixed panels need their own height and their bottom edge, so
+           a bottom sheet, a centred dialog or a popup below its trigger is
+           never clipped. */
       try {
         var fxs = document.querySelectorAll('body *');
         for (var fi = 0; fi < fxs.length; fi++) {
@@ -331,10 +340,6 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
           if (!fcs || fcs.position !== 'fixed' || fcs.display === 'none' || fcs.visibility === 'hidden' || parseFloat(fcs.opacity) === 0) continue;
           var fr = fe.getBoundingClientRect();
           if (fr.width <= 8 || fr.height <= 8) continue;
-          /* inset-0 layers (backdrops, scrims) stretch to the WebView box and
-             would lock the height to itself. Measure their visible content.
-             Fixed panels (centered dialogs, bottom sheets) keep their own
-             height and grow the box so they are never clipped. */
           if (fcs.top === '0px' && fcs.bottom === '0px') {
             var kids = fe.querySelectorAll('*');
             for (var ki = 0; ki < kids.length; ki++) {
@@ -345,22 +350,19 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
               if (kr.width > 8 && kr.height > 8) h = Math.max(h, Math.ceil(kr.height));
             }
           } else {
-            /* A fixed panel taller than the box grows it; a fixed floating
-               popup positioned below the trigger also needs its bottom edge
-               so its options are not clipped. */
             h = Math.max(h, Math.ceil(fr.height), Math.ceil(fr.bottom));
           }
         }
       } catch(e) {}
-      return Math.max(325, h > 0 ? h : 325);
-    } catch(e){ return 325; }
+      return Math.max(1, Math.ceil(h));
+    } catch(e){ return 1; }
   }
   function collect(apply){
     var M = window.InkBlockAtoms;
     if (!M || !document.body) return null;
     var root = rootEl();
     if (!root || !root.querySelector('*')) return null;
-    var h = natHeight() || 325;
+    var h = natHeight() || 1;
     var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, h);
     /* Blocks with no atoms (canvas, media) still report their natural height
        so the card grows to fit the loaded content instead of the loader. */
@@ -541,8 +543,8 @@ class LiveBlockTouchController {
 }
 
 /**
- * Live block surface: the real bundled block page rendered at the web iframe's 520 x 325
- * viewport, driven by the web's own blockAtoms module served to the page.
+ * Live block surface: the real bundled block page rendered at 520 CSS px wide and the
+ * block's own measured height, driven by the web's own blockAtoms module served to the page.
  */
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
@@ -794,13 +796,17 @@ fun BlockDetailPreview(
 }
 
 /**
- * The page lays out in a 520 CSS-px wide viewport at its real content height
- * (the engine's natH, 325 when unknown) and the whole WebView scales uniformly
- * by (node.width / 520) from the top-left corner, clipped to the node box. A
- * uniform scale keeps the live block and its atom overlay on the same grid;
- * the old non-uniform (node.height / 325) scale squashed short blocks and put
- * atom boxes below their text.
+ * The page lays out in a 520 CSS-px wide viewport at least 325 CSS px tall
+ * (the layout baseline vh-based block code needs) and the whole WebView scales
+ * uniformly by (node.width / 520) from the top-left corner, clipped to the
+ * node box. The node box itself follows the engine's natH with no floor, so a
+ * short block shows only its own content while the WebView keeps the 325 px
+ * layout viewport behind it. A uniform scale keeps the live block and its atom
+ * overlay on the same grid; the old non-uniform (node.height / 325) scale
+ * squashed short blocks and put atom boxes below their text.
  */
+private const val LAYOUT_MIN_HEIGHT = 325f
+
 private class ScaledBlockContainer(
     context: Context,
     private val child: WebView,
@@ -808,7 +814,7 @@ private class ScaledBlockContainer(
 ) : android.widget.FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
-    private var targetH = (325f * density).roundToInt().coerceAtLeast(325)
+    private var targetH = (LAYOUT_MIN_HEIGHT * density).roundToInt()
 
     init {
         clipChildren = true
@@ -818,7 +824,10 @@ private class ScaledBlockContainer(
 
     fun setContentHeightDp(cssHeight: Float?) {
         if (!uniform) return
-        val css = (cssHeight ?: 325f).coerceIn(1f, 4200f)
+        // Layout viewport: natH, but never below the 325 CSS baseline that
+        // vh-sized block code (bottom sheets, snap panels) lays out against.
+        // The node box clips this viewport to natH, so no extra space shows.
+        val css = maxOf(LAYOUT_MIN_HEIGHT, cssHeight ?: 1f).coerceIn(LAYOUT_MIN_HEIGHT, 4200f)
         val px = (css * density).roundToInt().coerceAtLeast(40)
         if (px == targetH) return
         targetH = px
