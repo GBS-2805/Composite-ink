@@ -1578,14 +1578,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             context,
                             uri,
                             displayName,
-                            current.artboard
+                            current.artboard,
+                            darkTheme = current.themeDark
                         )
 
                         lower.endsWith(".ai") -> IllustratorImporter.import(
                             context,
                             uri,
                             displayName,
-                            current.artboards
+                            current.artboards,
+                            darkTheme = current.themeDark
                         )
 
                         else -> importPdfArtwork(context, uri, displayName, current)
@@ -1619,7 +1621,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         displayName: String,
         state: StudioUiState
     ): ImportedArtwork {
-        val vector = PdfVectorImporter.import(context, uri, displayName, state.artboards)
+        val vector = PdfVectorImporter.import(
+            context,
+            uri,
+            displayName,
+            state.artboards,
+            darkTheme = state.themeDark
+        )
         vector.artwork?.let { return it }
         return flatPdfArtwork(context, uri, displayName, state, vector.fallbackReason)
     }

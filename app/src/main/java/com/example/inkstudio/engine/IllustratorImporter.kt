@@ -24,7 +24,8 @@ object IllustratorImporter {
         context: Context,
         uri: Uri,
         displayName: String,
-        existingArtboards: List<Artboard>
+        existingArtboards: List<Artboard>,
+        darkTheme: Boolean = true
     ): ImportedArtwork {
         val temp = copyToCache(context, uri)
         try {
@@ -80,7 +81,9 @@ object IllustratorImporter {
             val nodes = mutableListOf<SceneNode>()
             parsed.pages.forEachIndexed { pageIndex, page ->
                 val board = addedBoards[pageIndex]
-                page.nodes.forEach { node ->
+                // Web parity: dark inks flip on the dark theme unless the art brings its own paper.
+                val pageNodes = InkOnDark.flipImportedNodes(page.nodes, darkTheme)
+                pageNodes.forEach { node ->
                     nodes += node.copy(
                         x = board.x + node.x,
                         y = board.y + node.y,

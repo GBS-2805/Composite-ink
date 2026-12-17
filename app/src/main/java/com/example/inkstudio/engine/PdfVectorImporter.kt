@@ -51,7 +51,8 @@ object PdfVectorImporter {
         context: Context,
         uri: Uri,
         displayName: String,
-        existingArtboards: List<Artboard>
+        existingArtboards: List<Artboard>,
+        darkTheme: Boolean = true
     ): PdfVectorResult {
         val temp = copyToCache(context, uri)
         try {
@@ -113,7 +114,9 @@ object PdfVectorImporter {
             )
             val boards = ArtboardScene.add(existingArtboards, preset, preset.id)
             val added = boards.last()
-            val nodes = extracted.nodes.map { node ->
+            // Web parity: dark inks flip on the dark theme unless the art brings its own paper.
+            val flippedNodes = InkOnDark.flipImportedNodes(extracted.nodes, darkTheme)
+            val nodes = flippedNodes.map { node ->
                 node.copy(x = added.x + node.x, y = added.y + node.y, artboardId = added.id)
             }
 

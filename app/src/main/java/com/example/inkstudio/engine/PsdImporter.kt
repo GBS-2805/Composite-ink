@@ -27,7 +27,8 @@ object PsdImporter {
         context: Context,
         uri: Uri,
         displayName: String,
-        target: Artboard
+        target: Artboard,
+        darkTheme: Boolean = true
     ): ImportedArtwork {
         val temp = copyToCache(context, uri)
         try {
@@ -89,6 +90,11 @@ object PsdImporter {
                 )
             }
 
+            // Web parity: the dark-ink flip is gated by the same paper check and
+            // skips image nodes, so raster PSD layers keep their pixels.
+            val flip = darkTheme && !bringsPaper(document)
+            val outNodes = if (flip) nodes.map { InkOnDark.flipNodeInk(it, true) } else nodes
+
             val groups = document.groups.map {
                 LayerGroup(
                     id = groupIds.getValue(it.id),
@@ -100,12 +106,12 @@ object PsdImporter {
 
             val notes = buildNotes(document)
             return ImportedArtwork(
-                nodes = nodes,
-                groups = com.example.inkstudio.data.LayerTree.pruneGroups(groups, nodes),
+                nodes = outNodes,
+                groups = com.example.inkstudio.data.LayerTree.pruneGroups(groups, outNodes),
                 report = ImportReport(
                     fileName = displayName,
                     kind = "PSD",
-                    imported = nodes.size,
+                    imported = outNodes.size,
                     skipped = document.skipped.size,
                     groups = groups.size,
                     notes = notes
@@ -113,6 +119,22 @@ object PsdImporter {
             )
         } finally {
             temp.delete()
+        }
+    }
+
+    /** Mirrors the web `rawCoversDoc`: a visible full-document non-text layer brings its own paper. */
+    private fun bringsPaper(document: PsdDocument): Boolean {
+        val width = document.width.toFloat()
+        val height = document.height.toFloat()
+        if (width <= 0f || height <= 0f) return false
+        return document.layers.any { layer ->
+            if (!layer.visible || layer.opacity < 0.9f || layer.textRasterised) return@any false
+            val left = layer.left.toFloat()
+            val top = layer.top.toFloat()
+            val right = left + layer.width
+            val bottom = top + layer.height
+            left <= width * 0.02f && top <= height * 0.02f &&
+                right >= width * 0.98f && bottom >= height * 0.98f
         }
     }
 
