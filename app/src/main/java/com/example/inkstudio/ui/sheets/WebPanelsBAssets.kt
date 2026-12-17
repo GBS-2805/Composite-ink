@@ -1335,11 +1335,12 @@ internal fun WebExportTab(
 
     fun exportBoardFile() {
         scope.launch {
-            val name = (artboard.name.ifBlank { "board" }.replace(Regex("[^A-Za-z0-9._-]"), "-")) + ".ink"
-            val bytes = ProjectStore.encode(currentSnapshot(state)).toByteArray(Charsets.UTF_8)
-            val file = ExportFiles.write(context, name, bytes)
-            ExportFiles.share(context, listOf(file), "*/*", "Export board file")
-            vm.announce("Exported ${file.name}")
+            // Web boardFile.ts: one portable .motionlab.json envelope.
+            val name = com.example.inkstudio.data.BoardLink.boardFileName(artboard.name)
+            val text = com.example.inkstudio.data.BoardLink.encodeBoardFile(currentSnapshot(state), artboard.name)
+            val file = ExportFiles.write(context, name, text.toByteArray(Charsets.UTF_8))
+            ExportFiles.share(context, listOf(file), "application/json", "Save board file")
+            vm.announce("Saved ${file.name}")
         }
     }
 
@@ -2480,26 +2481,14 @@ internal fun WebTimelineTab(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                val hasKeyframeHere = selectedNode?.keyframes?.get(KeyframeProperty.X)
+                    ?.any { abs(it.timeMs - motion.currentTimeMs) < 30L } == true
                 MockBtn(
-                    label = "Add keyframe",
+                    label = if (hasKeyframeHere) "Remove keyframe" else "Add keyframe",
                     style = MockBtnStyle.CARD,
                     pal = pal,
                     enabled = selectedNode != null,
-                    onClick = {
-                        val node = selectedNode
-                        if (node != null) {
-                            val t = motion.currentTimeMs
-                            vm.updateSelectedNode(true) { n ->
-                                val next = n.keyframes.toMutableMap()
-                                listOf(KeyframeProperty.X to n.x, KeyframeProperty.Y to n.y).forEach { (prop, value) ->
-                                    val existing = (next[prop] ?: emptyList()).filter { abs(it.timeMs - t) > 25 }
-                                    next[prop] = (existing + Keyframe(VectorMath.uid("kf"), t, value, selectedEasing)).sortedBy { it.timeMs }
-                                }
-                                n.copy(keyframes = next)
-                            }
-                            vm.announce("Added position keyframe at ${String.format(Locale.US, "%.2f", t / 1000f)}s")
-                        }
-                    },
+                    onClick = { vm.toggleKeyframeAtCurrentTime() },
                     modifier = Modifier.weight(1f),
                     tag = "timeline_add_keyframe"
                 )

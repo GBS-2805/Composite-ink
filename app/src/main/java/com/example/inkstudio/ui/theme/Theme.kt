@@ -67,6 +67,26 @@ object StudioColors {
     val SmartGuidePink = Color(0xFFEC4899)
 }
 
+/**
+ * Canvas chrome colours that follow the active wheel palette, read from the web
+ * VectorCanvas.tsx (selAccent, polygon handle, bezier handles, anchor squares).
+ */
+object WheelChrome {
+    val GooSelection = Color(0xFFC98FE0)
+    val ThermalSelection = Color(0xFFFB4F8F)
+    val PolygonHandle = Color(0xFFFF4D1A)
+    val AnchorStroke = Color(0xFF2563EB)
+    val SwapIconStroke = Color(0xFFA78BFA)
+
+    fun selectionAccent(palette: WheelPalette): Color =
+        if (palette == WheelPalette.THERMAL) ThermalSelection else GooSelection
+
+    fun accent(palette: WheelPalette, dark: Boolean): Color = when (palette) {
+        WheelPalette.GOO -> if (dark) StudioColors.MockupLav else StudioColors.MockupLavLight
+        WheelPalette.THERMAL -> if (dark) StudioColors.Amber else StudioColors.AmberTextLight
+    }
+}
+
 val PhotoBenchPaper = StudioColors.PhotoBenchPaper
 val PhotoLightPaper = StudioColors.PhotoLightPaper
 

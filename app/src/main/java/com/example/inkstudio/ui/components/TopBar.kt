@@ -108,6 +108,12 @@ fun StudioTopBar(
     onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
     onSelectTool: (ToolId) -> Unit = {},
+    onSaveAs: () -> Unit = {},
+    onOpenBoardFile: () -> Unit = {},
+    onExportBoardFile: () -> Unit = {},
+    onExportPoster: () -> Unit = {},
+    onExportSvg: () -> Unit = {},
+    onOpenWheelSettings: () -> Unit = {},
     showArtboards: Boolean = false,
     onShowArtboardsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -135,6 +141,12 @@ fun StudioTopBar(
             onOpenBoardLink = onOpenBoardLink,
             onToggleTimelinePocket = onToggleTimelinePocket,
             onSelectTool = onSelectTool,
+            onSaveAs = onSaveAs,
+            onOpenBoardFile = onOpenBoardFile,
+            onExportBoardFile = onExportBoardFile,
+            onExportPoster = onExportPoster,
+            onExportSvg = onExportSvg,
+            onOpenWheelSettings = onOpenWheelSettings,
             showArtboards = showArtboards,
             onShowArtboardsChange = onShowArtboardsChange,
             modifier = modifier
@@ -421,6 +433,12 @@ private fun MockupCanvasTopBar(
     onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
     onSelectTool: (ToolId) -> Unit,
+    onSaveAs: () -> Unit = {},
+    onOpenBoardFile: () -> Unit = {},
+    onExportBoardFile: () -> Unit = {},
+    onExportPoster: () -> Unit = {},
+    onExportSvg: () -> Unit = {},
+    onOpenWheelSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showArtboards by remember { mutableStateOf(false) }
@@ -550,7 +568,7 @@ private fun MockupCanvasTopBar(
                     Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
                     HorizontalDivider()
                     Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
-                    Item("Vector") { onToggleSheet(SheetTab.VECTOR) }
+                    Item("Wheel settings") { onOpenWheelSettings() }
                     Item("Icons") { onToggleSheet(SheetTab.ICONS) }
                     Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
                     Item("Text tool") { onSelectTool(ToolId.TEXT) }
@@ -563,6 +581,11 @@ private fun MockupCanvasTopBar(
                     Item("Redo", enabled = state.canRedo) { onRedo() }
                     Item("Zoom to Fit") { onZoomFit() }
                     Item("Save project") { onSave() }
+                    Item("Save as…") { onSaveAs() }
+                    Item("Save board file") { onExportBoardFile() }
+                    Item("Open board file") { onOpenBoardFile() }
+                    Item("Export poster") { onExportPoster() }
+                    Item("Export SVG") { onExportSvg() }
                     Item("Export") { onToggleSheet(SheetTab.EXPORT) }
                     Item("Share board") { onToggleSheet(SheetTab.SHARE) }
                     Item("Share code") { onToggleSheet(SheetTab.MOTION) }

@@ -690,6 +690,12 @@ fun CornerThermalWheelsOverlay(
     palette: WheelPalette = WheelPalette.GOO,
     isDrawerOpen: Boolean,
     paused: Boolean = false,
+    magneticDock: Boolean = true,
+    flingInertia: Boolean = true,
+    fadeUnused: Boolean = true,
+    showIcons: Boolean = true,
+    wheelSize: Float = 1f,
+    cornerDistance: Float = 4f,
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
     onRightToolDoubleTap: (Int) -> Unit,
@@ -755,6 +761,11 @@ fun CornerThermalWheelsOverlay(
             testTagPrefix = "left_wheel",
             exclusions = leftExclusions,
             paused = paused,
+            magneticDock = magneticDock,
+            flingInertia = flingInertia,
+            fadeUnused = fadeUnused,
+            showIcons = showIcons,
+            wheelSize = wheelSize,
             clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ ->
                 leftItems[idx].asset?.let { onLeftAssetTap(it, true) }
@@ -763,7 +774,7 @@ fun CornerThermalWheelsOverlay(
             onSnap = { idx ->
                 leftItems[idx].asset?.let { onLeftAssetTap(it, false) }
             },
-            modifier = Modifier.align(Alignment.BottomStart)
+            modifier = Modifier.align(Alignment.BottomStart).offset(x = (cornerDistance - 4f).dp)
         )
         WebCornerWheel(
             isLeft = false,
@@ -776,11 +787,16 @@ fun CornerThermalWheelsOverlay(
             testTagPrefix = "right_wheel",
             exclusions = rightExclusions,
             paused = paused,
+            magneticDock = magneticDock,
+            flingInertia = flingInertia,
+            fadeUnused = fadeUnused,
+            showIcons = showIcons,
+            wheelSize = wheelSize,
             clockOverrideMs = wheelClockOverrideMs,
             onSelect = { idx, _ -> onRightToolTap(idx) },
             onDoubleTap = { idx -> onRightToolDoubleTap(idx) },
             onSnap = { idx -> onRightToolTap(idx) },
-            modifier = Modifier.align(Alignment.BottomEnd)
+            modifier = Modifier.align(Alignment.BottomEnd).offset(x = -(cornerDistance - 4f).dp)
         )
     }
 }
@@ -797,6 +813,11 @@ private fun WebCornerWheel(
     testTagPrefix: String,
     exclusions: List<WheelExclusion>,
     paused: Boolean = false,
+    magneticDock: Boolean = true,
+    flingInertia: Boolean = true,
+    fadeUnused: Boolean = true,
+    showIcons: Boolean = true,
+    wheelSize: Float = 1f,
     clockOverrideMs: Long?,
     onSelect: (Int, Boolean) -> Unit,
     onDoubleTap: (Int) -> Unit,
@@ -830,6 +851,8 @@ private fun WebCornerWheel(
     val currentExclusions by rememberUpdatedState(exclusions)
     val currentClock by rememberUpdatedState(clockOverrideMs)
     val currentOnSnap by rememberUpdatedState(onSnap)
+    val currentMagneticDock by rememberUpdatedState(magneticDock)
+    val currentFlingInertia by rememberUpdatedState(flingInertia)
 
     LaunchedEffect(activeId, slots) {
         val idx = nearestMatchingSlotIndex(slots, activeId, motion.angle, isLeft)
@@ -897,13 +920,13 @@ private fun WebCornerWheel(
                         }
                         motion.velocity = 0f
                     } else {
-                        if (abs(motion.velocity) > 0.08f) {
+                        if (currentFlingInertia && abs(motion.velocity) > 0.08f) {
                             motion.angle += motion.velocity
                             motion.velocity *= 0.85f
                         } else {
                             motion.velocity = 0f
                         }
-                        if (abs(motion.velocity) < 2.4f) {
+                        if (currentMagneticDock && abs(motion.velocity) < 2.4f) {
                             var bestDiff = 999f
                             var bestIdx = 0
                             list.forEachIndexed { idx, _ ->
@@ -947,6 +970,11 @@ private fun WebCornerWheel(
         modifier = modifier
             .width(WHEEL_WIDTH_DP.dp)
             .height(WHEEL_HEIGHT_DP.dp)
+            .graphicsLayer {
+                scaleX = wheelSize
+                scaleY = wheelSize
+                transformOrigin = if (isLeft) TransformOrigin(0f, 1f) else TransformOrigin(1f, 1f)
+            }
     ) {
         val shownFrame = frame
         AndroidView(
@@ -1075,34 +1103,36 @@ private fun WebCornerWheel(
                 // scale so the size never relayouts during rotation.
                 val iconSize = (if (active) 19f else 16f).dp
                 val vector = if (active) item.icon.active else item.icon.normal
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = spot.scale
-                        scaleY = spot.scale
-                        transformOrigin = TransformOrigin.Center
+                if (showIcons) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = spot.scale
+                            scaleY = spot.scale
+                            transformOrigin = TransformOrigin.Center
+                        }
+                    ) {
+                        Icon(
+                            imageVector = vector,
+                            contentDescription = null,
+                            // CSS drop-shadow uses the source alpha too: the idle
+                            // icon is 60% opaque, so its shadow is 0.60 * 0.65.
+                            tint = Color.Black.copy(alpha = if (active) 0.75f else if (fadeUnused) 0.39f else 0.65f),
+                            modifier = Modifier
+                                .offset(y = 1.dp)
+                                .size(iconSize)
+                                .blur(
+                                    radius = if (active) 4.dp else 2.dp,
+                                    edgeTreatment = BlurredEdgeTreatment.Unbounded
+                                )
+                        )
+                        Icon(
+                            imageVector = vector,
+                            contentDescription = null,
+                            tint = if (active) Color.White else Color(0xFFECEEF4).copy(alpha = if (fadeUnused) 0.60f else 1f),
+                            modifier = Modifier.size(iconSize)
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = vector,
-                        contentDescription = null,
-                        // CSS drop-shadow uses the source alpha too: the idle
-                        // icon is 60% opaque, so its shadow is 0.60 * 0.65.
-                        tint = Color.Black.copy(alpha = if (active) 0.75f else 0.39f),
-                        modifier = Modifier
-                            .offset(y = 1.dp)
-                            .size(iconSize)
-                            .blur(
-                                radius = if (active) 4.dp else 2.dp,
-                                edgeTreatment = BlurredEdgeTreatment.Unbounded
-                            )
-                    )
-                    Icon(
-                        imageVector = vector,
-                        contentDescription = null,
-                        tint = if (active) Color.White else Color(0xFFECEEF4).copy(alpha = 0.60f),
-                        modifier = Modifier.size(iconSize)
-                    )
                 }
             }
         }

@@ -965,3 +965,34 @@ internal fun currentSnapshot(state: StudioUiState): ProjectSnapshot = ProjectSna
     groups = state.groups,
     motion = MotionSnapshot.from(state.motion)
 )
+
+/** Import result card, moved here from the removed ShellTabs sheet stack. */
+@Composable
+fun ImportReportCard(report: com.example.inkstudio.engine.imports.ImportReport) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (report.error != null) {
+            androidx.compose.material3.MaterialTheme.colorScheme.errorContainer
+        } else {
+            androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
+        },
+        modifier = Modifier.fillMaxWidth().testTag("import_report_card")
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                report.headline,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (report.error != null) androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag(if (report.error != null) "import_report_error" else "import_report")
+            )
+            report.notes.forEach { note ->
+                Text(
+                    "• $note",
+                    fontSize = 10.sp,
+                    color = if (report.error != null) androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
