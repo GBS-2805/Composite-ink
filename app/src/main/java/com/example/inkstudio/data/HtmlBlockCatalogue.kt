@@ -83,5 +83,5 @@ object HtmlBlockCatalogue {
 
     /** Preview cache file on disk, so previews survive a cold start. */
     fun previewFile(context: Context, id: String): java.io.File =
-        java.io.File(context.applicationContext.filesDir, "block_previews/$id.png")
+        java.io.File(context.applicationContext.filesDir, "block_previews_v2/$id.png")
 }

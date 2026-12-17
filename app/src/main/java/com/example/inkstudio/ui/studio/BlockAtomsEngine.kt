@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -253,7 +254,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   }
   window.__inkEngineBooted = true;
   var STRIP = '[data-hook="pane.window"] .rim > div:first-child{display:none!important}[data-hook="pane.window"] .rim{aspect-ratio:auto!important;border-radius:0!important;border-width:0!important;box-shadow:none!important}[data-hook="pane.window"] .rim::before,[data-hook="pane.window"] .rim::after{display:none!important}';
-  var BG = 'html{color-scheme:light!important}html,body{background:transparent!important}[data-hook="pane.window"]{background:transparent!important}[data-hook="pane.window"] .rim{background:transparent!important}[data-hook="pane.window"] .rim > *{background:transparent!important}[data-hook="pane.window"] .rim [data-style]{background:transparent!important}[data-hook="pane.window"] .rim [data-ready]{background:transparent!important}';
+  var BG = 'html{color-scheme:light!important}html,body{background:transparent!important}#root > div[style*="min-height: 240px"] > div{max-width:100%!important;min-width:0!important}[data-hook="pane.window"]{background:transparent!important}[data-hook="pane.window"] .rim{background:transparent!important}[data-hook="pane.window"] .rim > *{background:transparent!important}[data-hook="pane.window"] .rim [data-style]{background:transparent!important}[data-hook="pane.window"] .rim [data-ready]{background:transparent!important}';
   try {
     if (!document.getElementById('lk-strip')) {
       var st = document.createElement('style'); st.id = 'lk-strip'; st.textContent = STRIP;
@@ -316,10 +317,12 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       var dh = d ? Math.ceil(d.getBoundingClientRect().height) : 0;
       var h = Math.max(bh, dh);
       if (ms && ms.parentNode) ms.parentNode.removeChild(ms);
-      /* Fixed portal overlays (dialogs, command menus, modals) are centered
-         in the viewport: if they are taller than 325 CSS px their top gets
-         clipped (title/search input cut off). Grow the viewport to the
-         tallest visible fixed layer so centered overlays fit. */
+      /* Web LKLayer lays blocks out in a 520 x 325 CSS px viewport; vh-based
+         block code (snap sheets, full-screen dialogs) needs that baseline.
+         Portal panels (dialogs, command menus, modals) center in the
+         viewport, so grow the layout box to the tallest fixed panel. A fixed
+         inset-0 backdrop fills the viewport and would lock the height to
+         itself, so measure its visible content instead. */
       try {
         var fxs = document.querySelectorAll('body *');
         for (var fi = 0; fi < fxs.length; fi++) {
@@ -327,12 +330,28 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
           var fcs = window.getComputedStyle(fe);
           if (!fcs || fcs.position !== 'fixed' || fcs.display === 'none' || fcs.visibility === 'hidden' || parseFloat(fcs.opacity) === 0) continue;
           var fr = fe.getBoundingClientRect();
-          if (fr.width > 8 && fr.height > 8) h = Math.max(h, Math.ceil(fr.height));
+          if (fr.width <= 8 || fr.height <= 8) continue;
+          /* inset-0 layers (backdrops, scrims) stretch to the WebView box and
+             would lock the height to itself. Measure their visible content.
+             Fixed panels (centered dialogs, bottom sheets) keep their own
+             height and grow the box so they are never clipped. */
+          if (fcs.top === '0px' && fcs.bottom === '0px') {
+            var kids = fe.querySelectorAll('*');
+            for (var ki = 0; ki < kids.length; ki++) {
+              var ke = kids[ki];
+              var kcs = window.getComputedStyle(ke);
+              if (!kcs || kcs.position === 'fixed' || kcs.display === 'none' || kcs.visibility === 'hidden' || parseFloat(kcs.opacity) === 0) continue;
+              var kr = ke.getBoundingClientRect();
+              if (kr.width > 8 && kr.height > 8) h = Math.max(h, Math.ceil(kr.height));
+            }
+          } else {
+            /* A fixed panel taller than the box grows it; a fixed floating
+               popup positioned below the trigger also needs its bottom edge
+               so its options are not clipped. */
+            h = Math.max(h, Math.ceil(fr.height), Math.ceil(fr.bottom));
+          }
         }
       } catch(e) {}
-      /* Web LKLayer keeps the iframe viewport 520 x 325 CSS px minimum:
-         portal overlays (dialogs, sheets, command menus) are fixed inset-0,
-         so a shorter viewport clips them. Never shrink below 325. */
       return Math.max(325, h > 0 ? h : 325);
     } catch(e){ return 325; }
   }
@@ -342,7 +361,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     var root = rootEl();
     if (!root || !root.querySelector('*')) return null;
     var h = natHeight() || 325;
-    var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, 325);
+    var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, h);
     /* Blocks with no atoms (canvas, media) still report their natural height
        so the card grows to fit the loaded content instead of the loader. */
     if (!raw || !raw.length) return { natH: h, atoms: [], map: {} };
@@ -454,12 +473,33 @@ class LiveBlockTouchController {
         val w = view.width
         val h = view.height
         if (w <= 0 || h <= 0) return
+        // A real finger touch: source TOUCHSCREEN and toolType FINGER, so the
+        // WebView reports pointerType "touch" and touch-only gestures such as
+        // the context menu long-press (or touch-only popover taps) work.
+        val props = arrayOf(MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            x = fx * w
+            y = fy * h
+            pressure = 1f
+            size = 1f
+        })
         val event = MotionEvent.obtain(
             if (action == MotionEvent.ACTION_DOWN) eventTime else downTime,
             eventTime,
             action,
-            fx * w,
-            fy * h,
+            1,
+            props,
+            coords,
+            0,
+            0,
+            1f,
+            1f,
+            0,
+            0,
+            InputDevice.SOURCE_TOUCHSCREEN,
             0
         )
         try {
@@ -538,7 +578,7 @@ fun LiveBlockWebSurface(
         // stays above it and consumes everything else.
         WebView(context).apply {
             configureBlockWebView(context, this, softwareLayer = false)
-            setBackgroundColor(AndroidColor.WHITE)
+            setBackgroundColor(AndroidColor.TRANSPARENT)
             settings.textZoom = 100
             settings.useWideViewPort = false
             settings.loadWithOverviewMode = false
@@ -778,7 +818,7 @@ private class ScaledBlockContainer(
 
     fun setContentHeightDp(cssHeight: Float?) {
         if (!uniform) return
-        val css = (cssHeight ?: 325f).coerceIn(325f, 4200f)
+        val css = (cssHeight ?: 325f).coerceIn(1f, 4200f)
         val px = (css * density).roundToInt().coerceAtLeast(40)
         if (px == targetH) return
         targetH = px

@@ -553,7 +553,10 @@ fun VectorCanvasView(
                                             anchors = node.anchors
                                         )
                                     }
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, node.htmlBlockId?.let { blockPreviewImages[it] })
+                                    val liveCovers = boardResting && state.activeSheet == null &&
+                                        node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
+                                    val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
+                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, preview)
                                 }
                             }
                         }
@@ -670,13 +673,14 @@ fun VectorCanvasView(
                                 alpha = if (!isHtmlBlock) 1f else if (boardResting) eval.opacity else 0f
                             }
                     ) {
-                        // Web LKLayer: the block wrapper is white and clips to the card radius.
+                        // True block drop: no white card or page viewport behind
+                        // the block; the WebView is transparent so only the block's
+                        // own code shows on the artboard.
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(nodeShape)
                                 .clipToBounds()
-                                .background(if (isHtmlBlock) Color.White else Color.Transparent)
                         ) {
                             if (isHtmlBlock) {
                                 val record = blockRecords[node.htmlBlockId]
