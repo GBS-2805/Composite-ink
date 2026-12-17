@@ -105,6 +105,7 @@ import com.example.inkstudio.ui.studio.BlockAtomsState
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
 import com.example.inkstudio.ui.sheets.SwapIconSheet
+import com.example.inkstudio.ui.studio.LiveBlockTouchController
 import com.example.inkstudio.ui.studio.LiveBlockWebSurface
 import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.WheelChrome
@@ -177,6 +178,9 @@ fun VectorCanvasView(
     onBlockEngineState: (String, BlockAtomsState) -> Unit = { _, _ -> },
     onEnterAtomMode: (String) -> Unit = {},
     onPickAtom: (String, String) -> Unit = { _, _ -> },
+    onBeginAtomTextEdit: (String, String) -> Unit = { _, _ -> },
+    onCommitAtomText: (String, String, String) -> Unit = { _, _, _ -> },
+    onCancelAtomTextEdit: () -> Unit = {},
     onClearAtomPick: () -> Unit = {},
     onExitAtomMode: () -> Unit = {},
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
@@ -202,6 +206,7 @@ fun VectorCanvasView(
     val latestOnBlockEngineState by rememberUpdatedState(onBlockEngineState)
     val latestOnEnterAtomMode by rememberUpdatedState(onEnterAtomMode)
     val latestOnPickAtom by rememberUpdatedState(onPickAtom)
+    val latestOnBeginAtomTextEdit by rememberUpdatedState(onBeginAtomTextEdit)
     val latestOnClearAtomPick by rememberUpdatedState(onClearAtomPick)
     val latestOnExitAtomMode by rememberUpdatedState(onExitAtomMode)
 
@@ -235,6 +240,31 @@ fun VectorCanvasView(
         // Web VectorCanvas selAccent follows the wheel palette.
         val selAccent = WheelChrome.selectionAccent(state.wheelPalette)
         val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
+
+        // Every HTML block on the active board is live while the board rests and no sheet is open.
+        val blockRecords = state.htmlBlocks.associateBy { it.id }
+        val htmlNodesOnActiveBoard = state.nodes.filter {
+            it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
+        }
+        // Do not key on node bounds: the block engine updates the node height
+        // after measuring the page, and remounting on that change would reload
+        // the WebView in a loop (web LKLayer keeps the iframe mounted).
+        val liveKey = htmlNodesOnActiveBoard.joinToString("|") { n -> "${n.id}:${n.htmlBlockId}" } +
+            "|${state.motion.isPlaying}"
+        var boardResting by remember { mutableStateOf(true) }
+        LaunchedEffect(liveKey) {
+            if (htmlNodesOnActiveBoard.isNotEmpty()) {
+                boardResting = false
+                delay(130)
+                boardResting = true
+            }
+        }
+        // Web LKLayer: one selected live block gets pointer events; its own
+        // controls work on the canvas. The canvas keeps the border, handles and
+        // everything outside the block.
+        val liveTouchNode = interactiveLiveNode(state, boardResting)
+        val liveTouchController = remember { LiveBlockTouchController() }
+
         val selectionBox = selectionBoxOf(selectedNodes)
         // Screen-space AABB of the selection (dp), used by the selection pill and swap chip.
         val selectionScreenBox: Rect? = selectionBox?.let { box ->
@@ -293,7 +323,16 @@ fun VectorCanvasView(
                                 CanvasGestureAction.ZoomToSelection -> latestOnZoomFitOrSelection()
                                 is CanvasGestureAction.EnterAtomMode -> latestOnEnterAtomMode(action.nodeId)
                                 CanvasGestureAction.ExitAtomMode -> latestOnExitAtomMode()
-                                is CanvasGestureAction.PickAtom -> latestOnPickAtom(action.nodeId, action.atomId)
+                                is CanvasGestureAction.PickAtom -> {
+                                    val atom = latestState.blockAtoms[action.nodeId]?.firstOrNull { it.id == action.atomId }
+                                    // Web LKLayer: a text atom opens inline editing on the
+                                    // canvas; other atoms open the Inspector piece card.
+                                    if (atom?.kind == "text") {
+                                        latestOnBeginAtomTextEdit(action.nodeId, action.atomId)
+                                    } else {
+                                        latestOnPickAtom(action.nodeId, action.atomId)
+                                    }
+                                }
                                 is CanvasGestureAction.ClearAtomPick -> latestOnClearAtomPick()
                                 is CanvasGestureAction.SampleNode -> {
                                     latestState.nodes.firstOrNull { it.id == action.nodeId }
@@ -365,6 +404,7 @@ fun VectorCanvasView(
                         }
                     }
 
+                    var livePointerId: Int? = null
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -372,6 +412,53 @@ fun VectorCanvasView(
                             val layoutH = this@pointerInput.size.height / d
                             for (change in event.changes) {
                                 val st = latestState
+                                val x = change.position.x / d
+                                val y = change.position.y / d
+                                val pointerId = change.id.value.toInt()
+                                val time = change.uptimeMillis
+                                val isDown = change.pressed && !change.previousPressed
+                                val isUp = !change.pressed && change.previousPressed
+                                val liveTouch = interactiveLiveNode(st, boardResting)
+                                val activeLive = livePointerId
+                                if (activeLive != null) {
+                                    // One live touch owns the gesture; ignore other pointers until it ends.
+                                    if (pointerId == activeLive) {
+                                        if (liveTouch != null) {
+                                            val frac = liveBlockFractionAnywhere(
+                                                liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
+                                            )
+                                            when {
+                                                isUp -> {
+                                                    liveTouchController.up(frac.first, frac.second, time)
+                                                    livePointerId = null
+                                                }
+                                                change.pressed -> liveTouchController.move(frac.first, frac.second, time)
+                                                else -> {
+                                                    liveTouchController.cancel(time)
+                                                    livePointerId = null
+                                                }
+                                            }
+                                        } else {
+                                            liveTouchController.cancel(time)
+                                            livePointerId = null
+                                        }
+                                    }
+                                    change.consume()
+                                    continue
+                                }
+                                if (isDown && liveTouch != null) {
+                                    val frac = liveBlockTouchFraction(
+                                        liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
+                                    )
+                                    if (frac != null) {
+                                        livePointerId = pointerId
+                                        liveTouchController.down(frac.first, frac.second, time)
+                                        change.consume()
+                                        continue
+                                    }
+                                    // Border strip or resize handle belongs to the canvas.
+                                }
+                                if (isDown) liveTouchController.clearFocus()
                                 val ctx = CanvasGestureContext(
                                     canvasWidth = layoutW,
                                     canvasHeight = layoutH,
@@ -391,14 +478,10 @@ fun VectorCanvasView(
                                     blockAtoms = st.blockAtoms,
                                     blockAtomNatH = st.blockAtomNatH
                                 )
-                                val x = change.position.x / d
-                                val y = change.position.y / d
-                                val pointerId = change.id.value.toInt()
-                                val time = change.uptimeMillis
                                 val actions = when {
-                                    change.pressed && !change.previousPressed ->
+                                    isDown ->
                                         machine.onPointerDown(ctx, pointerId, x, y, time)
-                                    change.pressed ->
+                                    change.pressed && change.previousPressed ->
                                         machine.onPointerMove(ctx, pointerId, x, y, time)
                                     change.previousPressed ->
                                         machine.onPointerUp(ctx, pointerId, x, y, time)
@@ -504,26 +587,8 @@ fun VectorCanvasView(
             }
         }
 
-        // Every HTML block on the active board is live while the board rests and no sheet is open.
         val selectedBenchoId = selectedNodes.singleOrNull()?.takeIf { !it.benchoBlock.isNullOrBlank() }?.id
-        val blockRecords = state.htmlBlocks.associateBy { it.id }
-        val htmlNodesOnActiveBoard = state.nodes.filter {
-            it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
-        }
         val liveNode = htmlNodesOnActiveBoard.lastOrNull { it.id in state.selectedIds } ?: htmlNodesOnActiveBoard.lastOrNull()
-        // Do not key on node bounds: the block engine updates the node height
-        // after measuring the page, and remounting on that change would reload
-        // the WebView in a loop (web LKLayer keeps the iframe mounted).
-        val liveKey = htmlNodesOnActiveBoard.joinToString("|") { n -> "${n.id}:${n.htmlBlockId}" } +
-            "|${state.motion.isPlaying}"
-        var boardResting by remember { mutableStateOf(true) }
-        LaunchedEffect(liveKey) {
-            if (htmlNodesOnActiveBoard.isNotEmpty()) {
-                boardResting = false
-                delay(130)
-                boardResting = true
-            }
-        }
 
         // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
         state.artboards.forEach { board ->
@@ -616,6 +681,10 @@ fun VectorCanvasView(
                                             benchoBlock = node.benchoBlock,
                                             blockColors = node.blockColors,
                                             cvdMode = if (node.id == selectedBenchoId) state.testerMode else null,
+                                            contentHeightDp = state.blockAtomNatH[node.id]
+                                                ?: (node.height * 520f / max(1f, node.width)),
+                                            interactive = node.id == liveTouchNode?.id,
+                                            touchController = if (node.id == liveTouchNode?.id) liveTouchController else null,
                                             onContrast = { json -> onBlockContrast(node.id, json) },
                                             onEngineState = { st -> latestOnBlockEngineState(node.id, st) },
                                             modifier = Modifier.fillMaxSize()
@@ -1076,7 +1145,98 @@ fun VectorCanvasView(
                 }
             }
         }
+
+        // Web LKLayer inline text edit: a tapped text atom in atoms mode opens
+        // a keyboard HUD. Done or the IME action saves the text to atomEdits.
+        val atomEdit = state.atomInlineEdit
+        val atomEditNode = atomEdit?.let { e -> state.nodes.firstOrNull { it.id == e.nodeId } }
+        if (atomEdit != null && atomEditNode != null && state.activeSheet == null) {
+            BackHandler { onCancelAtomTextEdit() }
+            val atomEditorFocus = remember(atomEdit.nodeId, atomEdit.atomId) { FocusRequester() }
+            var atomText by remember(atomEdit.nodeId, atomEdit.atomId) { mutableStateOf(atomEdit.initialText) }
+            val commitAtom = { onCommitAtomText(atomEdit.nodeId, atomEdit.atomId, atomText) }
+            LaunchedEffect(atomEdit.nodeId, atomEdit.atomId) {
+                runCatching { atomEditorFocus.requestFocus() }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .padding(top = 118.dp, start = 16.dp, end = 16.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Edit block text",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = { commitAtom() },
+                                modifier = Modifier.height(40.dp).testTag("atom_text_done")
+                            ) {
+                                Text("Done", fontSize = 11.sp)
+                            }
+                        }
+                        BasicTextField(
+                            value = atomText,
+                            onValueChange = { atomText = it },
+                            textStyle = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { commitAtom() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(atomEditorFocus)
+                                .testTag("atom_text_editor")
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                .padding(10.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+/**
+ * Web LKLayer: only a single selected live block is interactive on the canvas,
+ * and never while a sheet, atoms mode, text editing or playback is active.
+ */
+private fun interactiveLiveNode(state: StudioUiState, boardResting: Boolean): SceneNode? {
+    if (!boardResting || state.activeSheet != null || state.atomModeNodeId != null ||
+        state.editingTextNodeId != null || state.atomInlineEdit != null ||
+        state.activeTool != ToolId.SELECT || state.motion.isPlaying
+    ) return null
+    if (state.selectedIds.size != 1) return null
+    val node = state.nodes.firstOrNull { it.id == state.selectedIds[0] } ?: return null
+    if (node.htmlBlockId.isNullOrBlank() || !node.visible || node.locked) return null
+    if (node.artboardId.isNotBlank() && node.artboardId != state.activeArtboardId) return null
+    if (state.htmlBlocks.none { it.id == node.htmlBlockId }) return null
+    return node
 }
 
 @Composable

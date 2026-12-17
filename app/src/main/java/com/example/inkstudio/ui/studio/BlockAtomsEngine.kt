@@ -406,6 +406,70 @@ private class RenderOnlyWebView(context: Context) : WebView(context) {
 }
 
 /**
+ * Bridges the canvas pointer stream to one live block's WebView. The canvas
+ * still owns every gesture, but when a live block is selected (web LKLayer:
+ * the selected iframe has pointer-events auto) touches inside its body are
+ * forwarded here in block pixels so the block's own buttons, sliders and
+ * inputs work on the phone.
+ */
+class LiveBlockTouchController {
+    private var container: android.view.View? = null
+    private var webView: WebView? = null
+    private var downTime = 0L
+
+    fun attach(view: android.view.View, web: WebView, interactive: Boolean) {
+        container = view
+        webView = web
+        web.isFocusable = interactive
+        web.isFocusableInTouchMode = interactive
+        view.isFocusable = interactive
+        view.isFocusableInTouchMode = interactive
+        if (!interactive && web.isFocused) web.clearFocus()
+    }
+
+    fun detach() {
+        container = null
+        webView = null
+    }
+
+    private fun send(action: Int, fx: Float, fy: Float, eventTime: Long) {
+        val view = container ?: return
+        val w = view.width
+        val h = view.height
+        if (w <= 0 || h <= 0) return
+        val event = MotionEvent.obtain(
+            if (action == MotionEvent.ACTION_DOWN) eventTime else downTime,
+            eventTime,
+            action,
+            fx * w,
+            fy * h,
+            0
+        )
+        try {
+            view.dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    fun down(fx: Float, fy: Float, eventTime: Long) {
+        downTime = eventTime
+        webView?.requestFocus()
+        send(MotionEvent.ACTION_DOWN, fx, fy, eventTime)
+    }
+
+    fun move(fx: Float, fy: Float, eventTime: Long) = send(MotionEvent.ACTION_MOVE, fx, fy, eventTime)
+
+    fun up(fx: Float, fy: Float, eventTime: Long) = send(MotionEvent.ACTION_UP, fx, fy, eventTime)
+
+    fun cancel(eventTime: Long) = send(MotionEvent.ACTION_CANCEL, 0f, 0f, eventTime)
+
+    fun clearFocus() {
+        if (webView?.isFocused == true) webView?.clearFocus()
+    }
+}
+
+/**
  * Live block surface: the real bundled block page rendered at the web iframe's 520 x 325
  * viewport, driven by the web's own blockAtoms module served to the page.
  */
@@ -420,6 +484,9 @@ fun LiveBlockWebSurface(
     benchoBlock: String? = null,
     blockColors: Map<String, String> = emptyMap(),
     cvdMode: String? = null,
+    contentHeightDp: Float? = null,
+    interactive: Boolean = false,
+    touchController: LiveBlockTouchController? = null,
     onContrast: (String) -> Unit = {},
     onEngineState: (BlockAtomsState) -> Unit,
     modifier: Modifier = Modifier
@@ -434,7 +501,10 @@ fun LiveBlockWebSurface(
     val iconPaths = remember { WebIcons.iconPaths(appContext) }
     val configJson = remember(pieceIds, atomEdits, colorVars, iconPaths) { blockEngineConfigJson(nodeId, pieceIds, atomEdits, colorVars, iconPaths) }
     val webView = remember(record.id, nodeId) {
-        RenderOnlyWebView(context).apply {
+        // A normal WebView so LiveBlockTouchController can forward touches into
+        // the block when it is selected. The full-screen Compose pointer layer
+        // stays above it and consumes everything else.
+        WebView(context).apply {
             configureBlockWebView(context, this, softwareLayer = false)
             setBackgroundColor(AndroidColor.WHITE)
             settings.textZoom = 100
@@ -462,6 +532,7 @@ fun LiveBlockWebSurface(
         webView.webViewClient = client
         webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
         onDispose {
+            touchController?.detach()
             runCatching {
                 webView.stopLoading()
                 webView.removeJavascriptInterface("InkAndroid")
@@ -513,9 +584,12 @@ fun LiveBlockWebSurface(
     AndroidView(
         factory = { ctx ->
             if (pieceClip != null) ScaledPieceContainer(ctx, webView, pieceClip)
-            else ScaledBlockContainer(ctx, webView)
+            else ScaledBlockContainer(ctx, webView).also { it.setContentHeightDp(contentHeightDp) }
         },
-        update = {},
+        update = { view ->
+            (view as? ScaledBlockContainer)?.setContentHeightDp(contentHeightDp)
+            touchController?.attach(view, webView, interactive)
+        },
         modifier = modifier
     )
 }
@@ -630,7 +704,7 @@ fun BlockDetailPreview(
                     )
                 }
             } else {
-                ScaledBlockContainer(ctx, webView)
+                ScaledBlockContainer(ctx, webView, uniform = false)
             }
         },
         update = {},
@@ -639,19 +713,35 @@ fun BlockDetailPreview(
 }
 
 /**
- * Web LkFrame parity: the page always lays out in a 520 x 325 CSS viewport,
- * then the whole WebView scales (node.width / 520, node.height / 325) from
- * the top-left corner, clipped to the node box.
+ * The page lays out in a 520 CSS-px wide viewport at its real content height
+ * (the engine's natH, 325 when unknown) and the whole WebView scales uniformly
+ * by (node.width / 520) from the top-left corner, clipped to the node box. A
+ * uniform scale keeps the live block and its atom overlay on the same grid;
+ * the old non-uniform (node.height / 325) scale squashed short blocks and put
+ * atom boxes below their text.
  */
-private class ScaledBlockContainer(context: Context, private val child: WebView) : android.widget.FrameLayout(context) {
+private class ScaledBlockContainer(
+    context: Context,
+    private val child: WebView,
+    private val uniform: Boolean = true
+) : android.widget.FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
-    private val targetH = (325f * density).roundToInt().coerceAtLeast(325)
+    private var targetH = (325f * density).roundToInt().coerceAtLeast(325)
 
     init {
         clipChildren = true
         clipToPadding = true
         addView(child, LayoutParams(targetW, targetH))
+    }
+
+    fun setContentHeightDp(cssHeight: Float?) {
+        if (!uniform) return
+        val css = (cssHeight ?: 325f).coerceIn(40f, 4200f)
+        val px = (css * density).roundToInt().coerceAtLeast(40)
+        if (px == targetH) return
+        targetH = px
+        requestLayout()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -666,14 +756,19 @@ private class ScaledBlockContainer(context: Context, private val child: WebView)
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val w = right - left
-        val h = bottom - top
         child.layout(0, 0, targetW, targetH)
         child.pivotX = 0f
         child.pivotY = 0f
         child.translationX = 0f
         child.translationY = 0f
-        child.scaleX = w / targetW.toFloat()
-        child.scaleY = h / targetH.toFloat()
+        if (uniform) {
+            val scale = w / targetW.toFloat()
+            child.scaleX = scale
+            child.scaleY = scale
+        } else {
+            child.scaleX = w / targetW.toFloat()
+            child.scaleY = (bottom - top) / targetH.toFloat()
+        }
     }
 }
 
