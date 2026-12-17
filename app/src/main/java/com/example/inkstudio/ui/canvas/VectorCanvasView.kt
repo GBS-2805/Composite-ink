@@ -646,6 +646,38 @@ fun VectorCanvasView(
                                 )
                             }
                         }
+                        if (!isHtmlBlock && node.type == NodeType.COMPONENT && node.blockStyle != null) {
+                            // Legacy blockStyle drops use the static Compose block renderer,
+                            // not the live WebView. Label them on the canvas.
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .offset(x = 8.dp, y = 8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xE613151A))
+                                    .border(1.dp, WheelChrome.StaticBadge, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .testTag("static_block_badge"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(WheelChrome.StaticBadge)
+                                )
+                                Text(
+                                    text = "STATIC · NOT LIVE",
+                                    color = WheelChrome.StaticBadge,
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.72.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                         if (atomsVisible) {
                             // Web LKLayer ATOMS overlay: dashed rects in natural coordinates.
                             val accent = selAccent
