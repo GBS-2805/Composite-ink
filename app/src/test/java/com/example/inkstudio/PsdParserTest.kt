@@ -54,6 +54,12 @@ class PsdParserTest {
         assertFalse(hidden.visible)
         assertEquals(document.groups.single().id, hidden.groupId)
         assertNotNull(hidden.argb)
+        // The layer carries real green pixels (0, 230, 120). Screen blend over white is why it cannot show.
+        val pixel = hidden.argb!![0]
+        assertEquals(255, (pixel ushr 24) and 0xFF)
+        assertEquals(0, (pixel ushr 16) and 0xFF)
+        assertEquals(230, (pixel ushr 8) and 0xFF)
+        assertEquals(120, pixel and 0xFF)
     }
 
     private fun copyFixture(path: String): File {
