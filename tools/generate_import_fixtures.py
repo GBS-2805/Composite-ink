@@ -200,9 +200,93 @@ def build_gradient_ai():
     (FIXTURES / "gradient.ai").write_bytes(output)
 
 
+def write_pdf(path, width, height, content, extra_objects=(), resources="<< >>", header=b"%PDF-1.5\n%\xe2\xe3\xcf\xd3\n"):
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Contents 4 0 R /Resources {resources} >>".encode(),
+        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"endstream",
+    ] + list(extra_objects)
+    output = bytearray(header)
+    offsets = [0]
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(output)
+    output += f"xref\n0 {len(objects) + 1}\n".encode()
+    output += b"0000000000 65535 f \n"
+    for offset in offsets[1:]:
+        output += f"{offset:010d} 00000 n \n".encode()
+    output += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(output)
+
+
+def build_pdf_vector():
+    width, height = 420, 300
+    # Four real painting paths: red triangle, green rectangle, blue bezier
+    # circle, and a blue stroked line inside a 2x CTM (stroke width 6).
+    content = b"""1 0 0 rg
+30 30 m
+150 30 l
+90 140 l
+h
+f
+0 0.7 0.4 rg
+180 30 90 110 re
+f
+0.15 0.35 0.95 rg
+370 90 m
+370 117.61 347.61 140 320 140 c
+292.39 140 270 117.61 270 90 c
+270 62.39 292.39 40 320 40 c
+347.61 40 370 62.39 370 90 c
+h
+f
+q
+2 0 0 2 30 190 cm
+0 0 1 RG
+3 w
+0 0 m
+80 0 l
+S
+Q
+"""
+    write_pdf(FIXTURES / "vector-paths.pdf", width, height, content)
+
+
+def build_pdf_no_vectors():
+    import zlib
+    width, height, iw, ih = 420, 300, 42, 30
+    pixels = bytearray()
+    for y in range(ih):
+        for x in range(iw):
+            r, g, b = 244, 239, 230
+            if 3 <= x < 18 and 4 <= y < 26:
+                r, g, b = 235, 99, 27
+            if 23 <= x < 39 and 6 <= y < 24:
+                r, g, b = 37, 99, 235
+            if 10 <= x < 32 and 13 <= y < 18:
+                r, g, b = 24, 24, 27
+            pixels += bytes((r, g, b))
+    data = zlib.compress(bytes(pixels))
+    content = b"q\n420 0 0 300 0 0 cm\n/Im0 Do\nQ\n"
+    image = (
+        f"<< /Type /XObject /Subtype /Image /Width {iw} /Height {ih} /ColorSpace /DeviceRGB "
+        f"/BitsPerComponent 8 /Filter /FlateDecode /Length {len(data)} >>\nstream\n"
+    ).encode() + data + b"\nendstream"
+    write_pdf(
+        FIXTURES / "no-vectors.pdf", width, height, content,
+        extra_objects=[image],
+        resources="<< /XObject << /Im0 5 0 R >> >>",
+    )
+
+
+
 if __name__ == "__main__":
     build_psd()
     build_ai()
     build_gradient_ai()
     build_image_ai()
+    build_pdf_vector()
+    build_pdf_no_vectors()
     print("fixtures:", *(p.name for p in sorted(FIXTURES.iterdir())))
