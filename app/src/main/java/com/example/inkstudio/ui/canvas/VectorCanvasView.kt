@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -659,6 +660,10 @@ fun VectorCanvasView(
                             .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
                             // requiredSize keeps the web drop's 420-wide card at its real
                             // size when it extends past the 390-wide phone artboard.
+                            // wrapContentSize(TopStart, unbounded) stops requiredSize from
+                            // centering an oversized block inside the artboard, which
+                            // mispositioned the live WebView of tall blocks.
+                            .wrapContentSize(Alignment.TopStart, unbounded = true)
                             .requiredSize(widthDp.dp, heightDp.dp)
                             .graphicsLayer {
                                 rotationZ = eval.rotation
@@ -689,6 +694,7 @@ fun VectorCanvasView(
                                             contentHeightDp = state.blockAtomNatH[node.id]
                                                 ?: (node.height * 520f / max(1f, node.width)),
                                             interactive = node.id == liveTouchNode?.id,
+                                            atomMode = node.id == state.atomModeNodeId,
                                             touchController = if (node.id == liveTouchNode?.id) liveTouchController else null,
                                             onContrast = { json -> onBlockContrast(node.id, json) },
                                             onEngineState = { st -> latestOnBlockEngineState(node.id, st) },

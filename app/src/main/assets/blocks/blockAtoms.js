@@ -106,12 +106,14 @@ var InkBlockAtoms = (() => {
       const lab = labelInside(k.el);
       if (!lab) continue;
       if (kept.some((o) => o.el === lab)) continue;
+      const lr = lab.getBoundingClientRect();
+      if (lr.width < 8 || lr.height < 6) continue;
       k.boxOnly = true;
-      kept.push({ el: lab, r: lab.getBoundingClientRect(), textRun: false });
+      kept.push({ el: lab, r: lr, textRun: false });
     }
     for (const c of others) {
       if (kept.some((k) => within(k.r, c.r))) continue;
-      if (TEXTY.has(c.el.tagName.toLowerCase()) && kept.some((k) => within(c.r, k.r))) continue;
+      if (TEXTY.has(c.el.tagName.toLowerCase()) && kept.some((k) => c.el.contains(k.el))) continue;
       if (kept.some((k) => within(k.r, c.r))) continue;
       kept.push(c);
     }
