@@ -256,8 +256,9 @@ object CanvasRenderer {
                 // source block's cached picture under each atom rect would duplicate the block
                 // and smear its text across every piece.
                 if (node.pieceClip == null) {
+                    // No white viewport card: the transparent preview picture holds
+                    // only the block's own rendered code.
                     val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
-                    drawRoundRect(Color.White.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
                     if (htmlPreview != null) {
                         val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
                         clipPath(clip) {
@@ -272,8 +273,6 @@ object CanvasRenderer {
                                 filterQuality = FilterQuality.Medium
                             )
                         }
-                    } else {
-                        drawRoundRect(Color(0xFFF4F1EA).copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner)
                     }
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
                         drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = corner, style = Stroke(node.strokeWidth))

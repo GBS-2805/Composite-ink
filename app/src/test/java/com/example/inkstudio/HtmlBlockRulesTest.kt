@@ -23,7 +23,9 @@ class HtmlBlockRulesTest {
         val node = HtmlBlockRules.buildHtmlBlockNode("beui-select", "Select", board.id, zone, emptyList())
         assertEquals(420f, node.width)
         assertEquals(640f, node.height)
-        assertEquals(10f, node.cornerRadius)
+        // True block drop: no wrapper card around the dropped code.
+        assertEquals(0f, node.cornerRadius)
+        assertEquals("transparent", node.fill.solidHex)
         assertEquals("beui-select", node.htmlBlockId)
         assertEquals(NodeType.COMPONENT, node.type)
         // The web board lands every dropped block at top 65, X -15.
