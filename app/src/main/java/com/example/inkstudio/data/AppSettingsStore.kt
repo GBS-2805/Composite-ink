@@ -14,7 +14,14 @@ enum class WheelPalette {
 
 @Serializable
 data class AppSettings(
-    val wheelPalette: WheelPalette = WheelPalette.GOO
+    val wheelPalette: WheelPalette = WheelPalette.GOO,
+    /** Web wheelSettings.ts defaults. */
+    val magneticDock: Boolean = true,
+    val flingInertia: Boolean = true,
+    val fadeUnused: Boolean = true,
+    val showIcons: Boolean = true,
+    val wheelSize: Float = 1f,
+    val cornerDistance: Float = 4f
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

@@ -38,12 +38,112 @@ data class BlockAtomsState(
 )
 
 /** Receives the engine JSON from the block page on the JS bridge thread. */
-class BlockAtomsBridge(private val onJson: (String) -> Unit) {
+class BlockAtomsBridge(
+    private val onJson: (String) -> Unit,
+    private val onContrastJson: (String) -> Unit = {}
+) {
     @JavascriptInterface
     fun onState(json: String) {
         onJson(json)
     }
+
+    @JavascriptInterface
+    fun onContrast(json: String) {
+        onContrastJson(json)
+    }
 }
+
+/**
+ * Web TesterOverlay: CVD simulation filters (linearRGB feColorMatrix) applied to
+ * the page root, and the contrast walker that reports the worst text/background
+ * pairs through InkAndroid.onContrast.
+ */
+private const val TESTER_CVD_JS = """
+(function(){
+  if (window.__inkTesterBooted) return;
+  window.__inkTesterBooted = true;
+  var MATS = {
+    prot: '0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0',
+    deut: '0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0',
+    trit: '0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0',
+    achro: '0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0 0 0 1 0'
+  };
+  function ensureDefs(){
+    if (document.getElementById('ink-cvd-defs')) return;
+    var ns='http://www.w3.org/2000/svg';
+    var svg=document.createElementNS(ns,'svg');
+    svg.id='ink-cvd-defs'; svg.setAttribute('width','0'); svg.setAttribute('height','0');
+    svg.style.position='absolute'; svg.style.width='0'; svg.style.height='0'; svg.style.overflow='hidden';
+    var defs=document.createElementNS(ns,'defs');
+    Object.keys(MATS).forEach(function(k){
+      var f=document.createElementNS(ns,'filter');
+      f.id='ink-cvd-'+k; f.setAttribute('color-interpolation-filters','linearRGB');
+      f.setAttribute('x','0'); f.setAttribute('y','0'); f.setAttribute('width','100%'); f.setAttribute('height','100%');
+      var m=document.createElementNS(ns,'feColorMatrix');
+      m.setAttribute('type','matrix'); m.setAttribute('values',MATS[k]);
+      f.appendChild(m); defs.appendChild(f);
+    });
+    svg.appendChild(defs); document.documentElement.appendChild(svg);
+  }
+  window.__inkTesterCvd = function(mode){
+    ensureDefs();
+    var body=document.body;
+    if (mode && mode !== 'none' && MATS[mode]) body.style.filter='url(#ink-cvd-'+mode+')';
+    else body.style.filter='';
+  };
+  function parseColor(s){
+    var m=String(s||'').match(/rgba?\(([^)]+)\)/);
+    if(!m) return null;
+    var p=m[1].split(/[,/\s]+/).filter(Boolean).map(Number);
+    return [p[0],p[1],p[2],p.length>3?p[3]:1];
+  }
+  function relLum(r,g,b){
+    function f(v){ v/=255; return v<=0.04045 ? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }
+    return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);
+  }
+  function ratioOf(a,b){
+    var ca=parseColor(a), cb=parseColor(b);
+    if(!ca||!cb) return null;
+    var la=relLum(ca[0],ca[1],ca[2]), lb=relLum(cb[0],cb[1],cb[2]);
+    var hi=Math.max(la,lb), lo=Math.min(la,lb);
+    return (hi+0.05)/(lo+0.05);
+  }
+  function fmt(c){
+    var p=parseColor(c); if(!p) return c;
+    return '#'+p.slice(0,3).map(function(v){return Math.round(v).toString(16).padStart(2,'0');}).join('').toUpperCase();
+  }
+  window.__inkTesterContrast = function(){
+    try{
+      var pairs={};
+      var els=document.querySelectorAll('body *');
+      els.forEach(function(el){
+        var tag=el.tagName;
+        if(tag==='SCRIPT'||tag==='STYLE'||tag==='NOSCRIPT') return;
+        var cs=getComputedStyle(el);
+        var text=(el.textContent||'').trim();
+        if(!text || cs.color==='rgba(0, 0, 0, 0)') return;
+        var bg=null, hop=el;
+        while(hop && hop!==document.documentElement){
+          var bc=getComputedStyle(hop).backgroundColor;
+          var c=parseColor(bc);
+          if(c && c[3]>0.85){ bg=bc; break; }
+          hop=hop.parentElement;
+        }
+        if(!bg) bg='rgb(22, 22, 22)';
+        var r=ratioOf(cs.color,bg);
+        if(r==null) return;
+        var key=cs.color+'|'+bg;
+        if(pairs[key]==null || r<pairs[key]) pairs[key]=r;
+      });
+      var out=Object.keys(pairs).map(function(key){
+        var parts=key.split('|');
+        return {name: fmt(parts[0])+' / '+fmt(parts[1]), ratio: pairs[key]};
+      }).sort(function(a,b){return a.ratio-b.ratio;}).slice(0,4);
+      if(window.InkAndroid && window.InkAndroid.onContrast) window.InkAndroid.onContrast(JSON.stringify(out));
+    }catch(e){}
+  };
+})();
+"""
 
 fun parseBlockAtomsState(raw: String?): BlockAtomsState? {
     if (raw.isNullOrBlank()) return null
@@ -319,12 +419,15 @@ fun LiveBlockWebSurface(
     pieceClip: PieceClip? = null,
     benchoBlock: String? = null,
     blockColors: Map<String, String> = emptyMap(),
+    cvdMode: String? = null,
+    onContrast: (String) -> Unit = {},
     onEngineState: (BlockAtomsState) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val latestOnEngineState by rememberUpdatedState(onEngineState)
+    val latestOnContrast by rememberUpdatedState(onContrast)
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val benchoSpec = remember(benchoBlock) { BenchoSettings.spec(context, benchoBlock) }
     val colorVars = remember(benchoSpec, blockColors) { BenchoSettings.cssVars(benchoSpec, blockColors) }
@@ -339,10 +442,13 @@ fun LiveBlockWebSurface(
             settings.loadWithOverviewMode = false
             if (pieceClip == null) {
                 addJavascriptInterface(
-                    BlockAtomsBridge { json ->
-                        val parsed = parseBlockAtomsState(json) ?: return@BlockAtomsBridge
-                        mainHandler.post { latestOnEngineState(parsed) }
-                    },
+                    BlockAtomsBridge(
+                        onJson = { json ->
+                            val parsed = parseBlockAtomsState(json)
+                            if (parsed != null) mainHandler.post { latestOnEngineState(parsed) }
+                        },
+                        onContrastJson = { json -> mainHandler.post { latestOnContrast(json) } }
+                    ),
                     "InkAndroid"
                 )
             }
@@ -387,6 +493,21 @@ fun LiveBlockWebSurface(
             "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
             null
         )
+    }
+
+    // Web TesterOverlay: CVD filter on the page root plus contrast readouts.
+    LaunchedEffect(ready, cvdMode, pieceClip) {
+        if (!ready || pieceClip != null) return@LaunchedEffect
+        webView.evaluateJavascript(TESTER_CVD_JS, null)
+        delay(60)
+        webView.evaluateJavascript(
+            "window.__inkTesterCvd && window.__inkTesterCvd(${JSONObject.quote(cvdMode ?: "none")});",
+            null
+        )
+        delay(500)
+        webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null)
+        delay(1200)
+        webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null)
     }
 
     AndroidView(

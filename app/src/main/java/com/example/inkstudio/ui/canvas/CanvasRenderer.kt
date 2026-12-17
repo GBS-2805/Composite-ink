@@ -42,6 +42,7 @@ import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.theme.WheelChrome
 import com.example.inkstudio.R
 import com.example.inkstudio.ui.theme.StudioColors
 import kotlin.math.roundToInt
@@ -469,9 +470,10 @@ object CanvasRenderer {
     }
 
     /**
-     * Port of the web selection chrome: one box for the whole selection, handles
-     * only for a single selection, and 24 dp rotation stem (22 dp hit radius).
-     * The zoom argument is viewport.zoom so sizes stay constant on screen.
+     * Port of the web VectorCanvas.tsx selection chrome (lines 1306-1455):
+     * corner brackets 6 px outside the box, centre crosshair, 24 px rotation
+     * stem, polygon sides handle, and the direct-select bezier editor. The
+     * accent follows the wheel palette (selAccent in the web file).
      */
     fun DrawScope.drawSelectionChrome(
         boxX: Float,
@@ -481,41 +483,26 @@ object CanvasRenderer {
         rotation: Float,
         activeTool: ToolId,
         zoom: Float,
-        singleNode: SceneNode?
+        singleNode: SceneNode?,
+        accent: Color = WheelChrome.GooSelection,
+        isPlaying: Boolean = false
     ) {
         val w = max(2f, boxW)
         val h = max(2f, boxH)
         val z = max(0.05f, zoom)
-        val accent = StudioColors.PrimaryOrange
 
-        withTransform({
-            translate(left = boxX + w / 2f, top = boxY + h / 2f)
-            rotate(degrees = rotation, pivot = Offset.Zero)
-            translate(left = -w / 2f, top = -h / 2f)
-        }) {
-            drawRect(
-                color = accent,
-                size = Size(w, h),
-                style = Stroke(width = 1.6f / z)
-            )
-
-            if (activeTool == ToolId.DIRECT_SELECT && singleNode != null) {
-                val (anchors, _) = VectorMath.nodeToAnchors(singleNode)
+        if (activeTool == ToolId.DIRECT_SELECT && singleNode != null) {
+            val (anchors, _) = VectorMath.nodeToAnchors(singleNode)
+            withTransform({
+                translate(left = boxX + w / 2f, top = boxY + h / 2f)
+                rotate(degrees = rotation, pivot = Offset.Zero)
+                translate(left = -w / 2f, top = -h / 2f)
+            }) {
                 anchors.forEach { a ->
-                    drawLine(
-                        StudioColors.ThermalGold.copy(alpha = 0.8f),
-                        Offset(a.x, a.y),
-                        Offset(a.inX, a.inY),
-                        strokeWidth = 1.2f / z
-                    )
-                    drawLine(
-                        StudioColors.ThermalGold.copy(alpha = 0.8f),
-                        Offset(a.x, a.y),
-                        Offset(a.outX, a.outY),
-                        strokeWidth = 1.2f / z
-                    )
-                    drawCircle(StudioColors.ThermalGold, radius = 3.5f / z, center = Offset(a.inX, a.inY))
-                    drawCircle(StudioColors.ThermalGold, radius = 3.5f / z, center = Offset(a.outX, a.outY))
+                    drawLine(WheelChrome.PolygonHandle, Offset(a.x, a.y), Offset(a.inX, a.inY), strokeWidth = 1.2f / z)
+                    drawLine(WheelChrome.PolygonHandle, Offset(a.x, a.y), Offset(a.outX, a.outY), strokeWidth = 1.2f / z)
+                    drawCircle(WheelChrome.PolygonHandle, radius = 3.5f / z, center = Offset(a.inX, a.inY))
+                    drawCircle(WheelChrome.PolygonHandle, radius = 3.5f / z, center = Offset(a.outX, a.outY))
                     val half = 4.5f / z
                     drawRect(
                         color = Color.White,
@@ -523,81 +510,75 @@ object CanvasRenderer {
                         size = Size(half * 2f, half * 2f)
                     )
                     drawRect(
-                        color = accent,
+                        color = WheelChrome.AnchorStroke,
                         topLeft = Offset(a.x - half, a.y - half),
                         size = Size(half * 2f, half * 2f),
-                        style = Stroke(1.5f / z)
+                        style = Stroke(1.8f / z)
                     )
                 }
                 if (singleNode.type == NodeType.POLYGON && !singleNode.anchorsModified) {
                     val pHandle = VectorMath.getPolygonSidesHandleLocal(singleNode)
-                    drawCircle(
-                        color = StudioColors.ThermalGold,
-                        radius = 4.5f / z,
-                        center = Offset(pHandle.x, pHandle.y)
-                    )
+                    drawCircle(WheelChrome.PolygonHandle, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y))
+                    drawCircle(Color.White, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y), style = Stroke(2f / z))
                 }
-            } else if (activeTool == ToolId.SELECT && singleNode != null) {
-                val handleSize = 10f / z
-                // 4 corner resize handles at the node corners (22 dp hit radius).
-                listOf(
-                    Offset(0f, 0f),
-                    Offset(w, 0f),
-                    Offset(w, h),
-                    Offset(0f, h)
-                ).forEach { pt ->
-                    drawRect(
-                        color = Color.White,
-                        topLeft = Offset(pt.x - handleSize * 0.5f, pt.y - handleSize * 0.5f),
-                        size = Size(handleSize, handleSize)
-                    )
-                    drawRect(
-                        color = accent,
-                        topLeft = Offset(pt.x - handleSize * 0.5f, pt.y - handleSize * 0.5f),
-                        size = Size(handleSize, handleSize),
-                        style = Stroke(1.4f / z)
-                    )
-                }
-                // Rotation stem ends 24 dp above the top edge, like the web handle.
-                val rotHandleOffset = 24f / z
+            }
+            return
+        }
+        if (activeTool != ToolId.SELECT || isPlaying) return
+
+        withTransform({
+            translate(left = boxX + w / 2f, top = boxY + h / 2f)
+            rotate(degrees = rotation, pivot = Offset.Zero)
+            translate(left = -w / 2f, top = -h / 2f)
+        }) {
+            // Corner brackets: arm = clamp(min(w, h) * 0.22, 10, 24), 6 px outside the box.
+            val arm = minOf(24f, maxOf(10f, minOf(w, h) * 0.22f)) / z
+            val off = 6f / z
+            val brackets = Path().apply {
+                moveTo(-off + arm, -off); lineTo(-off, -off); lineTo(-off, -off + arm)
+                moveTo(w + off - arm, -off); lineTo(w + off, -off); lineTo(w + off, -off + arm)
+                moveTo(w + off - arm, h + off); lineTo(w + off, h + off); lineTo(w + off, h + off - arm)
+                moveTo(-off + arm, h + off); lineTo(-off, h + off); lineTo(-off, h + off - arm)
+            }
+            drawPath(brackets, accent.copy(alpha = 0.3f), style = Stroke(width = 4f / z))
+            drawPath(brackets, accent, style = Stroke(width = 1.5f / z))
+
+            // Fine crosshair at the selection centre.
+            val cross = accent.copy(alpha = 0.9f)
+            drawLine(cross, Offset(w / 2f - 9f / z, h / 2f), Offset(w / 2f + 9f / z, h / 2f), strokeWidth = 1.2f / z)
+            drawLine(cross, Offset(w / 2f, h / 2f - 9f / z), Offset(w / 2f, h / 2f + 9f / z), strokeWidth = 1.2f / z)
+            drawCircle(cross, radius = 2f / z, center = Offset(w / 2f, h / 2f))
+
+            if (singleNode != null) {
+                // Rotation stem ends 24 px above the top edge.
+                val rotOffset = 24f / z
                 drawLine(
-                    color = accent,
+                    color = accent.copy(alpha = 0.75f),
                     start = Offset(w / 2f, 0f),
-                    end = Offset(w / 2f, -rotHandleOffset),
-                    strokeWidth = 1.4f / z
+                    end = Offset(w / 2f, -rotOffset),
+                    strokeWidth = 1.2f / z
                 )
-                drawCircle(
-                    color = accent,
-                    radius = 4.5f / z,
-                    center = Offset(w / 2f, -rotHandleOffset)
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = 2f / z,
-                    center = Offset(w / 2f, -rotHandleOffset)
-                )
+                drawCircle(accent, radius = 3.5f / z, center = Offset(w / 2f, -rotOffset))
                 if (singleNode.type == NodeType.POLYGON && !singleNode.anchorsModified) {
                     val pHandle = VectorMath.getPolygonSidesHandleLocal(singleNode)
-                    drawCircle(
-                        color = StudioColors.ThermalGold,
-                        radius = 4.5f / z,
-                        center = Offset(pHandle.x, pHandle.y)
-                    )
+                    drawCircle(WheelChrome.PolygonHandle, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y))
+                    drawCircle(Color.White, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y), style = Stroke(2f / z))
                 }
             }
         }
     }
 
+    /** Web smart guides: #FF4D1A dashed 4/3, 1.2 px, 16 px overshoot, 10 px mono label. */
     fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer, fontScale: Float) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(6f / zoom, 4f / zoom))
+        val dash = PathEffect.dashPathEffect(floatArrayOf(4f / zoom, 3f / zoom))
         guides.forEach { g ->
-            val p1 = if (g.isVertical) Offset(g.position, g.start) else Offset(g.start, g.position)
-            val p2 = if (g.isVertical) Offset(g.position, g.end) else Offset(g.end, g.position)
+            val p1 = if (g.isVertical) Offset(g.position, g.start - 16f) else Offset(g.start - 16f, g.position)
+            val p2 = if (g.isVertical) Offset(g.position, g.end + 16f) else Offset(g.end + 16f, g.position)
             drawLine(
-                color = StudioColors.SmartGuidePink,
+                color = WheelChrome.PolygonHandle,
                 start = p1,
                 end = p2,
-                strokeWidth = 1.3f / zoom,
+                strokeWidth = 1.2f / zoom,
                 pathEffect = dash
             )
             g.label?.let { lbl ->
@@ -605,7 +586,12 @@ object CanvasRenderer {
                     textMeasurer = textMeasurer,
                     text = lbl,
                     topLeft = Offset((p1.x + p2.x) / 2f + 4f / zoom, (p1.y + p2.y) / 2f + 4f / zoom),
-                    style = TextStyle(color = StudioColors.SmartGuidePink, fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace)
+                    style = TextStyle(
+                        color = WheelChrome.PolygonHandle,
+                        fontSize = worldSp(10f, fontScale),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 )
             }
         }
@@ -613,24 +599,26 @@ object CanvasRenderer {
 
     private fun worldSp(worldSize: Float, fontScale: Float) = (worldSize / fontScale.coerceAtLeast(0.1f)).sp
 
+    /** Web pen preview: #2563EB path, #FF4D1A handles, first anchor filled #FF4D1A. */
     fun DrawScope.drawPenDraftOverlay(anchors: List<PathAnchor>, zoom: Float) {
         if (anchors.isEmpty()) return
         val path = VectorMath.buildComposePath(anchors, closed = false)
-        drawPath(path, color = StudioColors.PrimaryOrange, style = Stroke(width = 2.4f / zoom, cap = StrokeCap.Round))
+        drawPath(path, color = WheelChrome.AnchorStroke, style = Stroke(width = 2f / zoom, cap = StrokeCap.Round))
         anchors.forEachIndexed { i, a ->
-            drawLine(StudioColors.ThermalCyan, Offset(a.x, a.y), Offset(a.inX, a.inY), strokeWidth = 1.2f / zoom)
-            drawLine(StudioColors.ThermalCyan, Offset(a.x, a.y), Offset(a.outX, a.outY), strokeWidth = 1.2f / zoom)
-            val radius = if (i == 0 && anchors.size >= 3) 8f / zoom else 5.5f / zoom
+            drawLine(WheelChrome.PolygonHandle, Offset(a.inX, a.inY), Offset(a.outX, a.outY), strokeWidth = 1f / zoom)
+            drawCircle(WheelChrome.PolygonHandle, radius = 3f / zoom, center = Offset(a.inX, a.inY))
+            drawCircle(WheelChrome.PolygonHandle, radius = 3f / zoom, center = Offset(a.outX, a.outY))
+            val radius = if (i == 0) 6f / zoom else 4.5f / zoom
             drawCircle(
-                color = if (i == 0) StudioColors.ThermalGold else Color.White,
+                color = if (i == 0) WheelChrome.PolygonHandle else Color.White,
                 radius = radius,
                 center = Offset(a.x, a.y)
             )
             drawCircle(
-                color = StudioColors.PrimaryOrange,
+                color = WheelChrome.AnchorStroke,
                 radius = radius,
                 center = Offset(a.x, a.y),
-                style = Stroke(1.5f / zoom)
+                style = Stroke(1.8f / zoom)
             )
         }
     }

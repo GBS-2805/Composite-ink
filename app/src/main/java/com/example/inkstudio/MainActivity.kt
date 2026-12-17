@@ -4,8 +4,10 @@ import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,9 +24,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -33,19 +38,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.inkstudio.data.ExportFiles
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
@@ -57,15 +71,19 @@ import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.EditorLayersChip
 import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
 import com.example.inkstudio.ui.components.StudioTopBar
+import com.example.inkstudio.ui.components.TesterOverlay
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
 import com.example.inkstudio.ui.sheets.BlockSourcePanelOverlay
-import com.example.inkstudio.ui.sheets.Phase2SheetTabs
 import com.example.inkstudio.ui.sheets.StudioSheetOverlay
 import com.example.inkstudio.ui.studio.BenchEditorScreen
 import com.example.inkstudio.ui.studio.BlockPreviewHost
 import com.example.inkstudio.ui.studio.CatalogueScreen
 import com.example.inkstudio.ui.theme.InkStudioTheme
+import com.example.inkstudio.ui.theme.WheelChrome
 import com.example.inkstudio.viewmodel.StudioViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -87,12 +105,82 @@ fun InkStudioApp(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val isExpanded = widthClass == WindowWidthSizeClass.Expanded
-    val isPhase2Sheet = state.activeSheet?.let { it in Phase2SheetTabs || it == SheetTab.BLOCKS } == true
+    // One sheet stack: every tab opens the full-screen web phone sheet.
+    val isPhase2Sheet = state.activeSheet != null
     val configuration = LocalConfiguration.current
     LaunchedEffect(configuration.orientation, configuration.screenWidthDp) {
         vm.refitForConfiguration(configuration.orientation, configuration.screenWidthDp)
     }
     val hostContext = androidx.compose.ui.platform.LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    val fontResolver = LocalFontFamilyResolver.current
+    val exportTextMeasurer = remember(fontResolver) { TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr) }
+    var showSaveAsDialog by rememberSaveable { mutableStateOf(false) }
+    var saveAsName by remember { mutableStateOf("") }
+    val openBoardFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            exportScope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        hostContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text != null) vm.openBoardFile(text) else vm.announce("Could not read that file")
+            }
+        }
+    }
+    fun exportPosterShortcut() {
+        val s = vm.uiState.value
+        exportScope.launch {
+            val file = runCatching {
+                ExportFiles.posterFile(
+                    context = hostContext,
+                    artboard = s.artboard,
+                    nodes = s.nodes,
+                    themeDark = s.themeDark,
+                    timeMs = s.motion.currentTimeMs,
+                    textMeasurer = exportTextMeasurer
+                )
+            }.getOrNull()
+            if (file != null) {
+                ExportFiles.share(hostContext, listOf(file), "image/png", "Export poster")
+                vm.announce("Exported ${file.name}")
+            } else {
+                vm.announce("Could not render poster")
+            }
+        }
+    }
+    fun exportSvgShortcut() {
+        val s = vm.uiState.value
+        exportScope.launch {
+            val files = runCatching {
+                ExportFiles.svgFiles(
+                    context = hostContext,
+                    artboards = listOf(s.artboard),
+                    nodes = s.nodes,
+                    includeBackground = true,
+                    timeMs = s.motion.currentTimeMs
+                )
+            }.getOrNull()
+            val first = files?.firstOrNull()
+            if (first != null) {
+                ExportFiles.share(hostContext, listOf(first.first), "image/svg+xml", "Export SVG")
+                vm.announce("Exported ${first.first.name}")
+            } else {
+                vm.announce("Could not export SVG")
+            }
+        }
+    }
+    fun exportBoardFileShortcut() {
+        exportScope.launch {
+            val (fileName, text) = vm.currentBoardFile()
+            val file = withContext(Dispatchers.IO) {
+                ExportFiles.write(hostContext, fileName, text.toByteArray(Charsets.UTF_8))
+            }
+            ExportFiles.share(hostContext, listOf(file), "application/json", "Save board file")
+            vm.announce("Saved ${file.name}")
+        }
+    }
     val hostIntent = (hostContext as? MainActivity)?.intent
     val initialBoardLink = hostIntent?.dataString
     // Debug-only proof clock: `--es wheel_clock_ms 150` freezes the wobble
@@ -172,6 +260,14 @@ fun InkStudioApp(
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
                                 onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
                                 onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
+                                onDuplicateSelected = vm::duplicateSelected,
+                                onDeleteSelected = vm::deleteSelected,
+                                onGroupSelected = vm::groupSelected,
+                                onUngroupSelected = vm::ungroupSelected,
+                                onSeparateBlock = vm::separateBlock,
+                                onSwapIcon = { nodeId, iconId -> vm.swapSelectedIcon(iconId, nodeId) },
+                                onCycleVariant = vm::cycleVariant,
+                                onBlockContrast = vm::updateTesterContrast,
                                 onBlockEngineState = { nodeId, st ->
                                     vm.updateBlockEngineState(nodeId, st.natH, st.atoms, st.pieceIds)
                                 },
@@ -190,7 +286,7 @@ fun InkStudioApp(
                                     onRedo = vm::redo,
                                     onTogglePlay = vm::togglePlayback,
                                     onScrubTime = vm::setTimelineScrub,
-                                    onAddKeyframe = { vm.addKeyframeAtCurrentTime() },
+                                    onAddKeyframe = { vm.toggleKeyframeAtCurrentTime() },
                                     onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
                                     onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
                                     onSelectNode = { id -> vm.selectNodes(listOf(id)) },
@@ -207,6 +303,12 @@ fun InkStudioApp(
                                 palette = state.wheelPalette,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
                                 paused = state.activeSheet != null,
+                                magneticDock = state.magneticDock,
+                                flingInertia = state.flingInertia,
+                                fadeUnused = state.fadeUnused,
+                                showIcons = state.showIcons,
+                                wheelSize = state.wheelSize,
+                                cornerDistance = state.cornerDistance,
                                 onLeftAssetTap = vm::selectLeftWheelAsset,
                                 onRightToolTap = { slotIdx ->
                                     when (slotIdx) {
@@ -249,6 +351,11 @@ fun InkStudioApp(
                                     it.artboardId == state.activeArtboardId || it.artboardId.isBlank()
                                 },
                                 themeDark = state.themeDark,
+                                badgeColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                badgeInk = when (state.wheelPalette) {
+                                    WheelPalette.GOO -> if (state.themeDark) Color(0xFF24152E) else Color(0xFF2A1735)
+                                    WheelPalette.THERMAL -> if (state.themeDark) Color(0xFF1A1206) else Color.White
+                                },
                                 onClick = { vm.openSheet(SheetTab.LAYERS) },
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -328,7 +435,7 @@ fun InkStudioApp(
                     }
                 }
 
-                if (isExpanded && !isPhase2Sheet && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+                if (isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
                     StudioSheetOverlay(
                         state = state,
                         vm = vm,
@@ -369,9 +476,24 @@ fun InkStudioApp(
                     onOpenBoardLink = vm::openBoardLink,
                     onToggleTimelinePocket = vm::toggleTimelinePocketVisible,
                     onSelectTool = vm::selectTool,
+                    onSaveAs = {
+                        saveAsName = "${state.artboard.name} copy"
+                        showSaveAsDialog = true
+                    },
+                    onOpenBoardFile = { openBoardFileLauncher.launch(arrayOf("*/*")) },
+                    onExportBoardFile = { exportBoardFileShortcut() },
+                    onExportPoster = { exportPosterShortcut() },
+                    onExportSvg = { exportSvgShortcut() },
+                    onOpenWheelSettings = { vm.openSheet(SheetTab.SETTINGS) },
                     showArtboards = showArtboardsSheet,
                     onShowArtboardsChange = { showArtboardsSheet = it },
                     modifier = Modifier.align(Alignment.TopCenter)
+                )
+                TesterOverlay(
+                    state = state,
+                    onSetOpen = vm::setTesterOpen,
+                    onSetMode = vm::setTesterMode,
+                    modifier = Modifier.align(Alignment.TopStart)
                 )
             }
 
@@ -398,11 +520,36 @@ fun InkStudioApp(
                 }
             }
 
-            if ((!isExpanded || isPhase2Sheet) && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+            if (!isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
                 StudioSheetOverlay(
                     state = state,
                     vm = vm,
                     isExpandedPane = false
+                )
+            }
+
+            if (showSaveAsDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSaveAsDialog = false },
+                    title = { Text("Save as…") },
+                    text = {
+                        OutlinedTextField(
+                            value = saveAsName,
+                            onValueChange = { saveAsName = it },
+                            singleLine = true,
+                            label = { Text("Board name") },
+                            modifier = Modifier.fillMaxWidth().testTag("save_as_name")
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showSaveAsDialog = false
+                            vm.saveBoardAs(saveAsName)
+                        }) { Text("Save") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSaveAsDialog = false }) { Text("Cancel") }
+                    }
                 )
             }
 
