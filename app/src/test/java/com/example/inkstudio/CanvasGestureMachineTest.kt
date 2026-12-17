@@ -425,8 +425,10 @@ class CanvasGestureMachineTest {
         assertTrue(centre != null)
         assertEquals(0.5f, centre!!.first, 0.001f)
         assertEquals(0.5f, centre.second, 0.001f)
-        // 5 dp inside the left edge is the border grab strip: the canvas moves the block.
-        assertTrue(liveBlockTouchFraction(block, 105f, 210f, vp, board, canvasW, canvasH) == null)
+        // 2 dp inside the left edge is the border grab strip: the canvas moves the block.
+        assertTrue(liveBlockTouchFraction(block, 102f, 210f, vp, board, canvasW, canvasH) == null)
+        // Controls that sit at the block edge still get the touch past the thin strip.
+        assertTrue(liveBlockTouchFraction(block, 106f, 210f, vp, board, canvasW, canvasH) != null)
         // Inside the 22 dp corner resize handle zone: the canvas resizes the block.
         assertTrue(liveBlockTouchFraction(block, 115f, 165f, vp, board, canvasW, canvasH) == null)
         // Move and up events still report a fraction past the border.

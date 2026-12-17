@@ -316,7 +316,24 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       var dh = d ? Math.ceil(d.getBoundingClientRect().height) : 0;
       var h = Math.max(bh, dh);
       if (ms && ms.parentNode) ms.parentNode.removeChild(ms);
-      return h > 0 ? h : 325;
+      /* Fixed portal overlays (dialogs, command menus, modals) are centered
+         in the viewport: if they are taller than 325 CSS px their top gets
+         clipped (title/search input cut off). Grow the viewport to the
+         tallest visible fixed layer so centered overlays fit. */
+      try {
+        var fxs = document.querySelectorAll('body *');
+        for (var fi = 0; fi < fxs.length; fi++) {
+          var fe = fxs[fi];
+          var fcs = window.getComputedStyle(fe);
+          if (!fcs || fcs.position !== 'fixed' || fcs.display === 'none' || fcs.visibility === 'hidden' || parseFloat(fcs.opacity) === 0) continue;
+          var fr = fe.getBoundingClientRect();
+          if (fr.width > 8 && fr.height > 8) h = Math.max(h, Math.ceil(fr.height));
+        }
+      } catch(e) {}
+      /* Web LKLayer keeps the iframe viewport 520 x 325 CSS px minimum:
+         portal overlays (dialogs, sheets, command menus) are fixed inset-0,
+         so a shorter viewport clips them. Never shrink below 325. */
+      return Math.max(325, h > 0 ? h : 325);
     } catch(e){ return 325; }
   }
   function collect(apply){
@@ -500,6 +517,7 @@ fun LiveBlockWebSurface(
     cvdMode: String? = null,
     contentHeightDp: Float? = null,
     interactive: Boolean = false,
+    atomMode: Boolean = false,
     touchController: LiveBlockTouchController? = null,
     onContrast: (String) -> Unit = {},
     onEngineState: (BlockAtomsState) -> Unit,
@@ -578,6 +596,15 @@ fun LiveBlockWebSurface(
             "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
             null
         )
+    }
+
+    // Web LKLayer collects the atoms when atom mode opens, so content that
+    // appeared after the last report (an opened dialog, a filtered list, an
+    // animated empty state) is measured at that moment.
+    LaunchedEffect(ready, atomMode, pieceClip) {
+        if (!ready || pieceClip != null || !atomMode) return@LaunchedEffect
+        delay(60)
+        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
     }
 
     // Web TesterOverlay: CVD filter on the page root plus contrast readouts.
@@ -751,7 +778,7 @@ private class ScaledBlockContainer(
 
     fun setContentHeightDp(cssHeight: Float?) {
         if (!uniform) return
-        val css = (cssHeight ?: 325f).coerceIn(40f, 4200f)
+        val css = (cssHeight ?: 325f).coerceIn(325f, 4200f)
         val px = (css * density).roundToInt().coerceAtLeast(40)
         if (px == targetH) return
         targetH = px

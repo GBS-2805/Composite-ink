@@ -1230,7 +1230,7 @@ fun liveBlockTouchFraction(
     artboard: Artboard,
     canvasWidth: Float,
     canvasHeight: Float,
-    borderDp: Float = 12f,
+    borderDp: Float = 4f,
     handleRadiusDp: Float = 22f
 ): Pair<Float, Float>? {
     val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
