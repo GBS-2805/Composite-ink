@@ -487,7 +487,31 @@ def compare_runs(old_path, new_path):
     print("no longer failing: %s" % (sorted(of - nf) or "none"))
     print("height changed: %d (shorter %d, taller %d)" % (
         len(moved), sum(1 for m in moved if (m[2] or 0) < (m[1] or 0)), sum(1 for m in moved if (m[2] or 0) > (m[1] or 0))))
-    return 0 if not (nf - of) else 1
+
+    def open_set(d):
+        res = {}
+        for k, b in d.items():
+            for o in (b.get("overlays") or []):
+                if o.get("opened"):
+                    res[(k, o.get("trigger"), o.get("kind"))] = o
+        return res
+
+    oo, no = open_set(ob), open_set(nb)
+    ofail = {k for k, o in oo.items() if not o.get("ok")}
+    nfail = {k for k, o in no.items() if not o.get("ok")}
+    print("open overlays: old %d (%d failed), new %d (%d failed)" % (len(oo), len(ofail), len(no), len(nfail)))
+    for k in sorted(nfail - ofail):
+        o = no[k]
+        why = "; ".join((o.get("clipped") or [])[:1] + (o.get("failing") or [])[:1])
+        print("  new open failure: %s %r natH=%s %s" % (k[0], k[1], o.get("natH"), why))
+    for k in sorted(ofail - nfail):
+        print("  open failure fixed: %s %r (natH %s -> %s)" % (
+            k[0], k[1], oo[k].get("natH"), no.get(k, {}).get("natH")))
+    omoved = [(k, oo[k].get("natH"), no[k].get("natH")) for k in oo if k in no and oo[k].get("natH") != no[k].get("natH")]
+    if omoved:
+        print("  open natH changed (%d): %s" % (len(omoved), "; ".join(
+            "%s/%s %s->%s" % (k[0], k[1], a, b) for k, a, b in sorted(omoved)[:30])))
+    return 0 if not (nf - of) and not (nfail - ofail) else 1
 
 
 # Page state used by the overlay pass: visible modal roots, a visible overlay
