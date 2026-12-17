@@ -77,6 +77,7 @@ object WheelChrome {
     val PolygonHandle = Color(0xFFFF4D1A)
     val AnchorStroke = Color(0xFF2563EB)
     val SwapIconStroke = Color(0xFFA78BFA)
+    val StaticBadge = Color(0xFFFBBF24)
 
     fun selectionAccent(palette: WheelPalette): Color =
         if (palette == WheelPalette.THERMAL) ThermalSelection else GooSelection
