@@ -248,7 +248,7 @@ fun ImportTabContent(
             }
             Text(
                 "PSD layers open as grouped image nodes with opacity, blend mode and visibility. " +
-                    "PDF-compatible AI opens as editable vector paths and artboards. PDF stays a flat page image.",
+                    "PDF-compatible AI opens as editable vector paths and artboards. PDF page 1 vectors open as editable paths on a new artboard; a PDF with no extractable vectors falls back to a flat page-1 image.",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

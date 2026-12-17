@@ -34,6 +34,7 @@ import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.PdfVectorImporter
 import com.example.inkstudio.engine.PsdImporter
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.engine.imports.ImportReport
@@ -1553,8 +1554,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * PSD and PDF-compatible AI are real imports: PSD layers become grouped image
-     * nodes and AI pages become native boards with editable vector paths. PDF keeps
-     * its honest one-page image import until the PDF path itself is vectorised.
+     * nodes and AI pages become native boards with editable vector paths. A PDF
+     * page 1 with painted vectors becomes editable paths on a new artboard; a PDF
+     * without extractable vectors falls back to a flat page-1 image with a report.
      */
     fun importDocumentUri(uriString: String) {
         viewModelScope.launch {
@@ -1586,7 +1588,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             current.artboards
                         )
 
-                        else -> flatPdfArtwork(context, uri, displayName, current)
+                        else -> importPdfArtwork(context, uri, displayName, current)
                     }
                 }
             }
@@ -1611,11 +1613,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun flatPdfArtwork(
+    private fun importPdfArtwork(
         context: Context,
         uri: Uri,
         displayName: String,
         state: StudioUiState
+    ): ImportedArtwork {
+        val vector = PdfVectorImporter.import(context, uri, displayName, state.artboards)
+        vector.artwork?.let { return it }
+        return flatPdfArtwork(context, uri, displayName, state, vector.fallbackReason)
+    }
+
+    private fun flatPdfArtwork(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        state: StudioUiState,
+        fallbackReason: String?
     ): ImportedArtwork {
         val document = DocumentImporter.import(context, uri, displayName)
         val ab = state.artboard
@@ -1644,9 +1658,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 fileName = displayName,
                 kind = "PDF",
                 imported = 1,
-                notes = listOf(
-                    "PDF page 1 of ${document.pages} opened as a flat image. " +
-                        "Illustrator AI and layered PSD files use the vector/layer importers."
+                notes = listOfNotNull(
+                    fallbackReason ?: "PDF vector extraction did not find usable paths on page 1.",
+                    "PDF page 1 of ${document.pages} opened as a flat image (only page 1 is shown)."
                 )
             )
         )
