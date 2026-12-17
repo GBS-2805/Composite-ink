@@ -145,3 +145,48 @@ full-viewport click-catcher over the page; a control hit behind it is now
 classified BEHIND_OVERLAY (not a failure). Popover inputs restore
 pointer-events:auto under a none wrapper, so pointer-events is read from the
 element itself.
+
+## Open-state fit fix (2026-12-17, same day)
+
+`BlockAtomsEngine.kt` (`natHeight()`) now grows the block height to hold open
+overlays instead of only the flow content:
+
+- A `position:fixed` layer with `top:0;bottom:0` is a backdrop only when it
+  also spans `left:0;right:0`. A full-height side drawer (narrower) counts as a
+  panel, so `beui-drawer` grows from 96 to 328.
+- Fixed portal wrappers are often `0x0` or shorter than the panel inside
+  (popper layers, dialogs inside a fixed box): their visible children count
+  too, so the command-palette footer and Radix popovers are included.
+- Absolute overlay roots (`role=dialog/alertdialog/listbox/menu/tooltip`) that
+  live inside the page count as well (`beui-select` 96 -> 222,
+  `blocksso-ai-01..04` menus 118..258 -> 198..320).
+- Boxes are clamped by overflow-hidden/auto ancestors and by the viewport so
+  scrolled or sliding content (bottom sheet) cannot feed back into the height;
+  own height is still counted so a tall centred dialog (blocksso-dialog-10)
+  keeps its 632.
+- A top-side popover that lands above the page (`beui-popover` "Hover me" at
+  y=-78) gets its portal host shifted down by 78 px so the panel starts at
+  y=0; the height becomes 146. Panels that fit are not touched (animation
+  transforms stay with framer-motion).
+
+`--compare` now also reports open-overlay counts, fixed/new open failures and
+changed open-overlay heights.
+
+Full re-run (`overlays-open-fixed.json`, 4 workers, ~11 min) against the
+previous run (`overlays-open.json`):
+
+- 220 blocks, 5 failed (was 13). No new failures.
+- 59 trigger overlays opened (same count), 59 pass (was 48 pass / 11 fail),
+  19 default overlays.
+- Fixed blocks: `beui-command-palette` (natH 333), `beui-drawer` (328),
+  `beui-popover` (Edit profile 238, Hover me 146), `beui-select` (222),
+  `blocksso-ai-01` (240), `blocksso-ai-02` (275), `blocksso-ai-03` (229, 198),
+  `blocksso-ai-04` (320, 272).
+- Open-overlay heights changed on 13 overlays (`beui-bottom-sheet` 328 -> 325;
+  the rest are the fixed blocks above).
+- Resting heights changed on 3 blocks, all still passing: `beui-combobox`
+  128 -> 357 (default-open listbox now included), `blocksso-onboarding-01`
+  534 -> 535, `blocksso-onboarding-02` 638 -> 639.
+- Remaining resting failures (5, unchanged): `beui-bump-chart`,
+  `beui-liquidity-heatmap`, `beui-price-target-fan`, `beui-swipeable-list`,
+  `beui-timeline`.

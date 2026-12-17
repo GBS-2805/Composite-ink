@@ -333,25 +333,123 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
            a bottom sheet, a centred dialog or a popup below its trigger is
            never clipped. */
       try {
+        function oVisible(e){
+          var cs = window.getComputedStyle(e);
+          return !!cs && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.02;
+        }
+        function oRect(e){
+          var r = e.getBoundingClientRect();
+          return (r.width > 8 && r.height > 8) ? r : null;
+        }
+        /* Box clamped by overflow-hidden/clip/auto/scroll ancestors: content
+           scrolled or slid outside its clip box is not visible and must not
+           stretch the block height. */
+        function oBox(e){
+          var r = e.getBoundingClientRect();
+          if (r.width <= 8 || r.height <= 8) return null;
+          var l = r.left, t = r.top, ri = r.right, b = r.bottom;
+          var p = e.parentElement;
+          while (p && p !== document.body && p !== document.documentElement) {
+            var cs = window.getComputedStyle(p);
+            if (cs && (/hidden|clip|auto|scroll/.test(cs.overflowX) || /hidden|clip|auto|scroll/.test(cs.overflowY))) {
+              var pr = p.getBoundingClientRect();
+              if (/hidden|clip|auto|scroll/.test(cs.overflowX)) { l = Math.max(l, pr.left); ri = Math.min(ri, pr.right); }
+              if (/hidden|clip|auto|scroll/.test(cs.overflowY)) { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
+            }
+            p = p.parentElement;
+          }
+          if (ri - l <= 2 || b - t <= 2) return null;
+          return { left: l, top: t, right: ri, bottom: b, width: ri - l, height: b - t };
+        }
+        var OVERLAY_SEL = '[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"],[role="tooltip"]';
+        /* A top-side popover under a trigger near the top edge can end up above
+           the page (negative y). Shift its portal host down so the panel starts
+           inside the block instead of being cut off. */
+        try {
+          var ovs = document.querySelectorAll(OVERLAY_SEL);
+          for (var oi = 0; oi < ovs.length; oi++) {
+            var oe = ovs[oi];
+            if (!oVisible(oe)) continue;
+            var or = oRect(oe);
+            if (!or) continue;
+            var host = oe;
+            while (host.parentElement && host.parentElement !== document.body && host.parentElement !== document.documentElement) host = host.parentElement;
+            var shifted = host.hasAttribute('data-ink-hs');
+            /* Do not touch panels that fit: runtime animations (framer-motion
+               sheets) own these inline transforms. */
+            if (or.top >= -1 && !shifted) continue;
+            var hcs = window.getComputedStyle(host);
+            if (!hcs || (hcs.position !== 'fixed' && hcs.position !== 'absolute')) continue;
+            if (!shifted) {
+              host.setAttribute('data-ink-hb', host.style.transform || '');
+              host.setAttribute('data-ink-hs', '0');
+            }
+            var hs = parseFloat(host.getAttribute('data-ink-hs') || '0');
+            if (or.top < -1) hs += Math.ceil(-or.top);
+            else if (hs > 0 && or.top > 1) hs = Math.max(0, hs - Math.floor(or.top));
+            if (String(hs) === host.getAttribute('data-ink-hs')) continue;
+            host.setAttribute('data-ink-hs', String(hs));
+            var hbase = host.getAttribute('data-ink-hb') || '';
+            host.style.transform = (hbase ? hbase + ' ' : '') + (hs ? 'translateY(' + hs + 'px)' : '');
+          }
+        } catch(e) {}
+        var vpW = window.innerWidth || 0, vpH = window.innerHeight || 0;
+        function vpBox(b){
+          if (!b) return null;
+          var t = Math.max(b.top, 0), bt = Math.min(b.bottom, vpH);
+          var l = Math.max(b.left, 0), rt = Math.min(b.right, vpW);
+          if (rt - l <= 2 || bt - t <= 2) return null;
+          return { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t };
+        }
         var fxs = document.querySelectorAll('body *');
         for (var fi = 0; fi < fxs.length; fi++) {
           var fe = fxs[fi];
           var fcs = window.getComputedStyle(fe);
-          if (!fcs || fcs.position !== 'fixed' || fcs.display === 'none' || fcs.visibility === 'hidden' || parseFloat(fcs.opacity) === 0) continue;
+          if (!fcs || fcs.position !== 'fixed' || !oVisible(fe)) continue;
           var fr = fe.getBoundingClientRect();
-          if (fr.width <= 8 || fr.height <= 8) continue;
-          if (fcs.top === '0px' && fcs.bottom === '0px') {
-            var kids = fe.querySelectorAll('*');
-            for (var ki = 0; ki < kids.length; ki++) {
-              var ke = kids[ki];
-              var kcs = window.getComputedStyle(ke);
-              if (!kcs || kcs.position === 'fixed' || kcs.display === 'none' || kcs.visibility === 'hidden' || parseFloat(kcs.opacity) === 0) continue;
-              var kr = ke.getBoundingClientRect();
-              if (kr.width > 8 && kr.height > 8) h = Math.max(h, Math.ceil(kr.height));
-            }
-          } else {
-            h = Math.max(h, Math.ceil(fr.height), Math.ceil(fr.bottom));
+          var sized = fr.width > 8 || fr.height > 8;
+          /* A sheet that is sliding out below the viewport must not grow the
+             block (its bottom follows the viewport, which would feed back into
+             the height). */
+          if (sized && (fr.top >= vpH - 2 || fr.bottom <= 2)) continue;
+          /* Only a full-viewport inset-0 layer is a backdrop; a full-height
+             side panel (top:0;bottom:0 but narrower) is a real drawer panel. */
+          var backdrop = fcs.top === '0px' && fcs.bottom === '0px' && fcs.left === '0px' && fcs.right === '0px';
+          if (!backdrop && sized) {
+            /* Own height grows a tall centred dialog; the bottom is capped at
+               the viewport so a bottom-anchored panel cannot feed back. */
+            h = Math.max(h, Math.ceil(fr.height), Math.min(Math.ceil(fr.bottom), vpH));
           }
+          /* Fixed portal wrappers are often 0x0 or shorter than the panel
+             inside them (popper layers, dialogs anchored inside a fixed box):
+             count the visible children too, so the footer/panel is not cut.
+             When the fixed host sticks out below the viewport (slide-in sheet),
+             clamp the children to the viewport to avoid a height feedback loop. */
+          var belowVp = fr.bottom > vpH + 2;
+          var kids = fe.querySelectorAll('*');
+          for (var ki = 0; ki < kids.length; ki++) {
+            var ke = kids[ki];
+            var kcs = window.getComputedStyle(ke);
+            if (!kcs || kcs.position === 'fixed' || !oVisible(ke)) continue;
+            var kb = oBox(ke);
+            if (belowVp) kb = vpBox(kb);
+            if (kb) h = Math.max(h, Math.ceil(kb.bottom), Math.ceil(kb.height));
+          }
+        }
+        /* Overlay roots that are not position:fixed (absolute select listboxes,
+           menus and popover layers inside the page) grow the block too. */
+        var ors = document.querySelectorAll(OVERLAY_SEL);
+        for (var ri = 0; ri < ors.length; ri++) {
+          var re = ors[ri];
+          if (!oVisible(re)) continue;
+          var rb = oBox(re);
+          if (!rb) continue;
+          var rcs = window.getComputedStyle(re);
+          if (rcs && rcs.position === 'fixed') {
+            rb = vpBox(rb);
+            if (!rb) continue;
+          }
+          h = Math.max(h, Math.ceil(rb.bottom));
         }
       } catch(e) {}
       return Math.max(1, Math.ceil(h));
