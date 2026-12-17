@@ -264,6 +264,11 @@ fun VectorCanvasView(
         // everything outside the block.
         val liveTouchNode = interactiveLiveNode(state, boardResting)
         val liveTouchController = remember { LiveBlockTouchController() }
+        // Leaving live interaction (deselect, atoms mode, a sheet, text edit)
+        // releases the block's input and closes the keyboard.
+        LaunchedEffect(liveTouchNode?.id) {
+            liveTouchController.clearFocus()
+        }
 
         val selectionBox = selectionBoxOf(selectedNodes)
         // Screen-space AABB of the selection (dp), used by the selection pill and swap chip.
@@ -754,6 +759,10 @@ fun VectorCanvasView(
                             // node keeps the same aspect ratio, so one scale fits both axes.
                             val sx = widthDp / 520f
                             val sy = sx
+                            // Clip to the block box: atoms of content scrolled out
+                            // of a block's inner scroller must not draw over
+                            // other blocks on the board.
+                            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                             state.blockAtoms[node.id].orEmpty().filter { it.id != "bg" }.forEach { a ->
                                 val on = state.atomSelectedId == a.id
                                 FoundationCanvas(
@@ -774,6 +783,7 @@ fun VectorCanvasView(
                                         )
                                     )
                                 }
+                            }
                             }
                         }
                         if (atomsPillVisible) {

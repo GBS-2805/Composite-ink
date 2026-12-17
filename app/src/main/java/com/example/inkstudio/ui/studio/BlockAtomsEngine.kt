@@ -465,7 +465,21 @@ class LiveBlockTouchController {
     fun cancel(eventTime: Long) = send(MotionEvent.ACTION_CANCEL, 0f, 0f, eventTime)
 
     fun clearFocus() {
-        if (webView?.isFocused == true) webView?.clearFocus()
+        val web = webView ?: return
+        try {
+            // Chromium keeps its editable element focused in the page even when
+            // the WebView is not the window's focused view. Blur the page field,
+            // drop the view focus and close the IME so the keyboard leaves with
+            // the selection (web: clicking the canvas blurs the iframe input).
+            web.evaluateJavascript(
+                "(function(){var a=document.activeElement;if(a&&a!==document.body&&a.blur){a.blur();}return null;})()",
+                null
+            )
+            if (web.isFocused) web.clearFocus()
+            val imm = web.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.hideSoftInputFromWindow(web.windowToken, 0)
+        } catch (_: Throwable) {
+        }
     }
 }
 
