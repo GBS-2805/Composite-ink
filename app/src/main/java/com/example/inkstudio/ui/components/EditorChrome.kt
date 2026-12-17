@@ -62,6 +62,8 @@ import kotlin.math.roundToInt
 fun EditorLayersChip(
     count: Int,
     themeDark: Boolean = true,
+    badgeColor: Color = Color(0xFFF59E0B),
+    badgeInk: Color = Color(0xFF190D06),
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -100,7 +102,7 @@ fun EditorLayersChip(
                     .align(Alignment.TopEnd)
                     .offset(x = 4.dp, y = (-4).dp)
                     .size(14.dp)
-                    .background(Color(0xFFF59E0B), CircleShape),
+                    .background(badgeColor, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -108,7 +110,7 @@ fun EditorLayersChip(
                     fontFamily = Mono,
                     fontSize = 6.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF190D06)
+                    color = badgeInk
                 )
             }
         }

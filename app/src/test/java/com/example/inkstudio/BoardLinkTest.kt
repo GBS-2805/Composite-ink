@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -136,5 +137,37 @@ class BoardLinkTest {
         assertNull(BoardLink.decode("https://example.test/studio/"))
         assertNull(BoardLink.decode("https://example.test/studio/#board=not-base64"))
         assertNull(BoardLink.decode("https://example.test/studio/#board=e30")) // {}
+    }
+
+    @Test
+    fun boardFileRoundTripsWithWebEnvelope() {
+        val source = snapshot()
+        val text = BoardLink.encodeBoardFile(source, "My board", savedAt = 1234L)
+        val root = Json.parseToJsonElement(text).jsonObject
+        assertEquals("motion-lab-board", root["format"]?.jsonPrimitive?.content)
+        assertEquals("1", root["version"]?.jsonPrimitive?.content)
+        assertEquals("My board", root["name"]?.jsonPrimitive?.content)
+        assertNotNull(root["board"]?.jsonObject)
+        val parsed = BoardLink.decodeBoardFile(text)
+        assertNotNull(parsed)
+        assertEquals("My board", parsed!!.first)
+        assertEquals("n1", parsed.second.nodes[0].id)
+        assertEquals(4200L, parsed.second.motion.durationMs)
+        assertEquals(1200L, parsed.second.motion.currentTimeMs)
+        assertEquals("ab-link", parsed.second.activeArtboardId)
+    }
+
+    @Test
+    fun boardFileRejectsOtherJson() {
+        assertNull(BoardLink.decodeBoardFile(""))
+        assertNull(BoardLink.decodeBoardFile("{}"))
+        assertNull(BoardLink.decodeBoardFile("""{"format":"something-else","version":1,"board":{}}"""))
+        assertNull(BoardLink.decodeBoardFile("""{"format":"motion-lab-board","version":99,"board":{"nodes":[]}}"""))
+    }
+
+    @Test
+    fun boardFileNameIsSafe() {
+        assertEquals("My-board.motionlab.json", BoardLink.boardFileName("My board"))
+        assertEquals("board.motionlab.json", BoardLink.boardFileName("  "))
     }
 }

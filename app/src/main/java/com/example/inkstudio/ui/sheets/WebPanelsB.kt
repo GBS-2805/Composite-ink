@@ -1824,6 +1824,45 @@ internal fun WebSettingsTab(
             }
         }
 
+        // Web WheelSettingsSheet: wheel feel toggles, size and corner inset.
+        WebLiSec("WHEEL FEEL", "SETTINGS", pal)
+        Column(
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
+        ) {
+            SettingRow("Magnetic dock", pal, false) {
+                MockSwitch(state.magneticDock, pal, { vm.setWheelSetting(magneticDock = !state.magneticDock) }, "wheel_magnetic_dock")
+            }
+            SettingRow("Fling inertia", pal, false) {
+                MockSwitch(state.flingInertia, pal, { vm.setWheelSetting(flingInertia = !state.flingInertia) }, "wheel_fling_inertia")
+            }
+            SettingRow("Fade unused orbs", pal, false) {
+                MockSwitch(state.fadeUnused, pal, { vm.setWheelSetting(fadeUnused = !state.fadeUnused) }, "wheel_fade_unused")
+            }
+            SettingRow("Show icons", pal, false) {
+                MockSwitch(state.showIcons, pal, { vm.setWheelSetting(showIcons = !state.showIcons) }, "wheel_show_icons")
+            }
+        }
+        WheelSettingSlider(
+            label = "Wheel size",
+            valueText = "${Math.round(state.wheelSize * 100)}%",
+            value = state.wheelSize,
+            range = 0.7f..1.3f,
+            steps = 11,
+            pal = pal,
+            tag = "wheel_size_slider",
+            onChange = { vm.setWheelSetting(wheelSize = it) }
+        )
+        WheelSettingSlider(
+            label = "Corner distance",
+            valueText = "${Math.round(state.cornerDistance)} px",
+            value = state.cornerDistance,
+            range = 2f..24f,
+            steps = 21,
+            pal = pal,
+            tag = "wheel_corner_slider",
+            onChange = { vm.setWheelSetting(cornerDistance = it) }
+        )
+
         WebLiSec("GRID", "BOARD", pal)
         Row(
             modifier = Modifier
@@ -1969,5 +2008,40 @@ internal fun WebSettingsTab(
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun WheelSettingSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    pal: WebSheetPalette,
+    tag: String,
+    onChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+            Text(valueText, fontFamily = FontFamily.Monospace, fontSize = 6.4.sp, color = pal.muted)
+        }
+        androidx.compose.material3.Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            steps = steps,
+            modifier = Modifier.fillMaxWidth().height(28.dp).testTag(tag),
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = pal.ink,
+                activeTrackColor = pal.ink,
+                inactiveTrackColor = pal.line
+            )
+        )
     }
 }

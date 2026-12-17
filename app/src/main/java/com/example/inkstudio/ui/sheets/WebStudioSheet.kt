@@ -298,15 +298,23 @@ fun WebStudioPhoneSheet(
     vm: StudioViewModel,
     modifier: Modifier = Modifier
 ) {
-    val activeTab = state.activeSheet ?: return
+    val requestedTab = state.activeSheet ?: return
+    // One sheet stack: legacy tabs land on the live web tab that owns them.
+    val activeTab = when (requestedTab) {
+        SheetTab.TIMELINE -> SheetTab.MOTION
+        SheetTab.VECTOR -> SheetTab.INSPECTOR
+        SheetTab.ASSETS -> SheetTab.IMAGES
+        SheetTab.BLOCK_DETAIL -> SheetTab.KITS
+        else -> requestedTab
+    }
     setWebPanelTabsDark(state.themeDark)
     val pal = webSheetPalette(state.themeDark)
     var kitDetail by remember { mutableStateOf<KitsCard?>(null) }
     var timelineOpen by remember { mutableStateOf(false) }
     var selectedEasing by remember { mutableStateOf(EasingType.SPRING) }
-    LaunchedEffect(activeTab) {
+    LaunchedEffect(requestedTab) {
         kitDetail = null
-        timelineOpen = false
+        timelineOpen = requestedTab == SheetTab.TIMELINE
     }
     val selectedNode = if (state.selectedIds.size == 1) {
         state.nodes.firstOrNull { it.id == state.selectedIds[0] }

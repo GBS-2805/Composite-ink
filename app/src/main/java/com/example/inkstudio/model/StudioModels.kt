@@ -1,6 +1,7 @@
 package com.example.inkstudio.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 enum class StudioDestination {
     CANVAS,
@@ -252,8 +253,17 @@ data class SceneNode(
     /** Separate: the web atom rect this clone clips from its source block, plus the source block size. */
     val pieceClip: PieceClip? = null,
     /** Per-layer resize constraints (web Inspector CONSTRAINTS card). */
-    val constraints: NodeConstraints? = null
+    val constraints: NodeConstraints? = null,
+    /** Web SwapIconSheet: catalog icon id when this path was inserted or swapped as an icon. */
+    val iconId: String? = null,
+    /** Web variant group: nodes that share this id are variants of one block. */
+    val variantGroupId: String? = null,
+    /** Web iconOverrides: per-icon swap values (catalog id string or brand object). */
+    val iconOverrides: Map<String, JsonElement> = emptyMap()
 )
+
+/** One WCAG contrast readout from the Tester overlay (web TesterOverlay readContrastPairs). */
+data class ContrastPair(val name: String, val ratio: Float)
 
 /** Web LKLayer pieceClip ({x,y,w,h} in 520px page coords) and the source block's world size. */
 @Serializable

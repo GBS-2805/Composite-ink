@@ -533,6 +533,12 @@ fun WebBoardChromeTopBar(
     onOpenBoardLink: (String) -> Unit,
     onToggleTimelinePocket: () -> Unit,
     onSelectTool: (ToolId) -> Unit = {},
+    onSaveAs: () -> Unit = {},
+    onOpenBoardFile: () -> Unit = {},
+    onExportBoardFile: () -> Unit = {},
+    onExportPoster: () -> Unit = {},
+    onExportSvg: () -> Unit = {},
+    onOpenWheelSettings: () -> Unit = {},
     showArtboards: Boolean,
     onShowArtboardsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -558,7 +564,8 @@ fun WebBoardChromeTopBar(
             onBoardNameClick = { onShowArtboardsChange(true) },
             onToggleTheme = onToggleTheme,
             onExport = {
-                if (importMode) onToggleSheet(SheetTab.IMAGES) else onToggleSheet(SheetTab.EXPORT)
+                // Web TopBar: the download icon exports the poster directly.
+                if (importMode) onToggleSheet(SheetTab.IMAGES) else onExportPoster()
             },
             onModeToggle = { importMode = !importMode },
             onShare = { onToggleSheet(SheetTab.SHARE) },
@@ -583,7 +590,7 @@ fun WebBoardChromeTopBar(
                     Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
                     HorizontalDivider()
                     Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
-                    Item("Vector") { onToggleSheet(SheetTab.VECTOR) }
+                    Item("Wheel settings") { onOpenWheelSettings() }
                     Item("Icons") { onToggleSheet(SheetTab.ICONS) }
                     Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
                     Item("Text tool") { onSelectTool(ToolId.TEXT) }
@@ -596,6 +603,11 @@ fun WebBoardChromeTopBar(
                     Item("Redo", enabled = state.canRedo) { onRedo() }
                     Item("Zoom to Fit") { onZoomFit() }
                     Item("Save project") { onSave() }
+                    Item("Save as…") { onSaveAs() }
+                    Item("Save board file") { onExportBoardFile() }
+                    Item("Open board file") { onOpenBoardFile() }
+                    Item("Export poster") { onExportPoster() }
+                    Item("Export SVG") { onExportSvg() }
                     Item("Export") { onToggleSheet(SheetTab.EXPORT) }
                     Item("Share board") { onToggleSheet(SheetTab.SHARE) }
                     Item("Share code") { onToggleSheet(SheetTab.MOTION) }

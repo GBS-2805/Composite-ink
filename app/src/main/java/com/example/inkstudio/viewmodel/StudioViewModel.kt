@@ -39,7 +39,11 @@ import com.example.inkstudio.engine.PsdImporter
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.engine.imports.ImportReport
 import com.example.inkstudio.engine.imports.ImportedArtwork
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.example.inkstudio.model.AlignMode
+import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
@@ -54,6 +58,7 @@ import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.BrandInfo
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.CatalogueItem
+import com.example.inkstudio.model.ContrastPair
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.EasingType
 import com.example.inkstudio.model.EditorSnapshot
@@ -147,6 +152,13 @@ data class StudioUiState(
     val svgError: String? = null,
     val lastImportReport: ImportReport? = null,
     val wheelPalette: WheelPalette = WheelPalette.GOO,
+    // Web wheelSettings.ts: wheel feel, icon visibility, size and corner inset.
+    val magneticDock: Boolean = true,
+    val flingInertia: Boolean = true,
+    val fadeUnused: Boolean = true,
+    val showIcons: Boolean = true,
+    val wheelSize: Float = 1f,
+    val cornerDistance: Float = 4f,
     val styleSets: List<SavedStyleSet> = emptyList(),
     // Real HTML block catalogue, runtime bridge state and source panel
     val htmlBlocks: List<HtmlBlockRecord> = emptyList(),
@@ -162,7 +174,11 @@ data class StudioUiState(
     val blockAtomNatH: Map<String, Float> = emptyMap(),
     val atomModeNodeId: String? = null,
     val atomSelectedId: String? = null,
-    val atomPick: AtomPick? = null
+    val atomPick: AtomPick? = null,
+    // Web TesterOverlay: open state, CVD mode and live contrast readouts.
+    val testerOpen: Boolean = false,
+    val testerMode: String = "none",
+    val testerContrast: List<ContrastPair> = emptyList()
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -206,6 +222,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update {
                 it.copy(
                     wheelPalette = appSettings.wheelPalette,
+                    magneticDock = appSettings.magneticDock,
+                    flingInertia = appSettings.flingInertia,
+                    fadeUnused = appSettings.fadeUnused,
+                    showIcons = appSettings.showIcons,
+                    wheelSize = appSettings.wheelSize.coerceIn(0.7f, 1.3f),
+                    cornerDistance = appSettings.cornerDistance.coerceIn(2f, 24f),
                     styleSets = styleSets
                 )
             }
@@ -584,13 +606,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setWheelPalette(palette: WheelPalette) {
         _uiState.update { it.copy(wheelPalette = palette) }
+        persistSettings()
+        announce(if (palette == WheelPalette.GOO) "Wheel palette: Goo" else "Wheel palette: Thermal")
+    }
+
+    /** Web WheelSettingsSheet: wheel feel toggles, size (0.7..1.3) and corner inset (2..24). */
+    fun setWheelSetting(
+        magneticDock: Boolean? = null,
+        flingInertia: Boolean? = null,
+        fadeUnused: Boolean? = null,
+        showIcons: Boolean? = null,
+        wheelSize: Float? = null,
+        cornerDistance: Float? = null
+    ) {
+        _uiState.update { s ->
+            s.copy(
+                magneticDock = magneticDock ?: s.magneticDock,
+                flingInertia = flingInertia ?: s.flingInertia,
+                fadeUnused = fadeUnused ?: s.fadeUnused,
+                showIcons = showIcons ?: s.showIcons,
+                wheelSize = (wheelSize ?: s.wheelSize).coerceIn(0.7f, 1.3f),
+                cornerDistance = (cornerDistance ?: s.cornerDistance).coerceIn(2f, 24f)
+            )
+        }
+        persistSettings()
+    }
+
+    private fun persistSettings() {
+        val s = _uiState.value
+        val settings = AppSettings(
+            wheelPalette = s.wheelPalette,
+            magneticDock = s.magneticDock,
+            flingInertia = s.flingInertia,
+            fadeUnused = s.fadeUnused,
+            showIcons = s.showIcons,
+            wheelSize = s.wheelSize,
+            cornerDistance = s.cornerDistance
+        )
         viewModelScope.launch {
             val context = getApplication<Application>()
-            withContext(Dispatchers.IO) {
-                AppSettingsStore.save(context, AppSettings(wheelPalette = palette))
-            }
+            withContext(Dispatchers.IO) { AppSettingsStore.save(context, settings) }
         }
-        announce(if (palette == WheelPalette.GOO) "Wheel palette: Goo" else "Wheel palette: Thermal")
     }
 
     /** Saves the selected component block style and the current board tokens. */
@@ -662,9 +718,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeSheet = if (closeSheet) null else s.activeSheet,
                 atomPick = pick,
                 atomModeNodeId = atomMode,
-                atomSelectedId = if (pick != null) s.atomSelectedId else null
+                atomSelectedId = if (pick != null) s.atomSelectedId else null,
+                testerContrast = if (nextIds == s.selectedIds) s.testerContrast else emptyList()
             )
         }
+    }
+
+    // --- Web TesterOverlay (accessibility tester for Bencho blocks) ---
+
+    fun setTesterOpen(open: Boolean) = _uiState.update { it.copy(testerOpen = open) }
+
+    fun setTesterMode(mode: String) {
+        val allowed = setOf("none", "prot", "deut", "trit", "achro")
+        val next = if (mode in allowed) mode else "none"
+        _uiState.update { it.copy(testerMode = next, testerContrast = emptyList()) }
+    }
+
+    /** Parses the contrast JSON sent by the live block page (web readContrastPairs). */
+    fun updateTesterContrast(nodeId: String, json: String) {
+        val s = _uiState.value
+        val selectedBencho = s.selectedIds.singleOrNull()?.let { id ->
+            s.nodes.firstOrNull { it.id == id && !it.benchoBlock.isNullOrBlank() }
+        }
+        if (selectedBencho == null || selectedBencho.id != nodeId) return
+        val pairs = runCatching {
+            val arr = org.json.JSONArray(json)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val name = o.optString("name")
+                val ratio = o.optDouble("ratio", Double.NaN).toFloat()
+                if (name.isBlank() || ratio.isNaN()) null else ContrastPair(name, ratio)
+            }
+        }.getOrDefault(emptyList())
+        _uiState.update { it.copy(testerContrast = pairs) }
     }
 
     fun toggleSelectNode(id: String) {
@@ -1077,6 +1163,75 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Drops a web Icons mark as a real path on the active board. */
+    private fun variantLabel(ov: Map<String, JsonElement>): String {
+        val first = ov.values.firstOrNull() as? JsonPrimitive ?: return "Original"
+        val id = first.contentOrNull ?: return "Original"
+        val entry = com.example.inkstudio.ui.studio.WebIcons.entries(getApplication()).firstOrNull { it.id == id }
+        return entry?.name ?: "Original"
+    }
+
+    /** Web App.tsx handleCycleVariant: cycle the selected node through its variant group's icon overrides. */
+    fun cycleVariant(dir: Int) {
+        val s = _uiState.value
+        val sel = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: return
+        val gid = sel.variantGroupId ?: return
+        val group = s.nodes.filter { it.variantGroupId == gid }
+        val configs = mutableListOf<Map<String, JsonElement>>()
+        group.forEach { m ->
+            if (configs.none { it.toString() == m.iconOverrides.toString() }) configs.add(m.iconOverrides)
+        }
+        if (configs.size < 2) return
+        val cur = sel.iconOverrides.toString()
+        val at = configs.indexOfFirst { it.toString() == cur }.coerceAtLeast(0)
+        val pick = configs[((at + dir) % configs.size + configs.size) % configs.size]
+        val label = variantLabel(pick)
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n -> if (n.id == sel.id) n.copy(iconOverrides = pick) else n })
+        }
+        announce("Switched variant to $label")
+    }
+
+    /** Web SwapIconSheet path pick: replace a path's anchors with a catalog icon. */
+    fun swapSelectedIcon(iconId: String, nodeId: String? = null) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull {
+            it.type == NodeType.PATH && (if (nodeId != null) it.id == nodeId else it.id in s.selectedIds)
+        } ?: return
+        val entry = com.example.inkstudio.ui.studio.WebIcons.entries(getApplication())
+            .firstOrNull { it.id == iconId } ?: return
+        if (entry.anchors.isEmpty()) return
+        val sx = if (node.width > 0f) node.width / 96f else 1f
+        val sy = if (node.height > 0f) node.height / 96f else 1f
+        val anchors = entry.anchors.map { a ->
+            PathAnchor(
+                id = a.id,
+                x = a.x * sx,
+                y = a.y * sy,
+                inX = a.inX * sx,
+                inY = a.inY * sy,
+                outX = a.outX * sx,
+                outY = a.outY * sy,
+                mode = if (a.mode == "smooth") AnchorMode.SMOOTH else AnchorMode.CORNER
+            )
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id == node.id) {
+                    n.copy(
+                        anchors = anchors,
+                        anchorsModified = true,
+                        closed = false,
+                        name = entry.name,
+                        iconId = entry.id
+                    )
+                } else n
+            })
+        }
+        announce("Swapped icon to ${entry.name}")
+    }
+
     fun insertIconPath(name: String, anchors: List<PathAnchor>) {
         if (anchors.isEmpty()) return
         val state = _uiState.value
@@ -1094,7 +1249,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             strokeWidth = 8f,
             closed = false,
             anchors = anchors,
-            anchorsModified = true
+            anchorsModified = true,
+            iconId = com.example.inkstudio.ui.studio.WebIcons.entries(getApplication())
+                .firstOrNull { it.name == name }?.id
         )
         addNode(node)
         openSheet(null)
@@ -1477,6 +1634,78 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             applyBoard(loaded.file, loaded.index.boards, "Deleted ${target.name}")
         }
+    }
+
+    /** Save as…: clone the current board under a new name and switch to it. */
+    fun saveBoardAs(rawName: String) {
+        val name = rawName.trim().take(60)
+        if (name.isBlank()) return
+        val state = _uiState.value
+        val unique = uniqueBoardName(name, state.boards)
+        val project = snapshotOf(state).copy(
+            artboards = state.artboards.mapIndexed { index, board ->
+                if (index == 0) board.copy(name = unique) else board
+            }
+        )
+        val now = System.currentTimeMillis()
+        val file = BoardFile(id = VectorMath.uid("board"), name = unique, savedAt = now, project = project)
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val boards = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    persistLocked(context, PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state)))
+                    BoardStore.saveBoard(context, file)
+                    val meta = BoardStore.metaOf(file).copy(createdAt = now)
+                    val next = state.boards + meta
+                    BoardStore.writeIndex(context, BoardIndex(next, file.id))
+                    next
+                }
+            }
+            deletedBoardIds.remove(file.id)
+            applyBoard(file, boards, "Saved as $unique")
+        }
+    }
+
+    /** Open board file: read a web .motionlab.json envelope, add it as a board and switch to it. */
+    fun openBoardFile(rawText: String) {
+        val parsed = com.example.inkstudio.data.BoardLink.decodeBoardFile(rawText)
+        if (parsed == null) {
+            announce("That is not a Motion Lab board file")
+            return
+        }
+        val (rawName, project) = parsed
+        val state = _uiState.value
+        val name = uniqueBoardName(rawName, state.boards)
+        val nextProject = project.copy(
+            artboards = project.artboards.mapIndexed { index, board ->
+                if (index == 0) board.copy(name = name) else board
+            }
+        )
+        val now = System.currentTimeMillis()
+        val file = BoardFile(id = VectorMath.uid("board"), name = name, savedAt = now, project = nextProject)
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val boards = withContext(Dispatchers.IO) {
+                boardIo.withLock {
+                    persistLocked(context, PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state)))
+                    BoardStore.saveBoard(context, file)
+                    val meta = BoardStore.metaOf(file).copy(createdAt = now)
+                    val next = state.boards + meta
+                    BoardStore.writeIndex(context, BoardIndex(next, file.id))
+                    next
+                }
+            }
+            deletedBoardIds.remove(file.id)
+            applyBoard(file, boards, "Opened $name")
+        }
+    }
+
+    /** Web downloadBoardFile: file name and text for the current board. */
+    fun currentBoardFile(): Pair<String, String> {
+        val s = _uiState.value
+        val name = boardNameOf(s)
+        return com.example.inkstudio.data.BoardLink.boardFileName(name) to
+            com.example.inkstudio.data.BoardLink.encodeBoardFile(snapshotOf(s), name)
     }
 
     fun openBoardLink(raw: String?) {
@@ -2083,12 +2312,56 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun addKeyframeAtCurrentTime(property: KeyframeProperty? = null, easing: EasingType = EasingType.EXPO_OUT) {
-        val s = _uiState.value
-        val t = if (s.motion.beatSnap && s.motion.bpm > 0) {
+    private fun snappedKeyframeTime(s: StudioUiState): Long =
+        if (s.motion.beatSnap && s.motion.bpm > 0) {
             val beatMs = (60000f / s.motion.bpm).roundToInt().coerceAtLeast(100)
             ((s.motion.currentTimeMs.toFloat() / beatMs).roundToInt() * beatMs).toLong()
         } else s.motion.currentTimeMs
+
+    /**
+     * Diamond button: remove the keyframe at the snapped time when every selected
+     * layer has one, otherwise add one (web timeline keyframe toggle).
+     */
+    fun toggleKeyframeAtCurrentTime(property: KeyframeProperty? = null) {
+        val s = _uiState.value
+        if (s.selectedIds.isEmpty()) {
+            announce("Select a layer first")
+            return
+        }
+        val t = snappedKeyframeTime(s)
+        val props = if (property != null) listOf(property) else listOf(
+            KeyframeProperty.X, KeyframeProperty.Y, KeyframeProperty.SCALE, KeyframeProperty.ROTATION, KeyframeProperty.OPACITY
+        )
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        val allHave = selected.isNotEmpty() && selected.all { n ->
+            props.all { p -> (n.keyframes[p] ?: emptyList()).any { abs(it.timeMs - t) < 30L } }
+        }
+        if (!allHave) {
+            addKeyframeAtCurrentTime(property)
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id !in cur.selectedIds) n
+                    else {
+                        val tracks = n.keyframes.toMutableMap()
+                        props.forEach { p ->
+                            val list = (tracks[p] ?: emptyList()).filterNot { abs(it.timeMs - t) < 30L }
+                            if (list.isEmpty()) tracks.remove(p) else tracks[p] = list
+                        }
+                        n.copy(keyframes = tracks)
+                    }
+                }
+            )
+        }
+        announce("Keyframe removed at ${(t / 100f).roundToInt() / 10f}s")
+    }
+
+    fun addKeyframeAtCurrentTime(property: KeyframeProperty? = null, easing: EasingType = EasingType.EXPO_OUT) {
+        val s = _uiState.value
+        val t = snappedKeyframeTime(s)
 
         if (s.selectedIds.isEmpty()) {
             announce("Select a layer first")

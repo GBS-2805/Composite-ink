@@ -6,12 +6,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas as FoundationCanvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +23,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -45,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,6 +75,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -72,6 +84,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -91,12 +104,18 @@ import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.BlockAtomsState
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
+import com.example.inkstudio.ui.sheets.SwapIconSheet
 import com.example.inkstudio.ui.studio.LiveBlockWebSurface
+import com.example.inkstudio.ui.studio.WebIcons
+import com.example.inkstudio.ui.theme.WheelChrome
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -147,6 +166,14 @@ fun VectorCanvasView(
     onZoomFitOrSelection: () -> Unit,
     onToolReturnSelect: () -> Unit,
     onOpenEditSheet: () -> Unit,
+    onDuplicateSelected: () -> Unit = {},
+    onDeleteSelected: () -> Unit = {},
+    onGroupSelected: () -> Unit = {},
+    onUngroupSelected: () -> Unit = {},
+    onSeparateBlock: (String) -> Unit = {},
+    onSwapIcon: (String, String) -> Unit = { _, _ -> },
+    onCycleVariant: (Int) -> Unit = {},
+    onBlockContrast: (String, String) -> Unit = { _, _ -> },
     onBlockEngineState: (String, BlockAtomsState) -> Unit = { _, _ -> },
     onEnterAtomMode: (String) -> Unit = {},
     onPickAtom: (String, String) -> Unit = { _, _ -> },
@@ -204,6 +231,46 @@ fun VectorCanvasView(
         val boardCenterY = activeBoard.y + activeBoard.height / 2f
         val originX = canvasWidthPx / 2f + state.viewport.panX * densityScale - boardCenterX * renderScale
         val originY = canvasHeightPx / 2f + state.viewport.panY * densityScale - boardCenterY * renderScale
+
+        // Web VectorCanvas selAccent follows the wheel palette.
+        val selAccent = WheelChrome.selectionAccent(state.wheelPalette)
+        val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
+        val selectionBox = selectionBoxOf(selectedNodes)
+        // Screen-space AABB of the selection (dp), used by the selection pill and swap chip.
+        val selectionScreenBox: Rect? = selectionBox?.let { box ->
+            val cx = box.x + box.width / 2f
+            val cy = box.y + box.height / 2f
+            val rad = Math.toRadians(box.rotation.toDouble())
+            val cos = kotlin.math.cos(rad).toFloat()
+            val sin = kotlin.math.sin(rad).toFloat()
+            var minX = Float.MAX_VALUE
+            var minY = Float.MAX_VALUE
+            var maxX = -Float.MAX_VALUE
+            var maxY = -Float.MAX_VALUE
+            listOf(
+                box.x to box.y,
+                box.x + box.width to box.y,
+                box.x to box.y + box.height,
+                box.x + box.width to box.y + box.height
+            ).forEach { (wx, wy) ->
+                val dx = wx - cx
+                val dy = wy - cy
+                val p = canvasWorldToScreen(
+                    CanvasPoint(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos),
+                    state.viewport,
+                    activeBoard,
+                    canvasWidthDp,
+                    canvasHeightDp
+                )
+                if (p.x < minX) minX = p.x
+                if (p.y < minY) minY = p.y
+                if (p.x > maxX) maxX = p.x
+                if (p.y > maxY) maxY = p.y
+            }
+            Rect(minX, minY, maxX, maxY)
+        }
+        var pillSize by remember { mutableStateOf(IntSize.Zero) }
+        var swapTargetNodeId by remember { mutableStateOf<String?>(null) }
 
         val gestureOverlayModifier = Modifier
             .fillMaxSize()
@@ -406,16 +473,17 @@ fun VectorCanvasView(
                     drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
                     marqueeRect?.let { r ->
+                        // Web marquee: #2563EB at 8% fill, 1.2 px stroke.
                         drawRect(
-                            color = com.example.inkstudio.ui.theme.StudioColors.ThermalCyan.copy(alpha = 0.14f),
+                            color = WheelChrome.AnchorStroke.copy(alpha = 0.08f),
                             topLeft = Offset(r.left, r.top),
                             size = Size(r.width, r.height)
                         )
                         drawRect(
-                            color = com.example.inkstudio.ui.theme.StudioColors.ThermalCyan,
+                            color = WheelChrome.AnchorStroke,
                             topLeft = Offset(r.left, r.top),
                             size = Size(r.width, r.height),
-                            style = Stroke(1.5f / renderScale)
+                            style = Stroke(1.2f / renderScale)
                         )
                     }
                     draftShapeRect?.let { r ->
@@ -436,7 +504,8 @@ fun VectorCanvasView(
             }
         }
 
-        // One live block at a time: the selected HTML block, or the last HTML block on the active board.
+        // Every HTML block on the active board is live while the board rests and no sheet is open.
+        val selectedBenchoId = selectedNodes.singleOrNull()?.takeIf { !it.benchoBlock.isNullOrBlank() }?.id
         val blockRecords = state.htmlBlocks.associateBy { it.id }
         val htmlNodesOnActiveBoard = state.nodes.filter {
             it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
@@ -445,10 +514,11 @@ fun VectorCanvasView(
         // Do not key on node bounds: the block engine updates the node height
         // after measuring the page, and remounting on that change would reload
         // the WebView in a loop (web LKLayer keeps the iframe mounted).
-        val liveKey = liveNode?.let { n -> "${n.id}|${n.htmlBlockId}|${state.motion.isPlaying}" }
+        val liveKey = htmlNodesOnActiveBoard.joinToString("|") { n -> "${n.id}:${n.htmlBlockId}" } +
+            "|${state.motion.isPlaying}"
         var boardResting by remember { mutableStateOf(true) }
         LaunchedEffect(liveKey) {
-            if (liveNode != null) {
+            if (htmlNodesOnActiveBoard.isNotEmpty()) {
                 boardResting = false
                 delay(130)
                 boardResting = true
@@ -507,8 +577,8 @@ fun VectorCanvasView(
 
                     val isHtmlBlock = !node.htmlBlockId.isNullOrBlank()
                     val nodeShape = RoundedCornerShape((node.cornerRadius * zoom).dp)
-                    val liveVisible = isHtmlBlock && (node.id == liveNode?.id || node.pieceClip != null) &&
-                        blockRecords[node.htmlBlockId] != null && boardResting && state.activeSheet == null
+                    val liveVisible = isHtmlBlock && blockRecords[node.htmlBlockId] != null &&
+                        boardResting && state.activeSheet == null
                     val atomsVisible = isHtmlBlock && node.id == state.atomModeNodeId &&
                         node.id == liveNode?.id && state.activeSheet == null
                     val atomsPillVisible = isHtmlBlock && node.id in state.selectedIds &&
@@ -545,6 +615,8 @@ fun VectorCanvasView(
                                             pieceClip = node.pieceClip,
                                             benchoBlock = node.benchoBlock,
                                             blockColors = node.blockColors,
+                                            cvdMode = if (node.id == selectedBenchoId) state.testerMode else null,
+                                            onContrast = { json -> onBlockContrast(node.id, json) },
                                             onEngineState = { st -> latestOnBlockEngineState(node.id, st) },
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -576,7 +648,7 @@ fun VectorCanvasView(
                         }
                         if (atomsVisible) {
                             // Web LKLayer ATOMS overlay: dashed rects in natural coordinates.
-                            val accent = Color(0xFFE3B4F5)
+                            val accent = selAccent
                             // The live page is 520 CSS wide at its natural height; the
                             // node keeps the same aspect ratio, so one scale fits both axes.
                             val sx = widthDp / 520f
@@ -612,13 +684,13 @@ fun VectorCanvasView(
                                     .heightIn(min = 24.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(Color(0xD113151A))
-                                    .border(1.dp, Color(0xFFE3B4F5).copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                                    .border(1.dp, selAccent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
                                     .padding(horizontal = 9.dp, vertical = 2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "ATOMS",
-                                    color = Color(0xFFE3B4F5),
+                                    color = selAccent,
                                     fontSize = 9.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
@@ -635,8 +707,7 @@ fun VectorCanvasView(
         // Selection chrome and gesture input sit above the live block overlay.
         Canvas(modifier = gestureOverlayModifier) {
             with(CanvasRenderer) {
-                val selected = state.nodes.filter { it.id in state.selectedIds }
-                val selection = selectionBoxOf(selected)
+                val selection = selectionBox
                 if (selection != null) {
                     withTransform({
                         translate(left = originX, top = originY)
@@ -656,11 +727,203 @@ fun VectorCanvasView(
                             rotation = selection.rotation,
                             activeTool = state.activeTool,
                             zoom = zoom,
-                            singleNode = selection.single
+                            singleNode = selection.single,
+                            accent = selAccent,
+                            isPlaying = state.motion.isPlaying
                         )
                     }
                 }
             }
+        }
+
+        // Web variant chip (App.tsx 500-521): only for a single node in a variant
+        // group that has 2+ distinct iconOverrides configs.
+        val variantChip: Triple<Int, Int, String>? = run {
+            val sel = selectedNodes.singleOrNull()
+            val gid = sel?.variantGroupId
+            if (sel == null || gid == null) null
+            else {
+                val group = state.nodes.filter { it.variantGroupId == gid }
+                val configs = mutableListOf<Map<String, JsonElement>>()
+                group.forEach { m ->
+                    if (configs.none { it.toString() == m.iconOverrides.toString() }) configs.add(m.iconOverrides)
+                }
+                if (configs.size < 2) null
+                else {
+                    val idx = configs.indexOfFirst { it.toString() == sel.iconOverrides.toString() }.coerceAtLeast(0)
+                    val first = configs[idx].values.firstOrNull() as? JsonPrimitive
+                    val id = first?.contentOrNull
+                    val label = if (id != null) {
+                        WebIcons.entries(context).firstOrNull { it.id == id }?.name ?: "Original"
+                    } else "Original"
+                    Triple(idx, configs.size, label)
+                }
+            }
+        }
+
+        // Web phone selection bubble (App.tsx 2059-2113): edit / duplicate /
+        // group / ungroup / delete, placed below the selection and above the zoom pill.
+        val showSelectionPill = state.selectedIds.isNotEmpty() && state.activeSheet == null &&
+            state.editingTextNodeId == null
+        if (showSelectionPill) {
+            val selOneGroup = selectedNodes.isNotEmpty() &&
+                selectedNodes.all { !it.groupId.isNullOrBlank() } &&
+                selectedNodes.map { it.groupId }.distinct().size == 1
+            val canGroup = selectedNodes.size >= 2 && !selOneGroup
+            val selBlockOne = selectedNodes.size == 1 &&
+                !selectedNodes[0].htmlBlockId.isNullOrBlank() &&
+                selectedNodes[0].benchoBlock == null &&
+                selectedNodes[0].pieceClip == null
+            val canUngroup = selOneGroup || selBlockOne
+            val bw = pillSize.width / densityScale
+            val bh = pillSize.height / densityScale
+            var bubbleLeft = canvasWidthDp / 2f
+            var bubbleTop = canvasHeightDp - 87f - bh
+            if (selectionScreenBox != null) {
+                bubbleLeft = minOf(maxOf(selectionScreenBox.center.x, bw / 2f + 10f), canvasWidthDp - bw / 2f - 10f)
+                bubbleTop = maxOf(minOf(selectionScreenBox.bottom + 8f, canvasHeightDp - 87f - bh - 8f), 118f)
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            ((bubbleLeft - bw / 2f) * densityScale).roundToInt(),
+                            (bubbleTop * densityScale).roundToInt()
+                        )
+                    }
+                    .onSizeChanged { pillSize = it }
+                    .testTag("selection_pill"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (variantChip != null) {
+                    Row(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onCycleVariant(-1) }.testTag("variant_prev"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("‹", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Text(
+                            variantChip.third.uppercase(),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.widthIn(min = 74.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(selAccent)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                "${variantChip.first + 1}/${variantChip.second}",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF18181B)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onCycleVariant(1) }.testTag("variant_next"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PillIconButton("selection_edit", "Edit selection", Icons.Rounded.Edit, MaterialTheme.colorScheme.onSurface) {
+                        onOpenEditSheet()
+                    }
+                    PillIconButton("selection_duplicate", "Duplicate selection", Icons.Rounded.ContentCopy, MaterialTheme.colorScheme.onSurface) {
+                        onDuplicateSelected()
+                    }
+                    if (canGroup) {
+                        PillTextButton("selection_group", "Group") { onGroupSelected() }
+                    }
+                    if (canUngroup) {
+                        PillTextButton("selection_ungroup", "Ungroup") {
+                            if (selOneGroup) onUngroupSelected()
+                            else selectedNodes.firstOrNull()?.let { onSeparateBlock(it.id) }
+                        }
+                    }
+                    PillIconButton("selection_delete", "Delete selection", Icons.Rounded.DeleteOutline, MaterialTheme.colorScheme.error) {
+                        onDeleteSelected()
+                    }
+                }
+            }
+        }
+
+        // Web icon swap chip: a lone selected icon path gets a "swap icon" pill under it.
+        val swapNode = if (selectedNodes.size == 1 && state.activeSheet == null && state.editingTextNodeId == null) {
+            selectedNodes[0].takeIf { n ->
+                n.type == NodeType.PATH &&
+                    (n.iconId != null || WebIcons.entries(context).any { e -> e.name == n.name })
+            }
+        } else null
+        if (swapNode != null && selectionScreenBox != null) {
+            val chipW = 112f
+            val chipH = 30f
+            val cx = selectionScreenBox.center.x.coerceIn(chipW / 2f + 8f, maxOf(chipW / 2f + 8f, canvasWidthDp - chipW / 2f - 8f))
+            /* Sit under the selection bubble so the two pills never overlap. */
+            val pillBottom = selectionScreenBox.bottom + 8f + pillSize.height / densityScale
+            val top = (pillBottom + 6f).coerceAtMost(maxOf(8f, canvasHeightDp - chipH - 8f))
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            ((cx - chipW / 2f) * densityScale).roundToInt(),
+                            (top * densityScale).roundToInt()
+                        )
+                    }
+                    .width(112.dp)
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xF016161C))
+                    .border(1.dp, WheelChrome.SwapIconStroke.copy(alpha = 0.8f), RoundedCornerShape(999.dp))
+                    .clickable { swapTargetNodeId = swapNode.id }
+                    .testTag("swap_icon_chip"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.SwapHoriz,
+                    contentDescription = null,
+                    tint = WheelChrome.SwapIconStroke,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("swap icon", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        if (swapTargetNodeId != null) {
+            SwapIconSheet(
+                themeDark = state.themeDark,
+                currentIconId = swapNode?.iconId,
+                onPick = { iconId ->
+                    val target = swapTargetNodeId
+                    swapTargetNodeId = null
+                    if (target != null) onSwapIcon(target, iconId)
+                },
+                onDismiss = { swapTargetNodeId = null }
+            )
         }
 
         // Pen Draft action bar
@@ -781,6 +1044,45 @@ fun VectorCanvasView(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PillIconButton(
+    tag: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .shadow(6.dp, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun PillTextButton(tag: String, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .height(40.dp)
+            .shadow(6.dp, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
