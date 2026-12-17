@@ -95,3 +95,53 @@ Note: `adb shell input text` dropped the last character on two edits
 ("Welcom", "Workspac"); the edits themselves applied and reflowed. The
 `blocksso-command-menu-03` attempt opened the piece inspector for the search
 input atom instead of a text HUD, so it was not used for a text edit.
+
+## Open-overlay pass (2026-12-17, same day)
+
+`tools/block_check.py` now also opens overlays and checks them in the open
+state. Overlays that are open by default (dialogs, command menus, autoplay
+popups) are covered by the resting check and counted with `default_overlay`.
+For trigger overlays, the script finds visible, hit-testable triggers
+(`aria-haspopup`, `aria-expanded`, `role=combobox`, or safe labels like
+Open/Show/Choose/Options/Edit), hovers first (hover popovers), taps with a
+touch event, detects the new overlay, settles natH, runs the same clipped-atom
+and failing-control check in the open state, then closes with Escape (click
+outside, reload as fallbacks). Up to `--max-overlays` (default 2) per block.
+
+```
+python3 tools/block_check.py --workers 4 \
+    --out proof/block-check/overlays-open.json --label overlays-open
+```
+
+Result: 220 blocks, 13 failed, 19 blocks with a default-open overlay,
+59 trigger overlays opened (17 listbox, 16 menu, 15 dialog, 9 open, 2 fixed).
+43 other triggers were tapped but opened no new overlay.
+
+Resting failures (5): the 3 from the earlier run (`beui-liquidity-heatmap`,
+`beui-swipeable-list`, `beui-timeline`) plus 2 newly flagged after the
+scrollable-ancestor rule was corrected (it now needs overflow auto/scroll,
+a real scroll range and a box that intersects the visible box, and reads
+pointer-events from the element itself):
+
+- `beui-bump-chart`: atoms at x=-20 (layer cards off the left edge).
+- `beui-price-target-fan`: axis labels at y=-22..-101 (above the top edge).
+
+Open-state failures (8 blocks, 11 overlays). In every case the open overlay is
+clipped because natH does not include it:
+
+- `beui-drawer` Open left / Open right: side drawer is 325 tall but natH stays
+  96 (its fixed top:0;bottom:0 panel is treated as an inset backdrop).
+- `beui-popover` Edit profile: popover at y=154..310, natH 96, inputs and text
+  OFFBOX. Hover me: popover at y=-78..68, clipped at the top.
+- `beui-select` Next.js: listbox at y=76..222, natH 96, options OFFBOX.
+- `blocksso-ai-01` Add attachments, `blocksso-ai-02` GPT-5 MAX,
+  `blocksso-ai-03` model menus, `blocksso-ai-04` Add attachments: absolute
+  menus/lists start at y=112..258 with natH 118..258; lower items OFFBOX.
+- `beui-command-palette` Open command palette: natH 310 (fixed wrapper
+  bottom-4) while the footer button "Clear recent" ends at 319.
+
+Overlay pass fixes made while adding it: open menus/selects put a plain fixed
+full-viewport click-catcher over the page; a control hit behind it is now
+classified BEHIND_OVERLAY (not a failure). Popover inputs restore
+pointer-events:auto under a none wrapper, so pointer-events is read from the
+element itself.
