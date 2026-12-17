@@ -175,6 +175,8 @@ data class StudioUiState(
     val atomModeNodeId: String? = null,
     val atomSelectedId: String? = null,
     val atomPick: AtomPick? = null,
+    // Web LKLayer inline text edit: the text atom being edited on the canvas.
+    val atomInlineEdit: AtomInlineEdit? = null,
     // Web TesterOverlay: open state, CVD mode and live contrast readouts.
     val testerOpen: Boolean = false,
     val testerMode: String = "none",
@@ -183,6 +185,12 @@ data class StudioUiState(
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
 }
+
+data class AtomInlineEdit(
+    val nodeId: String,
+    val atomId: String,
+    val initialText: String
+)
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -425,7 +433,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openSheet(tab: SheetTab?) {
-        _uiState.update { it.copy(activeSheet = tab) }
+        _uiState.update {
+            it.copy(activeSheet = tab, atomInlineEdit = if (tab != null) null else it.atomInlineEdit)
+        }
     }
 
     fun setSheetHeightPercent(percent: Float) {
@@ -719,6 +729,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 atomPick = pick,
                 atomModeNodeId = atomMode,
                 atomSelectedId = if (pick != null) s.atomSelectedId else null,
+                atomInlineEdit = s.atomInlineEdit?.takeIf { it.nodeId in nextIds },
                 testerContrast = if (nextIds == s.selectedIds) s.testerContrast else emptyList()
             )
         }
@@ -906,7 +917,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             blockDomSnapshots = it.blockDomSnapshots - node.id,
             atomPick = null,
             atomModeNodeId = null,
-            atomSelectedId = null
+            atomSelectedId = null,
+            atomInlineEdit = null
         ) }
         announce("Added ${record.name} block")
     }
@@ -962,13 +974,57 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 selectedIds = listOf(nodeId),
                 atomModeNodeId = nodeId,
                 atomSelectedId = null,
-                atomPick = null
+                atomPick = null,
+                atomInlineEdit = null
             )
         }
     }
 
     fun exitAtomMode() {
-        _uiState.update { it.copy(atomModeNodeId = null, atomSelectedId = null, atomPick = null) }
+        _uiState.update {
+            it.copy(atomModeNodeId = null, atomSelectedId = null, atomPick = null, atomInlineEdit = null)
+        }
+    }
+
+    /** Web LKLayer.beginInlineText: pick a text atom and edit its text on the canvas. */
+    fun beginAtomTextEdit(nodeId: String, atomId: String) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.htmlBlockId.isNullOrBlank() || node.pieceClip != null) return
+        val atom = s.blockAtoms[nodeId]?.firstOrNull { it.id == atomId } ?: return
+        val initial = node.atomEdits[atomId]?.text ?: atom.text
+        _uiState.update {
+            it.copy(
+                selectedIds = listOf(nodeId),
+                atomModeNodeId = nodeId,
+                atomSelectedId = atomId,
+                atomPick = AtomPick(nodeId, atomId, atom),
+                atomInlineEdit = AtomInlineEdit(nodeId, atomId, initial)
+            )
+        }
+    }
+
+    /** Web LKLayer commit: write the edited text to atomEdits and close the inline editor. */
+    fun commitAtomTextEdit(nodeId: String, atomId: String, value: String) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId }
+        val atom = s.blockAtoms[nodeId]?.firstOrNull { it.id == atomId }
+        val text = value.replace(Regex("\\s+"), " ").trim()
+        if (node != null && atom != null && text.isNotEmpty()) {
+            val current = node.atomEdits[atomId]?.text
+            val original = atom.text.replace(Regex("\\s+"), " ").trim()
+            if (text != (current ?: original)) {
+                setAtomText(nodeId, atomId, text, AtomFingerprint(atom.tag, original, atom.kind))
+            }
+        }
+        _uiState.update {
+            val e = it.atomInlineEdit
+            if (e != null && e.nodeId == nodeId && e.atomId == atomId) it.copy(atomInlineEdit = null) else it
+        }
+    }
+
+    fun cancelAtomTextEdit() {
+        _uiState.update { it.copy(atomInlineEdit = null) }
     }
 
     /**
@@ -1010,6 +1066,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 atomModeNodeId = null,
                 atomSelectedId = null,
                 atomPick = null,
+                atomInlineEdit = null,
                 blockAtoms = cur.blockAtoms - nodeId,
                 blockDomSnapshots = cur.blockDomSnapshots - nodeId
             )
@@ -1027,13 +1084,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 atomModeNodeId = nodeId,
                 atomSelectedId = atomId,
                 atomPick = if (atom != null) AtomPick(nodeId, atomId, atom) else it.atomPick,
+                atomInlineEdit = null,
                 activeSheet = SheetTab.INSPECTOR
             )
         }
     }
 
     fun clearAtomPick() {
-        _uiState.update { it.copy(atomPick = null, atomSelectedId = null) }
+        _uiState.update { it.copy(atomPick = null, atomSelectedId = null, atomInlineEdit = null) }
     }
 
     /** Web App.tsx handleAtomEdit: merge a patch into the piece, pin the first fingerprint. */

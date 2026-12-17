@@ -345,13 +345,41 @@ class CanvasGestureMachine {
             return actions
         }
 
-        // Web LKLayer ATOMS pill above the selected live block: top -30, left 30.
+        // Web LKLayer ATOMS pill above the selected live block: the Compose pill
+        // sits at +30 dp right and -30 dp above the block's screen top-left.
         val singleSel = if (ctx.selectedIds.size == 1) {
             ctx.nodes.firstOrNull { it.id == ctx.selectedIds[0] }
         } else null
         if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank()) {
-            val local = worldToLocalUnrotated(singleSel, wp)
-            if (local.x >= 28f && local.x <= 100f && local.y >= -36f && local.y <= -4f) {
+            val zoom = safeZoom(ctx.viewport.zoom)
+            val center = canvasWorldToScreen(
+                CanvasPoint(singleSel.x + singleSel.width / 2f, singleSel.y + singleSel.height / 2f),
+                ctx.viewport,
+                ctx.artboard,
+                ctx.canvasWidth,
+                ctx.canvasHeight
+            )
+            val rad = VectorMath.degToRad(singleSel.rotation)
+            val c = cos(rad).toFloat()
+            val s = sin(rad).toFloat()
+            // Pill box in the block's rotated space (relative to its centre, screen dp).
+            val left = -singleSel.width * zoom / 2f + 30f
+            val top = -singleSel.height * zoom / 2f - 32f
+            val right = left + 104f
+            val bottom = top + 30f
+            var minX = Float.MAX_VALUE
+            var maxX = -Float.MAX_VALUE
+            var minY = Float.MAX_VALUE
+            var maxY = -Float.MAX_VALUE
+            for ((x0, y0) in listOf(left to top, right to top, right to bottom, left to bottom)) {
+                val sx = center.x + x0 * c - y0 * s
+                val sy = center.y + x0 * s + y0 * c
+                if (sx < minX) minX = sx
+                if (sx > maxX) maxX = sx
+                if (sy < minY) minY = sy
+                if (sy > maxY) maxY = sy
+            }
+            if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY) {
                 actions += CanvasGestureAction.Select(listOf(singleSel.id))
                 actions += CanvasGestureAction.EnterAtomMode(singleSel.id)
                 lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
@@ -1142,19 +1170,7 @@ class CanvasGestureMachine {
     }
 
     /** Web hitTestNode converts world to the node's unrotated box around its centre. */
-    private fun worldToLocalUnrotated(n: SceneNode, wp: CanvasPoint): CanvasPoint {
-        val cx = n.x + n.width / 2f
-        val cy = n.y + n.height / 2f
-        val rad = -VectorMath.degToRad(n.rotation)
-        val c = cos(rad).toFloat()
-        val s = sin(rad).toFloat()
-        val dx = wp.x - cx
-        val dy = wp.y - cy
-        return CanvasPoint(
-            x = dx * c - dy * s + n.width / 2f,
-            y = dx * s + dy * c + n.height / 2f
-        )
-    }
+    private fun worldToLocalUnrotated(n: SceneNode, wp: CanvasPoint): CanvasPoint = nodeLocalUnrotated(n, wp)
 
     private fun polygonHandleLocal(node: SceneNode): CanvasPoint {
         val rx = max(12f, node.width) / 2f
@@ -1181,6 +1197,71 @@ class CanvasGestureMachine {
             gridSpacing = ctx.gridSpacing
         )
 
-    private fun isWithinDoubleTapWindow(timeMs: Long, p: CanvasPoint, last: TapRecord): Boolean =
+        private fun isWithinDoubleTapWindow(timeMs: Long, p: CanvasPoint, last: TapRecord): Boolean =
         timeMs - last.time < 380L && hypot(p.x - last.x, p.y - last.y) < 32f
+}
+
+private fun nodeLocalUnrotated(n: SceneNode, wp: CanvasPoint): CanvasPoint {
+    val cx = n.x + n.width / 2f
+    val cy = n.y + n.height / 2f
+    val rad = -VectorMath.degToRad(n.rotation)
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    val dx = wp.x - cx
+    val dy = wp.y - cy
+    return CanvasPoint(
+        x = dx * c - dy * s + n.width / 2f,
+        y = dx * s + dy * c + n.height / 2f
+    )
+}
+
+/**
+ * Returns the touch point as a 0..1 fraction of [node] when it lies inside a
+ * selected live block's live body, or null when the canvas should own it
+ * (outside the block, on the border grab strip, or on a corner resize handle).
+ * This mirrors web LKLayer: a selected iframe takes pointer events while the
+ * grab strips and resize handles still belong to the editor.
+ */
+fun liveBlockTouchFraction(
+    node: SceneNode,
+    screenX: Float,
+    screenY: Float,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    borderDp: Float = 12f,
+    handleRadiusDp: Float = 22f
+): Pair<Float, Float>? {
+    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
+    val local = nodeLocalUnrotated(node, wp)
+    val border = borderDp / zoom
+    if (local.x < border || local.x > node.width - border ||
+        local.y < border || local.y > node.height - border
+    ) return null
+    val r = handleRadiusDp / zoom
+    val corners = listOf(
+        CanvasPoint(0f, 0f),
+        CanvasPoint(node.width, 0f),
+        CanvasPoint(node.width, node.height),
+        CanvasPoint(0f, node.height)
+    )
+    if (corners.any { hypot(local.x - it.x, local.y - it.y) < r }) return null
+    return (local.x / max(1f, node.width)) to (local.y / max(1f, node.height))
+}
+
+/** Same local fraction as [liveBlockTouchFraction], without edge guards, for move and up events. */
+fun liveBlockFractionAnywhere(
+    node: SceneNode,
+    screenX: Float,
+    screenY: Float,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float
+): Pair<Float, Float> {
+    val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
+    val local = nodeLocalUnrotated(node, wp)
+    return (local.x / max(1f, node.width)) to (local.y / max(1f, node.height))
 }

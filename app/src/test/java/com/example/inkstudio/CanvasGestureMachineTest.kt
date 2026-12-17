@@ -1,6 +1,7 @@
 package com.example.inkstudio
 
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
@@ -12,6 +13,8 @@ import com.example.inkstudio.ui.canvas.CanvasGestureMode
 import com.example.inkstudio.ui.canvas.CanvasPoint
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.canvasWorldToScreen
+import com.example.inkstudio.ui.canvas.liveBlockFractionAnywhere
+import com.example.inkstudio.ui.canvas.liveBlockTouchFraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -411,5 +414,50 @@ class CanvasGestureMachineTest {
         assertEquals(CanvasGestureMode.MARQUEE, h.machine.mode)
         h.up(1, 20f, 650f, 1200L)
         assertTrue(h.actions.takeLast(3).contains(CanvasGestureAction.ZoomToSelection))
+    }
+
+    @Test
+    fun liveBlockTouchFractionKeepsBorderAndHandlesForTheCanvas() {
+        val block = node(id = "b", x = 100f, y = 100f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
+        val vp = CanvasViewport(0f, 0f, 1f, 0f)
+        // World centre (200, 160) -> screen (200, 210) on the 400 x 800 canvas.
+        val centre = liveBlockTouchFraction(block, 200f, 210f, vp, board, canvasW, canvasH)
+        assertTrue(centre != null)
+        assertEquals(0.5f, centre!!.first, 0.001f)
+        assertEquals(0.5f, centre.second, 0.001f)
+        // 5 dp inside the left edge is the border grab strip: the canvas moves the block.
+        assertTrue(liveBlockTouchFraction(block, 105f, 210f, vp, board, canvasW, canvasH) == null)
+        // Inside the 22 dp corner resize handle zone: the canvas resizes the block.
+        assertTrue(liveBlockTouchFraction(block, 115f, 165f, vp, board, canvasW, canvasH) == null)
+        // Move and up events still report a fraction past the border.
+        val outside = liveBlockFractionAnywhere(block, 105f, 210f, vp, board, canvasW, canvasH)
+        assertEquals(0.025f, outside.first, 0.001f)
+    }
+
+    @Test
+    fun atomsPillTapUsesScreenSpaceAtAnyZoom() {
+        val block = node(id = "b", x = 100f, y = 100f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
+        val vp = CanvasViewport(0f, 0f, 0.5f, 0f)
+        val h = makeHarness(nodes = listOf(block), selected = listOf("b"), viewport = vp)
+        val tl = h.screen(100f, 100f)
+        // Pill sits 30 dp right of the block top-left and 30 dp above it.
+        val tapX = tl.first + 60f
+        val tapY = tl.second - 18f
+        h.down(1, tapX, tapY, 1000L)
+        assertTrue(h.actions.any { it is CanvasGestureAction.EnterAtomMode && it.nodeId == "b" })
+        h.up(1, tapX, tapY, 1040L)
+    }
+
+    @Test
+    fun atomModeTapOnTextAtomEmitsPickAtom() {
+        val block = node(id = "b", x = 100f, y = 100f, w = 260f, h = 130f).copy(htmlBlockId = "bencho-x")
+        val atom = BlockAtom(id = "t1", x = 10f, y = 10f, w = 80f, h = 20f, kind = "text", tag = "h1", text = "Wake")
+        val h = makeHarness(nodes = listOf(block), selected = listOf("b"))
+        h.ctx = h.ctx.copy(atomModeNodeId = "b", blockAtoms = mapOf("b" to listOf(atom)))
+        // Atom centre in natural units (50, 20) -> node local (25, 10) -> world (125, 110).
+        val p = h.screen(125f, 110f)
+        h.down(1, p.first, p.second, 1000L)
+        assertTrue(h.actions.any { it is CanvasGestureAction.PickAtom && it.nodeId == "b" && it.atomId == "t1" })
+        h.up(1, p.first, p.second, 1040L)
     }
 }
