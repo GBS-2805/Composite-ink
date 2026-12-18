@@ -324,13 +324,15 @@ CHECK_JS = r"""(function(){
   }
   var clipped = [], clippedText = [], scrollOff = 0;
   function clippedByOwnBox(el, axis){
-    /* A block may clip its own decorative overflow (arc wheel, carousel)
-       with overflow-hidden inside its box; that is design, not lost text. */
+    /* A block may clip its own decorative overflow (arc wheel, carousel,
+       digit roll) with overflow-hidden or clip-path inside its box; that is
+       design, not lost text. */
     var p = el && el.parentElement;
     while (p && p !== document.body && p !== document.documentElement) {
       var cs = getComputedStyle(p);
       var ov = axis === 'y' ? (cs.overflowY + ' ' + cs.overflow) : (cs.overflowX + ' ' + cs.overflow);
-      if (/hidden|clip|auto|scroll/.test(ov)) {
+      var clipPath = cs.clipPath && cs.clipPath !== 'none';
+      if (/hidden|clip|auto|scroll/.test(ov) || clipPath) {
         var r = p.getBoundingClientRect();
         if (r.left >= -2 && r.top >= -2 && r.right <= W + 2 && r.bottom <= H + 2) return true;
       }
@@ -411,6 +413,8 @@ CHECK_JS = r"""(function(){
     if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return;
     if (r.width < 6 || r.height < 6) return;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') { nDisabled++; return; }
+    /* Swipe action trays stay inert/aria-hidden until the row is swiped open. */
+    if (el.closest && el.closest('[inert]')) { nPassive++; return; }
     if (pointerNone(el)) { nPassive++; return; }
     nControls++;
     var moved = reveal(el);
@@ -421,7 +425,12 @@ CHECK_JS = r"""(function(){
       Math.round(r.width) + 'x' + Math.round(r.height);
     var reason = '';
     var blockedByOverlay = false, blockedByOwn = false;
-    if (cx < 0 || cy < 0 || cx >= W || cy >= H) reason = 'OFFBOX';
+    if (cx < 0 || cy < 0 || cx >= W || cy >= H) {
+      /* A control clipped by its own component (draggable carousel, digit
+         roll) is reachable by drag/scroll, not lost. */
+      if (clippedByOwnBox(el, 'x') || clippedByOwnBox(el, 'y')) blockedByOwn = true;
+      else reason = 'OFFBOX';
+    }
     else {
       var top = document.elementFromPoint(cx, cy);
       function isHit(t) {
