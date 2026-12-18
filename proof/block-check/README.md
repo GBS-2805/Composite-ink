@@ -203,6 +203,36 @@ workers, ~10 min) against `overlays-open-fixed.json`:
   palette 333 -> 334 (still passes).
 - Date-picker overlay labels differ because the run date is now Dec 18.
 
+## Remaining resting failures fixed (2026-12-18)
+
+- `beui-bump-chart`, `beui-liquidity-heatmap`: the 280 px demo wrapper was not
+  covered by the engine's `min-height` strip/width rule, so the flex child kept
+  its 560/576 px min-content width and overflowed both sides. `BlockAtomsEngine.kt`
+  now applies the same `min-height:0`, `min-width:0`, `max-width:100%` rule to
+  `min-height: 280px` wrappers. Both blocks fit 520 and their inner plots scroll
+  horizontally.
+- `beui-price-target-fan`, `beui-timeline`: content is clipped by a component
+  `clip-path: inset(0)` (digit roll, draggable carousel). `block_check.py` now
+  treats `clip-path` as own clipping, and off-box controls inside an own-clipped
+  ancestor count as `OWN_CLIP` instead of failing.
+- `beui-swipeable-list`: the swipe action buttons sit in an `inert` /
+  `aria-hidden` tray behind each row until swiped. The check now skips controls
+  inside `[inert]` (counted as passive).
+
+Full re-run (`overlays-open-allpass.json`, 4 workers, ~10 min) against
+`overlays-open-resize.json`:
+
+- 220 blocks, 0 failed, 220 passed.
+- 59 trigger overlays opened, 59 pass, 0 failed; 19 default overlays.
+- No new failures; the 5 resting failures are fixed.
+- Resting heights changed on 6 passing blocks: `beui-heat-calendar` 280 -> 236,
+  `beui-price-target-fan` 328 -> 303, `beui-returns-calendar` 280 -> 234,
+  `beui-text-animation` 164 -> 136 (animated text), `blocksso-login-01`
+  368 -> 367, `blocksso-onboarding-01` 536 -> 535.
+- Open overlay heights changed on 2 passing overlays: `beui-avatar-group` Show
+  4 more members 113 -> 107, `beui-command-palette` Open command palette
+  334 -> 333.
+
 ## Device check on the emulator
 
 `app-debug.apk` was built and installed on `emulator-5554` (1080 x 2400), then
