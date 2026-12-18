@@ -159,7 +159,6 @@ fun VectorCanvasView(
     onMutateNodes: (Boolean, (List<SceneNode>) -> List<SceneNode>) -> Unit,
     onAddNode: (SceneNode) -> Unit,
     onStartTextEdit: (String?) -> Unit,
-    onCommitTextEdit: (String, String) -> Unit,
     onAppendPenAnchor: (PathAnchor) -> Unit,
     onUpdateLastPenAnchor: ((PathAnchor) -> PathAnchor) -> Unit,
     onCommitPenDraft: (Boolean) -> Unit,
@@ -180,8 +179,6 @@ fun VectorCanvasView(
     onEnterAtomMode: (String) -> Unit = {},
     onPickAtom: (String, String) -> Unit = { _, _ -> },
     onBeginAtomTextEdit: (String, String) -> Unit = { _, _ -> },
-    onCommitAtomText: (String, String, String) -> Unit = { _, _, _ -> },
-    onCancelAtomTextEdit: () -> Unit = {},
     onClearAtomPick: () -> Unit = {},
     onExitAtomMode: () -> Unit = {},
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
@@ -196,7 +193,6 @@ fun VectorCanvasView(
     val latestOnMutateNodes by rememberUpdatedState(onMutateNodes)
     val latestOnAddNode by rememberUpdatedState(onAddNode)
     val latestOnStartTextEdit by rememberUpdatedState(onStartTextEdit)
-    val latestOnCommitTextEdit by rememberUpdatedState(onCommitTextEdit)
     val latestOnAppendPenAnchor by rememberUpdatedState(onAppendPenAnchor)
     val latestOnUpdateLastPenAnchor by rememberUpdatedState(onUpdateLastPenAnchor)
     val latestOnCommitPenDraft by rememberUpdatedState(onCommitPenDraft)
@@ -1087,21 +1083,60 @@ fun VectorCanvasView(
             }
         }
 
-        // Web-style inline text HUD, placed near the top and keyboard-safe.
-        val editingNode = state.nodes.find { it.id == state.editingTextNodeId }
-        if (editingNode != null) {
-            BackHandler { onStartTextEdit(null) }
-            val editorFocus = remember(editingNode.id) { FocusRequester() }
-            LaunchedEffect(editingNode.id) {
-                runCatching { editorFocus.requestFocus() }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(top = 118.dp, start = 16.dp, end = 16.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
+    }
+}
+
+/**
+ * Canvas text edit HUDs (native text/card and live block atom text).
+ * The host draws this above the canvas chrome, and the HUD sits below the
+ * artboard tag row so the top bar, CANVAS chip and add chip never cover its
+ * label or its Done button. Keyboard-safe through imePadding.
+ */
+@Composable
+fun CanvasTextEditHud(
+    state: StudioUiState,
+    onStartTextEdit: (String?) -> Unit,
+    onOpenEditSheet: () -> Unit,
+    onCommitTextEdit: (String, String) -> Unit,
+    onCommitAtomText: (String, String, String) -> Unit,
+    onCancelAtomTextEdit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val editingNode = state.nodes.find { it.id == state.editingTextNodeId }
+    val atomEdit = state.atomInlineEdit?.takeIf { state.activeSheet == null }
+    val atomEditNode = atomEdit?.let { e -> state.nodes.firstOrNull { it.id == e.nodeId } }
+    if (editingNode == null && (atomEdit == null || atomEditNode == null)) return
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val widthDp = constraints.maxWidth / density.density
+        val heightDp = constraints.maxHeight / density.density
+        val activeBoard = state.artboard
+        val boardTop = canvasWorldToScreen(
+            CanvasPoint(activeBoard.x, activeBoard.y),
+            state.viewport,
+            activeBoard,
+            widthDp,
+            heightDp
+        )
+        // Web artboard tags hang 26 dp above the frame and are pushed below
+        // the 74 dp canvas header guard (ArtboardTagRow). Stay 10 dp under
+        // their bottom edge; keep the HUD in the upper part of the canvas.
+        val tagTop = maxOf(boardTop.y - 26f, 74f)
+        val hudTop = (tagTop + 24f + 10f).coerceIn(106f, 300f)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(top = hudTop.dp, start = 16.dp, end = 16.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            if (editingNode != null) {
+                BackHandler { onStartTextEdit(null) }
+                val editorFocus = remember(editingNode.id) { FocusRequester() }
+                LaunchedEffect(editingNode.id) {
+                    runCatching { editorFocus.requestFocus() }
+                }
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -1110,6 +1145,7 @@ fun VectorCanvasView(
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                        .testTag("text_edit_hud")
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -1163,28 +1199,16 @@ fun VectorCanvasView(
                         )
                     }
                 }
-            }
-        }
-
-        // Web LKLayer inline text edit: a tapped text atom in atoms mode opens
-        // a keyboard HUD. Done or the IME action saves the text to atomEdits.
-        val atomEdit = state.atomInlineEdit
-        val atomEditNode = atomEdit?.let { e -> state.nodes.firstOrNull { it.id == e.nodeId } }
-        if (atomEdit != null && atomEditNode != null && state.activeSheet == null) {
-            BackHandler { onCancelAtomTextEdit() }
-            val atomEditorFocus = remember(atomEdit.nodeId, atomEdit.atomId) { FocusRequester() }
-            var atomText by remember(atomEdit.nodeId, atomEdit.atomId) { mutableStateOf(atomEdit.initialText) }
-            val commitAtom = { onCommitAtomText(atomEdit.nodeId, atomEdit.atomId, atomText) }
-            LaunchedEffect(atomEdit.nodeId, atomEdit.atomId) {
-                runCatching { atomEditorFocus.requestFocus() }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(top = 118.dp, start = 16.dp, end = 16.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
+            } else if (atomEdit != null && atomEditNode != null) {
+                // Web LKLayer inline text edit: a tapped text atom in atoms mode opens
+                // a keyboard HUD. Done or the IME action saves the text to atomEdits.
+                BackHandler { onCancelAtomTextEdit() }
+                val atomEditorFocus = remember(atomEdit.nodeId, atomEdit.atomId) { FocusRequester() }
+                var atomText by remember(atomEdit.nodeId, atomEdit.atomId) { mutableStateOf(atomEdit.initialText) }
+                val commitAtom = { onCommitAtomText(atomEdit.nodeId, atomEdit.atomId, atomText) }
+                LaunchedEffect(atomEdit.nodeId, atomEdit.atomId) {
+                    runCatching { atomEditorFocus.requestFocus() }
+                }
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -1193,6 +1217,7 @@ fun VectorCanvasView(
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                        .testTag("atom_edit_hud")
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
