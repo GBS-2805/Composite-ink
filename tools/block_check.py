@@ -326,15 +326,20 @@ CHECK_JS = r"""(function(){
   function clippedByOwnBox(el, axis){
     /* A block may clip its own decorative overflow (arc wheel, carousel,
        digit roll) with overflow-hidden or clip-path inside its box; that is
-       design, not lost text. */
+       design, not lost content. Count it only when the element really
+       crosses the clipping ancestor on this axis. */
     var p = el && el.parentElement;
+    var er = el ? el.getBoundingClientRect() : null;
     while (p && p !== document.body && p !== document.documentElement) {
       var cs = getComputedStyle(p);
-      var ov = axis === 'y' ? (cs.overflowY + ' ' + cs.overflow) : (cs.overflowX + ' ' + cs.overflow);
+      var ov = axis === 'y' ? cs.overflowY : cs.overflowX;
       var clipPath = cs.clipPath && cs.clipPath !== 'none';
       if (/hidden|clip|auto|scroll/.test(ov) || clipPath) {
         var r = p.getBoundingClientRect();
-        if (r.left >= -2 && r.top >= -2 && r.right <= W + 2 && r.bottom <= H + 2) return true;
+        var cuts = axis === 'y'
+          ? (er.top < r.top - 1 || er.bottom > r.bottom + 1)
+          : (er.left < r.left - 1 || er.right > r.right + 1);
+        if (cuts && r.left >= -2 && r.top >= -2 && r.right <= W + 2 && r.bottom <= H + 2) return true;
       }
       p = p.parentElement;
     }
@@ -413,8 +418,9 @@ CHECK_JS = r"""(function(){
     if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return;
     if (r.width < 6 || r.height < 6) return;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') { nDisabled++; return; }
-    /* Swipe action trays stay inert/aria-hidden until the row is swiped open. */
-    if (el.closest && el.closest('[inert]')) { nPassive++; return; }
+    /* An inert subtree cannot take input (swipe action trays until the row
+       is swiped open). */
+    if (el.closest('[inert]')) { nPassive++; return; }
     if (pointerNone(el)) { nPassive++; return; }
     nControls++;
     var moved = reveal(el);
@@ -425,10 +431,13 @@ CHECK_JS = r"""(function(){
       Math.round(r.width) + 'x' + Math.round(r.height);
     var reason = '';
     var blockedByOverlay = false, blockedByOwn = false;
-    if (cx < 0 || cy < 0 || cx >= W || cy >= H) {
-      /* A control clipped by its own component (draggable carousel, digit
-         roll) is reachable by drag/scroll, not lost. */
-      if (clippedByOwnBox(el, 'x') || clippedByOwnBox(el, 'y')) blockedByOwn = true;
+    var offX = cx < 0 || cx >= W, offY = cy < 0 || cy >= H;
+    if (offX || offY) {
+      /* A control clipped by its own carousel is reachable by dragging.
+         Every off-box axis must be explained by its own clipping. */
+      var ownX = !offX || clippedByOwnBox(el, 'x');
+      var ownY = !offY || clippedByOwnBox(el, 'y');
+      if (ownX && ownY) blockedByOwn = true;
       else reason = 'OFFBOX';
     }
     else {
