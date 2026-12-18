@@ -219,6 +219,37 @@ workers, ~10 min) against `overlays-open-fixed.json`:
   `aria-hidden` tray behind each row until swiped. The check now skips controls
   inside `[inert]` (counted as passive).
 
+### Review follow-up (2026-12-18)
+
+A fresh review checked the live pages of the five blocks: the price-target-fan
+digits are a clipped digit roll, the timeline cards are a draggable carousel
+clipped by `clip-path: inset(0)`, and swiping a swipeable-list row removes
+`inert`. The rules do not hide those reachable controls, and `block_check.py`
+is now tighter so they cannot hide real overflow:
+
+- `clippedByOwnBox` checks only the requested axis (the old `overflow`
+  shorthand leaked the other axis) and requires the element to cross the
+  clipping ancestor's box.
+- An off-box control counts as `OWN_CLIP` only when every off-box axis is
+  explained by its own clipping.
+- The `[inert]` skip comment now says only `inert` (the check never used
+  `aria-hidden`).
+
+The 280 px wrapper rule is the same rule as the 240 px wrappers: the two
+fixed charts now fit 520, and 3 blocks' heights drop from the 280 wrapper
+floor: `beui-heat-calendar` 280 -> 236, `beui-returns-calendar` 280 -> 234,
+and `beui-price-target-fan` 328 -> 303.
+
+Full re-run after the review (`overlays-open-review.json`, 4 workers, ~10.5
+min) against `overlays-open-allpass.json`:
+
+- 220 blocks, 0 failed, 220 passed.
+- 61 trigger overlays opened, 61 pass, 0 failed; 19 default overlays.
+- No new failures; the 5 resting failures stay fixed.
+- Height difference from the previous run on 3 animated blocks:
+  `blocksso-login-01` 367 -> 368, `blocksso-onboarding-01` 535 -> 536,
+  `blocksso-onboarding-02` 638 -> 640.
+
 Full re-run (`overlays-open-allpass.json`, 4 workers, ~10 min) against
 `overlays-open-resize.json`:
 
