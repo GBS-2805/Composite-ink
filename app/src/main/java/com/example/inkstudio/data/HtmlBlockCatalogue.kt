@@ -9,8 +9,9 @@ import kotlinx.serialization.json.Json
 /**
  * Loads the bundled block records.
  *
- * The 139 beUI and 81 blocks.so pages keep their standalone HTML files. The
- * other 364 catalogue entries (beUI extra, Bencho, React Bits) render through
+ * The 139 beUI and 81 blocks.so pages keep their standalone HTML files (three
+ * of those page ids are not in the 584 catalogue items). The other 367
+ * catalogue entries (101 beUI extra, 43 Bencho, 223 React Bits) render through
  * the bundled React preview page, so every one of the 584 web catalogue
  * entries has a real block and a real preview asset on the phone.
  */
