@@ -462,4 +462,18 @@ class CanvasGestureMachineTest {
         assertTrue(h.actions.any { it is CanvasGestureAction.PickAtom && it.nodeId == "b" && it.atomId == "t1" })
         h.up(1, p.first, p.second, 1040L)
     }
+
+    @Test
+    fun atomModeTapOnTextOverPaintedPanelPicksText() {
+        val block = node(id = "b", x = 100f, y = 100f, w = 260f, h = 130f).copy(htmlBlockId = "bencho-x")
+        val label = BlockAtom(id = "t1", x = 10f, y = 10f, w = 80f, h = 20f, kind = "text", tag = "p", text = "Dimensions")
+        val panel = BlockAtom(id = "b1", x = 5f, y = 5f, w = 120f, h = 100f, kind = "box", tag = "div", text = "")
+        val h = makeHarness(nodes = listOf(block), selected = listOf("b"))
+        h.ctx = h.ctx.copy(atomModeNodeId = "b", blockAtoms = mapOf("b" to listOf(label, panel)))
+        // Label centre is inside the painted panel that is collected after it.
+        val p = h.screen(125f, 110f)
+        h.down(1, p.first, p.second, 1000L)
+        assertTrue(h.actions.any { it is CanvasGestureAction.PickAtom && it.nodeId == "b" && it.atomId == "t1" })
+        h.up(1, p.first, p.second, 1040L)
+    }
 }
