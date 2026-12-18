@@ -141,7 +141,10 @@ fun canvasWorldToScreen(
  * it inside the canvas: below the artboard tag row (CANVAS chip + add chip,
  * which end at `tagTop + 24`), and clear of the canvas edges. For a rotated
  * block the anchor is the top-left of its rotated screen bounding box, so the
- * pill stays off the rotated block body. Both the pill overlay and its
+ * pill stays off the rotated block body. When the tag guard would push the
+ * pill onto a block that sits at the top of the artboard, the pill moves to
+ * the right end of the artboard tag row instead (the row sits above the
+ * artboard, so no block text is covered). Both the pill overlay and its
  * gesture hit box use this placement. The size is the drawn pill ("ATOMS"
  * text + 9 dp side padding + 1 dp border, 24 dp minimum height).
  */
@@ -165,6 +168,8 @@ fun atomsPillPlacement(
     val s = sin(rad).toFloat()
     var minX = Float.MAX_VALUE
     var minY = Float.MAX_VALUE
+    var maxX = -Float.MAX_VALUE
+    var maxY = -Float.MAX_VALUE
     val hw = node.width / 2f
     val hh = node.height / 2f
     for ((dx, dy) in listOf(-hw to -hh, hw to -hh, hw to hh, -hw to hh)) {
@@ -177,6 +182,8 @@ fun atomsPillPlacement(
         )
         if (p.x < minX) minX = p.x
         if (p.y < minY) minY = p.y
+        if (p.x > maxX) maxX = p.x
+        if (p.y > maxY) maxY = p.y
     }
     val boardTop = canvasWorldToScreen(
         CanvasPoint(artboard.x, artboard.y),
@@ -192,8 +199,18 @@ fun atomsPillPlacement(
     val minTop = tagTop + 24f + 10f
     val maxLeft = maxOf(8f, canvasWidth - ATOMS_PILL_WIDTH_DP - 8f)
     val maxTop = maxOf(minTop, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)
-    val left = (minX + 30f).coerceIn(8f, maxLeft)
-    val top = (minY - 30f).coerceIn(minTop, maxTop)
+    val naturalLeft = minX + 30f
+    val naturalTop = minY - 30f
+    val left = naturalLeft.coerceIn(8f, maxLeft)
+    val top = naturalTop.coerceIn(minTop, maxTop)
+    val overlapsBlock = left < maxX && left + ATOMS_PILL_WIDTH_DP > minX &&
+        top < maxY && top + ATOMS_PILL_HEIGHT_DP > minY
+    // Tag guard pushed the pill onto a top-of-artboard block: put it on the
+    // tag row line at the right canvas edge, clear of the block and the chips.
+    if (naturalTop < minTop && overlapsBlock) {
+        val rowTop = tagTop.coerceIn(0f, maxOf(0f, canvasHeight - ATOMS_PILL_HEIGHT_DP))
+        return AtomsPillPlacement(maxLeft, rowTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+    }
     return AtomsPillPlacement(left, top, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
 }
 

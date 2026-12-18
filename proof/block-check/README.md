@@ -457,3 +457,27 @@ Full re-run on the final build (`overlays-open-postfix.json`, 4 workers,
   beui-avatar-group Show 4 more members 107 -> 113 and beui-command-palette
   Open command palette 333 -> 332 (both pass).
 - `./gradlew testDebugUnitTest` passed.
+
+## 2026-12-18 re-run after hidden-atom fix
+
+Full 220-block live-page check (`overlays-open-2026-12-18.json`, 4 workers,
+finished in two parts because the cloud runner restarted at block 99; resumed
+with `--resume`, same file) on the debug APK with md5
+`9839a24dc46972ec2a976848fab55c4d` (`blockAtoms.js` now skips atoms covered by
+other content):
+
+- 220 blocks, 0 failed, 220 passed, 19 default overlays, 59 trigger overlays
+  opened (0 failed).
+- Compared with `overlays-open-postfix.json`: same 220 block ids, 0 status
+  changes, no clipped atoms or failing controls. Two trigger overlays opened in
+  the 18:41 run were not detected as opened this run (`beui-agent-activity`
+  "Completed 6 steps", `beui-context-menu` right-click/long-press trigger);
+  both blocks still pass the resting check. Rest heights differ only by the
+  known +/-2 px animated tickers (blocksso-login-01 366 -> 368,
+  blocksso-onboarding-01 533 -> 535, blocksso-onboarding-02 639 -> 638).
+- The catalogue has 584 records (`catalogue_items.json`: beUI 237, React Bits
+  223, blocks.so 81, Bencho 43) but only 220 bundled live HTML pages
+  (`block_catalogue.json`: beUI 139, blocks.so 81). The other 364 records have
+  no standalone live block page in the native assets, so this run covers all
+  220 pages that exist, not 584.
+- `./gradlew testDebugUnitTest assembleDebug` passed: 103 tests, 0 failures.
