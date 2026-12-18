@@ -216,3 +216,29 @@ labels, so the atom hit test picked the panel and opened the Inspector.
 `CanvasGestures.kt` now prefers a non-box atom under the finger and falls back
 to the box only when no label, icon or input is hit
 (`atomModeTapOnTextOverPaintedPanelPicksText`).
+
+## Restart persistence check
+
+After the device check above, each block was edited in its open overlay again
+(`Dimensions -> Sizing`, `Drawer -> Menu`, `Astro -> Svelte`,
+`Go to Home -> Home`), then the app was force-stopped and started again without
+rewriting the board file. For all four, the board file already stored the new
+text in `atomEdits`, and opening the overlay again after the restart showed the
+new label and not the old one:
+
+| Block | Saved atom edit | Overlay after restart | Text after restart |
+| --- | --- | --- | --- |
+| `beui-popover` | `p` "Dimensions" -> "Sizing" | dialog 147,154..435,310 | Sizing, no Dimensions |
+| `beui-drawer` | `h2` "Drawer" -> "Menu" | dialog 0,0..320,328 | Menu, no Drawer |
+| `beui-select` | `span` "Astro" -> "Svelte" | listbox 148,76..372,222 | Svelte, no Astro |
+| `beui-command-palette` | `span` "Go to Home" -> "Home" | dialog 16,60..504,334 | Home, no Go to Home |
+
+Details and DOM text are in `device-restart.json`; the open overlay after each
+restart is in `device-<block>-restart.png`.
+
+Note: after the restart the `beui-popover` panel sits 72 px below where it was
+before (147,154..435,310 instead of 147,82..435,238). It still fits inside the
+node and applies the edited text. The portal host uses the trigger top from
+before the engine's min-height strip moved the demo row up (100 instead of 28),
+and the block WebView does not resize after the restart, so the popover does
+not re-measure. The drawer, select and command palette kept the same boxes.
