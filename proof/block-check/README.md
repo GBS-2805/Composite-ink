@@ -228,7 +228,7 @@ new label and not the old one:
 
 | Block | Saved atom edit | Overlay after restart | Text after restart |
 | --- | --- | --- | --- |
-| `beui-popover` | `p` "Dimensions" -> "Sizing" | dialog 147,154..435,310 | Sizing, no Dimensions |
+| `beui-popover` | `p` "Dimensions" -> "Sizing" | dialog 147,82..435,238 | Sizing, no Dimensions |
 | `beui-drawer` | `h2` "Drawer" -> "Menu" | dialog 0,0..320,328 | Menu, no Drawer |
 | `beui-select` | `span` "Astro" -> "Svelte" | listbox 148,76..372,222 | Svelte, no Astro |
 | `beui-command-palette` | `span` "Go to Home" -> "Home" | dialog 16,60..504,334 | Home, no Go to Home |
@@ -236,9 +236,13 @@ new label and not the old one:
 Details and DOM text are in `device-restart.json`; the open overlay after each
 restart is in `device-<block>-restart.png`.
 
-Note: after the restart the `beui-popover` panel sits 72 px below where it was
-before (147,154..435,310 instead of 147,82..435,238). It still fits inside the
-node and applies the edited text. The portal host uses the trigger top from
-before the engine's min-height strip moved the demo row up (100 instead of 28),
-and the block WebView does not resize after the restart, so the popover does
-not re-measure. The drawer, select and command palette kept the same boxes.
+The `beui-popover` panel first opened 72 px too low after the restart
+(147,154..435,310). It was measured when the demo wrapper still had its
+`min-height: 240px` (trigger top 100 instead of 28). The popover only
+re-measures on trigger size changes, scroll or resize, and a restarted board
+already has the saved node height, so the WebView does not resize. The engine
+now dispatches a window `resize` after injecting the `min-height` strip
+(`BlockAtomsEngine.kt`). On the next restart the panel opened at
+147,82..435,238 with the saved "Sizing" text, and the WebView grew to 1027 as
+before. The plugin check (`block_check.py --no-launch --workers 1` over these
+four blocks) still passes: 4 blocks, 6 trigger overlays.

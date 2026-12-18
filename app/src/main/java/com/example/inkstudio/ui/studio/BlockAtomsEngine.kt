@@ -263,6 +263,15 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     if (!document.getElementById('lk-strip-bg')) {
       var st2 = document.createElement('style'); st2.id = 'lk-strip-bg'; st2.textContent = BG;
       (document.head || document.documentElement).appendChild(st2);
+      /* BG collapses the demo wrapper's min-height, so triggers move up
+         without changing size. ResizeObserver only sees size changes, so a
+         beUI popover mounted before this style keeps the old trigger top
+         (100 -> 28). Nudge resize listeners after the new layout is in 
+         effect; otherwise a popover opened after an app restart lands
+         72 px too low (no WebView resize happens when the saved node
+         height already matches the block). */
+      document.documentElement.getBoundingClientRect();
+      window.dispatchEvent(new Event('resize'));
     }
   } catch(e) {}
   var cfg = { pieceIds: {}, atomEdits: {}, colorVars: {}, iconPaths: {} };
