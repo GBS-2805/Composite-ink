@@ -371,3 +371,59 @@ same SVG chart fit rule), swipeable-list 411 -> 474 (large bottom shadow),
 plus three animated blocks that move between runs: text-animation 136 -> 164,
 onboarding-01 536 -> 535, onboarding-02 640 -> 637. `beui-price-target-fan`
 (303 CSS, 548 px) and `beui-timeline` (704 CSS, 1270 px) are unchanged.
+
+## Emulator issues fixed (2026-12-18, later)
+
+Fixes for the issues listed after the emulator interaction test:
+
+- **Stale repaint after an atom edit.** `natHeight()` appended and removed
+  `<style id="lk-measure">` in `<head>` on every report. That fired the
+  engine's own MutationObserver, which scheduled another report: an endless
+  140 ms report loop (36 head mutations in 3 s at rest) that kept the WebView
+  busy and delayed the paint. The measure style is now created once and
+  toggled with `disabled`; `#ink-edits` and `#ink-color-vars` text is only
+  written when it changes. At rest the page now shows 0 mutations in 3 s.
+  `LiveBlockWebSurface` also applies the config as soon as the engine script
+  is in the page (the 180 ms delay is gone). After Done, the DOM text and the
+  painted heading both read "Queue ready" in the first screenshot after the
+  tap (about 1.6 s on the emulator, and the screenshot itself takes ~0.7 s);
+  before the fix the old "Priority queue" text was still on screen ~4 s
+  later. Screenshots `26-right-after-done.png` and `27-done-next-frame.png`
+  in the workspace `screenshots/` folder; the saved edit also survives a
+  force-stop and restart.
+- **Swipeable-list ghost row ("9:41").** Tailwind `isolate` +
+  `overflow-hidden` + rounded corners on the row wrapper made the WebView
+  compositor paint row 1 text outside its clip box in the gap between rows 2
+  and 3. `fixIsolatedClips()` in the engine adds `will-change: transform` to
+  elements with computed `isolation: isolate`, hidden/clip overflow and a
+  border radius, so the rounded clip rasterises per layer. The ghost is gone
+  at rest, after the edit, after a row swipe and after a restart
+  (`canvas-swipeable-list.png` recaptured; `29-row-swipe.png`). Row drag
+  still reveals Later/Trash. This supersedes the open ghost note above.
+- **Edit HUD under the top chips.** The HUD was drawn inside the canvas layer
+  at 118 dp, under the CANVAS chip. It is now `CanvasTextEditHud` in
+  `MainActivity`, drawn above every canvas chip and wheel, and placed 10 dp
+  under the artboard tag row. Screenshots `24-hud-clear.png` and
+  `25-hud-typed.png`.
+- **Jump to the home screen.** A swipe that starts in the bottom gesture zone
+  (navigation_mode=2, gesture navigation) is taken by Android as Home, for any
+  app. Reproduced with `input swipe 540 2340 540 1100 300`: the launcher comes
+  to the front, with no crash in the logcat crash buffer. Taps and drags
+  inside the canvas keep the app in front. Not an app bug.
+- Open: the ATOMS pill on a block near the top of the artboard still sits
+  partly under the CANVAS chip / artboard clip. That overlap is the same on
+  the old build and was not in the original issue list.
+
+Full re-run on the final build (`overlays-open-postfix.json`, 4 workers,
+15.5 min) against `overlays-open-restfit2.json`:
+
+- 220 blocks, 0 failed, 220 passed, 19 default overlays, 61 trigger overlays
+  opened (0 failed).
+- No new failures. 4 blocks changed rest height: candlestick-chart 452 -> 472
+  (it now renders at full width with no horizontal scroller),
+  blocksso-login-01 368 -> 366, blocksso-onboarding-01 535 -> 533,
+  blocksso-onboarding-02 637 -> 639 (the last three are animated tickers
+  that move +-2 px between runs). 2 overlays changed height:
+  beui-avatar-group Show 4 more members 107 -> 113 and beui-command-palette
+  Open command palette 333 -> 332 (both pass).
+- `./gradlew testDebugUnitTest` passed.

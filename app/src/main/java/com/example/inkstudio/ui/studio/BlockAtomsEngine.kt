@@ -279,17 +279,42 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
   function applyColorVars(vars){
     try {
       var el = document.getElementById('ink-color-vars');
-      if (!vars || !Object.keys(vars).length) { if (el) el.textContent = ''; return; }
+      if (!vars || !Object.keys(vars).length) {
+        if (el && el.textContent !== '') el.textContent = '';
+        return;
+      }
       if (!el) { el = document.createElement('style'); el.id = 'ink-color-vars'; (document.head || document.documentElement).appendChild(el); }
       var body = '';
       Object.keys(vars).forEach(function(k){ body += k + ':' + vars[k] + ' !important;'; });
-      el.textContent = 'html,body,#root,#root > *,#root .bencho-scope,.bencho-scope{' + body + '}';
+      var css = 'html,body,#root,#root > *,#root .bencho-scope,.bencho-scope{' + body + '}';
+      if (el.textContent !== css) el.textContent = css;
     } catch(e) {}
   }
   function rootEl(){
     var pane = document.querySelector('[data-hook="pane.window"]');
     var rim = pane && pane.querySelector('.rim');
     return (rim && rim.lastElementChild) || pane || document.body;
+  }
+  /* Tailwind isolation + rounded overflow clip on one element makes the
+     WebView compositor paint row content outside the clip box
+     (beui-swipeable-list shows a ghost "9:41" row in the gap between rows).
+     Promote only those elements to their own layer; the clip then rasterises
+     per layer. will-change does not touch inline transforms that
+     framer-motion animates. */
+  function fixIsolatedClips(){
+    try {
+      var list = document.querySelectorAll('.isolate,[style*="isolation"]');
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e.hasAttribute('data-ink-iso')) continue;
+        var cs = window.getComputedStyle(e);
+        if (!cs || cs.isolation !== 'isolate') continue;
+        if (!/hidden|clip/.test(cs.overflowX) && !/hidden|clip/.test(cs.overflowY)) continue;
+        if ((parseFloat(cs.borderTopLeftRadius) || 0) <= 0) continue;
+        e.style.willChange = 'transform';
+        e.setAttribute('data-ink-iso', '1');
+      }
+    } catch(e) {}
   }
   /* A block whose content is wider than the 520 px page (an SVG chart with a
      fixed min-width inside an overflow-x-auto scroller) scrolls sideways and
@@ -420,16 +445,22 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       /* Measure a standalone page at its content height, without the
          100vh/min-h-screen rules that would otherwise stretch it to the
          WebView box. The rule is removed right after measuring. */
+      /* Keep one disabled measure style instead of appending and removing it
+         on every report. Appending to head fired the engine's own
+         MutationObserver, which scheduled another report: an endless
+         140 ms report loop that kept the WebView busy and delayed repaints.
+         Toggling disabled does not touch an observed attribute. */
       var ms = document.getElementById('lk-measure');
       if (!ms) {
         ms = document.createElement('style'); ms.id = 'lk-measure';
         ms.textContent = 'html,body,#root{height:auto!important;min-height:0!important}';
         (document.head || document.documentElement).appendChild(ms);
       }
+      ms.disabled = false;
       var bh = b ? Math.ceil(b.getBoundingClientRect().height) : 0;
       var dh = d ? Math.ceil(d.getBoundingClientRect().height) : 0;
       var h = Math.max(bh, dh);
-      if (ms && ms.parentNode) ms.parentNode.removeChild(ms);
+      ms.disabled = true;
       /* Fit the block to its own content: there is no 325 CSS floor in the
          reported height, so a short block (a switch, a badge, a button) gets
          its real height and no viewport is added around it. The page's
@@ -589,7 +620,8 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
         ed = document.createElement('style'); ed.id = 'ink-edits';
         (document.head || document.documentElement).appendChild(ed);
       }
-      ed.textContent = M.editsToCssRules(remap.eff, '');
+      var editsCss = M.editsToCssRules(remap.eff, '');
+      if (ed.textContent !== editsCss) ed.textContent = editsCss;
       var live = {};
       Object.keys(remap.eff || {}).forEach(function(k){ if (!remap.skip || !remap.skip.has(k)) live[k] = remap.eff[k]; });
       M.applyDirectEdits(root, live, cfg.iconPaths || undefined);
@@ -597,6 +629,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     return { natH: h, atoms: atoms, map: map };
   }
   function report(apply){
+    fixIsolatedClips();
     var res = collect(apply);
     if (!res) return false;
     try { if (window.InkAndroid && window.InkAndroid.onState) window.InkAndroid.onState(JSON.stringify(res)); } catch(e) {}
@@ -828,15 +861,13 @@ fun LiveBlockWebSurface(
         }
     }
 
+    var engineReady by remember(record.id) { mutableStateOf(false) }
+
     LaunchedEffect(ready, pieceClip) {
         if (!ready) return@LaunchedEffect
         if (pieceClip == null) {
             webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null)
-            delay(140)
-            webView.evaluateJavascript(
-                "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
-                null
-            )
+            engineReady = true
             delay(3200)
             webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
             delay(1800)
@@ -844,9 +875,12 @@ fun LiveBlockWebSurface(
         }
     }
 
-    LaunchedEffect(ready, configJson, pieceClip) {
-        if (!ready || pieceClip != null) return@LaunchedEffect
-        delay(180)
+    // Atom text, colour and piece edits apply as soon as the engine is in the
+    // page: no 180 ms debounce, so the edited text paints on the next frame.
+    // evaluateJavascript calls run in order, so the config is queued after the
+    // engine script above.
+    LaunchedEffect(ready, engineReady, configJson, pieceClip) {
+        if (!ready || !engineReady || pieceClip != null) return@LaunchedEffect
         webView.evaluateJavascript(
             "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
             null
