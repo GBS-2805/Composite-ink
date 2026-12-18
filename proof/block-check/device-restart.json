@@ -129,9 +129,9 @@
    }
   ],
   "save_wait_s": 0.1,
-  "restart_pid": "10518",
+  "restart_pid": "12385",
   "restart_page_found": true,
-  "restart_s": 9.4,
+  "restart_s": 7.9,
   "ready_after_restart": true,
   "webview_rest_after_restart": [
    71,
@@ -214,10 +214,10 @@
     }
    }
   ],
-  "save_wait_s": 0.0,
-  "restart_pid": "10898",
+  "save_wait_s": 0.1,
+  "restart_pid": "12801",
   "restart_page_found": true,
-  "restart_s": 9.2,
+  "restart_s": 7.9,
   "ready_after_restart": true,
   "webview_rest_after_restart": [
    71,
@@ -272,18 +272,18 @@
     "role": "dialog",
     "r": [
      16,
-     60,
+     59,
      504,
-     334
+     331
     ]
    },
    {
     "role": "listbox",
     "r": [
      17,
-     110,
+     109,
      503,
-     293
+     291
     ]
    }
   ],
@@ -310,9 +310,9 @@
    }
   ],
   "save_wait_s": 0.1,
-  "restart_pid": "11319",
+  "restart_pid": "13201",
   "restart_page_found": true,
-  "restart_s": 8.0,
+  "restart_s": 7.9,
   "ready_after_restart": true,
   "webview_rest_after_restart": [
    71,
@@ -325,18 +325,18 @@
     "role": "dialog",
     "r": [
      16,
-     60,
+     59,
      504,
-     334
+     331
     ]
    },
    {
     "role": "listbox",
     "r": [
      17,
-     110,
+     109,
      503,
-     293
+     291
     ]
    }
   ],
@@ -348,9 +348,9 @@
   ],
   "overlay_box_after_restart": [
    16,
-   60,
+   59,
    504,
-   334
+   331
   ],
   "fits_after_restart": true,
   "webview_covers_overlay_after_restart": true,

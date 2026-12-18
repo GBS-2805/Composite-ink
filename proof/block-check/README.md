@@ -191,6 +191,18 @@ previous run (`overlays-open.json`):
   `beui-liquidity-heatmap`, `beui-price-target-fan`, `beui-swipeable-list`,
   `beui-timeline`.
 
+Full re-run after the popover resize fix (`overlays-open-resize.json`, 4
+workers, ~10 min) against `overlays-open-fixed.json`:
+
+- 220 blocks, 5 failed (the same resting failures above), 215 passed.
+- 59 trigger overlays opened, 59 pass (0 failed), 19 default overlays.
+- No new failures and no fixed failures.
+- Resting heights changed by 1 px on 2 passing blocks
+  (`blocksso-onboarding-01` 535 -> 536, `blocksso-onboarding-02` 639 -> 638).
+- Open overlay height changed on 1 overlay: `beui-command-palette` Open command
+  palette 333 -> 334 (still passes).
+- Date-picker overlay labels differ because the run date is now Dec 18.
+
 ## Device check on the emulator
 
 `app-debug.apk` was built and installed on `emulator-5554` (1080 x 2400), then
@@ -231,7 +243,7 @@ new label and not the old one:
 | `beui-popover` | `p` "Dimensions" -> "Sizing" | dialog 147,82..435,238 | Sizing, no Dimensions |
 | `beui-drawer` | `h2` "Drawer" -> "Menu" | dialog 0,0..320,328 | Menu, no Drawer |
 | `beui-select` | `span` "Astro" -> "Svelte" | listbox 148,76..372,222 | Svelte, no Astro |
-| `beui-command-palette` | `span` "Go to Home" -> "Home" | dialog 16,60..504,334 | Home, no Go to Home |
+| `beui-command-palette` | `span` "Go to Home" -> "Home" | dialog 16,60..504,336 | Home, no Go to Home |
 
 Details and DOM text are in `device-restart.json`; the open overlay after each
 restart is in `device-<block>-restart.png`.
@@ -246,3 +258,9 @@ now dispatches a window `resize` after injecting the `min-height` strip
 147,82..435,238 with the saved "Sizing" text, and the WebView grew to 1027 as
 before. The plugin check (`block_check.py --no-launch --workers 1` over these
 four blocks) still passes: 4 blocks, 6 trigger overlays.
+
+Re-run on the new APK: `beui-drawer` opened at 0,0..320,328, `beui-select` at
+148,76..372,222, and `beui-command-palette` at 16,60..504,336 (centered in the
+336-high viewport; the 1.8 s sample read 16,59..504,331 while the node height
+was still settling). All three kept the saved text ("Menu", "Svelte", "Home")
+and the old text was gone.
