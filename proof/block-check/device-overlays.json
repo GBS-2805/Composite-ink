@@ -1,0 +1,413 @@
+{
+ "popover": {
+  "block": "beui-popover",
+  "pages": [
+   "popover.html"
+  ],
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "trigger": {
+   "tag": "BUTTON",
+   "r": [
+    146.73809814453125,
+    28,
+    108.73809814453125,
+    40
+   ],
+   "exp": "false",
+   "area": 4349.52392578125,
+   "clickable": true
+  },
+  "roots_open": [
+   {
+    "role": "dialog",
+    "r": [
+     147,
+     82,
+     435,
+     238
+    ]
+   }
+  ],
+  "webview_open": [
+   71,
+   597,
+   1010,
+   1027
+  ],
+  "overlay_box": [
+   147,
+   82,
+   435,
+   238
+  ],
+  "fits": true,
+  "webview_covers_overlay": true,
+  "roots_in_atom_mode": [
+   {
+    "role": "dialog",
+    "r": [
+     147,
+     82,
+     435,
+     238
+    ]
+   }
+  ],
+  "target": {
+   "tag": "P",
+   "r": [
+    162.73809814453125,
+    98,
+    256,
+    20
+   ],
+   "exp": null,
+   "area": 5120,
+   "clickable": false
+  },
+  "edit_hud_opened": true,
+  "inspector_opened": false,
+  "done_button": true,
+  "roots_after_edit": [
+   {
+    "role": "dialog",
+    "r": [
+     147,
+     82,
+     435,
+     238
+    ]
+   }
+  ],
+  "webview_after_edit": [
+   71,
+   597,
+   1010,
+   1027
+  ],
+  "text_after_edit": {
+   "has": true,
+   "body": "Edit profile Hover me Sizing Set the width and height for the layer. Width Height"
+  }
+ },
+ "drawer": {
+  "block": "beui-drawer",
+  "pages": [
+   "drawer.html"
+  ],
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "trigger": {
+   "tag": "BUTTON",
+   "r": [
+    152.1666717529297,
+    28,
+    98.48214721679688,
+    40
+   ],
+   "exp": null,
+   "area": 3939.285888671875,
+   "clickable": true
+  },
+  "roots_open": [
+   {
+    "role": "dialog",
+    "r": [
+     0,
+     0,
+     320,
+     328
+    ]
+   }
+  ],
+  "webview_open": [
+   71,
+   597,
+   1010,
+   1186
+  ],
+  "overlay_box": [
+   0,
+   0,
+   320,
+   328
+  ],
+  "fits": true,
+  "webview_covers_overlay": true,
+  "roots_in_atom_mode": [
+   {
+    "role": "dialog",
+    "r": [
+     0,
+     0,
+     320,
+     328
+    ]
+   }
+  ],
+  "target": {
+   "tag": "H2",
+   "r": [
+    24,
+    24,
+    271.23809814453125,
+    20
+   ],
+   "exp": null,
+   "area": 5424.761962890625,
+   "clickable": false
+  },
+  "edit_hud_opened": true,
+  "inspector_opened": false,
+  "done_button": true,
+  "roots_after_edit": [
+   {
+    "role": "dialog",
+    "r": [
+     0,
+     0,
+     320,
+     328
+    ]
+   }
+  ],
+  "webview_after_edit": [
+   71,
+   597,
+   1010,
+   1186
+  ],
+  "text_after_edit": {
+   "has": true,
+   "body": "Open left Open right Menu Slides in from the left. Press Esc or click outside to close. Close"
+  }
+ },
+ "select": {
+  "block": "beui-select",
+  "pages": [
+   "select.html"
+  ],
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "trigger": {
+   "tag": "BUTTON",
+   "r": [
+    148,
+    28,
+    224,
+    40
+   ],
+   "exp": "false",
+   "area": 8960,
+   "clickable": true
+  },
+  "roots_open": [
+   {
+    "role": "listbox",
+    "r": [
+     148,
+     76,
+     372,
+     222
+    ]
+   }
+  ],
+  "webview_open": [
+   71,
+   597,
+   1010,
+   999
+  ],
+  "overlay_box": [
+   148,
+   76,
+   372,
+   222
+  ],
+  "fits": true,
+  "webview_covers_overlay": true,
+  "roots_in_atom_mode": [
+   {
+    "role": "listbox",
+    "r": [
+     148,
+     76,
+     372,
+     222
+    ]
+   }
+  ],
+  "target": {
+   "tag": "SPAN",
+   "r": [
+    168.76190185546875,
+    154.76190185546875,
+    182.4761962890625,
+    20
+   ],
+   "exp": null,
+   "area": 3649.52392578125,
+   "clickable": false
+  },
+  "edit_hud_opened": true,
+  "inspector_opened": false,
+  "done_button": true,
+  "roots_after_edit": [
+   {
+    "role": "listbox",
+    "r": [
+     148,
+     76,
+     372,
+     222
+    ]
+   }
+  ],
+  "webview_after_edit": [
+   71,
+   597,
+   1010,
+   999
+  ],
+  "text_after_edit": {
+   "has": true,
+   "body": "Next.js Next.js Remix Svelte Vite"
+  }
+ },
+ "palette": {
+  "block": "beui-command-palette",
+  "pages": [
+   "command-palette.html"
+  ],
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   727
+  ],
+  "trigger": {
+   "tag": "BUTTON",
+   "r": [
+    0,
+    0,
+    187.46429443359375,
+    40
+   ],
+   "exp": null,
+   "area": 7498.57177734375,
+   "clickable": true
+  },
+  "roots_open": [
+   {
+    "role": "dialog",
+    "r": [
+     16,
+     60,
+     504,
+     334
+    ]
+   },
+   {
+    "role": "listbox",
+    "r": [
+     17,
+     110,
+     503,
+     293
+    ]
+   }
+  ],
+  "webview_open": [
+   71,
+   597,
+   1010,
+   1204
+  ],
+  "overlay_box": [
+   16,
+   60,
+   504,
+   334
+  ],
+  "fits": true,
+  "webview_covers_overlay": true,
+  "roots_in_atom_mode": [
+   {
+    "role": "dialog",
+    "r": [
+     16,
+     60,
+     504,
+     336
+    ]
+   },
+   {
+    "role": "listbox",
+    "r": [
+     17,
+     110,
+     503,
+     295
+    ]
+   }
+  ],
+  "target": {
+   "tag": "SPAN",
+   "r": [
+    64.76190948486328,
+    152,
+    378.8928527832031,
+    20
+   ],
+   "exp": null,
+   "area": 7577.8570556640625,
+   "clickable": false
+  },
+  "edit_hud_opened": true,
+  "inspector_opened": false,
+  "done_button": true,
+  "roots_after_edit": [
+   {
+    "role": "dialog",
+    "r": [
+     16,
+     60,
+     504,
+     336
+    ]
+   },
+   {
+    "role": "listbox",
+    "r": [
+     17,
+     110,
+     503,
+     295
+    ]
+   }
+  ],
+  "webview_after_edit": [
+   71,
+   597,
+   1010,
+   1204
+  ],
+  "text_after_edit": {
+   "has": true,
+   "body": "Open command palette Press \u2318 J (or Ctrl J) to open. Recent Home G H Navigation Open profile G P Settings Actions Create document \u2318 N New project \u2318 \u21e7 N Clear rec"
+  }
+ }
+}
