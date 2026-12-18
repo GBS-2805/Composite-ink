@@ -1,0 +1,364 @@
+{
+ "popover": {
+  "block": "beui-popover",
+  "edit": "Dimensions -> Sizing",
+  "board_id": "b4ad56ab3f3134be1",
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_before": [
+   {
+    "role": "dialog",
+    "r": [
+     147,
+     82,
+     435,
+     238
+    ]
+   }
+  ],
+  "edit_hud_opened": true,
+  "done_button": true,
+  "saved_before_restart": [
+   {
+    "node": "beui-popover",
+    "htmlBlockId": "beui-popover",
+    "atomEdits": {
+     "p8": {
+      "css": null,
+      "text": "Sizing",
+      "icon": null,
+      "src": null,
+      "fp": {
+       "tag": "p",
+       "text": "Dimensions",
+       "kind": "text"
+      },
+      "motion": null
+     }
+    }
+   }
+  ],
+  "save_wait_s": 0.1,
+  "restart_pid": "10061",
+  "restart_page_found": true,
+  "restart_s": 9.0,
+  "ready_after_restart": true,
+  "webview_rest_after_restart": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_after_restart": [
+   {
+    "role": "dialog",
+    "r": [
+     147,
+     154,
+     435,
+     310
+    ]
+   }
+  ],
+  "webview_open_after_restart": [
+   71,
+   597,
+   1010,
+   1158
+  ],
+  "overlay_box_after_restart": [
+   147,
+   154,
+   435,
+   310
+  ],
+  "fits_after_restart": true,
+  "webview_covers_overlay_after_restart": true,
+  "text_after_restart": {
+   "hasNew": true,
+   "hasOld": false,
+   "body": "Edit profile Hover me Sizing Set the width and height for the layer. Width Height"
+  },
+  "persisted": true
+ },
+ "drawer": {
+  "block": "beui-drawer",
+  "edit": "Drawer -> Menu",
+  "board_id": "b4ad56ab3f3134be1",
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_before": [
+   {
+    "role": "dialog",
+    "r": [
+     0,
+     0,
+     320,
+     328
+    ]
+   }
+  ],
+  "edit_hud_opened": true,
+  "done_button": true,
+  "saved_before_restart": [
+   {
+    "node": "beui-drawer",
+    "htmlBlockId": "beui-drawer",
+    "atomEdits": {
+     "p4": {
+      "css": null,
+      "text": "Menu",
+      "icon": null,
+      "src": null,
+      "fp": {
+       "tag": "h2",
+       "text": "Drawer",
+       "kind": "text"
+      },
+      "motion": null
+     }
+    }
+   }
+  ],
+  "save_wait_s": 0.1,
+  "restart_pid": "10518",
+  "restart_page_found": true,
+  "restart_s": 9.4,
+  "ready_after_restart": true,
+  "webview_rest_after_restart": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_after_restart": [
+   {
+    "role": "dialog",
+    "r": [
+     0,
+     0,
+     320,
+     328
+    ]
+   }
+  ],
+  "webview_open_after_restart": [
+   71,
+   597,
+   1010,
+   1186
+  ],
+  "overlay_box_after_restart": [
+   0,
+   0,
+   320,
+   328
+  ],
+  "fits_after_restart": true,
+  "webview_covers_overlay_after_restart": true,
+  "text_after_restart": {
+   "hasNew": true,
+   "hasOld": false,
+   "body": "Open left Open right Menu Slides in from the left. Press Esc or click outside to close. Close"
+  },
+  "persisted": true
+ },
+ "select": {
+  "block": "beui-select",
+  "edit": "Astro -> Svelte",
+  "board_id": "b4ad56ab3f3134be1",
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_before": [
+   {
+    "role": "listbox",
+    "r": [
+     148,
+     76,
+     372,
+     222
+    ]
+   }
+  ],
+  "edit_hud_opened": true,
+  "done_button": true,
+  "saved_before_restart": [
+   {
+    "node": "beui-select",
+    "htmlBlockId": "beui-select",
+    "atomEdits": {
+     "p9": {
+      "css": null,
+      "text": "Svelte",
+      "icon": null,
+      "src": null,
+      "fp": {
+       "tag": "span",
+       "text": "Astro",
+       "kind": "text"
+      },
+      "motion": null
+     }
+    }
+   }
+  ],
+  "save_wait_s": 0.0,
+  "restart_pid": "10898",
+  "restart_page_found": true,
+  "restart_s": 9.2,
+  "ready_after_restart": true,
+  "webview_rest_after_restart": [
+   71,
+   597,
+   1010,
+   769
+  ],
+  "roots_open_after_restart": [
+   {
+    "role": "listbox",
+    "r": [
+     148,
+     76,
+     372,
+     222
+    ]
+   }
+  ],
+  "webview_open_after_restart": [
+   71,
+   597,
+   1010,
+   999
+  ],
+  "overlay_box_after_restart": [
+   148,
+   76,
+   372,
+   222
+  ],
+  "fits_after_restart": true,
+  "webview_covers_overlay_after_restart": true,
+  "text_after_restart": {
+   "hasNew": true,
+   "hasOld": false,
+   "body": "Next.js Next.js Remix Svelte Vite"
+  },
+  "persisted": true
+ },
+ "palette": {
+  "block": "beui-command-palette",
+  "edit": "Go to Home -> Home",
+  "board_id": "b4ad56ab3f3134be1",
+  "webview_rest": [
+   71,
+   597,
+   1010,
+   727
+  ],
+  "roots_open_before": [
+   {
+    "role": "dialog",
+    "r": [
+     16,
+     60,
+     504,
+     334
+    ]
+   },
+   {
+    "role": "listbox",
+    "r": [
+     17,
+     110,
+     503,
+     293
+    ]
+   }
+  ],
+  "edit_hud_opened": true,
+  "done_button": true,
+  "saved_before_restart": [
+   {
+    "node": "beui-command-palette",
+    "htmlBlockId": "beui-command-palette",
+    "atomEdits": {
+     "p10": {
+      "css": null,
+      "text": "Home",
+      "icon": null,
+      "src": null,
+      "fp": {
+       "tag": "span",
+       "text": "Go to Home",
+       "kind": "text"
+      },
+      "motion": null
+     }
+    }
+   }
+  ],
+  "save_wait_s": 0.1,
+  "restart_pid": "11319",
+  "restart_page_found": true,
+  "restart_s": 8.0,
+  "ready_after_restart": true,
+  "webview_rest_after_restart": [
+   71,
+   597,
+   1010,
+   727
+  ],
+  "roots_open_after_restart": [
+   {
+    "role": "dialog",
+    "r": [
+     16,
+     60,
+     504,
+     334
+    ]
+   },
+   {
+    "role": "listbox",
+    "r": [
+     17,
+     110,
+     503,
+     293
+    ]
+   }
+  ],
+  "webview_open_after_restart": [
+   71,
+   597,
+   1010,
+   1204
+  ],
+  "overlay_box_after_restart": [
+   16,
+   60,
+   504,
+   334
+  ],
+  "fits_after_restart": true,
+  "webview_covers_overlay_after_restart": true,
+  "text_after_restart": {
+   "hasNew": true,
+   "hasOld": false,
+   "body": "Open command palette Press \u2318 J (or Ctrl J) to open. Recent Home G H Navigation Open profile G P Settings Actions Create document \u2318 N New project \u2318 \u21e7 N Clear recent"
+  },
+  "persisted": true
+ }
+}
