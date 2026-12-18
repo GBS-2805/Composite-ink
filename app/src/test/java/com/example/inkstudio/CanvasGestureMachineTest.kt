@@ -12,6 +12,9 @@ import com.example.inkstudio.ui.canvas.CanvasGestureMachine
 import com.example.inkstudio.ui.canvas.CanvasGestureMode
 import com.example.inkstudio.ui.canvas.CanvasPoint
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
+import com.example.inkstudio.ui.canvas.ATOMS_PILL_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.ATOMS_PILL_WIDTH_DP
+import com.example.inkstudio.ui.canvas.atomsPillPlacement
 import com.example.inkstudio.ui.canvas.canvasWorldToScreen
 import com.example.inkstudio.ui.canvas.liveBlockFractionAnywhere
 import com.example.inkstudio.ui.canvas.liveBlockTouchFraction
@@ -448,6 +451,39 @@ class CanvasGestureMachineTest {
         h.down(1, tapX, tapY, 1000L)
         assertTrue(h.actions.any { it is CanvasGestureAction.EnterAtomMode && it.nodeId == "b" })
         h.up(1, tapX, tapY, 1040L)
+    }
+
+    @Test
+    fun atomsPillOnTopOfArtboardMovesToTagRowClearOfBlock() {
+        // Block near the artboard top (screen y 110 on this canvas), so the
+        // tag-row guard (min top 108) would push the pill onto the block.
+        val block = node(id = "b", x = 100f, y = 60f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
+        val place = atomsPillPlacement(block, CanvasViewport(0f, 0f, 1f, 0f), board, canvasW, canvasH)
+        val tl = canvasWorldToScreen(CanvasPoint(100f, 60f), CanvasViewport(0f, 0f, 1f, 0f), board, canvasW, canvasH)
+        // Pill sits on the tag row guard line at the right edge, entirely
+        // above the block, and stays inside the canvas.
+        assertEquals(canvasW - ATOMS_PILL_WIDTH_DP - 8f, place.left, 0.01f)
+        assertEquals(74f, place.top, 0.01f)
+        assertTrue(place.top + ATOMS_PILL_HEIGHT_DP <= tl.y)
+        assertTrue(place.left >= 8f && place.left + place.width <= canvasW - 8f)
+        // The pill box intersects neither the block body nor the tag chips.
+        assertTrue(place.left >= tl.x + 200f)
+        val h = makeHarness(nodes = listOf(block), selected = listOf("b"))
+        val px = place.left + place.width / 2f
+        val py = place.top + place.height / 2f
+        h.down(1, px, py, 1500L)
+        assertTrue(h.actions.any { it is CanvasGestureAction.EnterAtomMode && it.nodeId == "b" })
+        h.up(1, px, py, 1540L)
+    }
+
+    @Test
+    fun atomsPillMidCanvasKeepsThirtyDpOffset() {
+        val block = node(id = "b", x = 100f, y = 300f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
+        val vp = CanvasViewport(0f, 0f, 1f, 0f)
+        val place = atomsPillPlacement(block, vp, board, canvasW, canvasH)
+        val tl = canvasWorldToScreen(CanvasPoint(100f, 300f), vp, board, canvasW, canvasH)
+        assertEquals(tl.x + 30f, place.left, 0.01f)
+        assertEquals(tl.y - 30f, place.top, 0.01f)
     }
 
     @Test
