@@ -291,8 +291,112 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     var rim = pane && pane.querySelector('.rim');
     return (rim && rim.lastElementChild) || pane || document.body;
   }
+  /* A block whose content is wider than the 520 px page (an SVG chart with a
+     fixed min-width inside an overflow-x-auto scroller) scrolls sideways and
+     cuts its right edge at rest. When the overflow is small (at most 25%)
+     scale the single fixed chart child down to the scroller width so the
+     whole chart is visible without a swipe. Transform (not CSS zoom) keeps
+     atom rects and hit boxes in the same coordinate space. */
+  function fitWide(){
+    try {
+      var els = document.querySelectorAll('body *');
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i];
+        if (e.getAttribute('data-ink-fit')) continue;
+        var cs = window.getComputedStyle(e);
+        if (!cs || !/auto|scroll/.test(cs.overflowX)) continue;
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        var cw = e.clientWidth, sw = e.scrollWidth;
+        if (cw < 16 || sw <= cw + 2) continue;
+        var r = cw / sw;
+        if (r < 0.75) continue;
+        /* Scale only a scroller with one layout child (a fixed-width chart);
+           absolute overlays and sr-only tables do not count, and a row of
+           buttons/tabs (several layout children) is left scrollable. */
+        var flow = [];
+        for (var ci = 0; ci < e.children.length; ci++) {
+          var kid = e.children[ci];
+          var kcs = window.getComputedStyle(kid);
+          if (!kcs || kcs.position === 'absolute' || kcs.position === 'fixed') continue;
+          if (kid.className && String(kid.className).indexOf('sr-only') >= 0) continue;
+          flow.push(kid);
+        }
+        if (flow.length !== 1) continue;
+        var ch = flow[0];
+        var cr = ch.getBoundingClientRect();
+        if (cr.width <= cw + 2) continue;
+        /* Only charts: the fixed child must hold a large SVG plot, not a
+           table or a toolbar with small icons. */
+        var bigSvg = false, svgs = ch.querySelectorAll('svg');
+        for (var si = 0; si < svgs.length; si++) {
+          var sr = svgs[si].getBoundingClientRect();
+          if (sr.width >= cr.width * 0.5 && sr.height >= 40) { bigSvg = true; break; }
+        }
+        if (!bigSvg) continue;
+        var chh = cr.height;
+        if (!chh) continue;
+        ch.style.transformOrigin = '0 0';
+        ch.style.transform = 'scale(' + r.toFixed(5) + ')';
+        e.style.overflow = 'hidden';
+        e.style.height = Math.ceil(chh * r) + 'px';
+        e.setAttribute('data-ink-fit', r.toFixed(3));
+      }
+    } catch(e) {}
+  }
+  /* A card flush with the page bottom has a large drop shadow cut at the node
+     box, which shows as a hard gray stripe under the card. Grow the block
+     height by the shadow's downward reach so the shadow fades out naturally.
+     Fixed panels are skipped: their bottom follows the viewport, so growing
+     the block would feed back into their height. */
+  function shadowBleed(h){
+    try {
+      var best = 0;
+      var els = document.querySelectorAll('body *');
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i];
+        var r = e.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        if (r.bottom < h - 2 || r.bottom > h + 2) continue;
+        var cs = window.getComputedStyle(e);
+        if (!cs || !cs.boxShadow || cs.boxShadow === 'none') continue;
+        if (cs.position === 'fixed') continue;
+        var clipped = false, p = e.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+          var pcs = window.getComputedStyle(p);
+          if (pcs && pcs.position === 'fixed') { clipped = true; break; }
+          if (pcs && /hidden|clip|auto|scroll/.test(pcs.overflowY)) { clipped = true; break; }
+          p = p.parentElement;
+        }
+        if (clipped) continue;
+        var parts = [], cur = '', depth = 0;
+        for (var k = 0; k < cs.boxShadow.length; k++) {
+          var ch = cs.boxShadow.charAt(k);
+          if (ch === '(') depth++;
+          else if (ch === ')') depth--;
+          if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        if (cur) parts.push(cur);
+        for (var q = 0; q < parts.length; q++) {
+          var part = parts[q];
+          if (part.indexOf('inset') >= 0) continue;
+          var m, nums = [], re = /(-?[0-9.]+)px/g;
+          while ((m = re.exec(part))) nums.push(parseFloat(m[1]));
+          if (nums.length < 2) continue;
+          var oy = nums[1], blur = nums.length > 2 ? nums[2] : 0, spread = nums.length > 3 ? nums[3] : 0;
+          var ext = oy + blur + spread;
+          if (ext > best) best = ext;
+        }
+      }
+      /* Only large drop shadows (shadow-2xl and up) read as a hard stripe
+         when cut; small card shadows stay inside the border edge. */
+      if (best < 48) return 0;
+      return Math.min(80, best);
+    } catch(e) { return 0; }
+  }
   function natHeight(){
     try {
+      fitWide();
       var d = document.documentElement, b = document.body;
       /* The shared React preview page sizes to its content (short React
          blocks stay compact); standalone HTML pages keep their own height. */
@@ -461,6 +565,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
           h = Math.max(h, Math.ceil(rb.bottom));
         }
       } catch(e) {}
+      h += shadowBleed(h);
       return Math.max(1, Math.ceil(h));
     } catch(e){ return 1; }
   }
@@ -684,9 +789,11 @@ fun LiveBlockWebSurface(
     val webView = remember(record.id, nodeId) {
         // A normal WebView so LiveBlockTouchController can forward touches into
         // the block when it is selected. The full-screen Compose pointer layer
-        // stays above it and consumes everything else.
+        // stays above it and consumes everything else. Software layer: the
+        // canvas scales the WebView, and the hardware layer left stale tiles
+        // (ghost rows) at rest until a drag forced a full repaint.
         WebView(context).apply {
-            configureBlockWebView(context, this, softwareLayer = false)
+            configureBlockWebView(context, this, softwareLayer = true)
             setBackgroundColor(AndroidColor.TRANSPARENT)
             settings.textZoom = 100
             settings.useWideViewPort = false
