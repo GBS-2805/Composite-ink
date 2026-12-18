@@ -360,12 +360,13 @@ Canvas screenshots were recaptured at rest on `emulator-5554` (artboard
 (1074 px), price-target-fan 548 px, swipeable-list 474 CSS (856 px), timeline
 1270 px. The old `*-after-swipe.png` shots were removed.
 
-Full re-run (`overlays-open-restfit2.json`, 4 workers) against
-`overlays-open-review.json`: 220 blocks, 219 passed, 1 timeout
-(`beui-cylinder-carousel`); 61 trigger overlays opened, 0 failed; 19 default
-overlays. `beui-cylinder-carousel` passed alone on rerun. That run still
-scaled `blocksso-table-01` (350 -> 294); the SVG-plot condition was added
-after it, and the final targeted rerun (`overlays-open-restfit3-target.json`,
-7 affected blocks) passed 7/7: bump-chart 496, liquidity-heatmap 595,
-swipeable-list 474, sankey-chart 383, table-01 350 (unchanged), cylinder
-carousel 548, text-animation 164 (animated height).
+Full re-run on the final build (`overlays-open-restfit2.json`, 4 workers)
+against `overlays-open-review.json`: 220 blocks, 0 failed, 220 passed, 19
+default overlays, 58 trigger overlays opened (0 failed). `beui-cylinder-carousel`
+passes (548, unchanged) and `blocksso-table-01` passes (350, unchanged).
+Height changed on 8 blocks: bump-chart 537 -> 496, liquidity-heatmap
+692 -> 595, sankey-chart 428 -> 383 and candlestick-chart 472 -> 452 (the
+same SVG chart fit rule), swipeable-list 411 -> 474 (large bottom shadow),
+plus three animated blocks that move between runs: text-animation 136 -> 164,
+onboarding-01 536 -> 535, onboarding-02 640 -> 637. `beui-price-target-fan`
+(303 CSS, 548 px) and `beui-timeline` (704 CSS, 1270 px) are unchanged.
