@@ -789,11 +789,10 @@ fun LiveBlockWebSurface(
     val webView = remember(record.id, nodeId) {
         // A normal WebView so LiveBlockTouchController can forward touches into
         // the block when it is selected. The full-screen Compose pointer layer
-        // stays above it and consumes everything else. Software layer: the
-        // canvas scales the WebView, and the hardware layer left stale tiles
-        // (ghost rows) at rest until a drag forced a full repaint.
+        // stays above it and consumes everything else. Keep the hardware
+        // layer: a software layer renders blank on real devices.
         WebView(context).apply {
-            configureBlockWebView(context, this, softwareLayer = true)
+            configureBlockWebView(context, this, softwareLayer = false)
             setBackgroundColor(AndroidColor.TRANSPARENT)
             settings.textZoom = 100
             settings.useWideViewPort = false
