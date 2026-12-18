@@ -325,3 +325,32 @@ Re-run on the new APK: `beui-drawer` opened at 0,0..320,328, `beui-select` at
 336-high viewport; the 1.8 s sample read 16,59..504,331 while the node height
 was still settling). All three kept the saved text ("Menu", "Svelte", "Home")
 and the old text was gone.
+
+## Canvas check of the five fixed blocks (2026-12-18)
+
+Each block was opened alone on a fresh board on `emulator-5554` (artboard
+390 x 560, node width 360) and captured at rest. All five WebViews are 939 px
+wide and match the content height: bump-chart 970 px, liquidity-heatmap
+1249 px, price-target-fan 548 px, swipeable-list 742 px, timeline 1270 px.
+Screenshots: `canvas-bump-chart.png`, `canvas-liquidity-heatmap.png`,
+`canvas-price-target-fan.png`, `canvas-swipeable-list.png`,
+`canvas-timeline.png`.
+
+- `beui-bump-chart`: the right edge is cut at rest ("Sep" reads "Se" and the
+  last rank circles are half cut). The plot scrolls horizontally (464 client /
+  560 scroll px). After selecting the node, a swipe scrolls it to the end
+  (scrollLeft 96) and shows the full chart and product labels
+  (`canvas-bump-chart-after-swipe.png`).
+- `beui-liquidity-heatmap`: the right price axis is cut at rest. The table
+  scrolls horizontally (464 client / 576 scroll px). After selecting the node,
+  a swipe scrolls it to the end (scrollLeft 112) and shows the price labels
+  $250.00..$241.50 (`canvas-liquidity-heatmap-after-swipe.png`).
+- `beui-swipeable-list`: on the canvas a stray stripe of "Finalize the
+  announcement copy" shows between the Client feedback and Design review rows,
+  with a gray strip under the footer. The DOM has one text node and the
+  DevTools page screenshot is clean; after swiping the first row the stripe is
+  gone (`canvas-swipeable-list-after-swipe.png`). This looks like a WebView
+  repaint/composite artifact, not a block layout bug.
+- `beui-price-target-fan`: no issue; all labels fit and the digit roll shows 0.
+- `beui-timeline`: no issue; the centered card and faded side cards fit the
+  block. Side cards are cut at the edges by the carousel mask.
