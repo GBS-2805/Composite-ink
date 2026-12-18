@@ -4,15 +4,17 @@ Tool: `tools/emulator_check.py` (real `adb input tap`, `swipe` and `text` on the
 installed debug APK; no test hooks).
 
 Latest run: 2026-12-18 on `emulator-5554` (AVD `apk`, 1080 x 2400, Android 16),
-debug APK md5 `9839a24dc46972ec2a976848fab55c4d`. Command:
+debug APK md5 `3e889197dfadfa45ec47a0bed32cd24b`. Commands:
 
 ```
 python3 tools/emulator_check.py --serial emulator-5554 --out-dir proof/emulator-check
+python3 tools/emulator_check.py --serial emulator-5554 --out-dir proof/emulator-check --only-flow flow_drop_paths
 ```
 
-Result: **ALL PASS**. The active board is backed up at the start and restored in
-a `finally` block at the end (the board content stayed identical; the app
-rewrote only derived `pieceIds` on launch).
+Result: **ALL PASS**. Flows 1-3 passed in the full run and Flow 4 passed in the
+`--only-flow flow_drop_paths` run on the same APK. The active board is backed
+up at the start and restored in a `finally` block at the end (the board content
+stayed identical; the app rewrote only derived `pieceIds` on launch).
 
 ## What the script checks
 
@@ -41,6 +43,21 @@ rewrote only derived `pieceIds` on launch).
    edge) stays inside the screen and clear of the chips; for the unrotated
    cases it is above the WebView; every pill tap enters ATOMS mode
    (`16-pill-*-selected.png`, `17-pill-*-tapped.png`).
+7. **Every block drop is a live HTML node (Flow 4, `flow_drop_paths`).** On an
+   empty 390 x 560 board, Explore opens Kits, search "Button" and tap the
+   Button card. The saved node is `htmlBlockId=beui-button-base` with
+   `blockStyle=None`; it has no standalone page and loads the shared bundled
+   React preview page. In ATOMS mode a real tap on the Button atom opens the
+   "Edit block text" HUD; appending " 2" saves `atomEdits.p1.text="Button 2"`
+   and the DOM button reads "Button 2" (`18-drop-kits-button.png` ...
+   `20-drop-kits-button-edited.png`). Then More > Bench > "Drop on board" adds
+   `htmlBlockId=bencho-heat-word`, `blockStyle=None`, no `STATIC - NOT LIVE`
+   badge, ATOMS pill visible, and the live page measures its own height
+   (640 -> 173 dp) (`21-bench-drop-button.png`, `22-bench-dropped-live.png`).
+   The changed `dropCatalogueItemOnCanvas` path is also covered by the unit
+   test `DropRoutingTest` (Catalogue drop and Bench promote both create a
+   live HTML node; `HtmlBlockCatalogueTest` proves all 584 catalogue items
+   resolve to a live HTML record).
 
 ## Limits of this script
 
@@ -50,8 +67,13 @@ rewrote only derived `pieceIds` on launch).
 - The script assumes a portrait phone whose board-header More dots sit at
   `(0.905 * width, 0.185 * width)`; the board-header glyph buttons have no
   accessibility label, so the script taps that position.
-- The block catalogue has 220 bundled live HTML pages (139 beUI + 81 blocks.so)
-  out of 584 catalogue records; `tools/block_check.py` sweeps those 220.
+- The 584 catalogue items split into 217 with their own standalone page and
+  367 on the shared bundled React preview page (`web/block-preview.html`);
+  `tools/block_check.py --catalogue shared` sweeps those 367. The 220 standalone
+  files include 3 page ids that are not in the 584 item list.
+- Flows 1-3 and Flow 4 were run in separate invocations on the same APK; a
+  single combined re-run of all four flows was not made after the Flow 4 probe
+  fix.
 
 ## Fixes covered by this run
 

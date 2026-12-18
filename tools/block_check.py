@@ -150,7 +150,15 @@ def adb(*args, inp=None, timeout=60):
     return sh("%s %s" % (ADB, " ".join(args)), inp=inp, timeout=timeout)
 
 
-def load_catalogue():
+def load_catalogue(scope="standalone"):
+    """Bundled block targets.
+
+    standalone: the 220 blocks with their own HTML page (beUI + blocks.so).
+    shared: the catalogue items without their own page; they load the bundled
+            React preview page (web/block-preview.html?id=<id>&w=420), the
+            same URL the app uses when one of them is dropped on the board.
+    all: both lists.
+    """
     with open(os.path.join(ASSETS, "block_catalogue.json")) as f:
         records = json.load(f)
     pages = []
@@ -164,7 +172,25 @@ def load_catalogue():
                 "name": r.get("name") or r["id"],
                 "url": BASE_URL + r["brand"] + "/" + r["slug"] + ".html",
             })
-    return pages
+    if scope == "standalone":
+        return pages
+    with open(os.path.join(ASSETS, "catalogue_items.json")) as f:
+        items = json.load(f)
+    page_ids = {r["id"] for r in records}
+    shared = []
+    for item in items:
+        bid = item["id"]
+        if bid in page_ids:
+            continue
+        shared.append({
+            "id": bid, "brand": item.get("brand") or "",
+            "slug": bid, "name": item.get("name") or bid,
+            "url": BASE_URL + "web/block-preview.html?id=" + bid + "&w=420",
+            "shared_preview": True,
+        })
+    if scope == "shared":
+        return shared
+    return pages + shared
 
 
 def engine_js(rev=None):
@@ -468,6 +494,13 @@ CHECK_JS = r"""(function(){
         var n = top ? el.parentElement : null;
         while (n) { if (n === top) { blockedByOwn = true; break; } n = n.parentElement; }
       }
+      if (!ok && !blockedByOwn && el.getAttribute('tabindex') === '-1') {
+        /* Folded controls that the author took out of the tab order while
+           they sit under their own component (Action node fan under its
+           card until hover): hidden at rest by design, not a broken target. */
+        var a2 = el.parentElement;
+        while (a2) { if (a2.contains(top)) { blockedByOwn = true; break; } a2 = a2.parentElement; }
+      }
       if (!ok && !blockedByOwn) {
         /* Demo pages open some dialogs/menus by default (defaultOpen); a control
            behind the open overlay is inactive by design, not broken. */
@@ -642,6 +675,28 @@ def load_block(dt, block, engine):
     if not loaded:
         return "engine did not boot"
     dt.evaluate("window.__inkEngineSetConfig && window.__inkEngineSetConfig('{\"nodeId\":\"x\",\"pieceIds\":{},\"atomEdits\":{},\"colorVars\":{},\"iconPaths\":{}}')")
+    if block.get("shared_preview"):
+        # The shared React preview mounts its component after the page loads;
+        # wait for its first real height/atom report before checking it.
+        mounted = False
+        for _ in range(80):
+            try:
+                raw = dt.evaluate(
+                    "(function(){window.__inkEngineCollect&&window.__inkEngineCollect();"
+                    "return window.__inkReport||'';})()", timeout=5)
+                if raw:
+                    try:
+                        rep = json.loads(raw)
+                    except Exception:
+                        rep = {}
+                    if rep.get("natH", 0) > 0:
+                        mounted = True
+                        break
+            except Exception:
+                pass
+            time.sleep(0.15)
+        if not mounted:
+            return "shared preview did not mount"
     return None
 
 
@@ -806,7 +861,103 @@ def probe_overlays(dt, block, engine, set_h, max_overlays=2):
 EVAL_REPORT_JS = "(function(){window.__inkEngineCollect&&window.__inkEngineCollect();return window.__inkReport||'{}';})()"
 
 
-def probe_block(dt: DevTools, block: dict, engine: str, settle_timeout=3.0, max_overlays=2):
+EMPTY_EDIT_CONFIG = json.dumps(json.dumps({
+    "nodeId": "x", "pieceIds": {}, "atomEdits": {}, "colorVars": {}, "iconPaths": {}
+}))
+
+
+def probe_atom_edit(dt):
+    """Apply one real atom edit through the app engine config and verify the DOM.
+
+    Tries up to 5 text atoms first (same fp/tag path the inline text editor
+    uses), then falls back to a colour edit through the engine's CSS rule path
+    on box/icon atoms. Animated components may replace their own text right
+    after an edit, so several atoms are tried and apply + read run in one JS
+    task (setConfig applies edits synchronously). Blocks with no non-background
+    atoms are marked not applicable instead of failed.
+    """
+    def report_now():
+        raw = dt.evaluate(
+            "(function(){window.__inkEngineCollect&&window.__inkEngineCollect();"
+            "var r=null;try{r=JSON.parse(window.__inkReport||'{}');}catch(e){}"
+            "return JSON.stringify(r||{});})()")
+        return json.loads(raw or "{}")
+
+    def reset_config():
+        dt.evaluate("window.__inkEngineSetConfig && window.__inkEngineSetConfig(%s)"
+                    % EMPTY_EDIT_CONFIG)
+
+    rep = report_now()
+    atoms = [a for a in (rep.get("atoms") or []) if a.get("id") and a.get("id") != "bg"]
+    if not atoms:
+        return {"applicable": False, "editable": False, "reason": "no atoms", "atoms": 0}
+
+    def text_rank(a):
+        t = (a.get("text") or "").strip()
+        numeric = bool(re.fullmatch(r"[0-9.:%/+\-ms ]+", t))
+        return (len(t) < 4, numeric, -len(t))
+
+    text_atoms = sorted(
+        [a for a in atoms if a.get("kind") == "text" and (a.get("text") or "").strip()],
+        key=text_rank)
+    tried = 0
+    last = {}
+    for a in text_atoms[:5]:
+        aid = a["id"]
+        before = (a.get("text") or "").strip()[:40]
+        new_text = "Ink Edit " + aid
+        cfg = {
+            "nodeId": "x", "pieceIds": rep.get("map") or {},
+            "atomEdits": {aid: {
+                "text": new_text,
+                "fp": {"tag": a.get("tag", ""), "text": a.get("text", ""),
+                       "kind": a.get("kind", "")},
+            }},
+            "colorVars": {}, "iconPaths": {},
+        }
+        got = dt.evaluate(
+            "(function(){window.__inkEngineSetConfig&&window.__inkEngineSetConfig(%s);"
+            "var el=document.querySelector('[data-ink-atom=\"%s\"]');"
+            "return el?(el.textContent||'').replace(/\\s+/g,' ').trim():null;})()"
+            % (json.dumps(json.dumps(cfg)), aid))
+        ok = bool(got) and new_text in got
+        tried += 1
+        last = {"kind": "text", "atom": aid, "before": before, "after": (got or "")[:60]}
+        if ok:
+            return dict(last, applicable=True, editable=True, tried=tried)
+        reset_config()
+        rep = report_now()
+        atoms = [x for x in (rep.get("atoms") or []) if x.get("id") and x.get("id") != "bg"]
+        if aid not in {x.get("id") for x in atoms}:
+            break
+
+    for a in atoms[:5]:
+        aid = a["id"]
+        cfg = {
+            "nodeId": "x", "pieceIds": rep.get("map") or {},
+            "atomEdits": {aid: {"css": {"outline-color": "rgb(1, 2, 3)"}}},
+            "colorVars": {}, "iconPaths": {},
+        }
+        got = dt.evaluate(
+            "(function(){window.__inkEngineSetConfig&&window.__inkEngineSetConfig(%s);"
+            "var el=document.querySelector('[data-ink-atom=\"%s\"]');"
+            "return el?getComputedStyle(el).outlineColor:null;})()"
+            % (json.dumps(json.dumps(cfg)), aid))
+        ok = got == "rgb(1, 2, 3)"
+        tried += 1
+        last = {"kind": "css", "atom": aid, "before": a.get("kind"), "after": got}
+        if ok:
+            return dict(last, applicable=True, editable=True, tried=tried)
+        reset_config()
+        rep = report_now()
+        atoms = [x for x in (rep.get("atoms") or []) if x.get("id") and x.get("id") != "bg"]
+        if not atoms:
+            break
+    return dict(last, applicable=True, editable=False, tried=tried)
+
+
+def probe_block(dt: DevTools, block: dict, engine: str, settle_timeout=3.0, max_overlays=2,
+                edit_check=False):
     res = {"id": block["id"], "url": block["url"]}
     try:
         # Every block starts from the same 520 x 325 layout viewport.
@@ -842,6 +993,11 @@ def probe_block(dt: DevTools, block: dict, engine: str, settle_timeout=3.0, max_
         bad_ov = [o for o in overlays if o.get("opened") and not o.get("ok")]
         if bad_ov:
             res["ok"] = False
+        if edit_check:
+            ed = probe_atom_edit(dt)
+            res["edit"] = ed
+            if ed.get("applicable") and not ed.get("editable"):
+                res["ok"] = False
     except Exception as e:
         res["error"] = "%s: %s" % (type(e).__name__, e)
         res["ok"] = False
@@ -884,9 +1040,13 @@ def main():
                     help="after the run, diff --out against an old run JSON")
     ap.add_argument("--max-overlays", type=int, default=2,
                     help="open up to this many trigger overlays per block (0 = resting state only)")
+    ap.add_argument("--catalogue", choices=["standalone", "shared", "all"], default="standalone",
+                    help="standalone = 220 blocks with their own page; shared = the 367 catalogue items on the shared React preview page; all = both")
+    ap.add_argument("--edit-check", action="store_true",
+                    help="after the layout checks, apply one real atom edit (text, else colour) and verify the DOM")
     args = ap.parse_args()
 
-    blocks = load_catalogue()
+    blocks = load_catalogue(args.catalogue)
     if args.only:
         blocks = [b for b in blocks if any(s in b["id"] for s in args.only)]
     if args.limit:
@@ -982,7 +1142,7 @@ def main():
                 in_use.discard(ws)
                 pool.append(ws)
 
-    all_blocks = load_catalogue()
+    all_blocks = load_catalogue(args.catalogue)
     save_lock = __import__("threading").Lock()
     done_count = [0]
     t_start = time.time()
@@ -1013,7 +1173,8 @@ def main():
                 r = None
                 for attempt in range(3):
                     try:
-                        r = probe_block(dt, b, engine, max_overlays=args.max_overlays)
+                        r = probe_block(dt, b, engine, max_overlays=args.max_overlays,
+                                        edit_check=args.edit_check)
                         if r.get("error") and attempt < 2:
                             time.sleep(0.5)
                             continue
@@ -1071,6 +1232,15 @@ def main():
     print("%s: %d blocks, %d failed, %d passed, %d default overlays, %d trigger overlays opened -> %s" %
           (args.label or "check", len(ordered), len(bad), len(ordered) - len(bad),
            n_default, n_open, args.out))
+    if args.edit_check:
+        ed_ok = sum(1 for r in ordered if (r.get("edit") or {}).get("editable"))
+        ed_no = sum(1 for r in ordered if (r.get("edit") or {}).get("reason") == "no atoms")
+        ed_bad = len(ordered) - ed_ok - ed_no
+        print("edit check: %d edited ok (%d text, %d colour), %d no atoms, %d failed" % (
+            ed_ok,
+            sum(1 for r in ordered if (r.get("edit") or {}).get("kind") == "text" and (r.get("edit") or {}).get("editable")),
+            sum(1 for r in ordered if (r.get("edit") or {}).get("kind") == "css" and (r.get("edit") or {}).get("editable")),
+            ed_no, ed_bad))
     for r in bad:
         why = []
         if r.get("error"):
@@ -1081,6 +1251,10 @@ def main():
             why.append("CLIPPED[%d] %s" % (len(r["clipped"]), "; ".join(r["clipped"][:3])))
         if r.get("failing"):
             why.append("CTRL[%d] %s" % (len(r["failing"]), "; ".join(r["failing"][:3])))
+        ed = r.get("edit") or {}
+        if ed and ed.get("applicable") and not ed.get("editable"):
+            why.append("EDIT(%s %s) before=%r after=%r" % (
+                ed.get("kind"), ed.get("atom"), ed.get("before"), ed.get("after")))
         for o in r.get("overlays", []):
             if o.get("opened") and not o.get("ok"):
                 ow = []

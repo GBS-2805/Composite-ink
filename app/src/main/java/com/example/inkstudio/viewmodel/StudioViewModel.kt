@@ -2555,6 +2555,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun dropCatalogueItemOnCanvas(item: CatalogueItem, customStyle: BlockStyle? = null) {
+        // Every dropped block must be editable. Only a live HTML node has atoms,
+        // so route Catalogue drops and Bench "Drop on board" through the same
+        // WebView path as Kits/Blocks. The native renderer stays for
+        // thumbnails and the Bench preview, and for legacy saved static nodes.
+        val record = HtmlBlockCatalogue.find(getApplication(), item.id)
+        if (record != null) {
+            dropHtmlBlock(record)
+            return
+        }
         val ab = _uiState.value.artboard
         val style = customStyle ?: CatalogueRepository.defaultStyleFor(item)
         val w = (item.frame?.coerceIn(220, 340) ?: 280).toFloat()
