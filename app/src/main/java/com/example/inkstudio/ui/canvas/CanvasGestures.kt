@@ -139,13 +139,16 @@ fun canvasWorldToScreen(
  * Web LKLayer puts the pill 30 dp right of the block's left edge and 30 dp
  * above its top. Native keeps the pill in unclipped screen space and clamps
  * it inside the canvas: below the artboard tag row (CANVAS chip + add chip,
- * which end at `tagTop + 24`), and clear of the canvas edges. Both the pill
- * overlay and its gesture hit box use this placement.
+ * which end at `tagTop + 24`), and clear of the canvas edges. For a rotated
+ * block the anchor is the top-left of its rotated screen bounding box, so the
+ * pill stays off the rotated block body. Both the pill overlay and its
+ * gesture hit box use this placement. The size is the drawn pill ("ATOMS"
+ * text + 9 dp side padding + 1 dp border, 24 dp minimum height).
  */
 data class AtomsPillPlacement(val left: Float, val top: Float, val width: Float, val height: Float)
 
-const val ATOMS_PILL_WIDTH_DP = 104f
-const val ATOMS_PILL_HEIGHT_DP = 30f
+const val ATOMS_PILL_WIDTH_DP = 52f
+const val ATOMS_PILL_HEIGHT_DP = 24f
 
 fun atomsPillPlacement(
     node: SceneNode,
@@ -154,13 +157,27 @@ fun atomsPillPlacement(
     canvasWidth: Float,
     canvasHeight: Float
 ): AtomsPillPlacement {
-    val blockTop = canvasWorldToScreen(
-        CanvasPoint(node.x, node.y),
-        viewport,
-        artboard,
-        canvasWidth,
-        canvasHeight
-    )
+    // Anchor: top-left of the block's rotated screen bounding box.
+    val cx = node.x + node.width / 2f
+    val cy = node.y + node.height / 2f
+    val rad = VectorMath.degToRad(node.rotation)
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    var minX = Float.MAX_VALUE
+    var minY = Float.MAX_VALUE
+    val hw = node.width / 2f
+    val hh = node.height / 2f
+    for ((dx, dy) in listOf(-hw to -hh, hw to -hh, hw to hh, -hw to hh)) {
+        val p = canvasWorldToScreen(
+            CanvasPoint(cx + dx * c - dy * s, cy + dx * s + dy * c),
+            viewport,
+            artboard,
+            canvasWidth,
+            canvasHeight
+        )
+        if (p.x < minX) minX = p.x
+        if (p.y < minY) minY = p.y
+    }
     val boardTop = canvasWorldToScreen(
         CanvasPoint(artboard.x, artboard.y),
         viewport,
@@ -175,9 +192,24 @@ fun atomsPillPlacement(
     val minTop = tagTop + 24f + 10f
     val maxLeft = maxOf(8f, canvasWidth - ATOMS_PILL_WIDTH_DP - 8f)
     val maxTop = maxOf(minTop, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)
-    val left = (blockTop.x + 30f).coerceIn(8f, maxLeft)
-    val top = (blockTop.y - 30f).coerceIn(minTop, maxTop)
+    val left = (minX + 30f).coerceIn(8f, maxLeft)
+    val top = (minY - 30f).coerceIn(minTop, maxTop)
     return AtomsPillPlacement(left, top, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+}
+
+/** True when a canvas touch at ([x], [y]) dp lands on the ATOMS pill. */
+fun atomsPillContains(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    x: Float,
+    y: Float
+): Boolean {
+    val place = atomsPillPlacement(node, viewport, artboard, canvasWidth, canvasHeight)
+    return x >= place.left && x <= place.left + place.width &&
+        y >= place.top && y <= place.top + place.height
 }
 
 data class CanvasGestureContext(
@@ -403,15 +435,15 @@ class CanvasGestureMachine {
             ctx.nodes.firstOrNull { it.id == ctx.selectedIds[0] }
         } else null
         if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank()) {
-            val place = atomsPillPlacement(
-                singleSel,
-                ctx.viewport,
-                ctx.artboard,
-                ctx.canvasWidth,
-                ctx.canvasHeight
-            )
-            if (p.x >= place.left && p.x <= place.left + place.width &&
-                p.y >= place.top && p.y <= place.top + place.height
+            if (atomsPillContains(
+                    singleSel,
+                    ctx.viewport,
+                    ctx.artboard,
+                    ctx.canvasWidth,
+                    ctx.canvasHeight,
+                    p.x,
+                    p.y
+                )
             ) {
                 actions += CanvasGestureAction.Select(listOf(singleSel.id))
                 actions += CanvasGestureAction.EnterAtomMode(singleSel.id)

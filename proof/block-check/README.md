@@ -417,14 +417,32 @@ Fixes for the issues listed after the emulator interaction test:
   `MainActivity`, drawn above the canvas chrome and outside the artboard
   clip. `atomsPillPlacement()` keeps the pill 30 dp right and 30 dp above
   the block top-left, clamped inside the canvas and 10 dp under the artboard
-  tag row (same guard as the edit HUD). The gesture hit box in
-  `CanvasGestures.kt` uses the same placement. On emulator-5554 with
-  `beui-swipeable-list`: CANVAS text bottom 527 px, ATOMS pill top ~567 px
-  (10 dp gap), pill fully visible inside the artboard; tapping the pill
-  enters ATOMS mode (dashed atom boxes, pill hides). Screenshots
-  `30-atoms-pill-fixed.png` and `31-atoms-mode-from-pill.png` in the
-  workspace `screenshots/` folder. `./gradlew assembleDebug` and
-  `./gradlew testDebugUnitTest` passed.
+  tag row (same guard as the edit HUD). The pill box is the drawn pill size
+  (52 x 24 dp), and the gesture hit box in `CanvasGestures.kt` uses the same
+  placement. On emulator-5554 with `beui-swipeable-list`: CANVAS text bottom
+  527 px, ATOMS pill top ~567 px (10 dp gap), pill fully visible inside the
+  artboard; tapping the pill enters ATOMS mode (dashed atom boxes, pill
+  hides). Screenshots `30-atoms-pill-fixed.png` and
+  `31-atoms-mode-from-pill.png` in the workspace `screenshots/` folder.
+  `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` passed.
+- **ATOMS pill on a rotated or right-edge block.** First test on the old
+  placement: a block rotated -45 degrees put the pill on the rotated block
+  body, and a tap on the pill went to the live WebView and missed (no ATOMS
+  mode). The pill overlay now anchors to the top-left of the block's rotated
+  screen bounding box (same rotation rule as the selection box), so it stays
+  off a rotated block. `atomsPillContains()` is also checked before live
+  WebView touch routing in `VectorCanvasView`, so a tap on the pill always
+  opens ATOMS mode even when the pill sits over the block. Right-edge blocks
+  use the same clamp: the pill stays 8 dp inside the right canvas edge.
+  Emulator checks with `beui-swipeable-list`, block selected and pill tapped:
+  rotation 20, rotation -45, block at x=300 (360 wide, past the artboard
+  right edge) and block at x=200 (190 wide, at the artboard right edge) all
+  show the pill fully visible, clear of the CANVAS chip and canvas edges, and
+  the pill tap enters ATOMS mode (ATOMS pill hides, atom text nodes show).
+  Screenshots `32-atoms-pill-rotated-fixed.png`,
+  `33-atoms-pill-right-edge-fixed.png` and
+  `34-atoms-pill-right-fit-fixed.png` in the workspace `screenshots/`
+  folder. `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` passed.
 
 Full re-run on the final build (`overlays-open-postfix.json`, 4 workers,
 15.5 min) against `overlays-open-restfit2.json`:
