@@ -447,7 +447,16 @@ fun VectorCanvasView(
                                     continue
                                 }
                                 if (isDown && liveTouch != null) {
-                                    val frac = liveBlockTouchFraction(
+                                    // A tap on the ATOMS pill always belongs to the
+                                    // pill, even when the pill sits over the live
+                                    // block (rotated or clamped blocks). Skip the
+                                    // live WebView touch so the pill hit test runs.
+                                    val onAtomsPill = st.activeSheet == null &&
+                                        st.atomModeNodeId == null &&
+                                        atomsPillContains(
+                                            liveTouch, st.viewport, st.artboard, layoutW, layoutH, x, y
+                                        )
+                                    val frac = if (onAtomsPill) null else liveBlockTouchFraction(
                                         liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
                                     )
                                     if (frac != null) {
