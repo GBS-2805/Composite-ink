@@ -1,10 +1,10 @@
 {
  "label": "restfit2",
- "when": "2026-12-18 14:13:16",
+ "when": "2026-12-18 14:39:31",
  "engine": "working-tree",
  "max_overlays": 2,
  "total": 220,
- "failed": 1,
+ "failed": 0,
  "blocks": [
   {
    "id": "beui-action-swap",
@@ -98,11 +98,11 @@
    "natH": 386,
    "vpW": 520,
    "vpH": 386,
-   "atoms": 30,
+   "atoms": 31,
    "clipped": [],
    "clippedText": [],
-   "scrollOff": 4,
-   "controls": 1,
+   "scrollOff": 0,
+   "controls": 2,
    "disabled": 0,
    "passive": 0,
    "scrolled": 0,
@@ -110,6 +110,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
+    "button \"Completed 6 steps\" @94,28 138x28",
     "button \"Replay\" @94,334 74x24"
    ],
    "err": "",
@@ -225,7 +226,7 @@
    "natH": 232,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 17,
+   "atoms": 16,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -412,6 +413,7 @@
   {
    "id": "beui-availability-scheduler",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/availability-scheduler.html",
+   "moving": true,
    "natH": 793,
    "vpW": 520,
    "vpH": 793,
@@ -465,7 +467,7 @@
     "button \"Copy Sunday hours to oth\" @488,705 32x32"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 793,
    "ok": true,
@@ -696,7 +698,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Save\" @220,28 81x32"
+    "button \"Save\" @218,28 84x32"
    ],
    "err": "",
    "settled": true,
@@ -709,6 +711,7 @@
   {
    "id": "beui-bookshelf",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/bookshelf.html",
+   "moving": true,
    "natH": 428,
    "vpW": 600,
    "vpH": 494,
@@ -742,7 +745,7 @@
     "button[switch] \"\" @218,350 41x24"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 428,
    "ok": true,
@@ -832,6 +835,7 @@
   {
    "id": "beui-bouncy-accordion",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/bouncy-accordion.html",
+   "moving": true,
    "natH": 536,
    "vpW": 520,
    "vpH": 536,
@@ -855,7 +859,7 @@
     "button \"Archive Assets\" @68,394 384x54"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 536,
    "ok": true,
@@ -1011,10 +1015,10 @@
   {
    "id": "beui-candlestick-chart",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/candlestick-chart.html",
-   "natH": 472,
+   "natH": 452,
    "vpW": 520,
    "vpH": 472,
-   "atoms": 19,
+   "atoms": 18,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -1026,8 +1030,8 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Pause\" @374,28 57x32",
-    "button \"Step\" @440,28 48x32"
+    "button \"Pause\" @372,28 57x32",
+    "button \"Step\" @437,28 48x32"
    ],
    "err": "",
    "settled": true,
@@ -1088,6 +1092,7 @@
   {
    "id": "beui-card-dealer",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/card-dealer.html",
+   "moving": true,
    "natH": 368,
    "vpW": 520,
    "vpH": 368,
@@ -1115,7 +1120,7 @@
     "button \"Collect\" @353,336 63x32"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 368,
    "ok": true,
@@ -1263,7 +1268,7 @@
      "natH": 832,
      "vpW": 520,
      "vpH": 832,
-     "atoms": 55,
+     "atoms": 56,
      "controls": 15,
      "clipped": [],
      "clippedText": [],
@@ -1708,18 +1713,7 @@
     {
      "trigger": "Right click on me or long-press \u00b7 Shift ",
      "tag": "BUTTON",
-     "opened": true,
-     "kind": "menu",
-     "natH": 416,
-     "vpW": 520,
-     "vpH": 416,
-     "atoms": 12,
-     "controls": 7,
-     "clipped": [],
-     "clippedText": [],
-     "failing": [],
-     "behind": [],
-     "attempts": 1,
+     "opened": false,
      "ok": true
     }
    ]
@@ -1727,7 +1721,6 @@
   {
    "id": "beui-context-meter",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/context-meter.html",
-   "moving": true,
    "natH": 344,
    "vpW": 520,
    "vpH": 344,
@@ -1747,7 +1740,7 @@
     "button \"Add message\" @241,284 117x32"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 344,
    "ok": true,
@@ -1792,8 +1785,31 @@
   {
    "id": "beui-cylinder-carousel",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/cylinder-carousel.html",
-   "error": "TimeoutError: timed out",
-   "ok": false
+   "natH": 548,
+   "vpW": 520,
+   "vpH": 548,
+   "atoms": 6,
+   "clipped": [],
+   "clippedText": [],
+   "scrollOff": 0,
+   "controls": 2,
+   "disabled": 0,
+   "passive": 0,
+   "scrolled": 0,
+   "failing": [],
+   "behind": [],
+   "ownclip": [],
+   "ctrls": [
+    "button[tab] \"Concave Concave\" @182,54 82x32",
+    "button[tab] \"Convex Convex\" @264,54 74x32"
+   ],
+   "err": "",
+   "settled": true,
+   "attempts": 1,
+   "nat_engine": 548,
+   "ok": true,
+   "default_overlay": false,
+   "overlays": []
   },
   {
    "id": "beui-date-range-picker",
@@ -1865,13 +1881,13 @@
    "natH": 92,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 4,
+   "atoms": 2,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
    "controls": 0,
    "disabled": 0,
-   "passive": 2,
+   "passive": 0,
    "scrolled": 0,
    "failing": [],
    "behind": [],
@@ -1921,7 +1937,6 @@
   {
    "id": "beui-donut-chart",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/donut-chart.html",
-   "moving": true,
    "natH": 568,
    "vpW": 520,
    "vpH": 568,
@@ -1943,7 +1958,7 @@
     "button \"Starter 16.0%$18,400\" @132,464 256x48"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 568,
    "ok": true,
@@ -1956,7 +1971,7 @@
    "natH": 96,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 2,
+   "atoms": 4,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -1968,7 +1983,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Downloading D o w n l o \" @164,28 192x40"
+    "button \"Downloaded\" @240,28 40x40"
    ],
    "err": "",
    "settled": true,
@@ -2009,41 +2024,7 @@
     {
      "trigger": "Open left",
      "tag": "BUTTON",
-     "opened": true,
-     "kind": "dialog",
-     "natH": 328,
-     "vpW": 520,
-     "vpH": 328,
-     "atoms": 6,
-     "controls": 4,
-     "clipped": [],
-     "clippedText": [],
-     "failing": [],
-     "behind": [
-      "button \"Open left\" @152,28 98x40",
-      "button \"Open right\" @263,28 105x40"
-     ],
-     "attempts": 1,
-     "ok": true
-    },
-    {
-     "trigger": "Open right",
-     "tag": "BUTTON",
-     "opened": true,
-     "kind": "dialog",
-     "natH": 328,
-     "vpW": 520,
-     "vpH": 328,
-     "atoms": 6,
-     "controls": 4,
-     "clipped": [],
-     "clippedText": [],
-     "failing": [],
-     "behind": [
-      "button \"Open left\" @152,28 98x40",
-      "button \"Open right\" @263,28 105x40"
-     ],
-     "attempts": 1,
+     "opened": false,
      "ok": true
     }
    ]
@@ -2051,6 +2032,7 @@
   {
    "id": "beui-dropdown-menu",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/dropdown-menu.html",
+   "moving": true,
    "natH": 416,
    "vpW": 520,
    "vpH": 416,
@@ -2069,7 +2051,7 @@
     "button \"Options\" @206,92 108x40"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 416,
    "ok": true,
@@ -2306,7 +2288,6 @@
   {
    "id": "beui-file-diff",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/file-diff.html",
-   "moving": true,
    "natH": 356,
    "vpW": 520,
    "vpH": 356,
@@ -2326,7 +2307,7 @@
     "button \"Replay\" @65,304 74x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 356,
    "ok": true,
@@ -2343,6 +2324,7 @@
   {
    "id": "beui-file-tree",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/file-tree.html",
+   "moving": true,
    "natH": 476,
    "vpW": 520,
    "vpH": 476,
@@ -2369,19 +2351,12 @@
     "button[treeitem] \"README.md\" @170,364 179x36"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 476,
    "ok": true,
    "default_overlay": false,
-   "overlays": [
-    {
-     "trigger": "public",
-     "tag": "BUTTON",
-     "opened": false,
-     "ok": true
-    }
-   ]
+   "overlays": []
   },
   {
    "id": "beui-file-upload",
@@ -2522,7 +2497,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Follow\" @237,28 46x32"
+    "button \"Follow\" @243,28 34x32"
    ],
    "err": "",
    "settled": true,
@@ -2728,7 +2703,7 @@
    "natH": 370,
    "vpW": 520,
    "vpH": 370,
-   "atoms": 7,
+   "atoms": 6,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -2753,7 +2728,6 @@
   {
    "id": "beui-infinite-masonry",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/infinite-masonry.html",
-   "moving": true,
    "natH": 594,
    "vpW": 520,
    "vpH": 594,
@@ -2770,7 +2744,7 @@
    "ownclip": [],
    "ctrls": [],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 594,
    "ok": true,
@@ -2780,7 +2754,6 @@
   {
    "id": "beui-input",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/input.html",
-   "moving": true,
    "natH": 340,
    "vpW": 520,
    "vpH": 340,
@@ -2802,7 +2775,7 @@
     "input \"Ada\" @110,247 301x42"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 340,
    "ok": true,
@@ -2876,7 +2849,6 @@
   {
    "id": "beui-line-chart",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/line-chart.html",
-   "moving": true,
    "natH": 544,
    "vpW": 520,
    "vpH": 544,
@@ -2901,7 +2873,7 @@
     "button \"Target\" @201,468 68x36"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 544,
    "ok": true,
@@ -3375,7 +3347,7 @@
    "natH": 488,
    "vpW": 520,
    "vpH": 488,
-   "atoms": 36,
+   "atoms": 35,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -3413,7 +3385,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Lock\" @207,28 106x36"
+    "button \"Lock\" @213,28 94x36"
    ],
    "err": "",
    "settled": true,
@@ -3452,7 +3424,6 @@
   {
    "id": "beui-message",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/message.html",
-   "moving": true,
    "natH": 496,
    "vpW": 520,
    "vpH": 496,
@@ -3471,7 +3442,7 @@
     "textarea \"Prompt\" @70,391 381x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 496,
    "ok": true,
@@ -3481,7 +3452,6 @@
   {
    "id": "beui-message-bubble",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/message-bubble.html",
-   "moving": true,
    "natH": 496,
    "vpW": 520,
    "vpH": 496,
@@ -3500,7 +3470,7 @@
     "textarea \"Prompt\" @74,391 373x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 496,
    "ok": true,
@@ -3510,7 +3480,6 @@
   {
    "id": "beui-message-scroller",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/message-scroller.html",
-   "moving": true,
    "natH": 496,
    "vpW": 520,
    "vpH": 496,
@@ -3539,7 +3508,7 @@
     "textarea \"Prompt\" @47,391 425x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 496,
    "ok": true,
@@ -3552,7 +3521,7 @@
    "natH": 83,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 5,
+   "atoms": 4,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -3673,7 +3642,6 @@
   {
    "id": "beui-morphing-tabs",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/morphing-tabs.html",
-   "moving": true,
    "natH": 360,
    "vpW": 520,
    "vpH": 360,
@@ -3697,7 +3665,7 @@
     "button \"Close Archive\" @458,48 24x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 360,
    "ok": true,
@@ -3793,7 +3761,6 @@
   {
    "id": "beui-notification-stack",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/notification-stack.html",
-   "moving": true,
    "natH": 379,
    "vpW": 520,
    "vpH": 379,
@@ -3812,7 +3779,7 @@
     "button \"Notifications: 3. Expand\" @84,208 352x146"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 379,
    "ok": true,
@@ -3855,11 +3822,10 @@
   {
    "id": "beui-order-book",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/order-book.html",
-   "moving": true,
    "natH": 894,
    "vpW": 520,
    "vpH": 894,
-   "atoms": 103,
+   "atoms": 91,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -3893,7 +3859,7 @@
     "button \"244.50\" @45,721 43x16"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 894,
    "ok": true,
@@ -4023,9 +3989,9 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Springs, 43%\" @116,28 288x40",
+    "button \"Springs, 42%\" @116,28 288x40",
     "button \"Easing curves, 27%\" @116,76 288x40",
-    "button \"Both, it depends, 31%\" @116,124 288x40"
+    "button \"Both, it depends, 32%\" @116,124 288x40"
    ],
    "err": "",
    "settled": true,
@@ -4104,7 +4070,6 @@
   {
    "id": "beui-prediction-market",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/prediction-market.html",
-   "moving": true,
    "natH": 519,
    "vpW": 520,
    "vpH": 519,
@@ -4134,7 +4099,7 @@
     "button \"Trade Trade\" @77,454 366x48"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 519,
    "ok": true,
@@ -4475,15 +4440,25 @@
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
-   "controls": 1,
+   "controls": 6,
    "disabled": 0,
-   "passive": 5,
+   "passive": 0,
    "scrolled": 0,
    "failing": [],
    "behind": [],
-   "ownclip": [],
+   "ownclip": [
+    "button \"Love\" @269,28 36x36",
+    "button \"Haha\" @307,28 36x36",
+    "button \"Fire\" @345,28 36x36",
+    "button \"Party\" @383,27 36x36"
+   ],
    "ctrls": [
-    "button \"Reacted with Party\" @226,76 67x36"
+    "button \"Reacted with Love\" @226,76 67x36",
+    "button \"Like\" @231,28 36x36",
+    "button \"Love\" @269,28 36x36 OWN_CLIP",
+    "button \"Haha\" @307,28 36x36 OWN_CLIP",
+    "button \"Fire\" @345,28 36x36 OWN_CLIP",
+    "button \"Party\" @383,27 36x36 OWN_CLIP"
    ],
    "err": "",
    "settled": true,
@@ -4491,7 +4466,14 @@
    "nat_engine": 140,
    "ok": true,
    "default_overlay": false,
-   "overlays": []
+   "overlays": [
+    {
+     "trigger": "Reacted with Fire",
+     "tag": "BUTTON",
+     "opened": false,
+     "ok": true
+    }
+   ]
   },
   {
    "id": "beui-refresh-button",
@@ -4511,7 +4493,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Refreshing R e f r e s h\" @200,28 120x36"
+    "button \"Updated R e f r U p d a \" @200,28 120x36"
    ],
    "err": "",
    "settled": true,
@@ -4716,7 +4698,7 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Sending S e n d i n g\" @218,28 84x36"
+    "button \"Sent S e n t\" @220,28 80x36"
    ],
    "err": "",
    "settled": true,
@@ -4736,7 +4718,7 @@
    "atoms": 58,
    "clipped": [],
    "clippedText": [],
-   "scrollOff": 44,
+   "scrollOff": 46,
    "controls": 29,
    "disabled": 0,
    "passive": 0,
@@ -4789,7 +4771,7 @@
    "natH": 176,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 3,
+   "atoms": 2,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -4852,7 +4834,6 @@
   {
    "id": "beui-signup-form",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/signup-form.html",
-   "moving": true,
    "natH": 702,
    "vpW": 520,
    "vpH": 702,
@@ -4878,7 +4859,7 @@
     "button \"Sign in\" @320,641 43x20"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 702,
    "ok": true,
@@ -4954,7 +4935,6 @@
   {
    "id": "beui-star-rating",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/star-rating.html",
-   "moving": true,
    "natH": 93,
    "vpW": 520,
    "vpH": 325,
@@ -4977,7 +4957,7 @@
     "button[radio] \"5 of 5 stars\" @308,28 32x32"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 93,
    "ok": true,
@@ -4987,7 +4967,6 @@
   {
    "id": "beui-status-bar",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/status-bar.html",
-   "moving": true,
    "natH": 405,
    "vpW": 520,
    "vpH": 405,
@@ -5007,7 +4986,7 @@
     "button \"Simulate incident\" @293,28 117x32"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 405,
    "ok": true,
@@ -5285,7 +5264,6 @@
   {
    "id": "beui-tabs",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/tabs.html",
-   "moving": true,
    "natH": 543,
    "vpW": 520,
    "vpH": 543,
@@ -5322,7 +5300,7 @@
     "button[tab] \"Closed\" @205,471 67x44"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 543,
    "ok": true,
@@ -5357,7 +5335,7 @@
    "err": "",
    "settled": true,
    "attempts": 1,
-   "nat_engine": 164,
+   "nat_engine": 136,
    "ok": true,
    "default_overlay": false,
    "overlays": []
@@ -5368,7 +5346,7 @@
    "natH": 92,
    "vpW": 520,
    "vpH": 325,
-   "atoms": 7,
+   "atoms": 6,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -5491,11 +5469,10 @@
   {
    "id": "beui-todo-list",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/todo-list.html",
-   "moving": true,
    "natH": 386,
    "vpW": 520,
    "vpH": 386,
-   "atoms": 4,
+   "atoms": 12,
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
@@ -5507,11 +5484,11 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Implementation plan 4 of\" @138,29 243x44",
-    "button \"Replay\" @137,334 70x24"
+    "button \"Implementation plan 3 of\" @106,29 309x44",
+    "button \"Replay\" @105,334 70x24"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 386,
    "ok": true,
@@ -5715,6 +5692,7 @@
   {
    "id": "beui-volume-profile",
    "url": "https://appassets.androidplatform.net/assets/blocks/beui/volume-profile.html",
+   "moving": true,
    "natH": 619,
    "vpW": 520,
    "vpH": 619,
@@ -5735,7 +5713,7 @@
     "button[tab] \"Week Week\" @383,40 54x32"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 619,
    "ok": true,
@@ -6531,6 +6509,7 @@
   {
    "id": "blocksso-command-menu-02",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/command-menu-02.html",
+   "moving": true,
    "natH": 448,
    "vpW": 520,
    "vpH": 448,
@@ -6581,7 +6560,7 @@
     "div[option] \"View Keyboard Shortcuts \" @28,396 464x40"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 448,
    "ok": true,
@@ -6640,7 +6619,6 @@
   {
    "id": "blocksso-command-menu-04",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/command-menu-04.html",
-   "moving": true,
    "natH": 469,
    "vpW": 520,
    "vpH": 469,
@@ -6672,7 +6650,7 @@
     "div[option] \"Review API rate limit op\" @32,405 456x48"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 469,
    "ok": true,
@@ -6682,7 +6660,6 @@
   {
    "id": "blocksso-dashboard-01",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/dashboard-01.html",
-   "moving": true,
    "natH": 817,
    "vpW": 520,
    "vpH": 817,
@@ -6715,7 +6692,7 @@
     "button \"Next\" @155,773 48x28"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 817,
    "ok": true,
@@ -7037,7 +7014,6 @@
   {
    "id": "blocksso-dialog-08",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/dialog-08.html",
-   "moving": true,
    "natH": 455,
    "vpW": 520,
    "vpH": 455,
@@ -7061,7 +7037,7 @@
     "button \"Close\" @468,8 28x28"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 455,
    "ok": true,
@@ -7483,6 +7459,7 @@
   {
    "id": "blocksso-file-upload-06",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/file-upload-06.html",
+   "moving": true,
    "natH": 479,
    "vpW": 520,
    "vpH": 479,
@@ -7501,7 +7478,7 @@
     "button \"browse files\" @269,32 76x22"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 479,
    "ok": true,
@@ -7547,6 +7524,7 @@
   {
    "id": "blocksso-form-layout-02",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/form-layout-02.html",
+   "moving": true,
    "natH": 1282,
    "vpW": 520,
    "vpH": 1282,
@@ -7573,7 +7551,7 @@
     "button \"Save settings\" @364,1210 106x32"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 1282,
    "ok": true,
@@ -7955,9 +7933,9 @@
    "id": "blocksso-login-01",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/login-01.html",
    "moving": true,
-   "natH": 367,
+   "natH": 368,
    "vpW": 520,
-   "vpH": 366,
+   "vpH": 367,
    "atoms": 10,
    "clipped": [],
    "clippedText": [],
@@ -7973,13 +7951,13 @@
     "input \"john@company.com\" @16,116 488x32",
     "button \"Sign in\" @16,164 488x32",
     "a \"Sign in with Google\" @16,260 488x32",
-    "a \"terms of service\" @178,309 86x14",
-    "a \"privacy policy\" @290,309 72x14"
+    "a \"terms of service\" @178,310 86x14",
+    "a \"privacy policy\" @290,310 72x14"
    ],
    "err": "",
    "settled": false,
    "attempts": 1,
-   "nat_engine": 366,
+   "nat_engine": 367,
    "ok": true,
    "default_overlay": false,
    "overlays": []
@@ -8024,7 +8002,7 @@
    "moving": true,
    "natH": 400,
    "vpW": 520,
-   "vpH": 400,
+   "vpH": 399,
    "atoms": 9,
    "clipped": [],
    "clippedText": [],
@@ -8040,12 +8018,12 @@
     "input \"ephraim@blocks.so\" @16,142 488x32",
     "input \"**************\" @16,218 488x32",
     "button \"Sign in\" @16,282 488x32",
-    "a \"Reset password\" @162,340 100x16"
+    "a \"Reset password\" @162,339 100x16"
    ],
    "err": "",
    "settled": false,
    "attempts": 1,
-   "nat_engine": 400,
+   "nat_engine": 399,
    "ok": true,
    "default_overlay": false,
    "overlays": []
@@ -8056,7 +8034,7 @@
    "moving": true,
    "natH": 624,
    "vpW": 520,
-   "vpH": 623,
+   "vpH": 624,
    "atoms": 16,
    "clipped": [],
    "clippedText": [],
@@ -8072,15 +8050,15 @@
     "a \"Sign up\" @163,132 47x16",
     "a \"Login with GitHub\" @176,182 167x38",
     "a \"Login with Google\" @178,236 164x38",
-    "input \"ephraim@blocks.so\" @16,365 488x32",
-    "input \"********\" @16,441 488x32",
-    "button \"Sign in\" @16,505 488x32",
+    "input \"ephraim@blocks.so\" @16,366 488x32",
+    "input \"********\" @16,442 488x32",
+    "button \"Sign in\" @16,506 488x32",
     "a \"Reset password\" @162,563 100x16"
    ],
    "err": "",
    "settled": false,
    "attempts": 1,
-   "nat_engine": 623,
+   "nat_engine": 624,
    "ok": true,
    "default_overlay": false,
    "overlays": []
@@ -8316,9 +8294,9 @@
    "id": "blocksso-onboarding-01",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/onboarding-01.html",
    "moving": true,
-   "natH": 534,
+   "natH": 535,
    "vpW": 520,
-   "vpH": 533,
+   "vpH": 534,
    "atoms": 24,
    "clipped": [],
    "clippedText": [],
@@ -8335,7 +8313,7 @@
     "div[button] \"Complete your profile\" @33,107 414x50",
     "div[button] \"Set up your workspace Cu\" @33,157 414x140",
     "a \"Configure workspace\" @82,256 143x28",
-    "div[button] \"Invite your team\" @33,296 414x50",
+    "div[button] \"Invite your team\" @33,297 414x50",
     "div[button] \"Connect integrations\" @33,347 414x50",
     "div[button] \"Create your first workfl\" @33,398 414x50",
     "div[button] \"Set up notifications\" @33,449 414x50"
@@ -8343,7 +8321,7 @@
    "err": "",
    "settled": false,
    "attempts": 1,
-   "nat_engine": 533,
+   "nat_engine": 534,
    "ok": true,
    "default_overlay": false,
    "overlays": [
@@ -8412,7 +8390,6 @@
   {
    "id": "blocksso-onboarding-03",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/onboarding-03.html",
-   "moving": true,
    "natH": 656,
    "vpW": 520,
    "vpH": 656,
@@ -8435,7 +8412,7 @@
     "a \"help@example.com\" @275,605 124x16"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 656,
    "ok": true,
@@ -8445,7 +8422,6 @@
   {
    "id": "blocksso-onboarding-04",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/onboarding-04.html",
-   "moving": true,
    "natH": 544,
    "vpW": 520,
    "vpH": 544,
@@ -8468,7 +8444,7 @@
     "button \"Build your first API\" @69,485 382x42"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 544,
    "ok": true,
@@ -8494,7 +8470,7 @@
    "moving": true,
    "natH": 336,
    "vpW": 520,
-   "vpH": 335,
+   "vpH": 336,
    "atoms": 23,
    "clipped": [],
    "clippedText": [],
@@ -8510,7 +8486,7 @@
    "err": "",
    "settled": false,
    "attempts": 1,
-   "nat_engine": 335,
+   "nat_engine": 336,
    "ok": true,
    "default_overlay": false,
    "overlays": []
@@ -8544,7 +8520,6 @@
   {
    "id": "blocksso-onboarding-07",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/onboarding-07.html",
-   "moving": true,
    "natH": 480,
    "vpW": 520,
    "vpH": 480,
@@ -8552,7 +8527,7 @@
    "clipped": [],
    "clippedText": [],
    "scrollOff": 0,
-   "controls": 2,
+   "controls": 1,
    "disabled": 0,
    "passive": 0,
    "scrolled": 0,
@@ -8560,11 +8535,10 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"\" @472,16 32x32",
     "button \"Logs overview (3)\" @16,162 488x42"
    ],
    "err": "",
-   "settled": false,
+   "settled": true,
    "attempts": 1,
    "nat_engine": 480,
    "ok": true,
@@ -8652,6 +8626,7 @@
   {
    "id": "blocksso-sidebar-03",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/sidebar-03.html",
+   "moving": true,
    "natH": 328,
    "vpW": 900,
    "vpH": 328,
@@ -8683,7 +8658,7 @@
     "button \"Alpha Inc. Free\" @16,264 224x48"
    ],
    "err": "",
-   "settled": true,
+   "settled": false,
    "attempts": 1,
    "nat_engine": 328,
    "ok": true,
@@ -9252,13 +9227,13 @@
   {
    "id": "blocksso-table-01",
    "url": "https://appassets.androidplatform.net/assets/blocks/blocksso/table-01.html",
-   "natH": 294,
+   "natH": 350,
    "vpW": 520,
-   "vpH": 325,
+   "vpH": 350,
    "atoms": 51,
    "clipped": [],
    "clippedText": [],
-   "scrollOff": 0,
+   "scrollOff": 9,
    "controls": 3,
    "disabled": 1,
    "passive": 0,
@@ -9267,14 +9242,14 @@
    "behind": [],
    "ownclip": [],
    "ctrls": [
-    "button \"Collapse row\" @1,35 33x37",
-    "button \"Expand row\" @1,179 33x37",
-    "button \"Expand row\" @1,217 33x37"
+    "button \"Collapse row\" @1,42 40x44",
+    "button \"Expand row\" @1,214 40x44",
+    "button \"Expand row\" @1,260 40x44"
    ],
    "err": "",
    "settled": true,
    "attempts": 1,
-   "nat_engine": 294,
+   "nat_engine": 350,
    "ok": true,
    "default_overlay": false,
    "overlays": []
