@@ -63,6 +63,7 @@ import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasTextEditHud
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
 import com.example.inkstudio.ui.components.ArtboardTagRow
@@ -251,7 +252,6 @@ fun InkStudioApp(
                                 onMutateNodes = vm::commitLiveNodeMutation,
                                 onAddNode = { vm.addNode(it) },
                                 onStartTextEdit = vm::setEditingTextNode,
-                                onCommitTextEdit = vm::commitTextEdit,
                                 onAppendPenAnchor = vm::appendPenDraftAnchor,
                                 onUpdateLastPenAnchor = vm::updateLastPenDraftAnchor,
                                 onCommitPenDraft = vm::commitPenDraft,
@@ -274,8 +274,6 @@ fun InkStudioApp(
                                 onEnterAtomMode = vm::enterAtomMode,
                                 onPickAtom = vm::pickBlockAtom,
                                 onBeginAtomTextEdit = vm::beginAtomTextEdit,
-                                onCommitAtomText = vm::commitAtomTextEdit,
-                                onCancelAtomTextEdit = vm::cancelAtomTextEdit,
                                 onClearAtomPick = vm::clearAtomPick,
                                 onExitAtomMode = vm::exitAtomMode,
                                 onCanvasSizeChange = vm::setCanvasSize,
@@ -392,6 +390,18 @@ fun InkStudioApp(
                             AssetYardTab(
                                 themeDark = state.themeDark,
                                 onClick = { vm.openSheet(SheetTab.IMAGES) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // Text edit HUDs sit above every canvas chip and wheel.
+                            // They place themselves below the artboard tag row.
+                            CanvasTextEditHud(
+                                state = state,
+                                onStartTextEdit = vm::setEditingTextNode,
+                                onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
+                                onCommitTextEdit = vm::commitTextEdit,
+                                onCommitAtomText = vm::commitAtomTextEdit,
+                                onCancelAtomTextEdit = vm::cancelAtomTextEdit,
                                 modifier = Modifier.fillMaxSize()
                             )
                                 }
