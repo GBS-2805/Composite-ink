@@ -148,8 +148,6 @@ private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
 }
 
 
-private fun selectedIdsSizeOne(ids: List<String>): Boolean = ids.size == 1
-
 @Composable
 fun VectorCanvasView(
     state: StudioUiState,
@@ -651,9 +649,6 @@ fun VectorCanvasView(
                         boardResting && state.activeSheet == null
                     val atomsVisible = isHtmlBlock && node.id == state.atomModeNodeId &&
                         node.id == liveNode?.id && state.activeSheet == null
-                    val atomsPillVisible = isHtmlBlock && node.id in state.selectedIds &&
-                        node.id != state.atomModeNodeId && state.activeSheet == null &&
-                        selectedIdsSizeOne(state.selectedIds)
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(relativePx.x.roundToInt(), relativePx.y.roundToInt()) }
@@ -790,30 +785,6 @@ fun VectorCanvasView(
                                     )
                                 }
                             }
-                            }
-                        }
-                        if (atomsPillVisible) {
-                            // Web LKLayer ATOMS pill: top -30, left 30, minHeight 24, radius 999.
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .offset(x = 30.dp, y = (-30).dp)
-                                    .heightIn(min = 24.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color(0xD113151A))
-                                    .border(1.dp, selAccent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 9.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "ATOMS",
-                                    color = selAccent,
-                                    fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.72.sp,
-                                    maxLines = 1
-                                )
                             }
                         }
                     }
@@ -1083,6 +1054,66 @@ fun VectorCanvasView(
             }
         }
 
+    }
+}
+
+/**
+ * Web LKLayer ATOMS pill for the single selected live block.
+ * The host draws this above the canvas chrome, outside the artboard clip.
+ * [atomsPillPlacement] keeps it fully visible: 30 dp right and 30 dp above
+ * the block top-left, clamped below the artboard tag row (CANVAS chip and add
+ * chip) and inside the canvas edges.
+ */
+@Composable
+fun CanvasAtomsPill(
+    state: StudioUiState,
+    modifier: Modifier = Modifier
+) {
+    if (state.selectedIds.size != 1) return
+    if (state.activeSheet != null || state.atomModeNodeId != null) return
+    val node = state.nodes.firstOrNull { it.id == state.selectedIds[0] } ?: return
+    if (node.htmlBlockId.isNullOrBlank() || !node.visible) return
+    val owner = node.artboardId.ifBlank { state.activeArtboardId }
+    if (owner != state.activeArtboardId) return
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val widthDp = constraints.maxWidth / density.density
+        val heightDp = constraints.maxHeight / density.density
+        val place = atomsPillPlacement(
+            node,
+            state.viewport,
+            state.artboard,
+            widthDp,
+            heightDp
+        )
+        val selAccent = WheelChrome.selectionAccent(state.wheelPalette)
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        (place.left * density.density).roundToInt(),
+                        (place.top * density.density).roundToInt()
+                    )
+                }
+                .heightIn(min = 24.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xD113151A))
+                .border(1.dp, selAccent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 9.dp, vertical = 2.dp)
+                .testTag("atoms_pill"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "ATOMS",
+                color = selAccent,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.72.sp,
+                maxLines = 1
+            )
+        }
     }
 }
 

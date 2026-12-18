@@ -63,6 +63,7 @@ import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasAtomsPill
 import com.example.inkstudio.ui.canvas.CanvasTextEditHud
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
@@ -390,6 +391,13 @@ fun InkStudioApp(
                             AssetYardTab(
                                 themeDark = state.themeDark,
                                 onClick = { vm.openSheet(SheetTab.IMAGES) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // ATOMS pill sits above the canvas chrome and outside
+                            // the artboard clip; it places itself below the tag row.
+                            CanvasAtomsPill(
+                                state = state,
                                 modifier = Modifier.fillMaxSize()
                             )
 
