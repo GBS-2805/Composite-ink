@@ -38,6 +38,34 @@ var InkBlockAtoms = (() => {
       const ccs = win.getComputedStyle(c);
       return ccs.display.startsWith("inline") || c.tagName.toLowerCase() === "svg" || c.tagName.toLowerCase() === "br";
     });
+    /* Elements painted behind other content (for example the Done/Pin/Later/
+       Trash swipe-action buttons behind a swipeable row) are not visible to
+       the user and must not become atoms: they cover the row icon and win
+       the atom tap. Sample three points; keep the element when any point hits
+       it, one of its descendants, or an ancestor. */
+    const isCovered = (el, r) => {
+      try {
+        if (win.getComputedStyle(el).pointerEvents === "none") return false;
+        const doc = root.ownerDocument || document;
+        const pts = [
+          [r.left + r.width * 0.5, r.top + r.height * 0.5],
+          [r.left + r.width * 0.25, r.top + r.height * 0.25],
+          [r.left + r.width * 0.75, r.top + r.height * 0.75]
+        ];
+        let seen = false;
+        for (const pt of pts) {
+          const x = pt[0], y = pt[1];
+          if (x < 0 || y < 0 || x >= win.innerWidth || y >= win.innerHeight) continue;
+          const hit = doc.elementFromPoint(x, y);
+          if (!hit) continue;
+          seen = true;
+          if (hit === el || el.contains(hit) || hit.contains(el)) return false;
+        }
+        return seen;
+      } catch (e) {
+        return false;
+      }
+    };
     let rootCand = null;
     const rootCands = [];
     const scan = (relaxed) => {
@@ -48,6 +76,7 @@ var InkBlockAtoms = (() => {
         if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) return;
         const r = el.getBoundingClientRect();
         if (r.width < 8 || r.height < 6) return;
+        if (isCovered(el, r)) return;
         const isTextRun = (el.textContent || "").trim().length > 0 && el.childElementCount > 0 && inlineKids(el);
         if (r.width > natW * 0.98 && r.height > natH * 0.9 && !(relaxed && isTextRun)) {
           if (!relaxed) rootCands.push(el);
