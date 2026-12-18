@@ -14,7 +14,11 @@ board JSON and the live block DOM (WebView DevTools) to verify:
     text, Done saves it, and both edits survive a force-stop and restart;
   * AI Sidebar icon atom edit (SWAP ICON Heart) and DOM update;
   * ATOMS pill on rotated -45, right-edge and right-fit blocks: fully on
-    screen, clear of the tag chips, and its tap enters ATOMS mode.
+    screen, clear of the tag chips, and its tap enters ATOMS mode;
+  * drops from Kits (shared React preview page) and from Bench "Drop on board"
+    create live HTML nodes (htmlBlockId set, no static blockStyle), and a real
+    atom text edit on the dropped shared-preview block updates the DOM and the
+    saved atomEdits.
 
 The active board file is backed up first and restored at the end.
 
@@ -539,6 +543,118 @@ def flow_ai_sidebar():
     shot("15-ai-sidebar-after-close.png")
 
 
+def launch_empty_board(title, h=560.0, w=390.0, wait=8.0):
+    """A 390 x 560 artboard with no nodes, so a real drop is the only node."""
+    bc.make_board(title, ["beui-button-base"], BOARD_TMP, BOARD_ID, height=h, width=w)
+    board = json.load(open(BOARD_TMP))
+    board["project"]["nodes"] = []
+    json.dump(board, open(BOARD_TMP, "w"))
+    write_board_text(BOARD_ID, open(BOARD_TMP).read())
+    shell("am force-stop %s" % bc.PKG)
+    time.sleep(1.0)
+    shell("am start -n %s/%s" % (bc.PKG, bc.ACTIVITY))
+    time.sleep(wait)
+
+
+def board_nodes(bid):
+    try:
+        return json.loads(read_board_text(bid))["project"]["nodes"]
+    except Exception:
+        return []
+
+
+def wait_nodes(count, timeout=10, desc="saved nodes"):
+    deadline = time.time() + timeout
+    last = []
+    while time.time() < deadline:
+        last = board_nodes(BOARD_ID)
+        if len(last) == count:
+            return last
+        time.sleep(0.4)
+    raise CheckError("timeout waiting for %s (got %d)" % (desc, len(last)))
+
+
+def flow_drop_paths():
+    print("Flow 4: shared-preview drop from Kits, Bench drop, real atom edit")
+    launch_empty_board("Canvas emulator drop paths")
+
+    # Kits sheet via Explore: search Button, tap its card. beui-button-base has
+    # no standalone page; it loads the shared bundled React preview page.
+    explore = wait_dump(lambda ns: find(ns, text="Explore"), timeout=9, desc="Explore tab")
+    tap(*center(explore["b"]), wait=1.8)
+    field = wait_dump(lambda ns: find(ns, cls="EditText"), timeout=9, desc="Kits search field")
+    tap(*center(field["b"]), wait=0.6)
+    type_text("Button", wait=1.2)
+    card = wait_dump(lambda ns: next((n for n in ns if n["cd"].startswith("Button real block")), None),
+                     timeout=9, desc="Button card preview")
+    tap(*center(card["b"]), wait=3.2)
+    shot("18-drop-kits-button.png")
+    nodes = wait_nodes(1, timeout=10, desc="Kits drop node")
+    node = nodes[0]
+    if node.get("htmlBlockId") != "beui-button-base" or node.get("blockStyle") is not None:
+        raise CheckError("Kits drop was not live HTML: htmlBlockId=%r blockStyle=%r" %
+                         (node.get("htmlBlockId"), node.get("blockStyle")))
+    print("  PASS Kits drop: htmlBlockId=beui-button-base, blockStyle=None (shared preview)")
+
+    wait_js(lambda v: bool(v), "document.querySelectorAll('[data-ink-atom]').length > 1",
+            timeout=25, desc="shared preview atoms tagged")
+    shot("19-drop-kits-live.png")
+    atoms = wait_dump(lambda ns: find(ns, text="ATOMS"), timeout=8, desc="ATOMS pill after drop")
+    enter_atoms(atoms)
+    btn = wait_dump(lambda ns: find(ns, cls="Button"), timeout=9, desc="Button atom in ATOMS mode")
+    tap(*center(btn["b"]), wait=1.0)
+    wait_dump(lambda ns: find(ns, text="Edit block text"), timeout=9, desc="text HUD on shared block")
+    nodes = ui_dump()
+    done = find(nodes, text="Done")
+    if not done:
+        raise CheckError("HUD Done button missing")
+    key(123)
+    type_text("%s2")
+    tap(*center(done["b"]), wait=1.6)
+    wait_board(lambda e: any((x.get("text") or "") == "Button 2" for x in e.values()),
+               BOARD_ID, desc="text Button 2 in atomEdits")
+    wait_js(lambda v: v == "Button 2",
+            "(document.querySelector('[data-ink-atom=\"p1\"]')||{}).textContent",
+            timeout=12, desc="DOM Button 2 after atom edit")
+    print("  PASS shared-preview atom edit: atomEdits text='Button 2', DOM='Button 2'")
+    shot("20-drop-kits-button-edited.png")
+
+    # Bench "Drop on board": leave atom mode, open More > Bench, drop the
+    # selected starter block (bencho-heat-word, also on the shared preview page).
+    tap(30, 1600, wait=0.8)
+    tap(SCREEN_W * 0.905, SCREEN_W * 0.185, wait=0.9)
+    bench = wait_dump(lambda ns: find(ns, text="Bench"), timeout=6, desc="Bench menu item")
+    tap(*center(bench["b"]), wait=2.0)
+    drop = wait_dump(lambda ns: find(ns, text="Drop on board"), timeout=9, desc="Drop on board button")
+    shot("21-bench-drop-button.png")
+    tap(*center(drop["b"]), wait=3.2)
+    nodes = wait_nodes(2, timeout=10, desc="Bench drop node")
+    node = nodes[-1]
+    if node.get("htmlBlockId") != "bencho-heat-word" or node.get("blockStyle") is not None:
+        raise CheckError("Bench drop was not live HTML: htmlBlockId=%r blockStyle=%r" %
+                         (node.get("htmlBlockId"), node.get("blockStyle")))
+    print("  PASS Bench drop: htmlBlockId=bencho-heat-word, blockStyle=None (live HTML)")
+    # The live shared page reports its own height (214 CSS -> ~173 dp); the
+    # default drop height is 640 dp, so a changed height proves the page loaded
+    # and the atom engine measured it. (Heat map is a canvas: no body text.)
+    measured = None
+    deadline = time.time() + 18
+    while time.time() < deadline:
+        cur = board_nodes(BOARD_ID)
+        if len(cur) >= 2 and (cur[-1].get("height") or 999) < 300:
+            measured = cur[-1].get("height")
+            break
+        time.sleep(0.4)
+    if measured is None:
+        raise CheckError("Bench drop WebView did not measure content (height=%r)" %
+                         (board_nodes(BOARD_ID)[-1].get("height") if board_nodes(BOARD_ID) else None))
+    print("  PASS Bench drop live page measured: height=%s dp" % measured)
+    wait_dump(lambda ns: find(ns, text="ATOMS"), timeout=8, desc="ATOMS pill on Bench block")
+    if find(ui_dump(), text="STATIC · NOT LIVE"):
+        raise CheckError("Bench drop shows the STATIC · NOT LIVE badge")
+    shot("22-bench-dropped-live.png")
+
+
 def flow_pill_cases():
     print("Flow 3: ATOMS pill on rotated and right-edge blocks")
     cases = [
@@ -563,6 +679,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL") or SERIAL)
     ap.add_argument("--out-dir", default=OUT_DIR)
+    ap.add_argument("--only-flow", default="",
+                    help="run only this flow function name (e.g. flow_drop_paths)")
     args = ap.parse_args()
     SERIAL = args.serial
     OUT_DIR = args.out_dir
@@ -589,8 +707,13 @@ def main():
           (SERIAL, SCREEN_W, SCREEN_H, BOARD_ID, len(backup)))
 
     failures = []
+    flows = (flow_swipeable_list, flow_ai_sidebar, flow_pill_cases, flow_drop_paths)
+    if args.only_flow:
+        flows = tuple(f for f in flows if f.__name__ == args.only_flow)
+        if not flows:
+            raise SystemExit("no flow named %s" % args.only_flow)
     try:
-        for flow in (flow_swipeable_list, flow_ai_sidebar, flow_pill_cases):
+        for flow in flows:
             try:
                 flow()
             except CheckError as e:

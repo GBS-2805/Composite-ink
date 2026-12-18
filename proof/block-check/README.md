@@ -1,5 +1,67 @@
 # Block catalogue check and floorless layout proof (2026-12-17)
 
+## Shared-preview sweep + atom edit check (2026-12-18)
+
+Every block drop is now live HTML. `StudioViewModel.dropCatalogueItemOnCanvas`
+looks the item up with `HtmlBlockCatalogue.find` and calls `dropHtmlBlock`;
+`promoteBenchBlockToCanvas` uses the same function. The static native renderer
+is kept only for thumbnails, the Bench preview and old saved static nodes.
+The 584 catalogue items split into 217 items with their own HTML page and 367
+items that load the shared bundled React preview page
+(`web/block-preview.html?id=<id>&w=420`). The 220 standalone page files include
+3 page ids that are not in the 584 item list.
+
+`tools/block_check.py` gained:
+
+- `--catalogue {standalone,shared,all}` (default `standalone`): `shared` checks
+  the 367 shared-preview items through the same URL the app loads; the tool
+  waits for the shared preview to mount before it checks.
+- `--edit-check`: applies one real atom edit through the app engine config in
+  the live page and verifies the DOM. It tries up to 5 text atoms first (same
+  `fp`/`tag` text path as the inline editor), then a CSS `outline-color` edit
+  through the engine rule path on up to 5 atoms. Apply and read run in one JS
+  task, so a block whose own timer/animation rewrites its text cannot overwrite
+  the edit before it is verified. Blocks with only the `bg` atom are reported
+  as `no atoms`, not failed.
+- Folded controls that the author took out of the tab order (`tabindex="-1"`)
+  and that sit under their own component are recorded as `OWN_CLIP`, not
+  `COVERED` (Action node: the 4 fan buttons sit under the card until hover).
+
+Command:
+
+```
+python3 tools/block_check.py --catalogue shared --edit-check --max-overlays 0 \
+    --workers 4 --out proof/block-check/shared-preview-2026-12-18.json \
+    --label shared-preview-2026-12-18
+```
+
+Result (`shared-preview-2026-12-18.json`): **367 blocks, 0 failed, 367 passed**,
+2 default overlays, 0 trigger overlays opened (max-overlays 0). Edit check:
+**258 edited ok (221 text, 37 colour), 109 no atoms, 0 failed**.
+
+The first sweep reported 9 blocks; each was re-checked and the JSON holds the
+final 367 results:
+
+- 7 edit-probe false negatives, caused by the probe and fixed in the tool, not
+  by block edits: `beui-agent-progress` (live timer rewrote its text),
+  `reactbits-rotatingtext` and `reactbits-swipetoast` (their own animation
+  cleared the text), `reactbits-circularcarousel` (element re-rendered),
+  `reactbits-statusmark`, `bencho-palette`, `bencho-aspect` (icon colour uses
+  `color`, not CSS rule override of `color`). All 7 passed with the synchronous
+  read and retry probe.
+- `reactbits-lanyard`: CDP `TimeoutError` during the 4-worker sweep; passed
+  with `--workers 1` (24 s).
+- `bencho-action-node`: 4 folded fan buttons recorded as `COVERED(div.nod-top)`;
+  the component CSS says the card paints over the fan at rest by design and the
+  buttons are `tabindex="-1"` until hover. The check now records them as
+  `OWN_CLIP`; the block passes, and its text atom edit passes.
+
+Re-checks used `--resume --only <id> --workers 1|2` after removing the flagged
+entry from the JSON. The edit check sets the engine config directly in the
+page (the same path the inline editor saves); the real tap on the ATOMS pill,
+HUD text edit and DOM check on the device are in
+`proof/emulator-check/README.md` (Flow 4).
+
 ## Step 6: repeatable check + baseline
 
 Script: `tools/block_check.py`. It drives the live block WebViews in the app
