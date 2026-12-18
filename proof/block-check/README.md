@@ -328,7 +328,7 @@ and the old text was gone.
 
 ## Canvas rest fixes (2026-12-18)
 
-The canvas check of the five blocks found three rest-state issues. They are
+The canvas check of the five blocks found three rest-state issues. Two are
 fixed in `BlockAtomsEngine.kt`:
 
 - `beui-bump-chart`, `beui-liquidity-heatmap`: the plot is a fixed-width chart
@@ -341,15 +341,15 @@ fixed in `BlockAtomsEngine.kt`:
   560 -> 464 (0.829), liquidity-heatmap 576 -> 464 (0.806). The full chart and
   price axis show at rest with no horizontal scroll. The same rule fits
   `beui-sankey-chart` (512 -> 464, height 428 -> 383).
-- `beui-swipeable-list`: the ghost row text ("Finalize the announcement copy"
-  between rows 2 and 3) was a stale WebView hardware-layer tile. The live
-  block WebView now uses a software layer (`softwareLayer = true`), which
-  renders clean at rest. Swiping the first row still works (Trash is
-  revealed). The gray strip under the footer was the card's `shadow-2xl` cut
-  at the node box. `shadowBleed()` adds the downward reach of a large drop
-  shadow (48 px or more, non-fixed, unclipped) on an element flush with the
-  page bottom to natH (capped at 80 px): swipeable-list 411 -> 474, so the
-  shadow fades out naturally.
+- `beui-swipeable-list`: the gray strip under the footer was the card's
+  `shadow-2xl` cut at the node box. `shadowBleed()` adds the downward reach of
+  a large drop shadow (48 px or more, non-fixed, unclipped) on an element
+  flush with the page bottom to natH (capped at 80 px): swipeable-list
+  411 -> 474, so the shadow fades out naturally. The ghost row text ("Finalize
+  the announcement copy" between rows 2 and 3) is still visible on the
+  emulator. A software WebView layer removed it but made all live blocks blank
+  on a real device, so that change was reverted and the live WebView keeps
+  its hardware layer. Swiping the first row works (Trash is revealed).
 - `beui-price-target-fan`, `beui-timeline`: no change.
 
 Canvas screenshots were recaptured at rest on `emulator-5554` (artboard
@@ -358,7 +358,8 @@ Canvas screenshots were recaptured at rest on `emulator-5554` (artboard
 `canvas-swipeable-list.png`, `canvas-timeline.png`. All five WebViews are
 939 px wide: bump-chart 496 CSS (894 px), liquidity-heatmap 596 CSS
 (1074 px), price-target-fan 548 px, swipeable-list 474 CSS (856 px), timeline
-1270 px. The old `*-after-swipe.png` shots were removed.
+1270 px. `canvas-swipeable-list.png` shows the current hardware-layer render,
+including the ghost row text. The old `*-after-swipe.png` shots were removed.
 
 Full re-run on the final build (`overlays-open-restfit2.json`, 4 workers)
 against `overlays-open-review.json`: 220 blocks, 0 failed, 220 passed, 19
