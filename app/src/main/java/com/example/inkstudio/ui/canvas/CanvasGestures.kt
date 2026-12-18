@@ -324,9 +324,14 @@ class CanvasGestureMachine {
             val ux = local.x / max(1f, node.width) * 520f
             val uy = local.y / max(1f, node.width) * 520f
             val rects = (ctx.blockAtoms[node.id] ?: emptyList()).filter { it.id != "bg" }
-            val hitAtom = rects.lastOrNull { a ->
+            val hits = rects.filter { a ->
                 ux >= a.x - 6f && ux <= a.x + a.w + 6f && uy >= a.y - 6f && uy <= a.y + a.h + 6f
             }
+            // Painted panel backgrounds (popover/menu panels) are collected
+            // after the labels drawn over them. Prefer any non-box atom under
+            // the finger so a tap on a label opens text edit, while a tap on
+            // empty panel space still picks the box.
+            val hitAtom = hits.lastOrNull { it.kind != "box" } ?: hits.lastOrNull()
             if (hitAtom != null) {
                 lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
                 actions += CanvasGestureAction.PickAtom(node.id, hitAtom.id)

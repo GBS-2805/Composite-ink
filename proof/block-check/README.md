@@ -190,3 +190,29 @@ previous run (`overlays-open.json`):
 - Remaining resting failures (5, unchanged): `beui-bump-chart`,
   `beui-liquidity-heatmap`, `beui-price-target-fan`, `beui-swipeable-list`,
   `beui-timeline`.
+
+## Device check on the emulator
+
+`app-debug.apk` was built and installed on `emulator-5554` (1080 x 2400), then
+each fixed block was opened on a fresh single-block board (artboard 390 x 560,
+node width 360):
+
+| Block | Trigger | Overlay box (520 CSS px) | WebView rest -> open | Text edit | Overlay after Done |
+| --- | --- | --- | --- | --- | --- |
+| `beui-popover` | Edit profile | dialog 147,82..435,238 | 71,597..1010,769 -> ..1027 | Dimensions -> Sizing | open at 147,82..435,238 |
+| `beui-drawer` | Open left | dialog 0,0..320,328 | 71,597..1010,769 -> ..1186 | Drawer -> Menu | open at 0,0..320,328 |
+| `beui-select` | Next.js | listbox 148,76..372,222 | 71,597..1010,769 -> ..999 | Astro -> Svelte | open at 148,76..372,222 |
+| `beui-command-palette` | Open command palette | dialog 16,60..504,336 | 71,597..1010,727 -> ..1204 | Go to Home -> Home | open at 16,60..504,336 |
+
+Every overlay sits inside the 520-wide viewport and the node WebView grows to
+cover it. In atoms mode a tap on overlay text opens "Edit block text"; after
+Done the overlay stays open and shows the new label. The measurements and DOM
+text are in `device-overlays.json`; each block has `-open`, `-atoms`,
+`-tap-text` and `-edited` screenshots.
+
+The first device run found that `beui-popover` text tapped the panel instead:
+the painted `absolute inset-0` panel is collected as a `box` atom after the
+labels, so the atom hit test picked the panel and opened the Inspector.
+`CanvasGestures.kt` now prefers a non-box atom under the finger and falls back
+to the box only when no label, icon or input is hit
+(`atomModeTapOnTextOverPaintedPanelPicksText`).
