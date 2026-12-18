@@ -134,6 +134,52 @@ fun canvasWorldToScreen(
     )
 }
 
+/**
+ * Screen placement (dp) of the ATOMS pill for a selected live block.
+ * Web LKLayer puts the pill 30 dp right of the block's left edge and 30 dp
+ * above its top. Native keeps the pill in unclipped screen space and clamps
+ * it inside the canvas: below the artboard tag row (CANVAS chip + add chip,
+ * which end at `tagTop + 24`), and clear of the canvas edges. Both the pill
+ * overlay and its gesture hit box use this placement.
+ */
+data class AtomsPillPlacement(val left: Float, val top: Float, val width: Float, val height: Float)
+
+const val ATOMS_PILL_WIDTH_DP = 104f
+const val ATOMS_PILL_HEIGHT_DP = 30f
+
+fun atomsPillPlacement(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float
+): AtomsPillPlacement {
+    val blockTop = canvasWorldToScreen(
+        CanvasPoint(node.x, node.y),
+        viewport,
+        artboard,
+        canvasWidth,
+        canvasHeight
+    )
+    val boardTop = canvasWorldToScreen(
+        CanvasPoint(artboard.x, artboard.y),
+        viewport,
+        artboard,
+        canvasWidth,
+        canvasHeight
+    )
+    // Same tag guard ArtboardTagRow and CanvasTextEditHud use: tags hang 26 dp
+    // above the artboard and are pushed below the 74 dp header guard. Stay
+    // 10 dp under the tag row so the chip never covers the pill.
+    val tagTop = maxOf(boardTop.y - 26f, 74f)
+    val minTop = tagTop + 24f + 10f
+    val maxLeft = maxOf(8f, canvasWidth - ATOMS_PILL_WIDTH_DP - 8f)
+    val maxTop = maxOf(minTop, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)
+    val left = (blockTop.x + 30f).coerceIn(8f, maxLeft)
+    val top = (blockTop.y - 30f).coerceIn(minTop, maxTop)
+    return AtomsPillPlacement(left, top, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+}
+
 data class CanvasGestureContext(
     val canvasWidth: Float,
     val canvasHeight: Float,
@@ -351,40 +397,22 @@ class CanvasGestureMachine {
         }
 
         // Web LKLayer ATOMS pill above the selected live block: the Compose pill
-        // sits at +30 dp right and -30 dp above the block's screen top-left.
+        // is hoisted above the canvas chrome and clamped inside the canvas, so
+        // the hit box uses the same clamped screen-space placement.
         val singleSel = if (ctx.selectedIds.size == 1) {
             ctx.nodes.firstOrNull { it.id == ctx.selectedIds[0] }
         } else null
         if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank()) {
-            val zoom = safeZoom(ctx.viewport.zoom)
-            val center = canvasWorldToScreen(
-                CanvasPoint(singleSel.x + singleSel.width / 2f, singleSel.y + singleSel.height / 2f),
+            val place = atomsPillPlacement(
+                singleSel,
                 ctx.viewport,
                 ctx.artboard,
                 ctx.canvasWidth,
                 ctx.canvasHeight
             )
-            val rad = VectorMath.degToRad(singleSel.rotation)
-            val c = cos(rad).toFloat()
-            val s = sin(rad).toFloat()
-            // Pill box in the block's rotated space (relative to its centre, screen dp).
-            val left = -singleSel.width * zoom / 2f + 30f
-            val top = -singleSel.height * zoom / 2f - 32f
-            val right = left + 104f
-            val bottom = top + 30f
-            var minX = Float.MAX_VALUE
-            var maxX = -Float.MAX_VALUE
-            var minY = Float.MAX_VALUE
-            var maxY = -Float.MAX_VALUE
-            for ((x0, y0) in listOf(left to top, right to top, right to bottom, left to bottom)) {
-                val sx = center.x + x0 * c - y0 * s
-                val sy = center.y + x0 * s + y0 * c
-                if (sx < minX) minX = sx
-                if (sx > maxX) maxX = sx
-                if (sy < minY) minY = sy
-                if (sy > maxY) maxY = sy
-            }
-            if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY) {
+            if (p.x >= place.left && p.x <= place.left + place.width &&
+                p.y >= place.top && p.y <= place.top + place.height
+            ) {
                 actions += CanvasGestureAction.Select(listOf(singleSel.id))
                 actions += CanvasGestureAction.EnterAtomMode(singleSel.id)
                 lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
