@@ -326,31 +326,46 @@ Re-run on the new APK: `beui-drawer` opened at 0,0..320,328, `beui-select` at
 was still settling). All three kept the saved text ("Menu", "Svelte", "Home")
 and the old text was gone.
 
-## Canvas check of the five fixed blocks (2026-12-18)
+## Canvas rest fixes (2026-12-18)
 
-Each block was opened alone on a fresh board on `emulator-5554` (artboard
-390 x 560, node width 360) and captured at rest. All five WebViews are 939 px
-wide and match the content height: bump-chart 970 px, liquidity-heatmap
-1249 px, price-target-fan 548 px, swipeable-list 742 px, timeline 1270 px.
-Screenshots: `canvas-bump-chart.png`, `canvas-liquidity-heatmap.png`,
-`canvas-price-target-fan.png`, `canvas-swipeable-list.png`,
-`canvas-timeline.png`.
+The canvas check of the five blocks found three rest-state issues. They are
+fixed in `BlockAtomsEngine.kt`:
 
-- `beui-bump-chart`: the right edge is cut at rest ("Sep" reads "Se" and the
-  last rank circles are half cut). The plot scrolls horizontally (464 client /
-  560 scroll px). After selecting the node, a swipe scrolls it to the end
-  (scrollLeft 96) and shows the full chart and product labels
-  (`canvas-bump-chart-after-swipe.png`).
-- `beui-liquidity-heatmap`: the right price axis is cut at rest. The table
-  scrolls horizontally (464 client / 576 scroll px). After selecting the node,
-  a swipe scrolls it to the end (scrollLeft 112) and shows the price labels
-  $250.00..$241.50 (`canvas-liquidity-heatmap-after-swipe.png`).
-- `beui-swipeable-list`: on the canvas a stray stripe of "Finalize the
-  announcement copy" shows between the Client feedback and Design review rows,
-  with a gray strip under the footer. The DOM has one text node and the
-  DevTools page screenshot is clean; after swiping the first row the stripe is
-  gone (`canvas-swipeable-list-after-swipe.png`). This looks like a WebView
-  repaint/composite artifact, not a block layout bug.
-- `beui-price-target-fan`: no issue; all labels fit and the digit roll shows 0.
-- `beui-timeline`: no issue; the centered card and faded side cards fit the
-  block. Side cards are cut at the edges by the carousel mask.
+- `beui-bump-chart`, `beui-liquidity-heatmap`: the plot is a fixed-width chart
+  (560 / 576 px) inside an `overflow-x-auto` scroller (464 px), so the right
+  edge was cut until the node was selected and swiped. `fitWide()` now scales
+  the single fixed chart child down to the scroller width when the overflow is
+  at most 25% (transform scale, scroller overflow hidden, height shrunk). It
+  applies only when the child holds a large SVG plot (at least half the child
+  width and 40 px tall), so tables and toolbars stay unchanged. bump-chart
+  560 -> 464 (0.829), liquidity-heatmap 576 -> 464 (0.806). The full chart and
+  price axis show at rest with no horizontal scroll. The same rule fits
+  `beui-sankey-chart` (512 -> 464, height 428 -> 383).
+- `beui-swipeable-list`: the ghost row text ("Finalize the announcement copy"
+  between rows 2 and 3) was a stale WebView hardware-layer tile. The live
+  block WebView now uses a software layer (`softwareLayer = true`), which
+  renders clean at rest. Swiping the first row still works (Trash is
+  revealed). The gray strip under the footer was the card's `shadow-2xl` cut
+  at the node box. `shadowBleed()` adds the downward reach of a large drop
+  shadow (48 px or more, non-fixed, unclipped) on an element flush with the
+  page bottom to natH (capped at 80 px): swipeable-list 411 -> 474, so the
+  shadow fades out naturally.
+- `beui-price-target-fan`, `beui-timeline`: no change.
+
+Canvas screenshots were recaptured at rest on `emulator-5554` (artboard
+390 x 560, node width 360): `canvas-bump-chart.png`,
+`canvas-liquidity-heatmap.png`, `canvas-price-target-fan.png`,
+`canvas-swipeable-list.png`, `canvas-timeline.png`. All five WebViews are
+939 px wide: bump-chart 496 CSS (894 px), liquidity-heatmap 596 CSS
+(1074 px), price-target-fan 548 px, swipeable-list 474 CSS (856 px), timeline
+1270 px. The old `*-after-swipe.png` shots were removed.
+
+Full re-run (`overlays-open-restfit2.json`, 4 workers) against
+`overlays-open-review.json`: 220 blocks, 219 passed, 1 timeout
+(`beui-cylinder-carousel`); 61 trigger overlays opened, 0 failed; 19 default
+overlays. `beui-cylinder-carousel` passed alone on rerun. That run still
+scaled `blocksso-table-01` (350 -> 294); the SVG-plot condition was added
+after it, and the final targeted rerun (`overlays-open-restfit3-target.json`,
+7 affected blocks) passed 7/7: bump-chart 496, liquidity-heatmap 595,
+swipeable-list 474, sankey-chart 383, table-01 350 (unchanged), cylinder
+carousel 548, text-animation 164 (animated height).
