@@ -410,9 +410,21 @@ Fixes for the issues listed after the emulator interaction test:
   app. Reproduced with `input swipe 540 2340 540 1100 300`: the launcher comes
   to the front, with no crash in the logcat crash buffer. Taps and drags
   inside the canvas keep the app in front. Not an app bug.
-- Open: the ATOMS pill on a block near the top of the artboard still sits
-  partly under the CANVAS chip / artboard clip. That overlap is the same on
-  the old build and was not in the original issue list.
+- **ATOMS pill under the CANVAS chip / artboard clip.** The pill was drawn
+  inside the artboard `clipToBounds` box at block top-left +30/-30 dp, so on
+  a block at the top of the artboard its top half was cut by the artboard
+  edge and the CANVAS chip covered the rest. It is now `CanvasAtomsPill` in
+  `MainActivity`, drawn above the canvas chrome and outside the artboard
+  clip. `atomsPillPlacement()` keeps the pill 30 dp right and 30 dp above
+  the block top-left, clamped inside the canvas and 10 dp under the artboard
+  tag row (same guard as the edit HUD). The gesture hit box in
+  `CanvasGestures.kt` uses the same placement. On emulator-5554 with
+  `beui-swipeable-list`: CANVAS text bottom 527 px, ATOMS pill top ~567 px
+  (10 dp gap), pill fully visible inside the artboard; tapping the pill
+  enters ATOMS mode (dashed atom boxes, pill hides). Screenshots
+  `30-atoms-pill-fixed.png` and `31-atoms-mode-from-pill.png` in the
+  workspace `screenshots/` folder. `./gradlew assembleDebug` and
+  `./gradlew testDebugUnitTest` passed.
 
 Full re-run on the final build (`overlays-open-postfix.json`, 4 workers,
 15.5 min) against `overlays-open-restfit2.json`:
