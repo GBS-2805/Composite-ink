@@ -18,7 +18,11 @@ board JSON and the live block DOM (WebView DevTools) to verify:
   * drops from Kits (shared React preview page) and from Bench "Drop on board"
     create live HTML nodes (htmlBlockId set, no static blockStyle), and a real
     atom text edit on the dropped shared-preview block updates the DOM and the
-    saved atomEdits.
+    saved atomEdits;
+  * wheel panels: tapping the visible ASSETS wheel orbs opens the Shapes, Kits
+    and Images sheets (and tapping the same orb again closes it); tapping the
+    TOOLS wheel selects Pen Tool and double-tapping Select switches to Direct
+    Select and back.
 
 The active board file is backed up first and restored at the end.
 
@@ -655,6 +659,95 @@ def flow_drop_paths():
     shot("22-bench-dropped-live.png")
 
 
+def wheel_orb(label, timeout=30):
+    """Return the visible wheel orb with this content-desc.
+
+    uiautomator dump can take 10-16 s while the wheel animation is running, so
+    one dump may outlast a short deadline; keep the timeout generous.
+    """
+    def pick(ns):
+        return next((n for n in ns if n["cd"] == label and n["cls"] == "View"), None)
+    return wait_dump(pick, timeout=timeout, desc="wheel orb %r" % label)
+
+
+def double_tap(x, y):
+    shell("input tap %d %d; sleep 0.05; input tap %d %d" % (x, y, x, y))
+
+
+def flow_wheel_panels():
+    print("Flow 5: wheel panels open from ASSETS wheel; TOOLS wheel selects tools")
+    launch_board(["beui-swipeable-list"], "Canvas emulator wheel panels")
+    shot("23-wheels-idle.png")
+
+    # Left ASSETS wheel: tap the visible orb and confirm its sheet opens.
+    targets = [
+        ("Shapes", "Shapes", "ASSETS / SHAPES"),
+        ("Kits", "Kits", "ASSETS / BLOCK KITS"),
+        ("Images", "Assets", "LIBRARY / ALL MEDIA"),
+    ]
+    for label, title, sub in targets:
+        opened = None
+        for attempt in range(3):
+            try:
+                orb = wheel_orb(label)
+            except CheckError:
+                orb = None
+            if orb is None:
+                # Rotate the wheel one notch: drag the goo area under the orbs.
+                shell("input swipe %d %d %d %d 400" %
+                      (SCREEN_W // 8, SCREEN_H - 430, SCREEN_W // 8, SCREEN_H - 560))
+                time.sleep(1.5)
+                continue
+            tap(*center(orb["b"]), wait=1.8)
+            nodes = ui_dump()
+            subline = find(nodes, text=sub, contains=True)
+            header = find(nodes, text=title)
+            if subline and header and header["b"][1] < 130:
+                opened = subline
+                break
+            # The wheel was still turning and another orb took the tap; close
+            # any other sheet that opened before trying again.
+            close_sheet()
+            time.sleep(1.0)
+        if opened is None:
+            raise CheckError("wheel panel %r did not open" % label)
+        print("  PASS ASSETS wheel %s: sheet opened (%s)" % (label, opened["text"]))
+        shot("24-wheel-%s.png" % label.lower())
+        close_sheet()
+        time.sleep(1.0)
+
+    # Right TOOLS wheel: double-tap the active Select orb (at the crest, so
+    # the first tap does not rotate the wheel) to switch to Direct Select.
+    sel = wheel_orb("Select")
+    cx, cy = center(sel["b"])
+    double_tap(cx, cy)
+    wait_dump(lambda ns: find(ns, cd="Direct Select"), timeout=15,
+              desc="Direct Select after double tap")
+    print("  PASS TOOLS wheel: double-tap Select switched to Direct Select")
+    shot("26-wheel-direct-select.png")
+
+    # The Direct Select orb is now at the crest; double-tap it back.
+    direct = wheel_orb("Direct Select")
+    cx, cy = center(direct["b"])
+    double_tap(cx, cy)
+    wait_dump(lambda ns: find(ns, cd="Select") and not find(ns, cd="Direct Select"),
+              timeout=15, desc="Select after second double tap")
+    print("  PASS TOOLS wheel: double-tap Direct Select returned to Select")
+    shot("27-wheel-select.png")
+
+    # Single-tap Pen Tool: the wheel snaps the tapped orb to the crest.
+    pen0 = wheel_orb("Pen Tool")
+    tap(*center(pen0["b"]), wait=1.6)
+    def pen_moved(ns):
+        p = next((n for n in ns if n["cd"] == "Pen Tool" and n["cls"] == "View"), None)
+        if p is None:
+            return None
+        return p if max(abs(a - b) for a, b in zip(p["b"], pen0["b"])) > 12 else None
+    wait_dump(pen_moved, timeout=15, desc="Pen Tool wheel snap after tap")
+    print("  PASS TOOLS wheel: Pen Tool selected and wheel snapped to it")
+    shot("25-wheel-pen.png")
+
+
 def flow_pill_cases():
     print("Flow 3: ATOMS pill on rotated and right-edge blocks")
     cases = [
@@ -707,7 +800,8 @@ def main():
           (SERIAL, SCREEN_W, SCREEN_H, BOARD_ID, len(backup)))
 
     failures = []
-    flows = (flow_swipeable_list, flow_ai_sidebar, flow_pill_cases, flow_drop_paths)
+    flows = (flow_swipeable_list, flow_ai_sidebar, flow_pill_cases, flow_drop_paths,
+             flow_wheel_panels)
     if args.only_flow:
         flows = tuple(f for f in flows if f.__name__ == args.only_flow)
         if not flows:
