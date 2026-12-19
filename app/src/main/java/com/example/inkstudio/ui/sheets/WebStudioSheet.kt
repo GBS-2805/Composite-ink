@@ -48,6 +48,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -1103,7 +1104,7 @@ internal fun BlockPieceCard(
     val cardShape = RoundedCornerShape(12.dp)
     val iconContext = LocalContext.current
     val webIcons = remember { WebIcons.entries(iconContext) }
-    val state = vm.uiState.value
+    val state by vm.uiState.collectAsState()
 
     Column(
         modifier = Modifier
