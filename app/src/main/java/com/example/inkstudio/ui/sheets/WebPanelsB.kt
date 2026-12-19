@@ -840,6 +840,36 @@ internal fun WebPluginsTab(
 
 /* ================================ LAYERS ================================ */
 
+@Composable
+private fun FrameChip(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    tw: WebTwPalette,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) tw.accent.copy(alpha = 0.15f) else tw.surface2)
+            .border(0.8.dp, if (selected) tw.accent else tw.line, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = tw.ink,
+            maxLines = 1
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WebLayersTab(
@@ -931,29 +961,9 @@ internal fun WebLayersTab(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val chips = listOf("" to "None") + DeviceFrames.ALL.values.map { it.id to it.name }
-                chips.forEach { (id, label) ->
-                    val on = curDevice == id
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        modifier = Modifier
-                            .clip(shape)
-                            .background(if (on) tw.accent.copy(alpha = 0.15f) else tw.surface2)
-                            .border(0.8.dp, if (on) tw.accent else tw.line, shape)
-                            .clickable { vm.setDevice(id) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                            .testTag(if (id.isBlank()) "device_frame_none" else "device_frame_$id"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            fontFamily = Jakarta,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tw.ink,
-                            maxLines = 1
-                        )
-                    }
+                FrameChip("None", curDevice == "", "device_frame_none", tw) { vm.setDevice("") }
+                DeviceFrames.ALL.values.forEach { f ->
+                    FrameChip(f.name, curDevice == f.id, "device_frame_${f.id}", tw) { vm.setDevice(f.id) }
                 }
             }
             if (curDevice.isNotBlank()) {
@@ -961,28 +971,12 @@ internal fun WebLayersTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val finishes = listOf("" to "Model colour") + DeviceFrames.FINISHES.map { it.id to it.name }
-                    finishes.forEach { (fid, label) ->
-                        val on = state.artboard.deviceFinish == fid
-                        val shape = RoundedCornerShape(8.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(shape)
-                                .background(if (on) tw.accent.copy(alpha = 0.15f) else tw.surface2)
-                                .border(0.8.dp, if (on) tw.accent else tw.line, shape)
-                                .clickable { vm.setDeviceFinish(fid) }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                                .testTag("device_finish_${fid.ifBlank { "auto" }}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = Jakarta,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tw.ink,
-                                maxLines = 1
-                            )
+                    FrameChip("Model colour", state.artboard.deviceFinish == "", "device_finish_auto", tw) {
+                        vm.setDeviceFinish("")
+                    }
+                    DeviceFrames.FINISHES.forEach { f ->
+                        FrameChip(f.name, state.artboard.deviceFinish == f.id, "device_finish_${f.id}", tw) {
+                            vm.setDeviceFinish(f.id)
                         }
                     }
                 }

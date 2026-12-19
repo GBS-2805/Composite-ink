@@ -113,6 +113,93 @@ object DeviceFrames {
         base = null
     )
 
+    // Base models; newer models in the same family only change the metal colour.
+    private val pixel8 = DeviceFrame(
+        id = "pixel-8",
+        name = "Google Pixel 8",
+        kind = DeviceKind.PHONE,
+        bezel = 10f,
+        bezelBottom = 10f,
+        screenRadius = 28f,
+        rim = 3.5f,
+        body = "#3C4043",
+        rimEdge = "#8A9097",
+        glass = "#08090A",
+        cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 12f, height = 12f, top = 10f, radius = 6f),
+        cameraDot = false,
+        homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+        buttons = listOf(rightButton(150f, 74f), rightButton(238f, 44f)),
+        base = null
+    )
+
+    private val galaxyS24 = DeviceFrame(
+        id = "galaxy-s24",
+        name = "Samsung Galaxy S24",
+        kind = DeviceKind.PHONE,
+        bezel = 9f,
+        bezelBottom = 9f,
+        screenRadius = 26f,
+        rim = 3f,
+        body = "#44464B",
+        rimEdge = "#959AA1",
+        glass = "#070708",
+        cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 11f, height = 11f, top = 9f, radius = 5.5f),
+        cameraDot = false,
+        homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+        buttons = listOf(rightButton(120f, 66f), rightButton(200f, 44f)),
+        base = null
+    )
+
+    private val ipad11 = DeviceFrame(
+        id = "ipad-pro-11-m4",
+        name = "iPad Pro 11-inch (M4)",
+        kind = DeviceKind.TABLET,
+        bezel = 18f,
+        bezelBottom = 18f,
+        screenRadius = 24f,
+        rim = 4f,
+        body = "#57585C",
+        rimEdge = "#A2A4AA",
+        glass = "#08080A",
+        cutout = DeviceCutout(DeviceCutoutType.NONE),
+        cameraDot = true,
+        homeIndicator = DeviceHomeIndicator(134f, 5f, 8f),
+        buttons = listOf(topButton(600f, 56f), topButton(672f, 36f), topButton(720f, 36f)),
+        base = null
+    )
+
+    private val tabS9 = DeviceFrame(
+        id = "galaxy-tab-s9",
+        name = "Samsung Galaxy Tab S9",
+        kind = DeviceKind.TABLET,
+        bezel = 16f,
+        bezelBottom = 16f,
+        screenRadius = 18f,
+        rim = 4f,
+        body = "#3E3F42",
+        rimEdge = "#8E9298",
+        glass = "#08080A",
+        cutout = DeviceCutout(DeviceCutoutType.NONE),
+        cameraDot = true,
+        homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+        buttons = listOf(rightButton(92f, 52f), rightButton(156f, 76f)),
+        base = null
+    )
+
+    /** Same tablet turned on its side: top buttons move right, right buttons move top, camera goes right. */
+    private fun DeviceFrame.landscape(id: String, name: String) = copy(
+        id = id,
+        name = name,
+        cameraDotSide = if (cameraDot) "right" else cameraDotSide,
+        buttons = buttons.map { b ->
+            when (b.side) {
+                "top" -> b.copy(side = "right")
+                "right" -> b.copy(side = "top")
+                else -> b
+            }
+        }
+    )
+
     val ALL: Map<String, DeviceFrame> = listOf(
         iphone(
             "iphone-15-pro",
@@ -170,74 +257,10 @@ object DeviceFrames {
             body = "#B49B7F",
             rimEdge = "#E0CDB4"
         ),
-        DeviceFrame(
-            id = "pixel-9",
-            name = "Google Pixel 9",
-            kind = DeviceKind.PHONE,
-            bezel = 10f,
-            bezelBottom = 10f,
-            screenRadius = 28f,
-            rim = 3.5f,
-            body = "#43474C",
-            rimEdge = "#9BA1A8",
-            glass = "#08090A",
-            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 12f, height = 12f, top = 10f, radius = 6f),
-            cameraDot = false,
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(rightButton(150f, 74f), rightButton(238f, 44f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "galaxy-s25",
-            name = "Samsung Galaxy S25",
-            kind = DeviceKind.PHONE,
-            bezel = 9f,
-            bezelBottom = 9f,
-            screenRadius = 26f,
-            rim = 3f,
-            body = "#2C3A4D",
-            rimEdge = "#7C8DA4",
-            glass = "#070708",
-            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 11f, height = 11f, top = 9f, radius = 5.5f),
-            cameraDot = false,
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(rightButton(120f, 66f), rightButton(200f, 44f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "pixel-8",
-            name = "Google Pixel 8",
-            kind = DeviceKind.PHONE,
-            bezel = 10f,
-            bezelBottom = 10f,
-            screenRadius = 28f,
-            rim = 3.5f,
-            body = "#3C4043",
-            rimEdge = "#8A9097",
-            glass = "#08090A",
-            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 12f, height = 12f, top = 10f, radius = 6f),
-            cameraDot = false,
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(rightButton(150f, 74f), rightButton(238f, 44f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "galaxy-s24",
-            name = "Samsung Galaxy S24",
-            kind = DeviceKind.PHONE,
-            bezel = 9f,
-            bezelBottom = 9f,
-            screenRadius = 26f,
-            rim = 3f,
-            body = "#44464B",
-            rimEdge = "#959AA1",
-            glass = "#070708",
-            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 11f, height = 11f, top = 9f, radius = 5.5f),
-            cameraDot = false,
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(rightButton(120f, 66f), rightButton(200f, 44f)),
-            base = null
-        ),
+        pixel8.copy(id = "pixel-9", name = "Google Pixel 9", body = "#43474C", rimEdge = "#9BA1A8"),
+        galaxyS24.copy(id = "galaxy-s25", name = "Samsung Galaxy S25", body = "#2C3A4D", rimEdge = "#7C8DA4"),
+        pixel8,
+        galaxyS24,
         // Unfolded main screen: 1080 x 2520 px at 480 dpi (3x) = 360 x 840 dp.
         DeviceFrame(
             id = "galaxy-z-flip7",
@@ -278,76 +301,10 @@ object DeviceFrames {
             buttons = listOf(rightButton(74f, 46f), rightButton(136f, 36f)),
             base = null
         ),
-        DeviceFrame(
-            id = "ipad-pro-11-m4",
-            name = "iPad Pro 11-inch (M4)",
-            kind = DeviceKind.TABLET,
-            bezel = 18f,
-            bezelBottom = 18f,
-            screenRadius = 24f,
-            rim = 4f,
-            body = "#57585C",
-            rimEdge = "#A2A4AA",
-            glass = "#08080A",
-            cutout = DeviceCutout(DeviceCutoutType.NONE),
-            cameraDot = true,
-            homeIndicator = DeviceHomeIndicator(134f, 5f, 8f),
-            buttons = listOf(topButton(600f, 56f), topButton(672f, 36f), topButton(720f, 36f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "galaxy-tab-s9",
-            name = "Samsung Galaxy Tab S9",
-            kind = DeviceKind.TABLET,
-            bezel = 16f,
-            bezelBottom = 16f,
-            screenRadius = 18f,
-            rim = 4f,
-            body = "#3E3F42",
-            rimEdge = "#8E9298",
-            glass = "#08080A",
-            cutout = DeviceCutout(DeviceCutoutType.NONE),
-            cameraDot = true,
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(rightButton(92f, 52f), rightButton(156f, 76f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "ipad-pro-11-m4-landscape",
-            name = "iPad Pro 11-inch (M4) Landscape",
-            kind = DeviceKind.TABLET,
-            bezel = 18f,
-            bezelBottom = 18f,
-            screenRadius = 24f,
-            rim = 4f,
-            body = "#57585C",
-            rimEdge = "#A2A4AA",
-            glass = "#08080A",
-            cutout = DeviceCutout(DeviceCutoutType.NONE),
-            cameraDot = true,
-            cameraDotSide = "right",
-            homeIndicator = DeviceHomeIndicator(134f, 5f, 8f),
-            buttons = listOf(rightButton(600f, 56f), rightButton(672f, 36f), rightButton(720f, 36f)),
-            base = null
-        ),
-        DeviceFrame(
-            id = "galaxy-tab-s9-landscape",
-            name = "Samsung Galaxy Tab S9 Landscape",
-            kind = DeviceKind.TABLET,
-            bezel = 16f,
-            bezelBottom = 16f,
-            screenRadius = 18f,
-            rim = 4f,
-            body = "#3E3F42",
-            rimEdge = "#8E9298",
-            glass = "#08080A",
-            cutout = DeviceCutout(DeviceCutoutType.NONE),
-            cameraDot = true,
-            cameraDotSide = "right",
-            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
-            buttons = listOf(topButton(92f, 52f), topButton(156f, 76f)),
-            base = null
-        ),
+        ipad11,
+        tabS9,
+        ipad11.landscape("ipad-pro-11-m4-landscape", "iPad Pro 11-inch (M4) Landscape"),
+        tabS9.landscape("galaxy-tab-s9-landscape", "Samsung Galaxy Tab S9 Landscape"),
         DeviceFrame(
             id = "macbook-air-13-m3",
             name = "MacBook Air 13-inch (M3)",
