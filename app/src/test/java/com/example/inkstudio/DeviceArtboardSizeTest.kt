@@ -34,8 +34,12 @@ class DeviceArtboardSizeTest {
     fun pickingAFrameSnapsTheBoardToTheDeviceScreenSize() {
         val vm = loadedVm()
         vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-first" })
-        assertEquals(390f, vm.uiState.value.artboard.width, 0.001f)
-        assertEquals(700f, vm.uiState.value.artboard.height, 0.001f)
+        val start = vm.uiState.value.artboard
+        assertEquals(390f, start.width, 0.001f)
+        assertEquals(700f, start.height, 0.001f)
+        assertEquals("My first board", start.name)
+        assertEquals("Board", start.group)
+        assertEquals(listOf("board"), start.tags)
 
         vm.setDevice("iphone-16-pro")
         shadowOf(Looper.getMainLooper()).idle()
@@ -43,19 +47,27 @@ class DeviceArtboardSizeTest {
         assertEquals("iphone-16-pro", phone.device)
         assertEquals(402f, phone.width, 0.001f)
         assertEquals(874f, phone.height, 0.001f)
+        assertEquals("iPhone 16 Pro", phone.name)
+        assertEquals("Phone", phone.group)
+        assertEquals(listOf("phone", "iphone"), phone.tags)
 
         vm.setDevice("galaxy-tab-s9-landscape")
         val tab = vm.uiState.value.artboard
         assertEquals("galaxy-tab-s9-landscape", tab.device)
         assertEquals(1280f, tab.width, 0.001f)
         assertEquals(800f, tab.height, 0.001f)
+        assertEquals("Samsung Galaxy Tab S9 Landscape", tab.name)
+        assertEquals("Tablet", tab.group)
+        assertEquals(listOf("tablet", "samsung"), tab.tags)
 
-        // Clearing the frame leaves a plain board at the same size.
+        // Clearing the frame leaves a plain board at the same size and name.
         vm.setDevice("")
         val plain = vm.uiState.value.artboard
         assertEquals("", plain.device)
         assertEquals(1280f, plain.width, 0.001f)
         assertEquals(800f, plain.height, 0.001f)
+        assertEquals("Samsung Galaxy Tab S9 Landscape", plain.name)
+        assertEquals(listOf("tablet", "samsung"), plain.tags)
         vm.updateActiveArtboard { it.copy(width = 900f, height = 600f) }
         assertEquals(900f, vm.uiState.value.artboard.width, 0.001f)
     }

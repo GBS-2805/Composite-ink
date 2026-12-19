@@ -564,8 +564,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val frame = DeviceFrames.find(deviceId)
         updateActiveArtboard { ab ->
             if (frame != null) {
-                // A device artboard always takes the model's real screen size.
+                // A device artboard always takes the model's real screen size,
+                // and its name, group and tags match the model's preset.
+                val preset = KitsRepository.devicePresetFor(frame.id)
                 ab.copy(
+                    name = preset?.name ?: frame.name,
+                    group = preset?.group ?: ab.group,
+                    tags = preset?.tags ?: ab.tags,
                     device = frame.id,
                     width = frame.screenWidth,
                     height = frame.screenHeight,
