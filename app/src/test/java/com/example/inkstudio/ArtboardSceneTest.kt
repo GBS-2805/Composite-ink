@@ -18,17 +18,17 @@ class ArtboardSceneTest {
 
     @Test
     fun presetsCoverRealDevicesAndCanvasSizes() {
-        assertEquals(17, KitsRepository.ARTBOARD_PRESETS.size)
+        assertEquals(24, KitsRepository.ARTBOARD_PRESETS.size)
         assertEquals(
             listOf("Board", "Phone", "Tablet", "Laptop", "Canvas & Print"),
             KitsRepository.ARTBOARD_GROUPS.map { it.first }
         )
         assertEquals(1, KitsRepository.ARTBOARD_GROUPS[0].second.size)
-        assertEquals(6, KitsRepository.ARTBOARD_GROUPS[1].second.size)
-        assertEquals(2, KitsRepository.ARTBOARD_GROUPS[2].second.size)
+        assertEquals(11, KitsRepository.ARTBOARD_GROUPS[1].second.size)
+        assertEquals(4, KitsRepository.ARTBOARD_GROUPS[2].second.size)
         assertEquals(2, KitsRepository.ARTBOARD_GROUPS[3].second.size)
         assertEquals(6, KitsRepository.ARTBOARD_GROUPS[4].second.size)
-        assertEquals(17, KitsRepository.ARTBOARD_GROUPS.sumOf { it.second.size })
+        assertEquals(24, KitsRepository.ARTBOARD_GROUPS.sumOf { it.second.size })
     }
 
     @Test

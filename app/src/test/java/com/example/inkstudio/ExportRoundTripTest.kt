@@ -129,6 +129,33 @@ class ExportRoundTripTest {
     }
 
     @Test
+    fun landscapeTabletSvgUsesTheRotatedCameraAndFinish() {
+        val tablet = board.copy(
+            id = "ab-ipad-landscape",
+            name = "iPad Pro 11-inch (M4) Landscape",
+            width = 1210f,
+            height = 834f,
+            device = "ipad-pro-11-m4-landscape",
+            deviceFinish = "gold"
+        )
+        val svg = SvgExporter.build(tablet, emptyList())
+        val document = parse(svg)
+        val root = document.documentElement
+        // Margins: left 18, right 18 + 4.5 side button, top 18, bottom 18.
+        assertEquals("-18 -18 1250.5 870", root.getAttribute("viewBox"))
+        assertEquals("1250.5", root.getAttribute("width"))
+        assertEquals("870", root.getAttribute("height"))
+        assertTrue("gold frame body", svg.contains("#C7A56A"))
+        assertTrue("gold rim", svg.contains("#EAD3A2"))
+        val circles = document.getElementsByTagName("circle")
+        val cam = (0 until circles.length)
+            .map { circles.item(it) as org.w3c.dom.Element }
+            .first { it.getAttribute("r") == "2.6" }
+        assertEquals("1219", cam.getAttribute("cx"))
+        assertEquals("417", cam.getAttribute("cy"))
+    }
+
+    @Test
     fun zipHasOneFilePerEntry() {
         val bytes = ExportArchive.zip(
             listOf(

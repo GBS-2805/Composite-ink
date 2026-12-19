@@ -47,7 +47,7 @@ object SvgExporter {
             body.append(renderNode(node, eval, options, defs, index))
         }
 
-        val frame = DeviceFrames.find(artboard.device)
+        val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)
         if (frame != null) return buildDeviceSvg(artboard, frame, body.toString(), defs, options)
 
         val background = if (!options.includeBackground) {
@@ -214,8 +214,14 @@ object SvgExporter {
                 DeviceCutoutType.NONE -> Unit
             }
             if (frame.cameraDot) {
-                append("<circle cx=\"${num(cx)}\" cy=\"${num(y - b / 2f)}\" r=\"2.6\" fill=\"#101216\" stroke=\"$rimEdge\" stroke-width=\"0.7\"/>")
-                append("<circle cx=\"${num(cx - 0.8f)}\" cy=\"${num(y - b / 2f - 0.8f)}\" r=\"0.8\" fill=\"#3A4A66\"/>")
+                val dotX = when (frame.cameraDotSide) {
+                    "right" -> x + w + b / 2f
+                    "left" -> x - b / 2f
+                    else -> cx
+                }
+                val dotY = if (frame.cameraDotSide == "top") y - b / 2f else y + h / 2f
+                append("<circle cx=\"${num(dotX)}\" cy=\"${num(dotY)}\" r=\"2.6\" fill=\"#101216\" stroke=\"$rimEdge\" stroke-width=\"0.7\"/>")
+                append("<circle cx=\"${num(dotX - 0.8f)}\" cy=\"${num(dotY - 0.8f)}\" r=\"0.8\" fill=\"#3A4A66\"/>")
             }
             frame.homeIndicator?.let { home ->
                 val light = DeviceFrames.isDarkHex(DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark = false))

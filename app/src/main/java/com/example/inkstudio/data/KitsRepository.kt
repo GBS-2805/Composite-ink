@@ -52,7 +52,7 @@ object KitsRepository {
     )
 
     /**
-     * Board (1), Phone (6), Tablet (2), Laptop (2), Canvas & Print (6) — 17 presets.
+     * Board (1), Phone (11), Tablet (4), Laptop (2), Canvas & Print (6) — 24 presets.
      * Device presets use real models and their true logical screen size: pt on iOS,
      * dp on Android, default scaled points on macOS. Their frame comes from DeviceFrames.
      */
@@ -60,12 +60,19 @@ object KitsRepository {
         Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent", "Board", listOf("board")),
         Artboard("ab-iphone-15-pro", "iPhone 15 Pro", 0f, 0f, 393f, 852f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-15-pro"),
         Artboard("ab-iphone-15-pro-max", "iPhone 15 Pro Max", 0f, 0f, 430f, 932f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-15-pro-max"),
+        Artboard("ab-iphone-16", "iPhone 16", 0f, 0f, 393f, 852f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-16"),
+        Artboard("ab-iphone-16-pro", "iPhone 16 Pro", 0f, 0f, 402f, 874f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-16-pro"),
+        Artboard("ab-iphone-16-pro-max", "iPhone 16 Pro Max", 0f, 0f, 440f, 956f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-16-pro-max"),
         Artboard("ab-pixel-8", "Google Pixel 8", 0f, 0f, 412f, 915f, "transparent", "Phone", listOf("phone", "pixel"), device = "pixel-8"),
+        Artboard("ab-pixel-9", "Google Pixel 9", 0f, 0f, 412f, 923f, "transparent", "Phone", listOf("phone", "pixel"), device = "pixel-9"),
         Artboard("ab-galaxy-s24", "Samsung Galaxy S24", 0f, 0f, 360f, 780f, "transparent", "Phone", listOf("phone", "samsung"), device = "galaxy-s24"),
+        Artboard("ab-galaxy-s25", "Samsung Galaxy S25", 0f, 0f, 360f, 780f, "transparent", "Phone", listOf("phone", "samsung"), device = "galaxy-s25"),
         Artboard("ab-galaxy-z-flip7", "Samsung Galaxy Z Flip7", 0f, 0f, 360f, 840f, "transparent", "Phone", listOf("phone", "samsung", "flip"), device = "galaxy-z-flip7"),
         Artboard("ab-galaxy-z-flip7-cover", "Samsung Galaxy Z Flip7 Cover", 0f, 0f, 361f, 399f, "transparent", "Phone", listOf("phone", "samsung", "flip"), device = "galaxy-z-flip7-cover"),
         Artboard("ab-ipad-pro-11", "iPad Pro 11-inch (M4)", 0f, 0f, 834f, 1210f, "transparent", "Tablet", listOf("tablet", "ipad"), device = "ipad-pro-11-m4"),
+        Artboard("ab-ipad-pro-11-landscape", "iPad Pro 11-inch (M4) Landscape", 0f, 0f, 1210f, 834f, "transparent", "Tablet", listOf("tablet", "ipad"), device = "ipad-pro-11-m4-landscape"),
         Artboard("ab-galaxy-tab-s9", "Samsung Galaxy Tab S9", 0f, 0f, 800f, 1280f, "transparent", "Tablet", listOf("tablet", "samsung"), device = "galaxy-tab-s9"),
+        Artboard("ab-galaxy-tab-s9-landscape", "Samsung Galaxy Tab S9 Landscape", 0f, 0f, 1280f, 800f, "transparent", "Tablet", listOf("tablet", "samsung"), device = "galaxy-tab-s9-landscape"),
         Artboard("ab-macbook-air-13", "MacBook Air 13-inch (M3)", 0f, 0f, 1470f, 956f, "transparent", "Laptop", listOf("laptop", "macbook"), device = "macbook-air-13-m3"),
         Artboard("ab-macbook-pro-14", "MacBook Pro 14-inch (M3)", 0f, 0f, 1512f, 982f, "transparent", "Laptop", listOf("laptop", "macbook"), device = "macbook-pro-14-m3"),
         Artboard("ab-square", "Square", 0f, 0f, 512f, 512f, "transparent", "Canvas & Print", listOf("canvas", "square")),

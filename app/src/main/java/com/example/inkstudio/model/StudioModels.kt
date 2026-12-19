@@ -358,7 +358,9 @@ data class Artboard(
     val tags: List<String> = emptyList(),
     val radius: Float = 16f,
     /** Device mockup frame id (see data/DeviceFrames.kt); empty for a plain board. */
-    val device: String = ""
+    val device: String = "",
+    /** Optional frame colour id (see DeviceFrames.FINISHES); empty uses the model's colour. */
+    val deviceFinish: String = ""
 )
 
 @Serializable

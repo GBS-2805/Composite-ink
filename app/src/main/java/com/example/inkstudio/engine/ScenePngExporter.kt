@@ -82,7 +82,7 @@ object ScenePngExporter {
         images: Map<String, Bitmap>
     ): Rendered {
         val safeScale = scale.coerceIn(1, 4)
-        val margins = DeviceFrames.find(artboard.device)?.let { DeviceFrames.margins(it) }
+        val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
         val ml = margins?.left ?: 0f
         val mt = margins?.top ?: 0f
         val mr = margins?.right ?: 0f
@@ -151,7 +151,7 @@ object ScenePngExporter {
         val dark = if (themeDark) Color(0xFF0D0D0F) else Color(0xFFF7F7F8)
         val markInk = if (themeDark) Color(0xFFF2EEE6) else Color(0xFF121211)
         val accent = Color(0xFFEB631B)
-        val margins = DeviceFrames.find(artboard.device)?.let { DeviceFrames.margins(it) }
+        val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
         val ml = margins?.left ?: 0f
         val mt = margins?.top ?: 0f
         val boxW = artboard.width + ml + (margins?.right ?: 0f)
