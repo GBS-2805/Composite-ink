@@ -148,7 +148,7 @@ object CanvasRenderer {
         // artboard background is transparent, and stroke="none" always.
         // A device preset uses its true screen corner radius and paints the
         // screen base; the bezel and hardware are drawn by drawDeviceOverlay.
-        val frame = DeviceFrames.find(artboard.device)
+        val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)
         val screenPath = deviceScreenPath(artboard)
         if (screenPath != null) {
             val screenFill = parseHexColor(DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark))
@@ -215,7 +215,7 @@ object CanvasRenderer {
 
     /** Rounded screen outline of a device artboard, or null for a plain board. */
     fun deviceScreenPath(artboard: Artboard): Path? {
-        val frame = DeviceFrames.find(artboard.device) ?: return null
+        val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish) ?: return null
         val topR = frame.screenRadiusTop ?: frame.screenRadius
         return Path().apply {
             addRoundRect(
@@ -233,7 +233,7 @@ object CanvasRenderer {
      * notch/island/punch cutout, bezel camera, and home indicator.
      */
     fun DrawScope.drawDeviceOverlay(artboard: Artboard, themeDark: Boolean, active: Boolean = true) {
-        val frame = DeviceFrames.find(artboard.device) ?: return
+        val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish) ?: return
         val op = if (active) 1f else 0.55f
         val x = artboard.x
         val y = artboard.y
@@ -410,10 +410,14 @@ object CanvasRenderer {
         }
 
         if (frame.cameraDot) {
-            val center = Offset(cx, y - b / 2f)
+            val center = when (frame.cameraDotSide) {
+                "right" -> Offset(x + w + b / 2f, y + h / 2f)
+                "left" -> Offset(x - b / 2f, y + h / 2f)
+                else -> Offset(cx, y - b / 2f)
+            }
             drawCircle(Color(0xFF101216).fade(op), radius = 2.6f, center = center)
             drawCircle(rimEdge.fade(op), radius = 2.6f, center = center, style = Stroke(width = 0.7f))
-            drawCircle(Color(0xFF3A4A66).fade(op), radius = 0.8f, center = Offset(cx - 0.8f, y - b / 2f - 0.8f))
+            drawCircle(Color(0xFF3A4A66).fade(op), radius = 0.8f, center = Offset(center.x - 0.8f, center.y - 0.8f))
         }
 
         val home = frame.homeIndicator

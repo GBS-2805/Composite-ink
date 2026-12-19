@@ -84,6 +84,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.inkstudio.data.BoardLink
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.FigmaBridge
@@ -839,6 +840,7 @@ internal fun WebPluginsTab(
 
 /* ================================ LAYERS ================================ */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WebLayersTab(
     state: StudioUiState,
@@ -915,6 +917,72 @@ internal fun WebLayersTab(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Device Frame: put any model's frame around this board, or remove it.
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TwH3("Device Frame", tw)
+            val curDevice = state.artboard.device
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val chips = listOf("" to "None") + DeviceFrames.ALL.values.map { it.id to it.name }
+                chips.forEach { (id, label) ->
+                    val on = curDevice == id
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(shape)
+                            .background(if (on) tw.accent.copy(alpha = 0.15f) else tw.surface2)
+                            .border(0.8.dp, if (on) tw.accent else tw.line, shape)
+                            .clickable { vm.setDevice(id) }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                            .testTag(if (id.isBlank()) "device_frame_none" else "device_frame_$id"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontFamily = Jakarta,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tw.ink,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            if (curDevice.isNotBlank()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val finishes = listOf("" to "Model colour") + DeviceFrames.FINISHES.map { it.id to it.name }
+                    finishes.forEach { (fid, label) ->
+                        val on = state.artboard.deviceFinish == fid
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .clip(shape)
+                                .background(if (on) tw.accent.copy(alpha = 0.15f) else tw.surface2)
+                                .border(0.8.dp, if (on) tw.accent else tw.line, shape)
+                                .clickable { vm.setDeviceFinish(fid) }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .testTag("device_finish_${fid.ifBlank { "auto" }}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tw.ink,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

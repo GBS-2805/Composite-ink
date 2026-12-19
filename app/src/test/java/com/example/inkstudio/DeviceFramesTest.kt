@@ -23,12 +23,19 @@ class DeviceFramesTest {
         val expected = listOf(
             Triple("ab-iphone-15-pro", "iPhone 15 Pro", 393f to 852f),
             Triple("ab-iphone-15-pro-max", "iPhone 15 Pro Max", 430f to 932f),
+            Triple("ab-iphone-16", "iPhone 16", 393f to 852f),
+            Triple("ab-iphone-16-pro", "iPhone 16 Pro", 402f to 874f),
+            Triple("ab-iphone-16-pro-max", "iPhone 16 Pro Max", 440f to 956f),
             Triple("ab-pixel-8", "Google Pixel 8", 412f to 915f),
+            Triple("ab-pixel-9", "Google Pixel 9", 412f to 923f),
             Triple("ab-galaxy-s24", "Samsung Galaxy S24", 360f to 780f),
+            Triple("ab-galaxy-s25", "Samsung Galaxy S25", 360f to 780f),
             Triple("ab-galaxy-z-flip7", "Samsung Galaxy Z Flip7", 360f to 840f),
             Triple("ab-galaxy-z-flip7-cover", "Samsung Galaxy Z Flip7 Cover", 361f to 399f),
             Triple("ab-ipad-pro-11", "iPad Pro 11-inch (M4)", 834f to 1210f),
+            Triple("ab-ipad-pro-11-landscape", "iPad Pro 11-inch (M4) Landscape", 1210f to 834f),
             Triple("ab-galaxy-tab-s9", "Samsung Galaxy Tab S9", 800f to 1280f),
+            Triple("ab-galaxy-tab-s9-landscape", "Samsung Galaxy Tab S9 Landscape", 1280f to 800f),
             Triple("ab-macbook-air-13", "MacBook Air 13-inch (M3)", 1470f to 956f),
             Triple("ab-macbook-pro-14", "MacBook Pro 14-inch (M3)", 1512f to 982f)
         )
@@ -120,6 +127,44 @@ class DeviceFramesTest {
             val m = DeviceFrames.margins(f)
             assertTrue("${f.name} margins", m.left > 0f && m.right > 0f && m.top > 0f && m.bottom > 0f)
         }
+    }
+
+    @Test
+    fun landscapeTabletsRotateTheHardwareInsideTheFrame() {
+        val ipad = DeviceFrames.find(preset("ab-ipad-pro-11-landscape").device)!!
+        assertEquals(DeviceKind.TABLET, ipad.kind)
+        assertEquals("right", ipad.cameraDotSide)
+        assertTrue("landscape iPad has side buttons", ipad.buttons.any { it.side == "right" })
+        val tab = DeviceFrames.find(preset("ab-galaxy-tab-s9-landscape").device)!!
+        assertEquals(DeviceKind.TABLET, tab.kind)
+        assertEquals("right", tab.cameraDotSide)
+        assertTrue("landscape Tab S9 has top buttons", tab.buttons.any { it.side == "top" })
+        listOf(ipad, tab).forEach { f ->
+            val m = DeviceFrames.margins(f)
+            assertTrue("${f.name} margins", m.left > 0f && m.right > 0f && m.top > 0f && m.bottom > 0f)
+        }
+        // Portrait keeps the top camera and top buttons.
+        val portrait = DeviceFrames.find(preset("ab-ipad-pro-11").device)!!
+        assertEquals("top", portrait.cameraDotSide)
+        assertTrue(portrait.buttons.any { it.side == "top" })
+    }
+
+    @Test
+    fun finishesChangeOnlyTheMetalColour() {
+        val base = DeviceFrames.find("iphone-16-pro")!!
+        assertEquals(4, DeviceFrames.FINISHES.size)
+        val gold = DeviceFrames.forArtboard("iphone-16-pro", "gold")!!
+        assertEquals("#C7A56A", gold.body)
+        assertEquals("#EAD3A2", gold.rimEdge)
+        assertEquals(base.bezel, gold.bezel, 0.001f)
+        assertEquals(base.screenRadius, gold.screenRadius, 0.001f)
+        assertEquals(base.cutout, gold.cutout)
+        assertEquals(base.buttons, gold.buttons)
+        assertEquals(base.homeIndicator, gold.homeIndicator)
+        // Blank or unknown finishes keep the model's own colour.
+        assertEquals(base, DeviceFrames.forArtboard("iphone-16-pro", ""))
+        assertEquals(base, DeviceFrames.forArtboard("iphone-16-pro", "neon"))
+        assertTrue(DeviceFrames.FINISHES.all { it.body.startsWith("#") && it.rimEdge.startsWith("#") })
     }
 
     @Test

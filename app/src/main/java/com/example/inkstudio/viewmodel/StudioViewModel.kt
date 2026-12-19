@@ -16,6 +16,7 @@ import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.BoardMeta
 import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.CatalogueRepository
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.KitDefinition
@@ -547,13 +548,36 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             backgroundHex = preset.backgroundHex,
             group = preset.group,
             tags = preset.tags,
-            device = preset.device
+            device = preset.device,
+            deviceFinish = ""
         )
         _uiState.update { it.copy(artboards = next) }
         // A device preset changes the board size and adds a frame around it;
         // refit so the whole mockup stays visible right away.
         fitBoard(announce = false)
         announce("${preset.name} · ${preset.group}")
+    }
+
+    /** Puts a device frame around the active artboard, or removes it when the id is blank. */
+    fun setDevice(deviceId: String) {
+        val frame = DeviceFrames.find(deviceId)
+        updateActiveArtboard { ab ->
+            ab.copy(
+                device = frame?.id ?: "",
+                deviceFinish = if (frame != null) ab.deviceFinish else ""
+            )
+        }
+        fitBoard(announce = false)
+        announce(if (frame != null) "Frame: ${frame.name}" else "Frame removed")
+    }
+
+    /** Changes the metal colour of the active device frame; blank returns to the model colour. */
+    fun setDeviceFinish(finishId: String) {
+        val finish = DeviceFrames.FINISHES.firstOrNull { it.id == finishId }
+        updateActiveArtboard { ab ->
+            ab.copy(deviceFinish = if (ab.device.isBlank()) "" else finish?.id ?: "")
+        }
+        announce(if (finish != null) "Frame colour: ${finish.name}" else "Frame colour: model default")
     }
 
     /** Adds a preset board to the right of the last board and makes it active. */

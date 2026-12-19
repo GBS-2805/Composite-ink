@@ -23,7 +23,7 @@ object ArtboardScene {
         // Include the device frame's right edge so a laptop deck or side
         // buttons never touch the next board.
         val right = artboards.maxOfOrNull { board ->
-            val frame = DeviceFrames.find(board.device)
+            val frame = DeviceFrames.forArtboard(board.device, board.deviceFinish)
             board.x + board.width + (frame?.let { DeviceFrames.margins(it).right } ?: 0f)
         } ?: 0f
         val used = artboards.map { it.name }.toSet()
