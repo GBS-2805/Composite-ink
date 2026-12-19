@@ -215,7 +215,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { s ->
                 s.copy(
                     nodes = loaded.file.project.nodes,
-                    artboards = loaded.file.project.artboards,
+                    artboards = ArtboardScene.sizedAll(loaded.file.project.artboards),
                     activeArtboardId = loaded.file.project.activeArtboardId,
                     tokens = loaded.file.project.tokens,
                     groups = loaded.file.project.groups,
@@ -541,14 +541,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pushSnapshot()
         val next = current.artboards.toMutableList()
         val cur = next[idx]
+        val frame = DeviceFrames.find(preset.device)
         next[idx] = cur.copy(
             name = preset.name,
-            width = preset.width,
-            height = preset.height,
+            width = frame?.screenWidth ?: preset.width,
+            height = frame?.screenHeight ?: preset.height,
             backgroundHex = preset.backgroundHex,
             group = preset.group,
             tags = preset.tags,
-            device = preset.device,
+            device = frame?.id ?: "",
             deviceFinish = ""
         )
         _uiState.update { it.copy(artboards = next) }
@@ -562,10 +563,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setDevice(deviceId: String) {
         val frame = DeviceFrames.find(deviceId)
         updateActiveArtboard { ab ->
-            ab.copy(
-                device = frame?.id ?: "",
-                deviceFinish = if (frame != null) ab.deviceFinish else ""
-            )
+            if (frame != null) {
+                // A device artboard always takes the model's real screen size.
+                ab.copy(
+                    device = frame.id,
+                    width = frame.screenWidth,
+                    height = frame.screenHeight,
+                    deviceFinish = ab.deviceFinish
+                )
+            } else {
+                ab.copy(device = "", deviceFinish = "")
+            }
         }
         fitBoard(announce = false)
         announce(if (frame != null) "Frame: ${frame.name}" else "Frame removed")
@@ -1500,7 +1508,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s ->
             s.copy(
                 nodes = project.nodes,
-                artboards = project.artboards,
+                artboards = ArtboardScene.sizedAll(project.artboards),
                 activeArtboardId = activeId,
                 tokens = project.tokens,
                 groups = project.groups,
@@ -1998,7 +2006,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val nodes = s.nodes + artwork.nodes
             s.copy(
                 nodes = nodes,
-                artboards = s.artboards + artwork.artboards,
+                artboards = s.artboards + ArtboardScene.sizedAll(artwork.artboards),
                 groups = LayerTree.pruneGroups(s.groups + artwork.groups, nodes),
                 activeArtboardId = artwork.artboards.firstOrNull()?.id ?: s.activeArtboardId,
                 selectedIds = artwork.nodes.map { it.id },

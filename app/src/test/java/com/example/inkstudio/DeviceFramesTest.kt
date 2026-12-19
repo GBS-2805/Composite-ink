@@ -118,6 +118,26 @@ class DeviceFramesTest {
     }
 
     @Test
+    fun devicePresetsUseTheirFrameScreenSize() {
+        DeviceFrames.ALL.values.forEach { f ->
+            assertTrue("${f.name} screen width", f.screenWidth > 0f)
+            assertTrue("${f.name} screen height", f.screenHeight > 0f)
+        }
+        KitsRepository.ARTBOARD_PRESETS.filter { it.device.isNotBlank() }.forEach { ab ->
+            val f = DeviceFrames.find(ab.device)!!
+            assertEquals("${ab.name} width", f.screenWidth, ab.width, 0.001f)
+            assertEquals("${ab.name} height", f.screenHeight, ab.height, 0.001f)
+        }
+        // Landscape frames swap the portrait screen size.
+        listOf("ipad-pro-11-m4" to "ipad-pro-11-m4-landscape", "galaxy-tab-s9" to "galaxy-tab-s9-landscape").forEach { (portraitId, landscapeId) ->
+            val portrait = DeviceFrames.find(portraitId)!!
+            val landscape = DeviceFrames.find(landscapeId)!!
+            assertEquals(portrait.screenHeight, landscape.screenWidth, 0.001f)
+            assertEquals(portrait.screenWidth, landscape.screenHeight, 0.001f)
+        }
+    }
+
+    @Test
     fun everyDeviceFrameHasBezelScreenRadiusAndButtonsOrBase() {
         DeviceFrames.ALL.values.forEach { f ->
             assertTrue("${f.name} bezel", f.bezel > 0f)
