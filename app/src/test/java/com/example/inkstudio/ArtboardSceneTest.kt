@@ -73,6 +73,35 @@ class ArtboardSceneTest {
     }
 
     @Test
+    fun deviceArtboardsKeepTheirFrameScreenSize() {
+        val wrong = Artboard("a", "Phone", 0f, 0f, 390f, 700f, device = "iphone-16-pro")
+        val fixed = ArtboardScene.sized(wrong)
+        assertEquals("iphone-16-pro", fixed.device)
+        assertEquals(402f, fixed.width, 0.001f)
+        assertEquals(874f, fixed.height, 0.001f)
+        assertEquals(wrong.copy(width = 402f, height = 874f), fixed)
+
+        val landscape = ArtboardScene.sized(Artboard("b", "Tab", 0f, 0f, 800f, 1280f, device = "galaxy-tab-s9-landscape"))
+        assertEquals(1280f, landscape.width, 0.001f)
+        assertEquals(800f, landscape.height, 0.001f)
+
+        val plain = Artboard("c", "Plain", 0f, 0f, 512f, 512f)
+        assertSame(plain, ArtboardScene.sized(plain))
+        val list = ArtboardScene.sizedAll(listOf(wrong, plain))
+        assertEquals(402f, list[0].width, 0.001f)
+        assertSame(plain, list[1])
+    }
+
+    @Test
+    fun addingADevicePresetKeepsItsRealScreenSize() {
+        val first = KitsRepository.ARTBOARD_PRESETS[0]
+        val wrongPreset = Artboard("ab-x", "Phone", 0f, 0f, 390f, 700f, device = "iphone-16-pro")
+        val added = ArtboardScene.add(listOf(first), wrongPreset, "new-1")
+        assertEquals(402f, added[1].width, 0.001f)
+        assertEquals(874f, added[1].height, 0.001f)
+    }
+
+    @Test
     fun everyNodeGetsAnOwnerAndKeepsAnExistingOne() {
         val nodes = listOf(node("a"), node("b"), node("c", owner = "ab-other"))
         val owned = ArtboardScene.assign(nodes, "ab-active")

@@ -47,6 +47,9 @@ data class DeviceFrame(
     val id: String,
     val name: String,
     val kind: DeviceKind,
+    /** Real logical screen size in artboard units (pt on iOS, dp on Android, scaled pt on macOS). */
+    val screenWidth: Float,
+    val screenHeight: Float,
     val bezel: Float,
     val bezelBottom: Float,
     val screenRadius: Float,
@@ -92,6 +95,8 @@ object DeviceFrames {
     private fun iphone(
         id: String,
         name: String,
+        screenWidth: Float,
+        screenHeight: Float,
         buttons: List<DeviceButton>,
         body: String = "#9A958E",
         rimEdge: String = "#D6D0C7"
@@ -99,6 +104,8 @@ object DeviceFrames {
         id = id,
         name = name,
         kind = DeviceKind.PHONE,
+        screenWidth = screenWidth,
+        screenHeight = screenHeight,
         bezel = 11f,
         bezelBottom = 11f,
         screenRadius = 55f,
@@ -118,6 +125,8 @@ object DeviceFrames {
         id = "pixel-8",
         name = "Google Pixel 8",
         kind = DeviceKind.PHONE,
+        screenWidth = 412f,
+        screenHeight = 915f,
         bezel = 10f,
         bezelBottom = 10f,
         screenRadius = 28f,
@@ -136,6 +145,8 @@ object DeviceFrames {
         id = "galaxy-s24",
         name = "Samsung Galaxy S24",
         kind = DeviceKind.PHONE,
+        screenWidth = 360f,
+        screenHeight = 780f,
         bezel = 9f,
         bezelBottom = 9f,
         screenRadius = 26f,
@@ -154,6 +165,8 @@ object DeviceFrames {
         id = "ipad-pro-11-m4",
         name = "iPad Pro 11-inch (M4)",
         kind = DeviceKind.TABLET,
+        screenWidth = 834f,
+        screenHeight = 1210f,
         bezel = 18f,
         bezelBottom = 18f,
         screenRadius = 24f,
@@ -172,6 +185,8 @@ object DeviceFrames {
         id = "galaxy-tab-s9",
         name = "Samsung Galaxy Tab S9",
         kind = DeviceKind.TABLET,
+        screenWidth = 800f,
+        screenHeight = 1280f,
         bezel = 16f,
         bezelBottom = 16f,
         screenRadius = 18f,
@@ -190,6 +205,8 @@ object DeviceFrames {
     private fun DeviceFrame.landscape(id: String, name: String) = copy(
         id = id,
         name = name,
+        screenWidth = screenHeight,
+        screenHeight = screenWidth,
         cameraDotSide = if (cameraDot) "right" else cameraDotSide,
         buttons = buttons.map { b ->
             when (b.side) {
@@ -204,6 +221,8 @@ object DeviceFrames {
         iphone(
             "iphone-15-pro",
             "iPhone 15 Pro",
+            393f,
+            852f,
             listOf(
                 iphoneButton(110f, 26f),
                 iphoneButton(162f, 52f),
@@ -214,6 +233,8 @@ object DeviceFrames {
         iphone(
             "iphone-15-pro-max",
             "iPhone 15 Pro Max",
+            430f,
+            932f,
             listOf(
                 iphoneButton(118f, 28f),
                 iphoneButton(174f, 56f),
@@ -224,6 +245,8 @@ object DeviceFrames {
         iphone(
             "iphone-16",
             "iPhone 16",
+            393f,
+            852f,
             listOf(
                 iphoneButton(110f, 26f),
                 iphoneButton(162f, 52f),
@@ -236,6 +259,8 @@ object DeviceFrames {
         iphone(
             "iphone-16-pro",
             "iPhone 16 Pro",
+            402f,
+            874f,
             listOf(
                 iphoneButton(112f, 28f),
                 iphoneButton(166f, 56f),
@@ -248,6 +273,8 @@ object DeviceFrames {
         iphone(
             "iphone-16-pro-max",
             "iPhone 16 Pro Max",
+            440f,
+            956f,
             listOf(
                 iphoneButton(120f, 30f),
                 iphoneButton(178f, 60f),
@@ -257,7 +284,7 @@ object DeviceFrames {
             body = "#B49B7F",
             rimEdge = "#E0CDB4"
         ),
-        pixel8.copy(id = "pixel-9", name = "Google Pixel 9", body = "#43474C", rimEdge = "#9BA1A8"),
+        pixel8.copy(id = "pixel-9", name = "Google Pixel 9", screenWidth = 412f, screenHeight = 923f, body = "#43474C", rimEdge = "#9BA1A8"),
         galaxyS24.copy(id = "galaxy-s25", name = "Samsung Galaxy S25", body = "#2C3A4D", rimEdge = "#7C8DA4"),
         pixel8,
         galaxyS24,
@@ -266,6 +293,8 @@ object DeviceFrames {
             id = "galaxy-z-flip7",
             name = "Samsung Galaxy Z Flip7",
             kind = DeviceKind.PHONE,
+            screenWidth = 360f,
+            screenHeight = 840f,
             bezel = 8f,
             bezelBottom = 8f,
             screenRadius = 22f,
@@ -286,6 +315,8 @@ object DeviceFrames {
             id = "galaxy-z-flip7-cover",
             name = "Samsung Galaxy Z Flip7 Cover",
             kind = DeviceKind.PHONE,
+            screenWidth = 361f,
+            screenHeight = 399f,
             bezel = 5f,
             bezelBottom = 6f,
             screenRadius = 41.14f,
@@ -309,6 +340,8 @@ object DeviceFrames {
             id = "macbook-air-13-m3",
             name = "MacBook Air 13-inch (M3)",
             kind = DeviceKind.LAPTOP,
+            screenWidth = 1470f,
+            screenHeight = 956f,
             bezel = 16f,
             bezelBottom = 18f,
             screenRadius = 14f,
@@ -326,6 +359,8 @@ object DeviceFrames {
             id = "macbook-pro-14-m3",
             name = "MacBook Pro 14-inch (M3)",
             kind = DeviceKind.LAPTOP,
+            screenWidth = 1512f,
+            screenHeight = 982f,
             bezel = 15f,
             bezelBottom = 17f,
             screenRadius = 14f,
