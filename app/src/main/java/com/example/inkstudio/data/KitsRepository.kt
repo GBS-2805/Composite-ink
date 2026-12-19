@@ -88,6 +88,10 @@ object KitsRepository {
         Artboard("ab-banner", "Banner", 0f, 0f, 1500f, 500f, "transparent", "Canvas & Print", listOf("web", "banner"))
     )
 
+    /** The preset that owns a device frame, used for the board's model name, group and tags. */
+    fun devicePresetFor(deviceId: String): Artboard? =
+        ARTBOARD_PRESETS.firstOrNull { it.device == deviceId }
+
     val ARTBOARD_GROUPS: List<Pair<String, List<Artboard>>> = listOf(
         "Board" to ARTBOARD_PRESETS.filter { it.group == "Board" },
         "Phone" to ARTBOARD_PRESETS.filter { it.group == "Phone" },

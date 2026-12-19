@@ -138,6 +138,18 @@ class DeviceFramesTest {
     }
 
     @Test
+    fun everyDeviceFrameHasAMatchingPresetNameGroupAndTags() {
+        DeviceFrames.ALL.values.forEach { f ->
+            val preset = KitsRepository.devicePresetFor(f.id)
+            assertNotNull("${f.name} preset", preset)
+            assertEquals(f.id, preset!!.device)
+            assertEquals(f.name, preset.name)
+            assertTrue("${f.name} group", preset.group.isNotBlank())
+            assertTrue("${f.name} tags", preset.tags.isNotEmpty())
+        }
+    }
+
+    @Test
     fun everyDeviceFrameHasBezelScreenRadiusAndButtonsOrBase() {
         DeviceFrames.ALL.values.forEach { f ->
             assertTrue("${f.name} bezel", f.bezel > 0f)
