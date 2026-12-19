@@ -546,9 +546,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             height = preset.height,
             backgroundHex = preset.backgroundHex,
             group = preset.group,
-            tags = preset.tags
+            tags = preset.tags,
+            device = preset.device
         )
         _uiState.update { it.copy(artboards = next) }
+        // A device preset changes the board size and adds a frame around it;
+        // refit so the whole mockup stays visible right away.
+        fitBoard(announce = false)
         announce("${preset.name} · ${preset.group}")
     }
 
@@ -565,6 +569,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 editingTextNodeId = null
             )
         }
+        fitBoard(announce = false)
         announce("Added ${preset.name} artboard")
     }
 

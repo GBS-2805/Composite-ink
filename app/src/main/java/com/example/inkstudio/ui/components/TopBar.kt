@@ -752,7 +752,7 @@ fun ArtboardsSheetContent(
             HorizontalDivider()
             Spacer(Modifier.height(2.dp))
             Text(
-                "ADD ARTBOARD · 12 PRESETS",
+                "ADD ARTBOARD · ${KitsRepository.ARTBOARD_PRESETS.size} PRESETS",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,

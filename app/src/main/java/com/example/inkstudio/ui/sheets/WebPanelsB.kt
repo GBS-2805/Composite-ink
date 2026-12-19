@@ -839,25 +839,6 @@ internal fun WebPluginsTab(
 
 /* ================================ LAYERS ================================ */
 
-private fun webPresetForId(id: String): Artboard? {
-    val presets = KitsRepository.ARTBOARD_PRESETS
-    return when (id) {
-        "ab-first" -> presets.firstOrNull { it.width == 390f && it.height == 700f }
-        "ab-iphone" -> presets.firstOrNull { it.width == 393f && it.height == 852f }
-        "ab-flip7" -> presets.firstOrNull { it.width == 412f && it.height == 915f }
-        "ab-ipad" -> presets.firstOrNull { it.width == 820f && it.height == 1180f }
-        "ab-desktop" -> presets.firstOrNull { it.width == 1440f && it.height == 900f }
-        "ab-laptop" -> presets.firstOrNull { it.width == 1280f && it.height == 800f }
-        "ab-square" -> presets.firstOrNull { it.width == 512f && it.height == 512f }
-        "ab-poster" -> presets.firstOrNull { it.width == 1080f && it.height == 1080f }
-        "ab-story" -> presets.firstOrNull { it.width == 1080f && it.height == 1920f }
-        "ab-feed" -> presets.firstOrNull { it.width == 1080f && it.height == 1350f }
-        "ab-a4" -> presets.firstOrNull { it.width == 595f && it.height == 842f }
-        "ab-banner" -> presets.firstOrNull { it.width == 1500f && it.height == 500f }
-        else -> null
-    }
-}
-
 @Composable
 internal fun WebLayersTab(
     state: StudioUiState,
@@ -865,12 +846,7 @@ internal fun WebLayersTab(
     modifier: Modifier = Modifier
 ) {
     val tw = webTwPalette(state.themeDark)
-    val groups = listOf(
-        "Phone" to listOf("ab-first", "ab-iphone", "ab-flip7"),
-        "Tablet" to listOf("ab-ipad"),
-        "Desktop" to listOf("ab-desktop", "ab-laptop"),
-        "Canvas and print" to listOf("ab-square", "ab-poster", "ab-story", "ab-feed", "ab-a4", "ab-banner")
-    )
+    val groups = KitsRepository.ARTBOARD_GROUPS
     Column(
         modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -879,8 +855,7 @@ internal fun WebLayersTab(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TwH3("Artboard Frame", tw)
             Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
-                groups.forEach { (label, ids) ->
-                    val items = ids.mapNotNull { webPresetForId(it) }
+                groups.forEach { (label, items) ->
                     if (items.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -898,7 +873,7 @@ internal fun WebLayersTab(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         rowItems.forEach { ab ->
-                                            val active = state.artboard.width == ab.width && state.artboard.height == ab.height
+                                            val active = state.artboard.width == ab.width && state.artboard.height == ab.height && state.artboard.device == ab.device
                                             val shape = RoundedCornerShape(8.dp)
                                             Column(
                                                 modifier = Modifier
@@ -917,7 +892,7 @@ internal fun WebLayersTab(
                                                 verticalArrangement = Arrangement.Center
                                             ) {
                                                 Text(
-                                                    text = ab.name.replace(Regex("\\s+\\d.*$"), ""),
+                                                    text = ab.name,
                                                     fontFamily = Jakarta,
                                                     fontSize = 11.sp,
                                                     lineHeight = 16.5.sp,
