@@ -1333,6 +1333,29 @@ internal fun WebExportTab(
         }
     }
 
+    fun exportPng() {
+        scope.launch {
+            val files = runCatching {
+                ExportFiles.pngFiles(
+                    context = context,
+                    artboards = listOf(artboard),
+                    nodes = state.nodes,
+                    scale = 2,
+                    includeBackground = true,
+                    timeMs = state.motion.currentTimeMs,
+                    textMeasurer = textMeasurer
+                )
+            }.getOrNull()
+            val first = files?.firstOrNull()
+            if (first != null) {
+                ExportFiles.share(context, listOf(first), "image/png", "Export PNG")
+                vm.announce("Exported ${first.name}")
+            } else {
+                vm.announce("Could not export PNG")
+            }
+        }
+    }
+
     fun exportBoardFile() {
         scope.launch {
             // Web boardFile.ts: one portable .motionlab.json envelope.
@@ -1351,7 +1374,7 @@ internal fun WebExportTab(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp)
         ) {
-            WebPanelTitle("Take it with you.", pal, "Poster, SVG, GSAP or Lottie. One board at a time.")
+            WebPanelTitle("Take it with you.", pal, "Poster, SVG, PNG, GSAP or Lottie. One board at a time.")
             val wrapShape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
@@ -1434,6 +1457,7 @@ internal fun WebExportTab(
                 listOf(
                     Triple("poster", "Poster", "download"),
                     Triple("svg", "SVG", "code"),
+                    Triple("png", "PNG", "download"),
                     Triple("gsap", "GSAP", "code"),
                     Triple("lottie", "Lottie", "fileJson"),
                     Triple("board", "Board", "fileJson")
@@ -1516,6 +1540,7 @@ internal fun WebExportTab(
                         when (xpFormat) {
                             "poster" -> sharePoster("Export poster")
                             "svg" -> exportSvg()
+                            "png" -> exportPng()
                             "gsap" -> {
                                 output = WebCodeOutput(
                                     "GSAP 3 Timeline Code",
@@ -1570,7 +1595,7 @@ internal fun WebExportTab(
                 Text("Share poster", fontFamily = Jakarta, fontSize = 7.8.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
             Text(
-                text = "SVG · GSAP · Lottie · .ink board file",
+                text = "SVG · PNG · GSAP · Lottie · .ink board file",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 5.8.sp,
                 letterSpacing = 0.464.sp,

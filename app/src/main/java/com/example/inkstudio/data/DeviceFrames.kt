@@ -60,8 +60,10 @@ data class DeviceFrame(
     val rimEdge: String,
     val glass: String,
     val cutout: DeviceCutout,
-    /** Small front camera dot in the top bezel. */
+    /** Small front camera dot in the bezel. */
     val cameraDot: Boolean,
+    /** Bezel side that holds the camera dot: "top" (default), "left" or "right". */
+    val cameraDotSide: String = "top",
     val homeIndicator: DeviceHomeIndicator?,
     val buttons: List<DeviceButton>,
     val base: DeviceBase?
@@ -69,9 +71,19 @@ data class DeviceFrame(
 
 data class DeviceMargins(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
+/** Frame colours a user can put on any device frame. */
+data class DeviceFinish(val id: String, val name: String, val body: String, val rimEdge: String)
+
 object DeviceFrames {
     /** How far a side/top button sticks out past the metal frame. */
     const val BUTTON_OUT = 4.5f
+
+    val FINISHES: List<DeviceFinish> = listOf(
+        DeviceFinish("silver", "Silver", "#C9CDD3", "#F2F3F5"),
+        DeviceFinish("graphite", "Graphite", "#3A3C40", "#8A8E95"),
+        DeviceFinish("gold", "Gold", "#C7A56A", "#EAD3A2"),
+        DeviceFinish("blue", "Blue", "#3D5A80", "#9AB7D8")
+    )
 
     private fun iphoneButton(offset: Float, length: Float) = DeviceButton("left", offset, length)
     private fun rightButton(offset: Float, length: Float) = DeviceButton("right", offset, length)
@@ -80,7 +92,9 @@ object DeviceFrames {
     private fun iphone(
         id: String,
         name: String,
-        buttons: List<DeviceButton>
+        buttons: List<DeviceButton>,
+        body: String = "#9A958E",
+        rimEdge: String = "#D6D0C7"
     ) = DeviceFrame(
         id = id,
         name = name,
@@ -89,8 +103,8 @@ object DeviceFrames {
         bezelBottom = 11f,
         screenRadius = 55f,
         rim = 4f,
-        body = "#9A958E",
-        rimEdge = "#D6D0C7",
+        body = body,
+        rimEdge = rimEdge,
         glass = "#08080A",
         cutout = DeviceCutout(DeviceCutoutType.ISLAND, width = 126f, height = 37f, top = 11f, radius = 18.5f),
         cameraDot = false,
@@ -119,6 +133,76 @@ object DeviceFrames {
                 iphoneButton(242f, 56f),
                 rightButton(216f, 94f)
             )
+        ),
+        iphone(
+            "iphone-16",
+            "iPhone 16",
+            listOf(
+                iphoneButton(110f, 26f),
+                iphoneButton(162f, 52f),
+                iphoneButton(226f, 52f),
+                rightButton(258f, 36f)
+            ),
+            body = "#4C8E8A",
+            rimEdge = "#9CC9C5"
+        ),
+        iphone(
+            "iphone-16-pro",
+            "iPhone 16 Pro",
+            listOf(
+                iphoneButton(112f, 28f),
+                iphoneButton(166f, 56f),
+                iphoneButton(232f, 56f),
+                rightButton(268f, 38f)
+            ),
+            body = "#B49B7F",
+            rimEdge = "#E0CDB4"
+        ),
+        iphone(
+            "iphone-16-pro-max",
+            "iPhone 16 Pro Max",
+            listOf(
+                iphoneButton(120f, 30f),
+                iphoneButton(178f, 60f),
+                iphoneButton(248f, 60f),
+                rightButton(286f, 42f)
+            ),
+            body = "#B49B7F",
+            rimEdge = "#E0CDB4"
+        ),
+        DeviceFrame(
+            id = "pixel-9",
+            name = "Google Pixel 9",
+            kind = DeviceKind.PHONE,
+            bezel = 10f,
+            bezelBottom = 10f,
+            screenRadius = 28f,
+            rim = 3.5f,
+            body = "#43474C",
+            rimEdge = "#9BA1A8",
+            glass = "#08090A",
+            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 12f, height = 12f, top = 10f, radius = 6f),
+            cameraDot = false,
+            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+            buttons = listOf(rightButton(150f, 74f), rightButton(238f, 44f)),
+            base = null
+        ),
+        DeviceFrame(
+            id = "galaxy-s25",
+            name = "Samsung Galaxy S25",
+            kind = DeviceKind.PHONE,
+            bezel = 9f,
+            bezelBottom = 9f,
+            screenRadius = 26f,
+            rim = 3f,
+            body = "#2C3A4D",
+            rimEdge = "#7C8DA4",
+            glass = "#070708",
+            cutout = DeviceCutout(DeviceCutoutType.PUNCH, width = 11f, height = 11f, top = 9f, radius = 5.5f),
+            cameraDot = false,
+            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+            buttons = listOf(rightButton(120f, 66f), rightButton(200f, 44f)),
+            base = null
         ),
         DeviceFrame(
             id = "pixel-8",
@@ -229,6 +313,42 @@ object DeviceFrames {
             base = null
         ),
         DeviceFrame(
+            id = "ipad-pro-11-m4-landscape",
+            name = "iPad Pro 11-inch (M4) Landscape",
+            kind = DeviceKind.TABLET,
+            bezel = 18f,
+            bezelBottom = 18f,
+            screenRadius = 24f,
+            rim = 4f,
+            body = "#57585C",
+            rimEdge = "#A2A4AA",
+            glass = "#08080A",
+            cutout = DeviceCutout(DeviceCutoutType.NONE),
+            cameraDot = true,
+            cameraDotSide = "right",
+            homeIndicator = DeviceHomeIndicator(134f, 5f, 8f),
+            buttons = listOf(rightButton(600f, 56f), rightButton(672f, 36f), rightButton(720f, 36f)),
+            base = null
+        ),
+        DeviceFrame(
+            id = "galaxy-tab-s9-landscape",
+            name = "Samsung Galaxy Tab S9 Landscape",
+            kind = DeviceKind.TABLET,
+            bezel = 16f,
+            bezelBottom = 16f,
+            screenRadius = 18f,
+            rim = 4f,
+            body = "#3E3F42",
+            rimEdge = "#8E9298",
+            glass = "#08080A",
+            cutout = DeviceCutout(DeviceCutoutType.NONE),
+            cameraDot = true,
+            cameraDotSide = "right",
+            homeIndicator = DeviceHomeIndicator(108f, 4f, 8f),
+            buttons = listOf(topButton(92f, 52f), topButton(156f, 76f)),
+            base = null
+        ),
+        DeviceFrame(
             id = "macbook-air-13-m3",
             name = "MacBook Air 13-inch (M3)",
             kind = DeviceKind.LAPTOP,
@@ -266,6 +386,16 @@ object DeviceFrames {
 
     fun find(deviceId: String?): DeviceFrame? =
         if (deviceId.isNullOrBlank()) null else ALL[deviceId]
+
+    /** Applies a frame colour; an unknown or blank finish keeps the model's own colour. */
+    fun withFinish(frame: DeviceFrame, finishId: String?): DeviceFrame {
+        val finish = FINISHES.firstOrNull { it.id == finishId } ?: return frame
+        return frame.copy(body = finish.body, rimEdge = finish.rimEdge)
+    }
+
+    /** The frame for an artboard: its device model plus the chosen frame colour. */
+    fun forArtboard(deviceId: String?, finishId: String? = null): DeviceFrame? =
+        find(deviceId)?.let { withFinish(it, finishId) }
 
     fun margins(frame: DeviceFrame): DeviceMargins {
         val leftButton = frame.buttons.any { it.side == "left" }

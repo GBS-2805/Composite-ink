@@ -61,7 +61,7 @@ object CanvasViewportMath {
         val vw = max(1f, canvasWidth)
         val vh = canvasHeight - 120f
         // Fit the whole device (bezel, buttons, laptop deck), not just the screen.
-        val frame = DeviceFrames.find(artboard.device)
+        val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)
         val m = frame?.let { DeviceFrames.margins(it) }
         val frameW = artboard.width + (m?.left ?: 0f) + (m?.right ?: 0f)
         val frameH = artboard.height + (m?.top ?: 0f) + (m?.bottom ?: 0f)
