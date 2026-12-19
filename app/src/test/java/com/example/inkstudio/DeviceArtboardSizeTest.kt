@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 import org.junit.Assert.assertEquals
@@ -85,5 +86,33 @@ class DeviceArtboardSizeTest {
         assertEquals("galaxy-tab-s9-landscape", tab.device)
         assertEquals(1280f, tab.width, 0.001f)
         assertEquals(800f, tab.height, 0.001f)
+    }
+
+    @Test
+    fun openFramePickerOpensFrameTab() {
+        val vm = loadedVm()
+        vm.openFramePicker()
+        assertEquals(SheetTab.FRAME, vm.uiState.value.activeSheet)
+    }
+
+    @Test
+    fun setDeviceKeepsAtMostFourRecentFramesNewestFirst() {
+        val vm = loadedVm()
+        listOf(
+            "iphone-15-pro",
+            "iphone-15-pro-max",
+            "iphone-16",
+            "iphone-16-pro",
+            "iphone-16-pro-max"
+        ).forEach { vm.setDevice(it) }
+        assertEquals(
+            listOf("iphone-16-pro-max", "iphone-16-pro", "iphone-16", "iphone-15-pro-max"),
+            vm.uiState.value.recentDeviceIds
+        )
+        vm.setDevice("")
+        assertEquals(
+            listOf("iphone-16-pro-max", "iphone-16-pro", "iphone-16", "iphone-15-pro-max"),
+            vm.uiState.value.recentDeviceIds
+        )
     }
 }

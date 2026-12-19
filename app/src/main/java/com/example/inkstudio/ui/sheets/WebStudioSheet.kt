@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.BenchoSettings
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.KitsCard
 import com.example.inkstudio.data.WheelPalette
@@ -182,6 +183,7 @@ private fun webSheetTabs(state: StudioUiState, hasBenchoColors: Boolean = false)
     list += SheetTab.ICONS to "Icons"
     list += SheetTab.FIGMA to "Plug-ins"
     list += SheetTab.MOTION to "Motion"
+    list += SheetTab.FRAME to "Frame"
     list += SheetTab.LAYERS to "Layers"
     list += SheetTab.SHARE to "Share"
     list += SheetTab.STATES to "States"
@@ -236,6 +238,15 @@ internal fun webSheetMeta(
         SheetTab.ICONS -> WebSheetMeta("Icons", "ASSETS / MONOLINE 24 GRID", "205 MARKS / 11 SETS", "VECTOR · 24 GRID")
         SheetTab.EXPORT -> WebSheetMeta("Export", "EXPORT / POSTER", "READY TO EXPORT", "PNG · SVG · GSAP · LOTTIE · INK")
         SheetTab.FIGMA -> WebSheetMeta("Plug-ins", "ASSETS / PLUG-INS", "PLUG-INS", "INSTALLED")
+        SheetTab.FRAME -> {
+            val current = DeviceFrames.find(state.artboard.device)
+            WebSheetMeta(
+                "Frame",
+                "BOARD / FRAME",
+                if (current == null) "NO FRAME" else "FRAME · ${current.name.uppercase(Locale.US)}",
+                "${Math.round(state.artboard.width)}×${Math.round(state.artboard.height)}"
+            )
+        }
         SheetTab.LAYERS -> WebSheetMeta("Layers", "BOARD / SCENE STACK", "${state.nodes.size} LAYERS", "REORDER · HIDE · LOCK")
         SheetTab.MOTION -> {
             if (timelineOpen) {
@@ -486,7 +497,7 @@ fun WebStudioPhoneSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
+                    .height(48.dp)
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -494,7 +505,7 @@ fun WebStudioPhoneSheet(
                     state = tabListState,
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
+                        .height(48.dp)
                         .testTag("sheet_tab_row"),
                     contentPadding = PaddingValues(0.dp),
                     // Web's inner strip uses gap-1 (4 CSS px between buttons). At 420 dpi
@@ -507,7 +518,7 @@ fun WebStudioPhoneSheet(
                         val selected = tab == activeTab
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 28.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (selected) accent else Color.Transparent)
                                 .clickable { vm.openSheet(tab) }
@@ -682,6 +693,7 @@ private fun WebSheetTabBody(
         } else {
             WebMotionTab(state, vm, pal, selectedNode, selectedEasing, onEasingChange, onOpenTimeline, Modifier.fillMaxSize())
         }
+        SheetTab.FRAME -> WebFrameTab(state, vm, Modifier.fillMaxSize())
         SheetTab.LAYERS -> WebLayersTab(state, vm, Modifier.fillMaxSize())
         SheetTab.SHARE -> WebShareTab(state, vm, pal, Modifier.fillMaxSize())
         SheetTab.STATES -> WebStatesTab(state, vm, pal, Modifier.fillMaxSize())

@@ -104,6 +104,7 @@ enum class SheetTab {
     TIMELINE,
     VECTOR,
     BLOCK_DETAIL,
+    FRAME,
     LAYERS,
     SHARE,
     STATES,

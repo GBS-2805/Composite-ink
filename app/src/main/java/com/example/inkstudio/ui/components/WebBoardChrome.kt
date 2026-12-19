@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,14 +47,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SheetTab
@@ -367,9 +372,10 @@ private fun PhoneIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) { content() }
@@ -390,6 +396,9 @@ fun BoardPhoneHeader(
     modifier: Modifier = Modifier
 ) {
     val dark = state.themeDark
+    // Six 48dp header targets leave 105dp for the title at 393dp width;
+    // compact two-line text keeps full preset names visible.
+    val compactTitle = LocalConfiguration.current.screenWidthDp < 400
     val ink = chromeInk(dark)
     val muted = chromeMuted(dark)
     val surface = chromeSurface(dark)
@@ -406,42 +415,43 @@ fun BoardPhoneHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
-            .padding(start = 12.dp, end = 18.dp)
             .testTag("board_phone_header"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onBack)
+                .semantics { contentDescription = "Back" }
                 .testTag("top_back_button"),
             contentAlignment = Alignment.Center
         ) {
             BackGlyph(sizeDp = 22.dp, color = ink, strokeWidth = 1.7f)
         }
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = state.artboard.name,
-            fontFamily = Jakarta,
-            fontSize = 14.5.sp,
-            lineHeight = 21.75.sp,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = 0.145.sp,
-            color = muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Box(
             modifier = Modifier
                 .weight(1f)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onBoardNameClick)
-                .testTag("artboard_menu_button")
-        )
-        Row(
-            modifier = Modifier.padding(end = 4.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .testTag("artboard_menu_button"),
+            contentAlignment = Alignment.CenterStart
         ) {
+            Text(
+                text = state.artboard.name,
+                fontFamily = Jakarta,
+                fontSize = if (compactTitle) 12.sp else 14.5.sp,
+                lineHeight = if (compactTitle) 15.sp else 21.75.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.145.sp,
+                color = muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             PhoneIconButton(
                 tag = "top_theme_button",
                 description = if (dark) "Switch to light mode" else "Switch to dark mode",
@@ -452,7 +462,7 @@ fun BoardPhoneHeader(
                 } else {
                     Icon(
                         Icons.Rounded.DarkMode,
-                        contentDescription = "Switch to dark mode",
+                        contentDescription = null,
                         tint = ink,
                         modifier = Modifier.size(21.dp)
                     )
@@ -467,9 +477,10 @@ fun BoardPhoneHeader(
             }
             Box(
                 modifier = Modifier
-                    .size(width = 14.dp, height = 36.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .clickable(onClick = onModeToggle)
+                    .semantics { contentDescription = "Toggle import mode" }
                     .testTag("top_mode_toggle"),
                 contentAlignment = Alignment.Center
             ) {
@@ -561,7 +572,7 @@ fun WebBoardChromeTopBar(
             state = state,
             importMode = importMode,
             onBack = { showBoards = true },
-            onBoardNameClick = { onShowArtboardsChange(true) },
+            onBoardNameClick = { onToggleSheet(SheetTab.FRAME) },
             onToggleTheme = onToggleTheme,
             onExport = {
                 // Web TopBar: the download icon exports the poster directly.
@@ -706,13 +717,47 @@ fun AssetYardTab(
 /**
  * Web VectorCanvas artboard tags: active artboard gets the accent label chip
  * (16 + label.length * 6.2 wide, 24 high, radius 7) plus the 24px add chip 6px
- * to its right. Both hang 26px above the frame and are pushed below the
- * 74px canvas-local header guard.
+ * to its right. Both hang 26px above the outer mockup frame (screen + bezel
+ * + buttons), start at its left edge, and are pushed below the 74px
+ * canvas-local header guard.
  */
+@Composable
+private fun ArtboardTagChip(
+    label: String,
+    widthDp: Float,
+    background: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    borderColor: Color? = null
+) {
+    val shape = RoundedCornerShape(7.dp)
+    Box(
+        modifier = modifier
+            .size(widthDp.dp, 24.dp)
+            .clip(shape)
+            .background(background)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, shape) else Modifier)
+    ) {
+        Text(
+            text = label,
+            fontFamily = Mono,
+            fontSize = 11.sp,
+            lineHeight = 14.96.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.4.sp,
+            color = textColor,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 8.dp)
+        )
+    }
+}
+
 @Composable
 fun ArtboardTagRow(
     state: StudioUiState,
-    onTagClick: () -> Unit,
+    onTagClick: (String) -> Unit,
     onAddArtboard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -726,7 +771,7 @@ fun ArtboardTagRow(
         val heightDp = constraints.maxHeight / density.density
         val activeBoard = state.artboard
         val zoom = state.viewport.zoom
-        val label = (activeBoard.name.split(' ').firstOrNull() ?: "AB").uppercase().take(6)
+        val label = (activeBoard.name.split(' ').firstOrNull() ?: "AB").uppercase()
         val tagW = 16f + label.length * 6.2f
         val boardTop = canvasWorldToScreen(
             CanvasPoint(activeBoard.x, activeBoard.y),
@@ -735,10 +780,14 @@ fun ArtboardTagRow(
             widthDp,
             heightDp
         )
-        val tagScreenY = boardTop.y - 26f
+        val activeMargins = DeviceFrames.forArtboard(activeBoard.device, activeBoard.deviceFinish)
+            ?.let { DeviceFrames.margins(it) }
+        val activeLift = zoom * (activeMargins?.top ?: 0f)
+        val activeLeftShift = zoom * (activeMargins?.left ?: 0f)
+        val tagScreenY = boardTop.y - activeLift - 26f
         val tagPush = if (tagScreenY < 74f) (74f - tagScreenY).roundToInt().toFloat() else 0f
         val tagTop = tagScreenY + tagPush
-        val left = boardTop.x
+        val left = boardTop.x - activeLeftShift
         // Other artboards (if any) keep the same hanging placement, neutral ink.
         state.artboards.filter { it.id != activeBoard.id }.forEach { ab ->
             val otherTop = canvasWorldToScreen(
@@ -748,64 +797,65 @@ fun ArtboardTagRow(
                 widthDp,
                 heightDp
             )
-            val otherTagScreenY = otherTop.y - 26f
+            val otherMargins = DeviceFrames.forArtboard(ab.device, ab.deviceFinish)
+                ?.let { DeviceFrames.margins(it) }
+            val otherLift = zoom * (otherMargins?.top ?: 0f)
+            val otherLeftShift = zoom * (otherMargins?.left ?: 0f)
+            val otherTagScreenY = otherTop.y - otherLift - 26f
             val otherPush = if (otherTagScreenY < 74f) (74f - otherTagScreenY).roundToInt().toFloat() else 0f
-            val otherLabel = (ab.name.split(' ').firstOrNull() ?: "AB").uppercase().take(6)
+            val otherLabel = (ab.name.split(' ').firstOrNull() ?: "AB").uppercase()
             val otherW = 16f + otherLabel.length * 6.2f
+            val otherChipW = maxOf(otherW, 48f)
             Box(
                 modifier = Modifier
-                    .offset { IntOffset((otherTop.x * density.density).roundToInt(), ((otherTagScreenY + otherPush) * density.density).roundToInt()) }
-                    .size(otherW.dp, 24.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(Color(0xFF2C2C31))
-                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(7.dp))
-                    .clickable(onClick = onTagClick)
+                    .offset {
+                        IntOffset(
+                            ((otherTop.x - otherLeftShift) * density.density).roundToInt(),
+                            ((otherTagScreenY + otherPush - 12f) * density.density).roundToInt()
+                        )
+                    }
+                    .size(otherChipW.dp, 48.dp)
+                    .clickable { onTagClick(ab.id) }
             ) {
-                Text(
-                    text = otherLabel,
-                    fontFamily = Mono,
-                    fontSize = 10.sp,
-                    lineHeight = 13.6.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.4.sp,
-                    color = Color(0xFFA8A5AF),
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 8.dp)
+                ArtboardTagChip(
+                    label = otherLabel,
+                    widthDp = otherChipW,
+                    background = Color(0xFF2C2C31),
+                    textColor = Color(0xFFA8A5AF),
+                    borderColor = Color(0x1FFFFFFF),
+                    modifier = Modifier.align(Alignment.CenterStart)
                 )
             }
         }
+        val chipW = maxOf(tagW, 48f)
         Box(
             modifier = Modifier
-                .offset { IntOffset((left * density.density).roundToInt(), (tagTop * density.density).roundToInt()) }
-                .size(width = (tagW + 6f + 24f).dp, height = 24.dp)
+                .offset {
+                    IntOffset(
+                        (left * density.density).roundToInt(),
+                        ((tagTop - 12f) * density.density).roundToInt()
+                    )
+                }
+                .size(width = (chipW + 6f + 24f).dp, height = 48.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(tagW.dp, 24.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(accent)
-                    .clickable(onClick = onTagClick)
+                    .size(chipW.dp, 48.dp)
+                    .clickable { onTagClick(activeBoard.id) }
                     .testTag("artboard_tag_active")
             ) {
-                Text(
-                    text = label,
-                    fontFamily = Mono,
-                    fontSize = 10.sp,
-                    lineHeight = 13.6.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.4.sp,
-                    color = Color(0xFF13151A),
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 8.dp)
+                ArtboardTagChip(
+                    label = label,
+                    widthDp = chipW,
+                    background = accent,
+                    textColor = Color(0xFF13151A),
+                    modifier = Modifier.align(Alignment.CenterStart)
                 )
             }
             Box(
                 modifier = Modifier
-                    .offset(x = (tagW + 6f).dp)
+                    .offset(x = (chipW + 6f).dp)
+                    .align(Alignment.CenterStart)
                     .size(24.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(Color(0xFF2C2C31))

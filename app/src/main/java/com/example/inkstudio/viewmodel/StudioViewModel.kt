@@ -108,6 +108,7 @@ data class StudioUiState(
     val tokens: DesignTokens = KitsRepository.STARTER_TOKENS,
     val artboards: List<Artboard> = listOf(KitsRepository.ARTBOARD_PRESETS.first()),
     val activeArtboardId: String = KitsRepository.ARTBOARD_PRESETS.first().id,
+    val recentDeviceIds: List<String> = emptyList(),
     val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
         .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
     val groups: List<LayerGroup> = emptyList(),
@@ -439,6 +440,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Opens the Frame tab from the phone title, tag chip, or bottom bar. */
+    fun openFramePicker() {
+        openSheet(SheetTab.FRAME)
+    }
+
+    /** Keeps the last four picked device frames, newest first and without repeats. */
+    private fun rememberDevice(deviceId: String) {
+        if (deviceId.isBlank()) return
+        _uiState.update { s ->
+            s.copy(recentDeviceIds = (listOf(deviceId) + s.recentDeviceIds.filterNot { it == deviceId }).take(4))
+        }
+    }
+
     fun setSheetHeightPercent(percent: Float) {
         val next = percent.coerceIn(24f, 92f)
         _uiState.update { it.copy(sheetHeightPercent = next) }
@@ -553,6 +567,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             deviceFinish = ""
         )
         _uiState.update { it.copy(artboards = next) }
+        if (frame != null) rememberDevice(frame.id)
         // A device preset changes the board size and adds a frame around it;
         // refit so the whole mockup stays visible right away.
         fitBoard(announce = false)
@@ -580,6 +595,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 ab.copy(device = "", deviceFinish = "")
             }
         }
+        if (frame != null) rememberDevice(frame.id)
         fitBoard(announce = false)
         announce(if (frame != null) "Frame: ${frame.name}" else "Frame removed")
     }
