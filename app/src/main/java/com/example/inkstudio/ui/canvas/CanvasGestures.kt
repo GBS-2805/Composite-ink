@@ -1,5 +1,6 @@
 package com.example.inkstudio.ui.canvas
 
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockAtom
@@ -59,15 +60,26 @@ object CanvasViewportMath {
     fun fitBoard(canvasWidth: Float, canvasHeight: Float, artboard: Artboard): CanvasViewport {
         val vw = max(1f, canvasWidth)
         val vh = canvasHeight - 120f
+        // Fit the whole device (bezel, buttons, laptop deck), not just the screen.
+        val frame = DeviceFrames.find(artboard.device)
+        val m = frame?.let { DeviceFrames.margins(it) }
+        val frameW = artboard.width + (m?.left ?: 0f) + (m?.right ?: 0f)
+        val frameH = artboard.height + (m?.top ?: 0f) + (m?.bottom ?: 0f)
+        // Low floor so wide laptop mockups still fit whole on a phone-width canvas.
         val fitZoom = VectorMath.clamp(
             min(
-                (vw - 24f) / max(1f, artboard.width),
-                (vh - 40f) / max(1f, artboard.height)
+                (vw - 24f) / max(1f, frameW),
+                (vh - 40f) / max(1f, frameH)
             ),
-            0.45f,
+            0.15f,
             2.2f
         )
-        return CanvasViewport(panX = 0f, panY = 0f, zoom = fitZoom, rotation = 0f)
+        return CanvasViewport(
+            panX = if (m != null) -((m.right - m.left) / 2f) * fitZoom else 0f,
+            panY = if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f,
+            zoom = fitZoom,
+            rotation = 0f
+        )
     }
 
     fun zoomToSelection(

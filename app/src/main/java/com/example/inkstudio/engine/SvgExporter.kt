@@ -1,5 +1,8 @@
 package com.example.inkstudio.engine
 
+import com.example.inkstudio.data.DeviceCutoutType
+import com.example.inkstudio.data.DeviceFrame
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockFont
 import com.example.inkstudio.model.NodeType
@@ -44,6 +47,9 @@ object SvgExporter {
             body.append(renderNode(node, eval, options, defs, index))
         }
 
+        val frame = DeviceFrames.find(artboard.device)
+        if (frame != null) return buildDeviceSvg(artboard, frame, body.toString(), defs, options)
+
         val background = if (!options.includeBackground) {
             ""
         } else {
@@ -65,6 +71,180 @@ object SvgExporter {
             append(body)
             append("</svg>")
         }
+    }
+
+    /** Device export: expand the viewBox to the frame, clip content to the screen, draw the chrome on top. */
+    private fun buildDeviceSvg(
+        artboard: Artboard,
+        frame: DeviceFrame,
+        body: String,
+        defs: StringBuilder,
+        options: Options
+    ): String {
+        val m = DeviceFrames.margins(frame)
+        val topR = frame.screenRadiusTop ?: frame.screenRadius
+        val clipId = "device-screen-clip"
+        val screenPath = roundedRectPath(
+            artboard.x, artboard.y, artboard.width, artboard.height,
+            topR, topR, frame.screenRadius, frame.screenRadius
+        )
+        defs.append("<clipPath id=\"$clipId\"><path d=\"$screenPath\"/></clipPath>")
+        val explicit = artboard.backgroundHex
+            .takeUnless { it.isBlank() || it.equals("transparent", true) }
+        val screenFill = when {
+            options.includeBackground -> DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark = false)
+            explicit != null -> explicit
+            else -> null
+        }
+        val background = if (screenFill != null) {
+            "<rect x=\"${num(artboard.x)}\" y=\"${num(artboard.y)}\" width=\"${num(artboard.width)}\" " +
+                "height=\"${num(artboard.height)}\" fill=\"${color(screenFill)}\"/>"
+        } else ""
+        val viewW = artboard.width + m.left + m.right
+        val viewH = artboard.height + m.top + m.bottom
+        return buildString {
+            append("<svg xmlns=\"http://www.w3.org/2000/svg\" ")
+            append("width=\"${num(viewW)}\" height=\"${num(viewH)}\" ")
+            append("viewBox=\"${num(artboard.x - m.left)} ${num(artboard.y - m.top)} ${num(viewW)} ${num(viewH)}\">")
+            append("<title>${escape(artboard.name)}</title>")
+            append("<defs>$defs</defs>")
+            append("<g clip-path=\"url(#$clipId)\">$background$body</g>")
+            append(deviceFrameMarkup(artboard, frame))
+            append("</svg>")
+        }
+    }
+
+    private fun deviceFrameMarkup(artboard: Artboard, frame: DeviceFrame): String {
+        val x = artboard.x
+        val y = artboard.y
+        val w = artboard.width
+        val h = artboard.height
+        val b = frame.bezel
+        val bb = frame.bezelBottom
+        val bodyFill = color(frame.body)
+        val rimEdge = color(frame.rimEdge)
+        val glass = color(frame.glass)
+        val cx = x + w / 2f
+        val hinge = frame.hinge
+        val topR = frame.screenRadiusTop ?: frame.screenRadius
+        val outerTopR = topR + b
+        val outerBottomR = frame.screenRadius + b
+        val outerX = x - b
+        val outerY = y - b
+        val outerW = w + 2f * b
+        val outerH = h + b + bb
+        val glassX = outerX + frame.rim
+        val glassY = outerY + frame.rim
+        val glassW = outerW - 2f * frame.rim
+        val glassH = outerH - 2f * frame.rim
+        val glassTopR = max(1f, outerTopR - frame.rim)
+        val glassBottomR = max(1f, outerBottomR - frame.rim)
+
+        return buildString {
+            frame.base?.let { base ->
+                val lidBottom = y + h + bb
+                val deckY = lidBottom + base.thickness
+                val deckW = w + 2f * b + 2f * base.spread
+                val deckX = x - b - base.spread
+                val hingeW = (w + 2f * b) * 0.78f
+                append("<rect x=\"${num(cx - hingeW / 2f)}\" y=\"${num(lidBottom - 1f)}\" width=\"${num(hingeW)}\" height=\"${num(base.thickness + 2f)}\" rx=\"${num((base.thickness + 2f) / 2f)}\" fill=\"#1B1C1F\"/>")
+                append("<rect x=\"${num(deckX)}\" y=\"${num(deckY)}\" width=\"${num(deckW)}\" height=\"${num(base.height)}\" rx=\"16\" fill=\"$bodyFill\" stroke=\"$rimEdge\" stroke-width=\"1\"/>")
+                append("<rect x=\"${num(cx - 70f)}\" y=\"${num(deckY - 1f)}\" width=\"140\" height=\"9\" rx=\"4.5\" fill=\"#000000\" fill-opacity=\"0.2\"/>")
+                append("<rect x=\"${num(cx - base.trackpadWidth / 2f)}\" y=\"${num(deckY + (base.height - base.trackpadHeight) / 2f + 3f)}\" width=\"${num(base.trackpadWidth)}\" height=\"${num(base.trackpadHeight)}\" rx=\"6\" fill=\"#000000\" fill-opacity=\"0.1\" stroke=\"$rimEdge\" stroke-width=\"0.8\"/>")
+                append("<rect x=\"${num(deckX)}\" y=\"${num(deckY + base.height)}\" width=\"${num(deckW)}\" height=\"3\" rx=\"1.5\" fill=\"#000000\" fill-opacity=\"0.3\"/>")
+            }
+            if (hinge > 0f) {
+                append("<rect x=\"${num(x - b - hinge + 0.5f)}\" y=\"${num(y - b + 2f)}\" width=\"${num(hinge + 1.5f)}\" height=\"${num(h + b + bb - 4f)}\" rx=\"${num(min(hinge / 2f + 1f, 6f))}\" fill=\"$bodyFill\" stroke=\"$rimEdge\" stroke-width=\"0.8\"/>")
+            }
+            val outerPath = roundedRectPath(outerX, outerY, outerW, outerH, outerTopR, outerTopR, outerBottomR, outerBottomR)
+            val glassPath = roundedRectPath(glassX, glassY, glassW, glassH, glassTopR, glassTopR, glassBottomR, glassBottomR)
+            val screenPath = roundedRectPath(x, y, w, h, topR, topR, frame.screenRadius, frame.screenRadius)
+            append("<path d=\"$outerPath $glassPath\" fill-rule=\"evenodd\" fill=\"$bodyFill\"/>")
+            append("<path d=\"$outerPath\" fill=\"none\" stroke=\"$rimEdge\" stroke-width=\"1.2\"/>")
+            append("<path d=\"$glassPath $screenPath\" fill-rule=\"evenodd\" fill=\"$glass\"/>")
+            frame.buttons.forEach { btn ->
+                val out = DeviceFrames.BUTTON_OUT + 1.5f
+                val vertical = btn.side != "top"
+                val bx = when (btn.side) {
+                    "left" -> x - b - DeviceFrames.BUTTON_OUT - hinge + 1f
+                    "right" -> x + w + b - 1.5f
+                    else -> x + btn.offset
+                }
+                val by = if (btn.side == "top") y - b - DeviceFrames.BUTTON_OUT + 1f else y + btn.offset
+                val bw = if (vertical) out else btn.length
+                val bh = if (vertical) btn.length else out
+                append("<rect x=\"${num(bx)}\" y=\"${num(by)}\" width=\"${num(bw)}\" height=\"${num(bh)}\" rx=\"${num(min(2.4f, btn.length / 2f))}\" fill=\"$bodyFill\" stroke=\"$rimEdge\" stroke-width=\"0.8\"/>")
+            }
+            val cut = frame.cutout
+            when (cut.type) {
+                DeviceCutoutType.ISLAND -> {
+                    append("<rect x=\"${num(cx - cut.width / 2f)}\" y=\"${num(y + cut.top)}\" width=\"${num(cut.width)}\" height=\"${num(cut.height)}\" rx=\"${num(cut.radius)}\" fill=\"#000000\"/>")
+                    val lensX = cx + cut.width * 0.28f
+                    val lensY = y + cut.top + cut.height / 2f
+                    append("<circle cx=\"${num(lensX)}\" cy=\"${num(lensY)}\" r=\"5\" fill=\"#12151C\" stroke=\"#262A33\" stroke-width=\"1\"/>")
+                }
+                DeviceCutoutType.NOTCH -> {
+                    val left = cx - cut.width / 2f
+                    val top = y - 0.5f
+                    val notchH = cut.height + 0.5f
+                    val rr = min(cut.radius, min(cut.width / 2f, notchH))
+                    append("<path d=\"M ${num(left)} ${num(top)} H ${num(left + cut.width)} V ${num(top + notchH - rr)} Q ${num(left + cut.width)} ${num(top + notchH)} ${num(left + cut.width - rr)} ${num(top + notchH)} H ${num(left + rr)} Q ${num(left)} ${num(top + notchH)} ${num(left)} ${num(top + notchH - rr)} Z\" fill=\"#000000\"/>")
+                    append("<circle cx=\"${num(cx)}\" cy=\"${num(y + cut.height * 0.52f)}\" r=\"2.4\" fill=\"#1B1E25\" stroke=\"#2C303A\" stroke-width=\"0.6\"/>")
+                }
+                DeviceCutoutType.PUNCH -> {
+                    val centerX = cx
+                    val centerY = y + cut.top + cut.radius
+                    append("<circle cx=\"${num(centerX)}\" cy=\"${num(centerY)}\" r=\"${num(cut.width / 2f)}\" fill=\"#000000\"/>")
+                    append("<circle cx=\"${num(centerX)}\" cy=\"${num(centerY)}\" r=\"${num(cut.radius * 0.55f)}\" fill=\"#101319\" stroke=\"#2B2F3A\" stroke-width=\"0.6\"/>")
+                }
+                DeviceCutoutType.FLIP_COVER -> {
+                    val fx = x + w - cut.width
+                    val fy = y + h - cut.height
+                    val fcy = fy + cut.height / 2f
+                    val island = roundedRectPath(fx, fy, cut.width, cut.height, cut.radius, 0f, frame.screenRadius, 0f)
+                    append("<path d=\"$island\" fill=\"#050506\"/>")
+                    append("<circle cx=\"${num(fx + 34f)}\" cy=\"${num(fcy)}\" r=\"8\" fill=\"#F2EEE6\" stroke=\"#6F747C\" stroke-width=\"1\"/>")
+                    listOf(104f, 160f).forEach { dx ->
+                        val cameraX = fx + dx
+                        append("<circle cx=\"${num(cameraX)}\" cy=\"${num(fcy)}\" r=\"24\" fill=\"#0E1014\" stroke=\"#5B6069\" stroke-width=\"2\"/>")
+                        append("<circle cx=\"${num(cameraX)}\" cy=\"${num(fcy)}\" r=\"15\" fill=\"#08090C\" stroke=\"#292D35\" stroke-width=\"1\"/>")
+                        append("<circle cx=\"${num(cameraX - 7f)}\" cy=\"${num(fcy - 7f)}\" r=\"3.2\" fill=\"#4B5D7A\" fill-opacity=\"0.75\"/>")
+                    }
+                }
+                DeviceCutoutType.NONE -> Unit
+            }
+            if (frame.cameraDot) {
+                append("<circle cx=\"${num(cx)}\" cy=\"${num(y - b / 2f)}\" r=\"2.6\" fill=\"#101216\" stroke=\"$rimEdge\" stroke-width=\"0.7\"/>")
+                append("<circle cx=\"${num(cx - 0.8f)}\" cy=\"${num(y - b / 2f - 0.8f)}\" r=\"0.8\" fill=\"#3A4A66\"/>")
+            }
+            frame.homeIndicator?.let { home ->
+                val light = DeviceFrames.isDarkHex(DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark = false))
+                val fill = if (light) "#FFFFFF" else "#111114"
+                val opacity = if (light) "0.62" else "0.5"
+                append("<rect x=\"${num(cx + home.offsetX - home.width / 2f)}\" y=\"${num(y + h - home.bottom - home.height)}\" width=\"${num(home.width)}\" height=\"${num(home.height)}\" rx=\"${num(home.height / 2f)}\" fill=\"$fill\" fill-opacity=\"$opacity\"/>")
+            }
+        }
+    }
+
+    private fun roundedRectPath(
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        tl: Float,
+        tr: Float,
+        br: Float,
+        bl: Float
+    ): String {
+        fun cap(v: Float): Float = max(0f, min(v, min(w / 2f, h / 2f)))
+        val a = cap(tl)
+        val b = cap(tr)
+        val c = cap(br)
+        val d = cap(bl)
+        return "M ${num(x + a)} ${num(y)} H ${num(x + w - b)} A ${num(b)} ${num(b)} 0 0 1 ${num(x + w)} ${num(y + b)} " +
+            "V ${num(y + h - c)} A ${num(c)} ${num(c)} 0 0 1 ${num(x + w - c)} ${num(y + h)} " +
+            "H ${num(x + d)} A ${num(d)} ${num(d)} 0 0 1 ${num(x)} ${num(y + h - d)} " +
+            "V ${num(y + a)} A ${num(a)} ${num(a)} 0 0 1 ${num(x + a)} ${num(y)} Z"
     }
 
     fun fileName(artboard: Artboard): String = "${slug(artboard.name)}-board.svg"

@@ -17,14 +17,18 @@ class ArtboardSceneTest {
         SceneNode(id = id, name = id, type = NodeType.RECT, x = x, y = y, width = w, height = h, artboardId = owner)
 
     @Test
-    fun twelvePresetsInFourGroups() {
-        assertEquals(12, KitsRepository.ARTBOARD_PRESETS.size)
-        assertEquals(listOf("Phone", "Tablet", "Desktop", "Canvas & Print"), KitsRepository.ARTBOARD_GROUPS.map { it.first })
-        assertEquals(3, KitsRepository.ARTBOARD_GROUPS[0].second.size)
-        assertEquals(1, KitsRepository.ARTBOARD_GROUPS[1].second.size)
+    fun presetsCoverRealDevicesAndCanvasSizes() {
+        assertEquals(17, KitsRepository.ARTBOARD_PRESETS.size)
+        assertEquals(
+            listOf("Board", "Phone", "Tablet", "Laptop", "Canvas & Print"),
+            KitsRepository.ARTBOARD_GROUPS.map { it.first }
+        )
+        assertEquals(1, KitsRepository.ARTBOARD_GROUPS[0].second.size)
+        assertEquals(6, KitsRepository.ARTBOARD_GROUPS[1].second.size)
         assertEquals(2, KitsRepository.ARTBOARD_GROUPS[2].second.size)
-        assertEquals(6, KitsRepository.ARTBOARD_GROUPS[3].second.size)
-        assertEquals(12, KitsRepository.ARTBOARD_GROUPS.sumOf { it.second.size })
+        assertEquals(2, KitsRepository.ARTBOARD_GROUPS[3].second.size)
+        assertEquals(6, KitsRepository.ARTBOARD_GROUPS[4].second.size)
+        assertEquals(17, KitsRepository.ARTBOARD_GROUPS.sumOf { it.second.size })
     }
 
     @Test
@@ -40,18 +44,19 @@ class ArtboardSceneTest {
     @Test
     fun addPlacesBoardToTheRightAndKeepsNamesUnique() {
         val first = KitsRepository.ARTBOARD_PRESETS[0]
-        val ipad = KitsRepository.ARTBOARD_PRESETS[3]
+        val ipad = KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-ipad-pro-11" }
         val added = ArtboardScene.add(listOf(first), ipad, "new-1")
         assertEquals(2, added.size)
         assertEquals(first.x + first.width + ArtboardScene.GAP, added[1].x)
         assertEquals(0f, added[1].y)
         assertEquals("new-1", added[1].id)
-        assertEquals("iPad", added[1].name)
+        assertEquals("iPad Pro 11-inch (M4)", added[1].name)
         assertEquals(listOf("tablet", "ipad"), added[1].tags)
+        assertEquals("ipad-pro-11-m4", added[1].device)
 
         val second = ArtboardScene.add(added, ipad, "new-2")
-        assertEquals("iPad 2", second.last().name)
-        assertEquals(added[1].x + added[1].width + ArtboardScene.GAP, second.last().x)
+        assertEquals("iPad Pro 11-inch (M4) 2", second.last().name)
+        assertEquals(18f, added[1].x + added[1].width + 18f + ArtboardScene.GAP, second.last().x)
     }
 
     @Test

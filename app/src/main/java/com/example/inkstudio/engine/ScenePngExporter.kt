@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
@@ -80,8 +82,13 @@ object ScenePngExporter {
         images: Map<String, Bitmap>
     ): Rendered {
         val safeScale = scale.coerceIn(1, 4)
-        val width = (artboard.width * safeScale).roundToInt().coerceAtLeast(1)
-        val height = (artboard.height * safeScale).roundToInt().coerceAtLeast(1)
+        val margins = DeviceFrames.find(artboard.device)?.let { DeviceFrames.margins(it) }
+        val ml = margins?.left ?: 0f
+        val mt = margins?.top ?: 0f
+        val mr = margins?.right ?: 0f
+        val mb = margins?.bottom ?: 0f
+        val width = ((artboard.width + ml + mr) * safeScale).roundToInt().coerceAtLeast(1)
+        val height = ((artboard.height + mt + mb) * safeScale).roundToInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap.asImageBitmap())
 
@@ -105,30 +112,18 @@ object ScenePngExporter {
 
             withTransform({
                 scale(safeScale.toFloat(), safeScale.toFloat(), pivot = Offset.Zero)
-                translate(-artboard.x, -artboard.y)
+                translate(-artboard.x + ml, -artboard.y + mt)
             }) {
-                clipRect(
-                    left = artboard.x,
-                    top = artboard.y,
-                    right = artboard.x + artboard.width,
-                    bottom = artboard.y + artboard.height
-                ) {
-                    nodes.forEachIndexed { index, node ->
-                        val owner = node.artboardId.ifBlank { artboard.id }
-                        if (owner != artboard.id || !node.visible) return@forEachIndexed
-                        val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
-                        with(CanvasRenderer) {
-                            drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
-                        }
-                        if (node.type == NodeType.IMAGE) {
-                            images[node.id]?.let { image ->
-                                drawImageNode(node, eval, image)
-                            }
-                        } else if (node.type == NodeType.COMPONENT) {
-                            drawComponentFallback(node, eval, textMeasurer)
-                        }
-                    }
-                }
+                drawArtboardContent(
+                    artboard = artboard,
+                    nodes = nodes,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = images,
+                    themeDark = false,
+                    drawBackground = false,
+                    skipLiveBlocks = false
+                )
             }
         }
 
@@ -156,12 +151,17 @@ object ScenePngExporter {
         val dark = if (themeDark) Color(0xFF0D0D0F) else Color(0xFFF7F7F8)
         val markInk = if (themeDark) Color(0xFFF2EEE6) else Color(0xFF121211)
         val accent = Color(0xFFEB631B)
+        val margins = DeviceFrames.find(artboard.device)?.let { DeviceFrames.margins(it) }
+        val ml = margins?.left ?: 0f
+        val mt = margins?.top ?: 0f
+        val boxW = artboard.width + ml + (margins?.right ?: 0f)
+        val boxH = artboard.height + mt + (margins?.bottom ?: 0f)
         val fit = min(
-            POSTER_WIDTH / artboard.width.coerceAtLeast(1f),
-            POSTER_HEIGHT / artboard.height.coerceAtLeast(1f)
+            POSTER_WIDTH / boxW.coerceAtLeast(1f),
+            POSTER_HEIGHT / boxH.coerceAtLeast(1f)
         )
-        val offX = (POSTER_WIDTH - artboard.width * fit) / 2f
-        val offY = (POSTER_HEIGHT - artboard.height * fit) / 2f
+        val offX = (POSTER_WIDTH - boxW * fit) / 2f
+        val offY = (POSTER_HEIGHT - boxH * fit) / 2f
 
         CanvasDrawScope().draw(
             density = Density(1f),
@@ -173,42 +173,18 @@ object ScenePngExporter {
             withTransform({
                 translate(offX, offY)
                 scale(fit, fit, pivot = Offset.Zero)
-                translate(-artboard.x, -artboard.y)
+                translate(-artboard.x + ml, -artboard.y + mt)
             }) {
-                clipRect(
-                    left = artboard.x,
-                    top = artboard.y,
-                    right = artboard.x + artboard.width,
-                    bottom = artboard.y + artboard.height
-                ) {
-                    if (
-                        artboard.backgroundHex.isNotBlank() &&
-                        !artboard.backgroundHex.equals("transparent", true)
-                    ) {
-                        drawRect(
-                            color = parseHexColor(artboard.backgroundHex, Color.White),
-                            topLeft = Offset(artboard.x, artboard.y),
-                            size = Size(artboard.width, artboard.height)
-                        )
-                    }
-                    nodes.forEachIndexed { index, node ->
-                        val owner = node.artboardId.ifBlank { artboard.id }
-                        if (owner != artboard.id || !node.visible) return@forEachIndexed
-                        // Web poster clones the SVG only; live HTML/bencho blocks are overlays and do not ride along.
-                        if (node.type == NodeType.COMPONENT && (!node.htmlBlockId.isNullOrBlank() || node.benchoBlock != null)) {
-                            return@forEachIndexed
-                        }
-                        val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
-                        with(CanvasRenderer) {
-                            drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
-                        }
-                        if (node.type == NodeType.IMAGE) {
-                            images[node.id]?.let { image -> drawImageNode(node, eval, image) }
-                        } else if (node.type == NodeType.COMPONENT) {
-                            drawComponentFallback(node, eval, textMeasurer)
-                        }
-                    }
-                }
+                drawArtboardContent(
+                    artboard = artboard,
+                    nodes = nodes,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = images,
+                    themeDark = themeDark,
+                    drawBackground = true,
+                    skipLiveBlocks = true
+                )
             }
 
             // Web poster clones the live board SVG, so the MY / + HUD pills ride along at top-left.
@@ -262,6 +238,69 @@ object ScenePngExporter {
             .trim('-')
             .ifBlank { "poster" }
         return Rendered("$slug-poster-1080x1350.png", output.toByteArray())
+    }
+
+    /** Draws the artboard inside the current transform; device presets clip to the rounded screen and draw the frame on top. */
+    private fun DrawScope.drawArtboardContent(
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        timeMs: Long,
+        textMeasurer: TextMeasurer,
+        images: Map<String, Bitmap>,
+        themeDark: Boolean,
+        drawBackground: Boolean,
+        skipLiveBlocks: Boolean
+    ) {
+        val screenPath = CanvasRenderer.deviceScreenPath(artboard)
+        if (screenPath != null) {
+            with(CanvasRenderer) {
+                drawArtboard(artboard, themeDark, textMeasurer, fontScale = 1f, showLabel = false)
+            }
+        } else if (
+            drawBackground &&
+            artboard.backgroundHex.isNotBlank() &&
+            !artboard.backgroundHex.equals("transparent", true)
+        ) {
+            drawRect(
+                color = parseHexColor(artboard.backgroundHex, Color.White),
+                topLeft = Offset(artboard.x, artboard.y),
+                size = Size(artboard.width, artboard.height)
+            )
+        }
+
+        val paintNodes: DrawScope.() -> Unit = {
+            nodes.forEachIndexed { index, node ->
+                val owner = node.artboardId.ifBlank { artboard.id }
+                if (owner != artboard.id || !node.visible) return@forEachIndexed
+                // Web poster clones the SVG only; live HTML/bencho blocks are overlays and do not ride along.
+                if (skipLiveBlocks && node.type == NodeType.COMPONENT && (!node.htmlBlockId.isNullOrBlank() || node.benchoBlock != null)) {
+                    return@forEachIndexed
+                }
+                val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
+                with(CanvasRenderer) {
+                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
+                }
+                if (node.type == NodeType.IMAGE) {
+                    images[node.id]?.let { image -> drawImageNode(node, eval, image) }
+                } else if (node.type == NodeType.COMPONENT) {
+                    drawComponentFallback(node, eval, textMeasurer)
+                }
+            }
+        }
+
+        if (screenPath != null) {
+            clipPath(screenPath) { paintNodes() }
+            with(CanvasRenderer) {
+                drawDeviceOverlay(artboard, themeDark, active = true)
+            }
+        } else {
+            clipRect(
+                left = artboard.x,
+                top = artboard.y,
+                right = artboard.x + artboard.width,
+                bottom = artboard.y + artboard.height
+            ) { paintNodes() }
+        }
     }
 
     private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawImageNode(

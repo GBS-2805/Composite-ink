@@ -356,7 +356,9 @@ data class Artboard(
     val backgroundHex: String = "transparent",
     val group: String = "",
     val tags: List<String> = emptyList(),
-    val radius: Float = 16f
+    val radius: Float = 16f,
+    /** Device mockup frame id (see data/DeviceFrames.kt); empty for a plain board. */
+    val device: String = ""
 )
 
 @Serializable

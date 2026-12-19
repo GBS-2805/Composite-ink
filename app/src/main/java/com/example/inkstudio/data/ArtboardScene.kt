@@ -20,7 +20,12 @@ object ArtboardScene {
 
     /** Adds a preset to the right of the last board, with a unique name. */
     fun add(artboards: List<Artboard>, preset: Artboard, id: String, gap: Float = GAP): List<Artboard> {
-        val right = artboards.maxOfOrNull { it.x + it.width } ?: 0f
+        // Include the device frame's right edge so a laptop deck or side
+        // buttons never touch the next board.
+        val right = artboards.maxOfOrNull { board ->
+            val frame = DeviceFrames.find(board.device)
+            board.x + board.width + (frame?.let { DeviceFrames.margins(it).right } ?: 0f)
+        } ?: 0f
         val used = artboards.map { it.name }.toSet()
         var name = preset.name
         var suffix = 2

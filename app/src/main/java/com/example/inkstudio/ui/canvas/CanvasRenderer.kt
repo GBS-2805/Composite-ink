@@ -2,6 +2,7 @@ package com.example.inkstudio.ui.canvas
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.data.DeviceCutoutType
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
@@ -142,7 +146,14 @@ object CanvasRenderer {
     ) {
         // Web VectorCanvas.tsx artboard frame: rx 16, fill none when the
         // artboard background is transparent, and stroke="none" always.
-        if (!artboard.backgroundHex.equals("transparent", true)) {
+        // A device preset uses its true screen corner radius and paints the
+        // screen base; the bezel and hardware are drawn by drawDeviceOverlay.
+        val frame = DeviceFrames.find(artboard.device)
+        val screenPath = deviceScreenPath(artboard)
+        if (screenPath != null) {
+            val screenFill = parseHexColor(DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark))
+            drawPath(screenPath, color = screenFill)
+        } else if (!artboard.backgroundHex.equals("transparent", true)) {
             drawRoundRect(
                 color = parseHexColor(artboard.backgroundHex),
                 topLeft = Offset(artboard.x, artboard.y),
@@ -175,7 +186,247 @@ object CanvasRenderer {
             overflow = TextOverflow.Ellipsis,
             constraints = Constraints(maxWidth = artboard.width.roundToInt().coerceAtLeast(80))
         )
-        drawText(labelLayout, topLeft = Offset(artboard.x, artboard.y - 20f))
+        val labelTop = if (frame != null) {
+            artboard.y - DeviceFrames.margins(frame).top - 12f
+        } else {
+            artboard.y - 20f
+        }
+        drawText(labelLayout, topLeft = Offset(artboard.x, labelTop))
+    }
+
+    private fun Color.fade(k: Float): Color = copy(alpha = alpha * k)
+
+    private fun roundedRect(
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        tl: Float,
+        tr: Float,
+        br: Float,
+        bl: Float
+    ): RoundRect = RoundRect(
+        x, y, x + w, y + h,
+        CornerRadius(tl, tl),
+        CornerRadius(tr, tr),
+        CornerRadius(br, br),
+        CornerRadius(bl, bl)
+    )
+
+    /** Rounded screen outline of a device artboard, or null for a plain board. */
+    fun deviceScreenPath(artboard: Artboard): Path? {
+        val frame = DeviceFrames.find(artboard.device) ?: return null
+        val topR = frame.screenRadiusTop ?: frame.screenRadius
+        return Path().apply {
+            addRoundRect(
+                roundedRect(
+                    artboard.x, artboard.y, artboard.width, artboard.height,
+                    topR, topR, frame.screenRadius, frame.screenRadius
+                )
+            )
+        }
+    }
+
+    /**
+     * Device mockup chrome drawn above the live block overlay and below the
+     * selection chrome: base deck, metal rim, black glass bezel, buttons,
+     * notch/island/punch cutout, bezel camera, and home indicator.
+     */
+    fun DrawScope.drawDeviceOverlay(artboard: Artboard, themeDark: Boolean, active: Boolean = true) {
+        val frame = DeviceFrames.find(artboard.device) ?: return
+        val op = if (active) 1f else 0.55f
+        val x = artboard.x
+        val y = artboard.y
+        val w = artboard.width
+        val h = artboard.height
+        val b = frame.bezel
+        val bb = frame.bezelBottom
+        val body = parseHexColor(frame.body)
+        val rimEdge = parseHexColor(frame.rimEdge)
+        val glass = parseHexColor(frame.glass)
+        val outerX = x - b
+        val outerY = y - b
+        val outerW = w + 2f * b
+        val outerH = h + b + bb
+        val screenTopR = frame.screenRadiusTop ?: frame.screenRadius
+        val outerTopR = screenTopR + b
+        val outerBottomR = frame.screenRadius + b
+        val glassX = outerX + frame.rim
+        val glassY = outerY + frame.rim
+        val glassW = outerW - 2f * frame.rim
+        val glassH = outerH - 2f * frame.rim
+        val glassTopR = max(1f, outerTopR - frame.rim)
+        val glassBottomR = max(1f, outerBottomR - frame.rim)
+        val cx = x + w / 2f
+
+        val base = frame.base
+        if (base != null) {
+            val lidBottom = y + h + bb
+            val deckY = lidBottom + base.thickness
+            val deckW = w + 2f * b + 2f * base.spread
+            val deckX = x - b - base.spread
+            val hingeW = (w + 2f * b) * 0.78f
+            drawRoundRect(
+                color = parseHexColor("#1B1C1F").fade(op),
+                topLeft = Offset(cx - hingeW / 2f, lidBottom - 1f),
+                size = Size(hingeW, base.thickness + 2f),
+                cornerRadius = CornerRadius((base.thickness + 2f) / 2f)
+            )
+            val deckTopLeft = Offset(deckX, deckY)
+            val deckSize = Size(deckW, base.height)
+            val deckRadius = CornerRadius(16f)
+            drawRoundRect(body.fade(op), deckTopLeft, deckSize, deckRadius)
+            drawRoundRect(rimEdge.fade(op), deckTopLeft, deckSize, deckRadius, style = Stroke(width = 1f))
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.20f * op),
+                topLeft = Offset(cx - 70f, deckY - 1f),
+                size = Size(140f, 9f),
+                cornerRadius = CornerRadius(4.5f)
+            )
+            val tpW = base.trackpadWidth
+            val tpH = base.trackpadHeight
+            val tpTopLeft = Offset(cx - tpW / 2f, deckY + (base.height - tpH) / 2f + 3f)
+            val tpSize = Size(tpW, tpH)
+            drawRoundRect(Color.Black.copy(alpha = 0.10f * op), tpTopLeft, tpSize, CornerRadius(6f))
+            drawRoundRect(rimEdge.fade(op), tpTopLeft, tpSize, CornerRadius(6f), style = Stroke(width = 0.8f))
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.30f * op),
+                topLeft = Offset(deckX, deckY + base.height),
+                size = Size(deckW, 3f),
+                cornerRadius = CornerRadius(1.5f)
+            )
+        }
+
+        val hinge = frame.hinge
+        if (hinge > 0f) {
+            val hingeLeft = Offset(x - b - hinge + 0.5f, y - b + 2f)
+            val hingeSize = Size(hinge + 1.5f, outerH - 4f)
+            val hingeRadius = CornerRadius(min(hinge / 2f + 1f, 6f))
+            drawRoundRect(body.fade(op), hingeLeft, hingeSize, hingeRadius)
+            drawRoundRect(rimEdge.fade(op), hingeLeft, hingeSize, hingeRadius, style = Stroke(width = 0.8f))
+        }
+
+        val outer = roundedRect(outerX, outerY, outerW, outerH, outerTopR, outerTopR, outerBottomR, outerBottomR)
+        val glassOuter = roundedRect(glassX, glassY, glassW, glassH, glassTopR, glassTopR, glassBottomR, glassBottomR)
+        val screenRect = roundedRect(x, y, w, h, screenTopR, screenTopR, frame.screenRadius, frame.screenRadius)
+        val rimPath = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRoundRect(outer)
+            addRoundRect(glassOuter)
+        }
+        drawPath(rimPath, body.fade(op))
+        val outerPath = Path().apply { addRoundRect(outer) }
+        drawPath(outerPath, color = rimEdge.fade(op), style = Stroke(width = 1.2f))
+        val glassPath = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRoundRect(glassOuter)
+            addRoundRect(screenRect)
+        }
+        drawPath(glassPath, glass.fade(op))
+
+        frame.buttons.forEach { btn ->
+            val radius = CornerRadius(min(2.4f, btn.length / 2f))
+            val topLeft: Offset
+            val size: Size
+            when (btn.side) {
+                "left" -> {
+                    topLeft = Offset(x - b - DeviceFrames.BUTTON_OUT - hinge + 1f, y + btn.offset)
+                    size = Size(DeviceFrames.BUTTON_OUT + 1.5f, btn.length)
+                }
+                "right" -> {
+                    topLeft = Offset(x + w + b - 1.5f, y + btn.offset)
+                    size = Size(DeviceFrames.BUTTON_OUT + 1.5f, btn.length)
+                }
+                else -> {
+                    topLeft = Offset(x + btn.offset, y - b - DeviceFrames.BUTTON_OUT + 1f)
+                    size = Size(btn.length, DeviceFrames.BUTTON_OUT + 1.5f)
+                }
+            }
+            drawRoundRect(body.fade(op), topLeft, size, radius)
+            drawRoundRect(rimEdge.fade(op), topLeft, size, radius, style = Stroke(width = 0.8f))
+        }
+
+        val cut = frame.cutout
+        when (cut.type) {
+            DeviceCutoutType.ISLAND -> {
+                drawRoundRect(
+                    color = Color.Black.fade(op),
+                    topLeft = Offset(cx - cut.width / 2f, y + cut.top),
+                    size = Size(cut.width, cut.height),
+                    cornerRadius = CornerRadius(cut.radius)
+                )
+                val lens = Offset(cx + cut.width * 0.28f, y + cut.top + cut.height / 2f)
+                drawCircle(Color(0xFF12151C).fade(op), radius = 5f, center = lens)
+                drawCircle(Color(0xFF262A33).fade(op), radius = 5f, center = lens, style = Stroke(width = 1f))
+            }
+            DeviceCutoutType.NOTCH -> {
+                val left = cx - cut.width / 2f
+                val top = y - 0.5f
+                val notchH = cut.height + 0.5f
+                val rr = min(cut.radius, min(cut.width / 2f, notchH))
+                val path = Path().apply {
+                    moveTo(left, top)
+                    lineTo(left + cut.width, top)
+                    lineTo(left + cut.width, top + notchH - rr)
+                    quadraticTo(left + cut.width, top + notchH, left + cut.width - rr, top + notchH)
+                    lineTo(left + rr, top + notchH)
+                    quadraticTo(left, top + notchH, left, top + notchH - rr)
+                    close()
+                }
+                drawPath(path, Color.Black.fade(op))
+                val lens = Offset(cx, y + cut.height * 0.52f)
+                drawCircle(Color(0xFF1B1E25).fade(op), radius = 2.4f, center = lens)
+                drawCircle(Color(0xFF2C303A).fade(op), radius = 2.4f, center = lens, style = Stroke(width = 0.6f))
+            }
+            DeviceCutoutType.PUNCH -> {
+                val center = Offset(cx, y + cut.top + cut.radius)
+                drawCircle(Color.Black.fade(op), radius = cut.width / 2f, center = center)
+                drawCircle(Color(0xFF101319).fade(op), radius = cut.radius * 0.55f, center = center)
+                drawCircle(Color(0xFF2B2F3A).fade(op), radius = cut.radius * 0.55f, center = center, style = Stroke(width = 0.6f))
+            }
+            DeviceCutoutType.FLIP_COVER -> {
+                val fx = x + w - cut.width
+                val fy = y + h - cut.height
+                val fcy = fy + cut.height / 2f
+                val island = roundedRect(
+                    fx, fy, cut.width, cut.height,
+                    cut.radius, 0f, frame.screenRadius, 0f
+                )
+                drawPath(Path().apply { addRoundRect(island) }, Color(0xFF050506).fade(op))
+                // Flash beside the two cameras.
+                val flash = Offset(fx + 34f, fcy)
+                drawCircle(Color(0xFFF2EEE6).fade(op), radius = 8f, center = flash)
+                drawCircle(Color(0xFF6F747C).fade(op), radius = 8f, center = flash, style = Stroke(width = 1f))
+                listOf(104f, 160f).forEach { dx ->
+                    val c = Offset(fx + dx, fcy)
+                    drawCircle(Color(0xFF0E1014).fade(op), radius = 24f, center = c)
+                    drawCircle(Color(0xFF5B6069).fade(op), radius = 24f, center = c, style = Stroke(width = 2f))
+                    drawCircle(Color(0xFF08090C).fade(op), radius = 15f, center = c)
+                    drawCircle(Color(0xFF292D35).fade(op), radius = 15f, center = c, style = Stroke(width = 1f))
+                    drawCircle(Color(0xBF4B5D7A).fade(op), radius = 3.2f, center = Offset(fx + dx - 7f, fcy - 7f))
+                }
+            }
+            DeviceCutoutType.NONE -> Unit
+        }
+
+        if (frame.cameraDot) {
+            val center = Offset(cx, y - b / 2f)
+            drawCircle(Color(0xFF101216).fade(op), radius = 2.6f, center = center)
+            drawCircle(rimEdge.fade(op), radius = 2.6f, center = center, style = Stroke(width = 0.7f))
+            drawCircle(Color(0xFF3A4A66).fade(op), radius = 0.8f, center = Offset(cx - 0.8f, y - b / 2f - 0.8f))
+        }
+
+        val home = frame.homeIndicator
+        if (home != null) {
+            val fillHex = DeviceFrames.screenFillHex(artboard.backgroundHex, themeDark)
+            val indicator = if (DeviceFrames.isDarkHex(fillHex)) Color(0x9EFFFFFF) else Color(0x80111114)
+            drawRoundRect(
+                color = indicator.fade(op),
+                topLeft = Offset(cx + home.offsetX - home.width / 2f, y + h - home.bottom - home.height),
+                size = Size(home.width, home.height),
+                cornerRadius = CornerRadius(home.height / 2f)
+            )
+        }
     }
 
     fun DrawScope.drawSceneNode(

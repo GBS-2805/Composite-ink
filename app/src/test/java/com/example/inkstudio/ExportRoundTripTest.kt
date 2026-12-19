@@ -105,6 +105,30 @@ class ExportRoundTripTest {
     }
 
     @Test
+    fun flip7CoverSvgIncludesTheDeviceFrame() {
+        val cover = board.copy(
+            id = "ab-cover",
+            name = "Samsung Galaxy Z Flip7 Cover",
+            width = 361f,
+            height = 399f,
+            device = "galaxy-z-flip7-cover"
+        )
+        val document = parse(SvgExporter.build(cover, emptyList()))
+        val root = document.documentElement
+        assertEquals("-12 -5 382.5 410", root.getAttribute("viewBox"))
+        assertEquals("382.5", root.getAttribute("width"))
+        assertEquals("410", root.getAttribute("height"))
+        assertEquals(1, document.getElementsByTagName("clipPath").length)
+        // Flash + two lenses with outer ring, inner ring and glint, plus the home indicator.
+        assertTrue(document.getElementsByTagName("circle").length >= 7)
+        val paths = document.getElementsByTagName("path")
+        val island = (0 until paths.length)
+            .map { paths.item(it) as org.w3c.dom.Element }
+            .first { it.getAttribute("fill") == "#050506" }
+        assertTrue("island uses the 28 dp and 41.14 dp corners", island.getAttribute("d").contains("28") && island.getAttribute("d").contains("41.14"))
+    }
+
+    @Test
     fun zipHasOneFilePerEntry() {
         val bytes = ExportArchive.zip(
             listOf(
