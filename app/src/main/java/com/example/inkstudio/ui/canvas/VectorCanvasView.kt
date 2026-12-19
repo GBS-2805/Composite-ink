@@ -801,6 +801,31 @@ fun VectorCanvasView(
             }
         }
 
+        // Device mockup frames sit above the live block overlay and below the
+        // selection chrome: bezel, buttons, notch/island, home indicator, deck.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            with(CanvasRenderer) {
+                withTransform({
+                    translate(left = originX, top = originY)
+                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
+                    if (abs(state.viewport.rotation) > 0.01f) {
+                        rotate(
+                            degrees = state.viewport.rotation,
+                            pivot = Offset(boardCenterX, boardCenterY)
+                        )
+                    }
+                }) {
+                    state.artboards.forEach { board ->
+                        drawDeviceOverlay(
+                            artboard = board,
+                            themeDark = state.themeDark,
+                            active = board.id == state.activeArtboardId
+                        )
+                    }
+                }
+            }
+        }
+
         // Selection chrome and gesture input sit above the live block overlay.
         Canvas(modifier = gestureOverlayModifier) {
             with(CanvasRenderer) {

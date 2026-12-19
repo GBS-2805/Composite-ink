@@ -51,14 +51,23 @@ object KitsRepository {
         DesignTokens("Obsidian Cream", "#EB631B", "#2563EB", "#F4EFE6", "#18181B", "#71717A", 16f, 16f)
     )
 
-    /** Phone (3), Tablet (1), Desktop (2), Canvas & Print (6) — 12 presets in 4 groups. */
+    /**
+     * Board (1), Phone (6), Tablet (2), Laptop (2), Canvas & Print (6) — 17 presets.
+     * Device presets use real models and their true logical screen size: pt on iOS,
+     * dp on Android, default scaled points on macOS. Their frame comes from DeviceFrames.
+     */
     val ARTBOARD_PRESETS = listOf(
-        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent", "Phone", listOf("phone", "board")),
-        Artboard("ab-iphone", "iPhone", 0f, 0f, 393f, 852f, "transparent", "Phone", listOf("phone", "iphone")),
-        Artboard("ab-flip", "Flip", 0f, 0f, 412f, 915f, "transparent", "Phone", listOf("phone", "fold")),
-        Artboard("ab-ipad", "iPad", 0f, 0f, 820f, 1180f, "transparent", "Tablet", listOf("tablet", "ipad")),
-        Artboard("ab-laptop", "Laptop", 0f, 0f, 1280f, 800f, "transparent", "Desktop", listOf("desktop", "laptop")),
-        Artboard("ab-desktop", "Desktop", 0f, 0f, 1440f, 900f, "transparent", "Desktop", listOf("desktop", "web")),
+        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent", "Board", listOf("board")),
+        Artboard("ab-iphone-15-pro", "iPhone 15 Pro", 0f, 0f, 393f, 852f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-15-pro"),
+        Artboard("ab-iphone-15-pro-max", "iPhone 15 Pro Max", 0f, 0f, 430f, 932f, "transparent", "Phone", listOf("phone", "iphone"), device = "iphone-15-pro-max"),
+        Artboard("ab-pixel-8", "Google Pixel 8", 0f, 0f, 412f, 915f, "transparent", "Phone", listOf("phone", "pixel"), device = "pixel-8"),
+        Artboard("ab-galaxy-s24", "Samsung Galaxy S24", 0f, 0f, 360f, 780f, "transparent", "Phone", listOf("phone", "samsung"), device = "galaxy-s24"),
+        Artboard("ab-galaxy-z-flip7", "Samsung Galaxy Z Flip7", 0f, 0f, 360f, 840f, "transparent", "Phone", listOf("phone", "samsung", "flip"), device = "galaxy-z-flip7"),
+        Artboard("ab-galaxy-z-flip7-cover", "Samsung Galaxy Z Flip7 Cover", 0f, 0f, 361f, 399f, "transparent", "Phone", listOf("phone", "samsung", "flip"), device = "galaxy-z-flip7-cover"),
+        Artboard("ab-ipad-pro-11", "iPad Pro 11-inch (M4)", 0f, 0f, 834f, 1210f, "transparent", "Tablet", listOf("tablet", "ipad"), device = "ipad-pro-11-m4"),
+        Artboard("ab-galaxy-tab-s9", "Samsung Galaxy Tab S9", 0f, 0f, 800f, 1280f, "transparent", "Tablet", listOf("tablet", "samsung"), device = "galaxy-tab-s9"),
+        Artboard("ab-macbook-air-13", "MacBook Air 13-inch (M3)", 0f, 0f, 1470f, 956f, "transparent", "Laptop", listOf("laptop", "macbook"), device = "macbook-air-13-m3"),
+        Artboard("ab-macbook-pro-14", "MacBook Pro 14-inch (M3)", 0f, 0f, 1512f, 982f, "transparent", "Laptop", listOf("laptop", "macbook"), device = "macbook-pro-14-m3"),
         Artboard("ab-square", "Square", 0f, 0f, 512f, 512f, "transparent", "Canvas & Print", listOf("canvas", "square")),
         Artboard("ab-poster", "Poster", 0f, 0f, 1080f, 1080f, "transparent", "Canvas & Print", listOf("print", "poster")),
         Artboard("ab-story", "Story", 0f, 0f, 1080f, 1920f, "transparent", "Canvas & Print", listOf("social", "story")),
@@ -68,9 +77,10 @@ object KitsRepository {
     )
 
     val ARTBOARD_GROUPS: List<Pair<String, List<Artboard>>> = listOf(
+        "Board" to ARTBOARD_PRESETS.filter { it.group == "Board" },
         "Phone" to ARTBOARD_PRESETS.filter { it.group == "Phone" },
         "Tablet" to ARTBOARD_PRESETS.filter { it.group == "Tablet" },
-        "Desktop" to ARTBOARD_PRESETS.filter { it.group == "Desktop" },
+        "Laptop" to ARTBOARD_PRESETS.filter { it.group == "Laptop" },
         "Canvas & Print" to ARTBOARD_PRESETS.filter { it.group == "Canvas & Print" }
     )
 
