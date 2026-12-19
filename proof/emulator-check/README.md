@@ -58,6 +58,12 @@ stayed identical; the app rewrote only derived `pieceIds` on launch).
    test `DropRoutingTest` (Catalogue drop and Bench promote both create a
    live HTML node; `HtmlBlockCatalogueTest` proves all 584 catalogue items
    resolve to a live HTML record).
+8. **Wheel panels and tools (Flow 5, `flow_wheel_panels`).** Tapping the
+   visible ASSETS wheel orbs opens the Shapes ("ASSETS / SHAPES"), Kits
+   ("ASSETS / BLOCK KITS") and Images ("LIBRARY / ALL MEDIA") sheets.
+   On the TOOLS wheel, double-tap Select switches to Direct Select and back,
+   and a tap on Pen Tool selects it and snaps the wheel. See the 2026-12-19
+   run in `proof/emulator-setup-2026-12-19/`.
 
 ## Limits of this script
 
