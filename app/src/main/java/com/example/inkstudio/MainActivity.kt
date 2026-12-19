@@ -381,7 +381,10 @@ fun InkStudioApp(
                             // Web artboard tag row: MY accent chip + add chip above the board.
                             ArtboardTagRow(
                                 state = state,
-                                onTagClick = { showArtboardsSheet = true },
+                                onTagClick = { id ->
+                                    if (id != state.activeArtboardId) vm.selectArtboard(id)
+                                    vm.openFramePicker()
+                                },
                                 onAddArtboard = { vm.addArtboard(KitsRepository.ARTBOARD_PRESETS.first()) },
                                 modifier = Modifier.fillMaxSize()
                             )

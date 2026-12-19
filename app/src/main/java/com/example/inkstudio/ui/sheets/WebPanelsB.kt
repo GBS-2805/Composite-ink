@@ -69,6 +69,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -85,6 +87,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.data.DeviceKind
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.FigmaBridge
@@ -838,7 +841,13 @@ internal fun WebPluginsTab(
     }
 }
 
-/* ================================ LAYERS ================================ */
+/* ================================= FRAME ================================= */
+
+private val FRAME_DEVICE_GROUPS = listOf(
+    DeviceKind.PHONE to "Phone",
+    DeviceKind.TABLET to "Tablet",
+    DeviceKind.LAPTOP to "Laptop"
+)
 
 @Composable
 private fun FrameChip(
@@ -851,10 +860,11 @@ private fun FrameChip(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (selected) tw.accent.copy(alpha = 0.15f) else tw.surface2)
             .border(0.8.dp, if (selected) tw.accent else tw.line, shape)
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 6.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
@@ -872,20 +882,70 @@ private fun FrameChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WebLayersTab(
+internal fun WebFrameTab(
     state: StudioUiState,
     vm: StudioViewModel,
     modifier: Modifier = Modifier
 ) {
     val tw = webTwPalette(state.themeDark)
+    val artboard = state.artboard
+    val curDevice = artboard.device
+    val currentFrame = DeviceFrames.find(curDevice)
+    val recentFrames = state.recentDeviceIds.mapNotNull { DeviceFrames.find(it) }
     val groups = KitsRepository.ARTBOARD_GROUPS
+    val headShape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Artboard Frame
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(headShape)
+                .background(tw.surface2)
+                .border(0.8.dp, tw.line, headShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag("frame_current_head"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = artboard.name,
+                    fontFamily = Jakarta,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tw.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).widthIn(min = 0.dp)
+                )
+                Text(
+                    text = "${Math.round(artboard.width)}×${Math.round(artboard.height)}",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = tw.ink2,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = if (currentFrame == null) "No frame" else "Frame · ${currentFrame.name}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 0.6.sp,
+                color = tw.muted,
+                maxLines = 1
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TwH3("Artboard Frame", tw)
+            TwH3("Board presets", tw)
             Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
                 groups.forEach { (label, items) ->
                     if (items.isNotEmpty()) {
@@ -905,12 +965,12 @@ internal fun WebLayersTab(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         rowItems.forEach { ab ->
-                                            val active = state.artboard.width == ab.width && state.artboard.height == ab.height && state.artboard.device == ab.device
+                                            val active = artboard.width == ab.width && artboard.height == ab.height && artboard.device == ab.device
                                             val shape = RoundedCornerShape(8.dp)
                                             Column(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .heightIn(min = 40.dp)
+                                                    .heightIn(min = 48.dp)
                                                     .clip(shape)
                                                     .background(if (active) tw.accent.copy(alpha = 0.15f) else tw.surface2)
                                                     .border(
@@ -918,7 +978,10 @@ internal fun WebLayersTab(
                                                         if (active) tw.accent else tw.line,
                                                         shape
                                                     )
-                                                    .clickable { vm.setArtboard(ab) }
+                                                    .clickable {
+                                                        vm.setArtboard(ab)
+                                                        vm.openSheet(null)
+                                                    }
                                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                                                     .testTag("layer_preset_${ab.id}"),
                                                 verticalArrangement = Arrangement.Center
@@ -953,34 +1016,137 @@ internal fun WebLayersTab(
             }
         }
 
-        // Device Frame: put any model's frame around this board, or remove it.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TwH3("Device Frame", tw)
-            val curDevice = state.artboard.device
+            TwH3("Device frame", tw)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FrameChip("None", curDevice == "", "device_frame_none", tw) { vm.setDevice("") }
-                DeviceFrames.ALL.values.forEach { f ->
-                    FrameChip(f.name, curDevice == f.id, "device_frame_${f.id}", tw) { vm.setDevice(f.id) }
+                FrameChip("No frame", curDevice.isBlank(), "device_frame_none", tw) {
+                    vm.setDevice("")
+                    vm.openSheet(null)
                 }
             }
-            if (curDevice.isNotBlank()) {
+            if (recentFrames.isNotEmpty()) {
+                Text(
+                    text = "Recent",
+                    fontFamily = Jakarta,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tw.muted
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FrameChip("Model colour", state.artboard.deviceFinish == "", "device_finish_auto", tw) {
+                    recentFrames.forEach { f ->
+                        FrameChip(f.name, curDevice == f.id, "frame_recent_${f.id}", tw) {
+                            vm.setDevice(f.id)
+                            vm.openSheet(null)
+                        }
+                    }
+                }
+            }
+            FRAME_DEVICE_GROUPS.forEach { (kind, label) ->
+                val frames = DeviceFrames.ALL.values.filter { it.kind == kind }
+                if (frames.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = label.uppercase(Locale.US),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            lineHeight = 13.5.sp,
+                            letterSpacing = 1.44.sp,
+                            color = tw.muted
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            frames.forEach { f ->
+                                FrameChip(f.name, curDevice == f.id, "device_frame_${f.id}", tw) {
+                                    vm.setDevice(f.id)
+                                    vm.openSheet(null)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (curDevice.isNotBlank()) {
+                Text(
+                    text = "Finish",
+                    fontFamily = Jakarta,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tw.muted
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FrameChip("Model colour", artboard.deviceFinish == "", "device_finish_auto", tw) {
                         vm.setDeviceFinish("")
                     }
                     DeviceFrames.FINISHES.forEach { f ->
-                        FrameChip(f.name, state.artboard.deviceFinish == f.id, "device_finish_${f.id}", tw) {
+                        FrameChip(f.name, artboard.deviceFinish == f.id, "device_finish_${f.id}", tw) {
                             vm.setDeviceFinish(f.id)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/* ================================ LAYERS ================================ */
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WebLayersTab(
+    state: StudioUiState,
+    vm: StudioViewModel,
+    modifier: Modifier = Modifier
+) {
+    val tw = webTwPalette(state.themeDark)
+    Column(
+        modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        val frameShape = RoundedCornerShape(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(frameShape)
+                .background(tw.surface2)
+                .border(0.8.dp, tw.line, frameShape)
+                .clickable { vm.openSheet(SheetTab.FRAME) }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag("layers_frame_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Frame · ${state.artboard.name}",
+                fontFamily = Jakarta,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = tw.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).widthIn(min = 0.dp)
+            )
+            Text(
+                text = "›",
+                fontFamily = Jakarta,
+                fontSize = 18.sp,
+                lineHeight = 18.sp,
+                color = tw.muted
+            )
         }
 
         // Scene Stack
@@ -1042,35 +1208,43 @@ internal fun WebLayersTab(
                             val downDisabled = actualIdx <= 0
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .alpha(if (upDisabled) 0.25f else 1f)
                                     .clickable(enabled = !upDisabled) { vm.moveLayerBy(node.id, -1) }
+                                    .semantics { contentDescription = "Move ${node.name} up" }
                                     .testTag("layer_up_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) { WebGlyph("arrowUp", 15.dp, tw.ink2) }
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .alpha(if (downDisabled) 0.25f else 1f)
                                     .clickable(enabled = !downDisabled) { vm.moveLayerBy(node.id, 1) }
+                                    .semantics { contentDescription = "Move ${node.name} down" }
                                     .testTag("layer_down_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) { WebGlyph("arrowDown", 15.dp, tw.ink2) }
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { vm.toggleLayerVisibility(LayerTarget(nodeId = node.id)) }
+                                    .semantics {
+                                        contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}"
+                                    }
                                     .testTag("layer_eye_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) { WebGlyph(if (node.visible) "eye" else "eyeOff", 15.dp, tw.ink2) }
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { vm.toggleLayerLocked(LayerTarget(nodeId = node.id)) }
+                                    .semantics {
+                                        contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}"
+                                    }
                                     .testTag("layer_lock_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) { WebGlyph(if (node.locked) "lock" else "unlock", 15.dp, tw.ink2) }
