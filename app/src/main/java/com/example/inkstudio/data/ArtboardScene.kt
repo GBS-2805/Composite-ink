@@ -18,6 +18,15 @@ object ArtboardScene {
 
     fun canDelete(artboards: List<Artboard>): Boolean = artboards.size > 1
 
+    /** A device artboard keeps its frame's real screen size; plain boards keep theirs. */
+    fun sized(ab: Artboard): Artboard {
+        val frame = DeviceFrames.find(ab.device) ?: return ab
+        if (ab.width == frame.screenWidth && ab.height == frame.screenHeight) return ab
+        return ab.copy(width = frame.screenWidth, height = frame.screenHeight)
+    }
+
+    fun sizedAll(artboards: List<Artboard>): List<Artboard> = artboards.map(::sized)
+
     /** Adds a preset to the right of the last board, with a unique name. */
     fun add(artboards: List<Artboard>, preset: Artboard, id: String, gap: Float = GAP): List<Artboard> {
         // Include the device frame's right edge so a laptop deck or side
@@ -33,7 +42,7 @@ object ArtboardScene {
             name = "${preset.name} $suffix"
             suffix++
         }
-        return artboards + preset.copy(id = id, name = name, x = right + gap, y = 0f)
+        return artboards + sized(preset).copy(id = id, name = name, x = right + gap, y = 0f)
     }
 
     /** Removes one board. The last board cannot be removed. */
