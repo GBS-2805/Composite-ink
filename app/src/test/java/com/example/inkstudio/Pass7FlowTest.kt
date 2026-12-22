@@ -5,6 +5,7 @@ import com.example.inkstudio.data.AppSettingsStore
 import com.example.inkstudio.engine.InspectorSubTab
 import com.example.inkstudio.engine.QuickFlowMath
 import com.example.inkstudio.engine.QuickItemKind
+import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.FillValue
@@ -159,5 +160,22 @@ class Pass7FlowTest {
             ),
             InspectorSubTab.entries
         )
+    }
+
+    @Test
+    fun inspectorAlignOrder_sixUniqueModesInRowThenColumnOrder() {
+        val order = com.example.inkstudio.ui.components.InspectorAlignOrder
+        assertEquals(
+            listOf(
+                AlignMode.LEFT,
+                AlignMode.CENTER_X,
+                AlignMode.RIGHT,
+                AlignMode.TOP,
+                AlignMode.CENTER_Y,
+                AlignMode.BOTTOM
+            ),
+            order
+        )
+        assertEquals("each align mode appears once", AlignMode.entries.toSet(), order.toSet())
     }
 }
