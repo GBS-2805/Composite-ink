@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ink Studio — Android UI mockups (round 1)</title>
+<link rel="stylesheet" href="mockup.css" />
+</head>
+<body>
+<main class="board">
+
+  <header class="hero">
+    <div>
+      <div class="hero-kicker">Ink Studio · Android · UI mockups</div>
+      <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
+      <p>Six phone screens at 393 × 852, dark theme, built from the real Ink Studio colours and type (Plus Jakarta Sans, JetBrains Mono). These are design proposals in HTML — no app source is touched. They exist so the layout, copy and hierarchy can be settled before any Compose work, and merged later with AI Studio's changes.</p>
+    </div>
+    <div class="hero-meta">
+      <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
+      <span class="chip"><b>393 × 852</b> · dark</span>
+      <span class="chip"><b>6</b> screens</span>
+      <span class="chip"><b>0</b> app files changed</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- ============================== 01 CANVAS ============================== -->
+    <section class="concept">
+      <div class="phone" id="editor">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+
+        <div class="stage">
+          <div class="artboard">
+            <div class="over">INK STUDIO</div>
+            <h3>First board</h3>
+            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
+            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
+            <div class="card">
+              <div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">148 × 92 · Card</span></div>
+              <b>Weekly report</b>
+              <p>Your highlights, summarised every Monday morning.</p>
+              <div class="cta">VIEW REPORT →</div>
+            </div>
+            <div class="glow"></div>
+          </div>
+        </div>
+
+        <div class="ui-bottom">
+          <div class="quickbar">
+            <span class="qb-lead">CARD</span>
+            <span class="qb-sep"></span>
+            <button class="qb-btn" aria-label="Duplicate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/><path d="M5.5 15V7A2.5 2.5 0 0 1 8 4.5h8"/></svg></button>
+            <button class="qb-btn" aria-label="Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="2"/><rect x="12" y="12" width="8" height="8" rx="2"/><path d="M12 7.4h1.6a2.4 2.4 0 0 1 2.4 2.4V12"/></svg></button>
+            <button class="qb-btn" aria-label="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></button>
+            <button class="qb-btn danger" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12a1.8 1.8 0 0 0 1.8 1.6h5.8a1.8 1.8 0 0 0 1.8-1.6l.8-12"/></svg></button>
+          </div>
+
+          <div class="pills-row">
+            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3.4l12.4 7.2-5.6 1.6-2 5.5z"/></svg>Tools</button>
+          </div>
+
+          <nav class="dock" aria-label="Canvas dock">
+            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
+            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
+          </nav>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>01 · Canvas</div>
+        <h3>The calm studio</h3>
+        <p class="why">The editor is where the work happens. Today two stacked top bars and three floating clusters all ask for attention at once. This layout keeps the same pieces, in the same corners, with one clear order.</p>
+        <ul>
+          <li><b>One top bar.</b> Board name and size on the left; theme, share and more on the right. The second command bar is gone.</li>
+          <li><b>One dock.</b> Undo, Redo, Fit, Layers and Frame keep their jobs and place. Disabled states read clearly.</li>
+          <li><b>One quick bar per selection.</b> It names the layer (<span class="mono">CARD</span>) and offers Duplicate, Group, Lock and Delete, in place of five separate icons.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== 02 PEN MODE ============================== -->
+    <section class="concept">
+      <div class="phone" id="pen">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+
+        <div class="mode-bar">
+          <span class="pen-badge"><i></i>PEN</span>
+          <span class="mode-count">2 pts</span>
+          <button class="mode-btn">Open</button>
+          <button class="mode-btn">Close</button>
+          <button class="mode-btn primary">Done</button>
+        </div>
+
+        <div class="stage" style="top: 206px">
+          <div class="artboard">
+            <div class="over">INK STUDIO</div>
+            <h3>First board</h3>
+            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
+            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
+            <div class="card">
+              <b>Weekly report</b>
+              <p>Your highlights, summarised every Monday morning.</p>
+              <div class="cta">VIEW REPORT →</div>
+            </div>
+            <svg class="path" viewBox="0 0 238 427" fill="none">
+              <path d="M38 372 C66 318 118 300 148 326 C170 344 178 372 176 392" stroke="#E2B6F6" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M176 392 C188 404 202 408 216 406" stroke="#E2B6F6" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/>
+              <circle cx="216" cy="406" r="3.4" fill="#E2B6F6"/>
+            </svg>
+            <span class="handle h1"></span>
+            <span class="handle h2"></span>
+            <span class="anchor a1"></span>
+            <span class="anchor a2"></span>
+            <span class="anchor a3"></span>
+          </div>
+        </div>
+
+        <div class="ui-bottom">
+          <div class="pills-row">
+            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+            <button class="tool-pill hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.6 19.4l2.2-6.3L15 4.8a2.3 2.3 0 0 1 3.3 0l.9.9a2.3 2.3 0 0 1 0 3.3L11 17.2z"/><path d="M13.8 6l4.2 4.2"/></svg>Pen</button>
+          </div>
+          <nav class="dock" aria-label="Canvas dock">
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
+            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
+          </nav>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>02 · Pen mode</div>
+        <h3>Never hide the exit</h3>
+        <p class="why">This is the state that trapped you: press Pen, tap once, and the tools wheel is gone. The code fix now returns to Select from Cancel, Open, Close Path and Back. The mockup makes the mode visible in the first place.</p>
+        <ul>
+          <li><b>A mode bar stays on top.</b> <span class="mono">PEN · 2 pts</span> with Open, Close and one filled <b>Done</b> action (48 px targets).</li>
+          <li><b>Tools stays on screen.</b> The pill switches to a lavender <b>Pen</b> state, so you can always see where you are and how to leave.</li>
+          <li><b>One primary action.</b> Done is the only filled button. Open and Close stay quiet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== 03 INSPECTOR SHEET ============================== -->
+    <section class="concept">
+      <div class="phone" id="inspector">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+        <div class="stage" style="top: 96px; bottom: 250px">
+          <div class="artboard">
+            <div class="over">INK STUDIO</div>
+            <h3>First board</h3>
+            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
+            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
+            <div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p></div>
+            <div class="glow"></div>
+          </div>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="sheet" style="top: 232px">
+          <div class="grab"></div>
+          <div class="sheet-head">
+            <div class="text">
+              <div class="over">Inspector · Card</div>
+              <h2>Weekly report</h2>
+            </div>
+            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="tabs">
+            <span class="tab on">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab">Library</span><span class="tab">Motion</span><span class="tab">More</span>
+          </div>
+          <div class="tabs-rule"></div>
+
+          <div class="sec-label"><span>Layer</span><em>1 selected</em></div>
+          <div class="summary">
+            <div class="thumb paper"><i></i><i></i><i></i><i></i></div>
+            <div class="s-text"><b>Card</b><span>148 × 92 · inside board</span></div>
+            <button class="icon-btn sm" aria-label="Show layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg></button>
+          </div>
+
+          <div class="sec-label"><span>Position &amp; size</span><em>Frame 01</em></div>
+          <div class="fields">
+            <div class="field"><span>X</span><b>24</b></div>
+            <div class="field"><span>Y</span><b>214</b></div>
+            <div class="field"><span>Width</span><b>148</b></div>
+            <div class="field"><span>Height</span><b>92</b></div>
+          </div>
+
+          <div class="sec-label"><span>Fill &amp; stroke</span><em>Ink charcoal</em></div>
+          <div class="rows-card">
+            <div class="row">
+              <span class="swatch-sm ink"></span>
+              <div class="row-text"><b>Fill</b><span>#18181B · 100%</span></div>
+              <span class="edit-chip">Edit</span>
+            </div>
+            <div class="row">
+              <div class="slider"><i></i></div>
+              <span class="row-val">100%</span>
+            </div>
+            <div class="row">
+              <span class="swatch-sm stroke"></span>
+              <div class="row-text"><b>Stroke</b><span>Lavender · 1.5 px</span></div>
+              <span class="numbox">1.5</span>
+            </div>
+          </div>
+          <div class="sheet-foot" style="margin-top:14px"><span><b>Changes apply live</b></span><span>Card · 1 of 7 layers</span></div>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>03 · Inspector sheet</div>
+        <h3>Property cards</h3>
+        <p class="why">The sheet is the second most used screen after the canvas. The current header repeats context ("Board / INSPECTOR / BOARD") and small fields stack tightly. This version gives each job its own card.</p>
+        <ul>
+          <li><b>Header says one thing.</b> Title "Weekly report", context "Inspector · Card" in mono, one close button.</li>
+          <li><b>Layer row first.</b> A paper thumbnail, type "Card" and its size, before any numbers.</li>
+          <li><b>Numbers you can hit.</b> 56 px X / Y / Width / Height boxes, then one Fill &amp; Stroke card with swatch, opacity slider and stroke width.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== 04 LIBRARY ============================== -->
+    <section class="concept">
+      <div class="phone" id="library">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="sheet" style="top: 148px">
+          <div class="grab"></div>
+          <div class="sheet-head">
+            <div class="text">
+              <div class="over">Library · 584 blocks</div>
+              <h2>Kits</h2>
+            </div>
+            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="tabs">
+            <span class="tab">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab on">Library</span><span class="tab">Motion</span><span class="tab">More</span>
+          </div>
+          <div class="tabs-rule"></div>
+
+          <div class="subchips">
+            <span class="subchip on">Kits</span><span class="subchip">Shapes</span><span class="subchip">Images</span><span class="subchip">Icons</span><span class="subchip">Plug-ins</span><span class="subchip">Frame</span>
+          </div>
+
+          <div class="search-row">
+            <span class="source">Ink Studio <span>7 sources</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></span>
+            <span class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>Search 584 blocks</span>
+          </div>
+
+          <div class="block-card on">
+            <div class="bthumb a"><i></i><i></i><i></i><i></i></div>
+            <div class="bc-text"><b>Weekly report</b><div class="meta"><em>Layout</em><em>Card</em><span>390 px</span></div></div>
+            <button class="plus-btn" aria-label="Insert Weekly report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="block-card">
+            <div class="bthumb b"><i></i><i></i><i></i></div>
+            <div class="bc-text"><b>AI chat hero</b><div class="meta"><em>Agent</em><em>Hero</em><span>390 px</span></div></div>
+            <button class="plus-btn" aria-label="Insert AI chat hero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="block-card">
+            <div class="bthumb c"><i></i><i></i><i></i><i></i></div>
+            <div class="bc-text"><b>Metric row</b><div class="meta"><em>Data</em><em>Stats</em><span>768 px</span></div></div>
+            <button class="plus-btn" aria-label="Insert Metric row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="block-card">
+            <div class="bthumb a"><i></i><i></i><i></i><i></i></div>
+            <div class="bc-text"><b>Checkout sheet</b><div class="meta"><em>Form</em><em>Payment</em><span>390 px</span></div></div>
+            <button class="plus-btn" aria-label="Insert Checkout sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="block-card">
+            <div class="bthumb b"><i></i><i></i><i></i></div>
+            <div class="bc-text"><b>Pricing split</b><div class="meta"><em>Form</em><em>Table</em><span>768 px</span></div></div>
+            <button class="plus-btn" aria-label="Insert Pricing split"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+
+          <div class="sheet-foot"><span><b>7</b> sources · <b>584</b> blocks</span><span>Tap + to insert</span></div>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>04 · Library</div>
+        <h3>Blocks you can see</h3>
+        <p class="why">Picking a block is the main way a board gets started. A name list makes you guess. Real previews, a family chip and a size make the choice in one glance.</p>
+        <ul>
+          <li><b>Rows built for the thumb.</b> 54 px preview, name, family chips, then a 38 px <b>+</b> on the right.</li>
+          <li><b>One filter row.</b> Kits, Shapes, Images, Icons, Plug-ins, Frame. Kits stays the default.</li>
+          <li><b>Source and search in one row.</b> "Ink Studio · 7 sources" replaces the seven brand pills.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== 05 FIRST RUN ============================== -->
+    <section class="concept">
+      <div class="phone dimmed" id="firstrun">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+
+        <div class="stage">
+          <div class="artboard">
+            <div class="over">INK STUDIO</div>
+            <h3>First board</h3>
+            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
+            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
+            <div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>
+            <div class="glow"></div>
+          </div>
+        </div>
+
+        <div class="ui-bottom">
+          <div class="pills-row">
+            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3.4l12.4 7.2-5.6 1.6-2 5.5z"/></svg>Tools</button>
+          </div>
+          <nav class="dock" aria-label="Canvas dock">
+            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
+            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
+            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
+          </nav>
+        </div>
+
+        <div class="spot-ring"></div>
+        <div class="coach">
+          <div class="coach-top">
+            <span class="coach-step"><i></i>01 / 03 · Corner wheels</span>
+            <button class="coach-close" aria-label="Dismiss tips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <h3>Two pills run the studio</h3>
+          <p><b>Add</b> drops blocks, shapes and images. <b>Tools</b> holds Select, Pen, Text and the colour picker.</p>
+          <div class="coach-bottom">
+            <div class="dots"><i class="on"></i><i></i><i></i></div>
+            <span class="fill"></span>
+            <span class="coach-skip">Skip</span>
+            <span class="coach-next">Next tip<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>05 · First run</div>
+        <h3>Coach marks, not a text modal</h3>
+        <p class="why">AI Studio's new <span class="mono">FirstRunTipsOverlay</span> is a centred card with two paragraphs per step. People skip paragraphs. A tip that points at the control it names teaches faster.</p>
+        <ul>
+          <li><b>Anchored to the real control.</b> A lavender ring and "TOOLS" tag sit on the Tools pill; the card follows below it.</li>
+          <li><b>One idea per step.</b> Step 1 is the two pills. Steps 2 and 3 cover selection and motion, in the same place.</li>
+          <li><b>Small close targets.</b> 34 px dismiss, Skip and Next on one row, 1 / 3 dots in view.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== 06 EXPORT ============================== -->
+    <section class="concept">
+      <div class="phone" id="export">
+        <div class="dotgrid"></div>
+        <div class="status">
+          <b>11:07</b>
+          <span class="sys">
+            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
+            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+        </div>
+        <header class="appbar">
+          <div class="brand"></div>
+          <div class="bar-title"><b>My first board</b><span>Studio · 390 × 700</span></div>
+          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
+          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
+          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
+        </header>
+        <div class="board-row">
+          <span class="tagpill">MY</span>
+          <button class="add-mini" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <span class="spacer"></span>
+          <span class="board-pill">My first board <em>7</em></span>
+        </div>
+
+        <div class="scrim"></div>
+        <div class="sheet" style="top: 190px">
+          <div class="grab"></div>
+          <div class="sheet-head">
+            <div class="text">
+              <div class="over">More · Export</div>
+              <h2 class="big">Take it with you.</h2>
+            </div>
+            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="tabs">
+            <span class="tab">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab">Library</span><span class="tab">Motion</span><span class="tab on">Export</span>
+          </div>
+          <div class="tabs-rule"></div>
+
+          <div class="sec-label" style="margin-top:12px"><span>Board preview</span><em>390 × 700</em></div>
+          <div class="preview-strip">
+            <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="pv-meta"><b>My first board</b> · 7 layers</div>
+          </div>
+
+          <div class="sec-label"><span>Format</span><em>1 selected</em></div>
+          <div class="formats">
+            <div class="format on">
+              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.8 17l4.6-4.4 3.2 3 2.6-2.4 4 3.8"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+              <div><b>PNG</b><span>1× · 2× · 3× · transparent</span></div>
+            </div>
+            <div class="format">
+              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l3.4-9.6L18 5.4l-2.2 8.8z"/><circle cx="5" cy="18" r="1.5"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+              <div><b>SVG</b><span>Editable vectors</span></div>
+            </div>
+            <div class="format">
+              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="M8 5.5v13M16 5.5v13M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+              <div><b>MP4</b><span>1080p · 30 fps</span></div>
+            </div>
+            <div class="format">
+              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+              <div><b>LOTTIE</b><span>animation.json</span></div>
+            </div>
+          </div>
+
+          <div class="pick-row">
+            <span class="pick on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>This board</span>
+            <span class="pick">All boards · 2</span>
+            <span class="pick">2× · 780 × 1400</span>
+          </div>
+
+          <div class="cta">
+            <button class="btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg>Share PNG</button>
+            <button class="btn-ghost" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/><path d="M5.5 15V7A2.5 2.5 0 0 1 8 4.5h8"/></svg></button>
+          </div>
+
+          <div class="sheet-foot" style="margin-top:12px"><span><b>PNG · SVG · MP4 · Lottie · ZIP</b></span><span>Ready to export</span></div>
+        </div>
+        <div class="homebar"></div>
+      </div>
+
+      <div class="notes">
+        <div class="num"><i></i>06 · Export</div>
+        <h3>One clear finish</h3>
+        <p class="why">Export is where a design leaves the app, so it should feel like a finish line, not a settings form. AI Studio plans GIF and 1080p MP4 next; the format tiles already give MP4 a home.</p>
+        <ul>
+          <li><b>Show the thing.</b> A board preview strip with layer count, then format tiles in one grid.</li>
+          <li><b>Real options inside each tile.</b> PNG shows 1× · 2× · 3× · transparent; MP4 shows 1080p · 30 fps.</li>
+          <li><b>One primary button.</b> "Share PNG" changes with the selected format. Scope chips pick this board or all boards.</li>
+        </ul>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="footnote">
+    <div>
+      <h4>How to use this</h4>
+      <p>Open <code>design/ui-mockups/index.html</code> in a browser at 393 px wide or more. It needs only <code>mockup.css</code> and the two fonts in <code>fonts/</code>. Nothing here imports app code, and no file under <code>app/</code> is changed. When a direction is agreed, each screen maps to Compose work in <code>MainActivity.kt</code>, <code>VectorCanvasView.kt</code>, <code>WebStudioSheet.kt</code> and <code>FirstRunTipsOverlay.kt</code>.</p>
+    </div>
+    <div>
+      <h4>Checked and not checked</h4>
+      <p>Checked: these six screens at 393 × 852 in dark theme on a desktop browser, rendered from the real token colours and fonts. Not checked yet: light theme, 320 / 343 / 430 px widths, font scale above 1, long or translated labels, RTL, and Android system bars on a device. Those are the next pass.</p>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>
