@@ -279,7 +279,7 @@ fun SiteChromeBar(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Motion Lab",
+                    text = "Ink Studio",
                     fontFamily = Jakarta,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
@@ -396,9 +396,6 @@ fun BoardPhoneHeader(
     modifier: Modifier = Modifier
 ) {
     val dark = state.themeDark
-    // Six 48dp header targets leave 105dp for the title at 393dp width;
-    // compact two-line text keeps full preset names visible.
-    val compactTitle = LocalConfiguration.current.screenWidthDp < 400
     val ink = chromeInk(dark)
     val muted = chromeMuted(dark)
     val surface = chromeSurface(dark)
@@ -441,12 +438,12 @@ fun BoardPhoneHeader(
             Text(
                 text = state.artboard.name,
                 fontFamily = Jakarta,
-                fontSize = if (compactTitle) 12.sp else 14.5.sp,
-                lineHeight = if (compactTitle) 15.sp else 21.75.sp,
-                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 0.145.sp,
-                color = muted,
-                maxLines = 2,
+                color = ink,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -531,13 +528,17 @@ fun WebBoardChromeTopBar(
     onDeleteSelected: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSheet: (SheetTab) -> Unit,
+    onOpenFrame: () -> Unit = {},
     onDuplicateSelected: () -> Unit,
     onZoomFit: () -> Unit,
+    onZoomOut: () -> Unit = {},
+    onZoomIn: () -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
     onOpenBoard: (String) -> Unit,
     onCreateBoard: () -> Unit,
+    onCreateBoardFromTemplate: (com.example.inkstudio.data.BoardTemplate) -> Unit = { onCreateBoard() },
     onRenameBoard: (String, String) -> Unit,
     onDuplicateBoard: (String) -> Unit,
     onDeleteBoard: (String) -> Unit,
@@ -547,9 +548,11 @@ fun WebBoardChromeTopBar(
     onSaveAs: () -> Unit = {},
     onOpenBoardFile: () -> Unit = {},
     onExportBoardFile: () -> Unit = {},
+    onExportBoardById: (String) -> Unit = { onExportBoardFile() },
     onExportPoster: () -> Unit = {},
     onExportSvg: () -> Unit = {},
     onOpenWheelSettings: () -> Unit = {},
+    onToggleFocusMode: () -> Unit = {},
     showArtboards: Boolean,
     onShowArtboardsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -572,7 +575,7 @@ fun WebBoardChromeTopBar(
             state = state,
             importMode = importMode,
             onBack = { showBoards = true },
-            onBoardNameClick = { onToggleSheet(SheetTab.FRAME) },
+            onBoardNameClick = onOpenFrame,
             onToggleTheme = onToggleTheme,
             onExport = {
                 // Web TopBar: the download icon exports the poster directly.
@@ -599,6 +602,7 @@ fun WebBoardChromeTopBar(
                     Item("Boards") { showBoards = true }
                     Item("Inspector") { onToggleSheet(SheetTab.INSPECTOR) }
                     Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
+                    Item("Focus mode") { onToggleFocusMode() }
                     HorizontalDivider()
                     Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
                     Item("Wheel settings") { onOpenWheelSettings() }
@@ -612,7 +616,10 @@ fun WebBoardChromeTopBar(
                     HorizontalDivider()
                     Item("Undo", enabled = state.canUndo) { onUndo() }
                     Item("Redo", enabled = state.canRedo) { onRedo() }
-                    Item("Zoom to Fit") { onZoomFit() }
+                    // The action fits the selection when there is one, else the whole board.
+                    Item(if (state.selectedIds.isEmpty()) "Zoom to Fit" else "Zoom to Selection") { onZoomFit() }
+                    Item("Zoom out") { onZoomOut() }
+                    Item("Zoom in") { onZoomIn() }
                     Item("Save project") { onSave() }
                     Item("Save as…") { onSaveAs() }
                     Item("Save board file") { onExportBoardFile() }
@@ -645,10 +652,14 @@ fun WebBoardChromeTopBar(
                 state = state,
                 onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
                 onCreateBoard = onCreateBoard,
+                onCreateBoardFromTemplate = { tpl -> showBoards = false; onCreateBoardFromTemplate(tpl) },
                 onRenameBoard = onRenameBoard,
                 onDuplicateBoard = onDuplicateBoard,
                 onDeleteBoard = onDeleteBoard,
                 onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onOpenBoardFile = { showBoards = false; onOpenBoardFile() },
+                onExportBoardFile = { showBoards = false; onExportBoardFile() },
+                onExportBoardById = { id -> showBoards = false; onExportBoardById(id) },
                 onToggleTheme = onToggleTheme
             )
         }

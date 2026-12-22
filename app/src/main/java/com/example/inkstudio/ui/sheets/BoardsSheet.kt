@@ -26,7 +26,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
@@ -39,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.BoardMeta
+import com.example.inkstudio.data.BoardTemplate
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupPill
@@ -93,16 +97,21 @@ fun BoardsSheetContent(
     state: StudioUiState,
     onOpenBoard: (String) -> Unit,
     onCreateBoard: () -> Unit,
+    onCreateBoardFromTemplate: (BoardTemplate) -> Unit = { onCreateBoard() },
     onRenameBoard: (String, String) -> Unit,
     onDuplicateBoard: (String) -> Unit,
     onDeleteBoard: (String) -> Unit,
     onOpenBoardLink: (String) -> Unit,
+    onOpenBoardFile: () -> Unit = {},
+    onExportBoardFile: () -> Unit = {},
+    onExportBoardById: (String) -> Unit = { onExportBoardFile() },
     onToggleTheme: () -> Unit = {}
 ) {
     var menuId by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<BoardMeta?>(null) }
     var deleteTarget by remember { mutableStateOf<BoardMeta?>(null) }
     var linkOpen by remember { mutableStateOf(false) }
+    var templatesOpen by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var linkDraft by remember { mutableStateOf("") }
     val sorted = state.boards.sortedByDescending { it.savedAt }
@@ -138,7 +147,7 @@ fun BoardsSheetContent(
                 )
                 MockupMono(
                     text = "${sorted.size} BOARD${if (sorted.size == 1) "" else "S"}",
-                    size = 7.5.sp,
+                    size = 12.sp,
                     tracking = 1.1.sp,
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
@@ -165,6 +174,10 @@ fun BoardsSheetContent(
                     menuId = null
                     onDuplicateBoard(board.id)
                 },
+                onExportJson = {
+                    menuId = null
+                    onExportBoardById(board.id)
+                },
                 onDelete = {
                     menuId = null
                     deleteTarget = board
@@ -173,21 +186,21 @@ fun BoardsSheetContent(
         }
 
         item {
-            // Mockup .new row: 38 dp amber circle, title, mono sub.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 56.dp)
                     .background(Color.Transparent, RoundedCornerShape(18.dp))
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                    .clickable(onClick = onCreateBoard)
-                    .padding(horizontal = 12.dp, vertical = 13.dp)
+                    .clickable { templatesOpen = true }
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
                     .testTag("board_new"),
                 horizontalArrangement = Arrangement.spacedBy(13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -202,14 +215,14 @@ fun BoardsSheetContent(
                     Text(
                         text = "New board",
                         fontFamily = Jakarta,
-                        fontSize = 13.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.3).sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     MockupMono(
-                        text = "starts a blank 1080 × 1080",
-                        size = 7.2.sp,
+                        text = "choose a blank canvas or starter template",
+                        size = 11.5.sp,
                         tracking = 0.3.sp,
                         modifier = Modifier.padding(top = 3.dp)
                     )
@@ -219,8 +232,71 @@ fun BoardsSheetContent(
 
         item {
             Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .clickable { onExportBoardFile() }
+                        .padding(horizontal = 12.dp)
+                        .testTag("board_save_json"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Save JSON",
+                        fontFamily = Jakarta,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .clickable { onOpenBoardFile() }
+                        .padding(horizontal = 12.dp)
+                        .testTag("board_open_json"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.FileOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Open JSON",
+                        fontFamily = Jakarta,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable { linkOpen = true }
                     .padding(horizontal = 4.dp, vertical = 10.dp)
                     .testTag("board_open_link"),
@@ -231,18 +307,18 @@ fun BoardsSheetContent(
                     Icons.Rounded.Link,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = "Open board link",
                     fontFamily = Jakarta,
-                    fontSize = 9.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 MockupMono(
                     text = "PASTE A LINK",
-                    size = 5.8.sp,
+                    size = 11.sp,
                     tracking = 0.7.sp,
                     modifier = Modifier.weight(1f)
                 )
@@ -259,12 +335,12 @@ fun BoardsSheetContent(
             ) {
                 MockupMono(
                     text = if ((active?.savedAt ?: 0L) > 0L) "ALL CHANGES SAVED" else "NOT SAVED YET",
-                    size = 6.2.sp,
+                    size = 11.sp,
                     tracking = 0.8.sp
                 )
                 MockupMono(
                     text = "${sorted.size} BOARD${if (sorted.size == 1) "" else "S"} · LOCAL",
-                    size = 6.2.sp,
+                    size = 11.sp,
                     tracking = 0.8.sp
                 )
             }
@@ -281,7 +357,7 @@ fun BoardsSheetContent(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it.take(60) },
-                    label = { Text("Board name", fontSize = 10.sp) },
+                    label = { Text("Board name", fontSize = 13.5.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(9.dp),
                     modifier = Modifier.fillMaxWidth().testTag("board_rename_input")
@@ -296,11 +372,11 @@ fun BoardsSheetContent(
                     },
                     enabled = draft.trim().isNotEmpty(),
                     modifier = Modifier.testTag("board_rename_save")
-                ) { Text("Save name", fontFamily = Jakarta, fontSize = 8.5.sp) }
+                ) { Text("Save name", fontFamily = Jakarta, fontSize = 12.5.sp) }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
-                    Text("Cancel", fontFamily = Jakarta, fontSize = 8.5.sp)
+                    Text("Cancel", fontFamily = Jakarta, fontSize = 12.5.sp)
                 }
             }
         )
@@ -316,7 +392,7 @@ fun BoardsSheetContent(
                 Text(
                     "Delete “${board.name}”? This cannot be undone.",
                     fontFamily = Jakarta,
-                    fontSize = 9.sp,
+                    fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
@@ -327,11 +403,81 @@ fun BoardsSheetContent(
                         deleteTarget = null
                     },
                     modifier = Modifier.testTag("board_delete_confirm")
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error, fontFamily = Jakarta, fontSize = 8.5.sp) }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error, fontFamily = Jakarta, fontSize = 12.5.sp) }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Keep board", fontFamily = Jakarta, fontSize = 8.5.sp)
+                    Text("Keep board", fontFamily = Jakarta, fontSize = 12.5.sp)
+                }
+            }
+        )
+    }
+
+    if (templatesOpen) {
+        AlertDialog(
+            onDismissRequest = { templatesOpen = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    "Choose a starter",
+                    fontFamily = Jakarta,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BoardTemplate.entries.forEach { tpl ->
+                        val accent = parseHexColor(tpl.accentHex, MaterialTheme.colorScheme.primary)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    templatesOpen = false
+                                    onCreateBoardFromTemplate(tpl)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("board_template_${tpl.id}"),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .background(accent.copy(alpha = 0.22f), RoundedCornerShape(7.dp))
+                                    .border(1.2.dp, accent, RoundedCornerShape(7.dp))
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tpl.title,
+                                    fontFamily = Jakarta,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = tpl.subtitle,
+                                    fontFamily = Jakarta,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { templatesOpen = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", fontFamily = Jakarta, fontSize = 14.sp)
                 }
             }
         )
@@ -346,15 +492,15 @@ fun BoardsSheetContent(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Paste a Motion Lab board link.",
+                        "Paste an Ink Studio board link.",
                         fontFamily = Jakarta,
-                        fontSize = 9.sp,
+                        fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = linkDraft,
                         onValueChange = { linkDraft = it },
-                        placeholder = { Text("motionlab://board#board=…", fontSize = 8.sp) },
+                        placeholder = { Text("motionlab://board#board=…", fontSize = 12.sp) },
                         minLines = 2,
                         maxLines = 4,
                         shape = RoundedCornerShape(9.dp),
@@ -370,12 +516,12 @@ fun BoardsSheetContent(
                         linkDraft = ""
                     },
                     enabled = linkDraft.isNotBlank(),
-                    modifier = Modifier.testTag("board_link_open_action")
-                ) { Text("Open", fontFamily = Jakarta, fontSize = 8.5.sp) }
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("board_link_open_action")
+                ) { Text("Open", fontFamily = Jakarta, fontSize = 14.sp) }
             },
             dismissButton = {
-                TextButton(onClick = { linkOpen = false }) {
-                    Text("Cancel", fontFamily = Jakarta, fontSize = 8.5.sp)
+                TextButton(onClick = { linkOpen = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", fontFamily = Jakarta, fontSize = 14.sp)
                 }
             }
         )
@@ -395,6 +541,7 @@ private fun BoardRow(
     onDismissMenu: () -> Unit,
     onRename: () -> Unit,
     onDuplicate: () -> Unit,
+    onExportJson: () -> Unit,
     onDelete: () -> Unit
 ) {
     Row(
@@ -419,7 +566,7 @@ private fun BoardRow(
             Text(
                 text = board.name,
                 fontFamily = Jakarta,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.3).sp,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -429,7 +576,7 @@ private fun BoardRow(
             Text(
                 text = modifiedLabel(board.savedAt),
                 fontFamily = Jakarta,
-                fontSize = 8.5.sp,
+                fontSize = 12.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp)
@@ -437,62 +584,68 @@ private fun BoardRow(
             MockupMono(
                 text = "${board.artboardCount} ARTBOARD${if (board.artboardCount == 1) "" else "S"} · " +
                     "${board.width.toInt()} × ${board.height.toInt()}",
-                size = 6.2.sp,
+                size = 11.sp,
                 tracking = 0.8.sp,
                 modifier = Modifier.padding(top = 6.dp)
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                .border(2.dp, MaterialTheme.colorScheme.tertiary, CircleShape)
-                .clickable(onClick = onToggleTheme)
-                .testTag("boards_theme_toggle"),
-            contentAlignment = Alignment.Center
+        IconButton(
+            onClick = onToggleTheme,
+            modifier = Modifier.size(48.dp).testTag("boards_theme_toggle")
         ) {
-            Icon(
-                if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                contentDescription = if (dark) "Switch to light theme" else "Switch to dark theme",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(15.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .border(2.dp, MaterialTheme.colorScheme.tertiary, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = if (dark) "Switch to light theme" else "Switch to dark theme",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
 
         Box {
-            Box(
-                modifier = Modifier
-                    .size(width = 24.dp, height = 32.dp)
-                    .clickable(onClick = onMenu)
-                    .testTag("board_menu_${board.id}"),
-                contentAlignment = Alignment.Center
+            IconButton(
+                onClick = onMenu,
+                modifier = Modifier.size(48.dp).testTag("board_menu_${board.id}")
             ) {
                 Icon(
                     Icons.Rounded.MoreVert,
                     contentDescription = "Board options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = onDismissMenu) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                    text = { Text("Rename", fontSize = 11.sp) },
+                    text = { Text("Rename", fontSize = 14.sp) },
                     onClick = onRename,
                     modifier = Modifier.testTag("board_rename")
                 )
                 DropdownMenuItem(
                     leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
-                    text = { Text("Duplicate", fontSize = 11.sp) },
+                    text = { Text("Duplicate", fontSize = 14.sp) },
                     onClick = onDuplicate,
                     modifier = Modifier.testTag("board_duplicate")
+                )
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                    text = { Text("Export JSON", fontSize = 14.sp) },
+                    onClick = onExportJson,
+                    modifier = Modifier.testTag("board_export_json")
                 )
                 DropdownMenuItem(
                     leadingIcon = {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     },
-                    text = { Text("Delete", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) },
+                    text = { Text("Delete", color = MaterialTheme.colorScheme.error, fontSize = 14.sp) },
                     onClick = onDelete,
                     modifier = Modifier.testTag("board_delete")
                 )

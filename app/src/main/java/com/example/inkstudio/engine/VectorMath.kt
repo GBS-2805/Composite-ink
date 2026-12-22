@@ -674,16 +674,18 @@ object VectorMath {
         snapToGrid: Boolean,
         snapToPixel: Boolean,
         smartGuides: Boolean,
-        gridSpacing: Float = 8f
+        gridSpacing: Float = 8f,
+        snapThreshold: Float = 6f,
+        pinnedGuides: List<com.example.inkstudio.model.PinnedGuide> = artboard.pinnedGuides
     ): SnapResult {
         var x = targetX
         var y = targetY
         val guides = mutableListOf<SmartGuide>()
         var snappedLabel: String? = null
-        val threshold = 6f
+        val threshold = snapThreshold.coerceIn(1f, 32f)
 
         if ((tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN || tool == ToolId.DIRECT_SELECT) && smartGuides) {
-            var bestDist = 9f
+            var bestDist = (threshold + 3f).coerceAtLeast(6f)
             var hit: Offset? = null
             for (n in otherNodes) {
                 if (!n.visible) continue
@@ -727,6 +729,15 @@ object VectorMath {
                 Candidate(artboard.y, artboard.y, "Artboard Top", artboard.x, artboard.x + artboard.width),
                 Candidate(artboard.y + artboard.height, artboard.y + artboard.height, "Artboard Bottom", artboard.x, artboard.x + artboard.width)
             )
+            for (pg in pinnedGuides) {
+                if (pg.isVertical) {
+                    val gx = artboard.x + pg.position
+                    candX.add(Candidate(gx, gx, "Pinned Guide", artboard.y, artboard.y + artboard.height))
+                } else {
+                    val gy = artboard.y + pg.position
+                    candY.add(Candidate(gy, gy, "Pinned Guide", artboard.x, artboard.x + artboard.width))
+                }
+            }
 
             for (n in otherNodes) {
                 if (!n.visible) continue

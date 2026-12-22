@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -138,7 +141,7 @@ private fun InspectorHead(
             Text(
                 text = name,
                 fontFamily = Jakarta,
-                fontSize = 10.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight(750),
                 letterSpacing = (-0.15).sp,
                 color = pal.ink,
@@ -149,7 +152,7 @@ private fun InspectorHead(
             Text(
                 text = sub,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.7.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 0.57.sp,
                 color = pal.muted,
                 maxLines = 1
@@ -158,7 +161,7 @@ private fun InspectorHead(
         Text(
             text = pct,
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.4.sp,
+            fontSize = 11.sp,
             color = pal.muted
         )
     }
@@ -216,62 +219,102 @@ private fun WebFieldBox(
     tag: String = ""
 ) {
     val focusManager = LocalFocusManager.current
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
-            .height(33.dp)
+            .heightIn(min = 60.dp)
             .clip(shape)
             .background(pal.card)
             .border(1.dp, pal.line, shape)
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier),
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.3.sp,
-            lineHeight = 6.36.sp,
-            letterSpacing = 0.53.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
+            letterSpacing = 0.7.sp,
             color = pal.muted,
             maxLines = 1
         )
-        Spacer(Modifier.height(2.dp))
         if (editable) {
+            val current = value.toFloatOrNull()
             var text by remember(value) { mutableStateOf(value) }
-            BasicTextField(
-                value = text,
-                onValueChange = { raw ->
-                    text = raw
-                    raw.toFloatOrNull()?.let(onValue)
-                },
-                singleLine = true,
-                textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 7.8.sp,
-                    lineHeight = 9.4.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = pal.ink
-                ),
-                cursorBrush = SolidColor(pal.lav),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                BasicTextField(
+                    value = text,
+                    onValueChange = { raw ->
+                        text = raw.filter { it.isDigit() || it == '.' || it == '-' }.take(7)
+                        text.toFloatOrNull()?.let(onValue)
+                    },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pal.ink
+                    ),
+                    cursorBrush = SolidColor(pal.lav),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.weight(1f).then(if (tag.isNotBlank()) Modifier.testTag("${tag}_input") else Modifier)
+                )
+                if (numeric) {
+                    FieldStep("−", pal, if (tag.isNotBlank()) Modifier.testTag("${tag}_minus") else Modifier) {
+                        val next = (current ?: 0f) - 1f
+                        text = Math.round(next).toString()
+                        onValue(next)
+                    }
+                    FieldStep("+", pal, if (tag.isNotBlank()) Modifier.testTag("${tag}_plus") else Modifier) {
+                        val next = (current ?: 0f) + 1f
+                        text = Math.round(next).toString()
+                        onValue(next)
+                    }
+                }
+            }
         } else {
             Text(
                 text = value,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 7.8.sp,
-                lineHeight = 9.4.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = pal.ink,
                 maxLines = 1
             )
         }
+    }
+}
+
+@Composable
+private fun FieldStep(label: String, pal: WebSheetPalette, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .size(30.dp, 30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(pal.surface)
+            .border(1.dp, pal.line, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 17.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = pal.ink
+        )
     }
 }
 
@@ -411,7 +454,7 @@ internal fun WebInspectorTabB(
                                 Text(
                                     text = label,
                                     fontFamily = Jakarta,
-                                    fontSize = 8.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (label == "Delete") Color(0xFFF28B8B) else pal.ink
                                 )
@@ -545,16 +588,18 @@ private fun WebVectorInspector(
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // The highlighted chip follows the real canvas tool, not a fixed default.
+            val tool = state.activeTool
             listOf(
-                Triple("NODE", false) {
+                Triple("NODE", tool == ToolId.SELECT) {
                     vm.selectTool(ToolId.SELECT)
                     vm.openSheet(null)
                 },
-                Triple("DIRECT", true) {
+                Triple("DIRECT", tool == ToolId.DIRECT_SELECT) {
                     vm.selectTool(ToolId.DIRECT_SELECT)
                     vm.openSheet(null)
                 },
-                Triple("PEN", false) {
+                Triple("PEN", tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) {
                     vm.selectTool(ToolId.PEN)
                     vm.openSheet(null)
                     vm.announce("Pen tool active — tap points on canvas")
@@ -562,21 +607,23 @@ private fun WebVectorInspector(
             ).forEach { (label, on, action) ->
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(if (on) Color(0xFF638BFF) else pal.bg)
-                        .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(5.dp))
+                        .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(8.dp))
                         .clickable { action() }
-                        .padding(horizontal = 4.dp, vertical = 2.5.dp)
+                        .padding(horizontal = 10.dp)
                         .testTag("vector_hud_${label.lowercase(Locale.US)}"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 5.4.sp,
-                        letterSpacing = 0.432.sp,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.4.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (on) Color(0xFF08102A) else pal.muted
+                        color = if (on) Color(0xFF08102A) else pal.muted,
+                        maxLines = 1
                     )
                 }
             }
@@ -584,9 +631,9 @@ private fun WebVectorInspector(
         Text(
             text = "100%",
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.4.sp,
+            fontSize = 12.5.sp,
             color = pal.muted,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 7.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 8.dp)
         )
     }
     Spacer(Modifier.height(9.dp))
@@ -610,17 +657,19 @@ private fun WebVectorInspector(
                 Text(
                     text = label,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.2.sp,
-                    letterSpacing = 0.52.sp,
-                    color = pal.muted
+                    fontSize = 12.sp,
+                    letterSpacing = 0.4.sp,
+                    color = pal.muted,
+                    maxLines = 1
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = value.toString(),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = pal.ink
+                    color = pal.ink,
+                    maxLines = 1
                 )
             }
         }
@@ -642,7 +691,7 @@ private fun WebVectorInspector(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .height(66.dp)
                     .clip(shape)
                     .background(if (on) mockCard2(pal) else pal.card)
                     .border(1.dp, if (on) mockLine2(pal) else pal.line, shape)
@@ -656,8 +705,8 @@ private fun WebVectorInspector(
                 Text(
                     text = label,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.4.sp,
-                    letterSpacing = 0.324.sp,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.2.sp,
                     color = if (on) pal.ink else pal.muted,
                     maxLines = 1
                 )
@@ -744,6 +793,133 @@ private fun WebVectorInspector(
             tag = "vector_toggle_closed"
         )
     }
+    val strokeOnly = !isHex6(node.fill.solidHex) || node.fill.solidHex.equals("transparent", true) || node.fill.solidHex.equals("none", true)
+        || (node.fill.gradient == null && node.strokeWidth > 0f && !node.fill.solidHex.startsWith("#"))
+    val fillHex = node.fill.solidHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
+    val strokeHexVal = node.strokeHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
+    var colorTarget by remember { mutableStateOf<String?>(null) }
+    fun applyColor(hex: String) {
+        // Icons are paths with a transparent fill and a visible stroke: recolour
+        // the stroke there, otherwise the change would be invisible.
+        if (fillHex == null && strokeHexVal != null) {
+            vm.updateSelectedNode(true) { n ->
+                n.copy(strokeHex = hex, strokeWidth = if (n.strokeWidth <= 0f) 2f else n.strokeWidth)
+            }
+            vm.announce("Stroke color $hex")
+        } else {
+            vm.updateSelectedNode(true) { n -> n.copy(fill = com.example.inkstudio.model.FillValue(hex)) }
+            vm.announce("Fill color $hex")
+        }
+        vm.recordRecentColor(hex)
+    }
+    Spacer(Modifier.height(10.dp))
+    WebSecRow("COLOR", if (fillHex == null && strokeHexVal != null) "STROKE ONLY" else "FILL · STROKE", pal)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        VectorColorRow(
+            label = "FILL",
+            hex = fillHex,
+            pal = pal,
+            tag = "vector_color_fill",
+            onClick = { colorTarget = "fill" }
+        )
+        VectorColorRow(
+            label = "STROKE",
+            hex = strokeHexVal,
+            pal = pal,
+            tag = "vector_color_stroke",
+            onClick = { colorTarget = "stroke" }
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
+        ?: if (state.themeDark) "#121211" else "#F4F1EA"
+    com.example.inkstudio.ui.components.ColorContrastBar(
+        foregroundHex = if (fillHex == null && strokeHexVal != null) strokeHexVal else fillColor,
+        backgroundHex = boardBg,
+        recentColors = state.recentColors,
+        onSelectSwatch = { hex -> applyColor(hex) }
+    )
+    colorTarget?.let { which ->
+        val current = if (which == "fill") (fillHex ?: "") else (strokeHexVal ?: fillHex ?: "")
+        ColorPickerDialog(
+            target = ColorPickTarget(
+                key = which,
+                label = if (which == "fill") "Fill" else "Stroke",
+                current = current,
+                isProp = false
+            ),
+            onDismiss = { colorTarget = null },
+            onPick = { hex ->
+                colorTarget = null
+                if (which == "stroke") {
+                    vm.updateSelectedNode(true) { n ->
+                        n.copy(strokeHex = hex, strokeWidth = if (n.strokeWidth <= 0f) 2f else n.strokeWidth)
+                    }
+                    vm.recordRecentColor(hex)
+                    vm.announce("Stroke color $hex")
+                } else {
+                    applyColor(hex)
+                }
+            }
+        )
+    }
+}
+
+/** Tap-to-edit colour row for the vector inspector: swatch, label, hex value. */
+@Composable
+private fun VectorColorRow(
+    label: String,
+    hex: String?,
+    pal: WebSheetPalette,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(shape)
+            .background(pal.card)
+            .border(1.dp, pal.line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(if (hex != null) colorFromHex(hex, Color.Transparent) else Color.Transparent)
+                .border(1.dp, mockLine2(pal), RoundedCornerShape(7.dp))
+        )
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = pal.muted,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = hex?.uppercase(Locale.US) ?: "NONE",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.5.sp,
+            color = pal.ink
+        )
+        Text(
+            text = "EDIT",
+            fontFamily = Jakarta,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = pal.ink
+        )
+    }
 }
 
 @Composable
@@ -764,11 +940,49 @@ private fun WebLayerInspector(
     )
     Spacer(Modifier.height(10.dp))
 
+    if (node.type == NodeType.TEXT) {
+        val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
+            ?: if (state.themeDark) "#121211" else "#F4F1EA"
+        com.example.inkstudio.ui.components.TextTypographyCard(
+            node = node,
+            backgroundHex = boardBg,
+            recentColors = state.recentColors,
+            onUpdateNode = { record, updater -> vm.updateSelectedNode(record, updater) },
+            onApplyTextColor = { hex ->
+                vm.updateSelectedNode(true) { n -> n.copy(textColorHex = hex) }
+                vm.recordRecentColor(hex)
+                vm.announce("Applied text color $hex")
+            }
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+
+    if (node.type == NodeType.IMAGE) {
+        WebSecRow("IMAGE FIT", if (node.imageFit == "fit") "WHOLE IMAGE" else "FILL BOX", pal)
+        MockSeg(
+            options = listOf("Fit" to (node.imageFit == "fit"), "Fill" to (node.imageFit != "fit")),
+            pal = pal,
+            onSelect = { idx ->
+                vm.updateSelectedNode(true) { it.copy(imageFit = if (idx == 0) "fit" else "fill") }
+                vm.announce(if (idx == 0) "Image fit: whole image" else "Image fit: fill box")
+            },
+            modifier = Modifier.padding(top = 7.dp),
+            tags = listOf("inspector_image_fit", "inspector_image_fill")
+        )
+        Spacer(Modifier.height(10.dp))
+    }
+
     WebSecRow("POSITION & SIZE", "FRAME 01", pal, top = 0.dp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val isLiveBlock = !node.htmlBlockId.isNullOrBlank()
+        val liveFitClass = if (isLiveBlock) {
+            val rec = state.htmlBlocks.firstOrNull { it.id == node.htmlBlockId }
+            if (rec != null) com.example.inkstudio.data.BlockFitClasses.classFor(rec, state.blockContentBox[node.id])
+            else com.example.inkstudio.data.BlockFitClass.LAYOUT
+        } else com.example.inkstudio.data.BlockFitClass.LAYOUT
         val fields = listOf(
             Triple("X", "x", 0f),
             Triple("Y", "y", 0f),
@@ -793,22 +1007,95 @@ private fun WebLayerInspector(
                         value = Math.round(value).toString(),
                         pal = pal,
                         modifier = Modifier.weight(1f),
-                        editable = true,
+                        editable = !(isLiveBlock && key == "height"),
                         onValue = { raw ->
                             val v = max(minV, raw)
-                            vm.updateSelectedNode(true) { n ->
-                                when (key) {
-                                    "x" -> n.copy(x = v)
-                                    "y" -> n.copy(y = v)
-                                    "width" -> n.copy(width = v)
-                                    "height" -> n.copy(height = v)
-                                    "rotation" -> n.copy(rotation = v)
-                                    else -> n.copy(cornerRadius = v)
+                            if (isLiveBlock && key == "width") {
+                                vm.setBlockWidth(node.id, v)
+                            } else if (!(isLiveBlock && key == "height")) {
+                                vm.updateSelectedNode(true) { n ->
+                                    when (key) {
+                                        "x" -> n.copy(x = v)
+                                        "y" -> n.copy(y = v)
+                                        "width" -> n.copy(width = v)
+                                        "height" -> n.copy(height = v)
+                                        "rotation" -> n.copy(rotation = v)
+                                        else -> n.copy(cornerRadius = v)
+                                    }
                                 }
                             }
                         },
                         tag = "inspector_field_${label.lowercase(Locale.US)}"
                     )
+                }
+            }
+        }
+        if (isLiveBlock) {
+            // Width step buttons and fit actions as full-width buttons.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.card)
+                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                        .clickable { vm.setBlockWidth(node.id, node.width - 8f) }
+                        .testTag("inspector_width_minus"),
+                    contentAlignment = Alignment.Center
+                ) { Text("− Width", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.card)
+                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                        .clickable { vm.setBlockWidth(node.id, node.width + 8f) }
+                        .testTag("inspector_width_plus"),
+                    contentAlignment = Alignment.Center
+                ) { Text("+ Width", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
+            }
+            if (liveFitClass == com.example.inkstudio.data.BlockFitClass.LAYOUT) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.ink)
+                        .clickable { vm.fitBlockToBoard(node.id, fill = true) }
+                        .testTag("inspector_fit_board"),
+                    contentAlignment = Alignment.Center
+                ) { Text("Fit to board", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = pal.bg) }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.card)
+                            .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                            .clickable { vm.fitBlockToBoard(node.id, fill = false) }
+                            .testTag("inspector_fit_content"),
+                        contentAlignment = Alignment.Center
+                    ) { Text("Fit content", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.ink)
+                            .clickable { vm.fitBlockToBoard(node.id, fill = true) }
+                            .testTag("inspector_fill_width"),
+                        contentAlignment = Alignment.Center
+                    ) { Text("Fill board width", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = pal.bg) }
                 }
             }
         }
@@ -895,8 +1182,8 @@ private fun WebLayerInspector(
                 Text(
                     text = "$hLabel · $vLabel",
                     fontFamily = Jakarta,
-                    fontSize = 8.2.sp,
-                    lineHeight = 10.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 14.6.sp,
                     fontWeight = FontWeight(650),
                     color = pal.ink,
                     maxLines = 1
@@ -905,8 +1192,8 @@ private fun WebLayerInspector(
                 Text(
                     text = desc,
                     fontFamily = Jakarta,
-                    fontSize = 7.sp,
-                    lineHeight = 9.45.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp,
                     color = pal.muted
                 )
             }
@@ -944,8 +1231,8 @@ private fun WebLayerInspector(
         Text(
             text = "Strides L ${Math.round(leftD)} · R ${Math.round(rightD)} · T ${Math.round(topD)} · B ${Math.round(bottomD)}",
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.6.sp,
-            lineHeight = 8.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
             letterSpacing = 0.336.sp,
             color = pal.muted,
             modifier = Modifier.padding(top = 7.dp)
@@ -960,7 +1247,7 @@ private fun WebLayerInspector(
             Text(
                 text = "Absolute · X ${Math.round(node.x)} / Y ${Math.round(node.y)}",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 6.2.sp,
+                fontSize = 11.sp,
                 letterSpacing = 0.372.sp,
                 color = pal.ink,
                 maxLines = 1
@@ -1012,8 +1299,8 @@ private fun WebLayerInspector(
                                 w.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
                             },
                             fontFamily = Jakarta,
-                            fontSize = 7.8.sp,
-                            lineHeight = 10.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 15.4.sp,
                             fontWeight = FontWeight(650),
                             color = pal.ink,
                             maxLines = 1
@@ -1022,8 +1309,8 @@ private fun WebLayerInspector(
                         Text(
                             text = "MOTION EFFECT",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.5.sp,
-                            lineHeight = 7.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.4.sp,
                             letterSpacing = 0.33.sp,
                             color = pal.muted,
                             maxLines = 1
@@ -1037,99 +1324,194 @@ private fun WebLayerInspector(
         }
     }
 
-    // Fill & stroke
+    // Fill, opacity and stroke: colour rows open the wheel picker; opacity has a slider + field.
+    var fillPick by remember { mutableStateOf(false) }
+    var strokePick by remember { mutableStateOf(false) }
+    val fillHexNow = node.fill.solidHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
+    val strokeHexNow = node.strokeHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
     WebSecRow("FILL & STROKE", "1 / 1", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clickable { fillPick = true }
+                .testTag("inspector_fill_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                ColorSwatch(
-                    hex = node.fill.solidHex,
-                    pal = pal,
-                    tag = "inspector_fill_swatch",
-                    onPick = { hex -> vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(solidHex = hex)) } }
+            PickerSwatch(hex = fillHexNow, pal = pal, size = 30.dp, modifier = Modifier.testTag("inspector_fill_swatch"))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Fill",
+                    fontFamily = Jakarta,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink
                 )
                 Text(
-                    text = if (node.fill.gradient != null) "gradient" else node.fill.solidHex,
+                    text = if (node.fill.gradient != null) "Gradient" else (fillHexNow?.uppercase(Locale.US) ?: "None"),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 6.sp,
-                    letterSpacing = 0.36.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                     color = pal.muted,
                     maxLines = 1
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                InlineNumberField(
-                    value = Math.round(node.opacity * 100).toString(),
-                    pal = pal,
-                    width = 28.dp,
-                    tag = "inspector_opacity",
-                    onValue = { raw ->
-                        val v = raw.coerceIn(0f, 100f) / 100f
-                        vm.updateSelectedNode(true) { it.copy(opacity = v) }
-                    }
-                )
-                Text("%", fontFamily = FontFamily.Monospace, fontSize = 6.2.sp, letterSpacing = 0.372.sp, color = pal.ink)
+            Box(
+                modifier = Modifier
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Edit", fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (node.strokeWidth > 0f) {
-                    ColorSwatch(
-                        hex = node.strokeHex,
-                        pal = pal,
-                        tag = "inspector_stroke_swatch",
-                        onPick = { hex -> vm.updateSelectedNode(true) { it.copy(strokeHex = hex) } }
-                    )
-                    Text(
-                        text = node.strokeHex,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 6.sp,
-                        letterSpacing = 0.36.sp,
-                        color = pal.muted,
-                        maxLines = 1
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .border(1.dp, mockLine2(pal), RoundedCornerShape(5.dp))
-                    )
-                    Text(
-                        text = "NO STROKE",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 6.sp,
-                        letterSpacing = 0.36.sp,
-                        color = pal.muted,
-                        maxLines = 1
-                    )
+            Text(
+                "Opacity",
+                fontFamily = Jakarta,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink,
+                modifier = Modifier.width(66.dp)
+            )
+            WebRangeSlider(
+                value = node.opacity * 100f,
+                min = 0f,
+                max = 100f,
+                pal = pal,
+                onValueChange = { raw ->
+                    val v = raw.coerceIn(0f, 100f) / 100f
+                    vm.updateSelectedNode(true) { it.copy(opacity = v) }
+                },
+                modifier = Modifier.weight(1f).height(28.dp).testTag("inspector_opacity_slider")
+            )
+            InlineNumberField(
+                value = Math.round(node.opacity * 100).toString(),
+                pal = pal,
+                width = 56.dp,
+                tag = "inspector_opacity",
+                onValue = { raw ->
+                    val v = raw.coerceIn(0f, 100f) / 100f
+                    vm.updateSelectedNode(true) { it.copy(opacity = v) }
+                }
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clickable(enabled = node.strokeWidth > 0f) { strokePick = true }
+                .testTag("inspector_stroke_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PickerSwatch(hex = strokeHexNow, pal = pal, size = 30.dp, modifier = Modifier.testTag("inspector_stroke_swatch"))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Stroke",
+                    fontFamily = Jakarta,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink
+                )
+                Text(
+                    text = if (node.strokeWidth <= 0f) "No stroke" else (strokeHexNow?.uppercase(Locale.US) ?: "None"),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    color = pal.muted,
+                    maxLines = 1
+                )
+            }
+            if (node.strokeWidth > 0f) {
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Edit", fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.ink)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        }
+        if (node.strokeWidth > 0f) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Stroke width",
+                    fontFamily = Jakarta,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink,
+                    modifier = Modifier.weight(1f)
+                )
                 InlineNumberField(
                     value = Math.round(node.strokeWidth).toString(),
                     pal = pal,
-                    width = 28.dp,
+                    width = 56.dp,
                     tag = "inspector_stroke_width",
                     onValue = { raw ->
                         val v = raw.coerceAtLeast(0f)
                         vm.updateSelectedNode(true) { it.copy(strokeWidth = v) }
                     }
                 )
-                Text("PX", fontFamily = FontFamily.Monospace, fontSize = 6.2.sp, letterSpacing = 0.372.sp, color = pal.muted)
+                Text("px", fontFamily = Jakarta, fontSize = 13.5.sp, color = pal.muted)
             }
         }
+    }
+    if (fillPick) {
+        ColorPickerDialog(
+            target = ColorPickTarget(
+                key = "inspector_fill",
+                label = "Fill",
+                current = if (isHex6(node.fill.solidHex)) node.fill.solidHex else "#",
+                isProp = false
+            ),
+            onDismiss = { fillPick = false },
+            onPick = { hex ->
+                fillPick = false
+                vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(solidHex = hex)) }
+                vm.recordRecentColor(hex)
+                vm.announce("Fill color $hex")
+            }
+        )
+    }
+    if (strokePick) {
+        ColorPickerDialog(
+            target = ColorPickTarget(
+                key = "inspector_stroke",
+                label = "Stroke",
+                current = if (isHex6(node.strokeHex)) node.strokeHex else "#",
+                isProp = false
+            ),
+            onDismiss = { strokePick = false },
+            onPick = { hex ->
+                strokePick = false
+                vm.updateSelectedNode(true) { it.copy(strokeHex = hex, strokeWidth = if (it.strokeWidth <= 0f) 2f else it.strokeWidth) }
+                vm.recordRecentColor(hex)
+                vm.announce("Stroke color $hex")
+            }
+        )
     }
 }
 
@@ -1149,63 +1531,10 @@ private fun InspectorStatusRow(
         Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 7.8.sp,
+            fontSize = 12.sp,
             color = pal.muted
         )
         trailing()
-    }
-}
-
-@Composable
-private fun SmallToggle(label: String, pressed: Boolean, pal: WebSheetPalette, onClick: () -> Unit, tag: String) {
-    Box(
-        modifier = Modifier
-            .height(20.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(if (pressed) pal.ink else Color.Transparent)
-            .border(1.dp, if (pressed) Color.Transparent else pal.line, RoundedCornerShape(5.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 7.dp)
-            .testTag(tag),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 5.8.sp,
-            color = if (pressed) pal.bg else pal.muted
-        )
-    }
-}
-
-@Composable
-private fun ColorSwatch(hex: String, pal: WebSheetPalette, tag: String, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(colorFromHex(hex, Color.Black))
-                .border(1.dp, mockLine2(pal), RoundedCornerShape(5.dp))
-                .clickable { open = true }
-                .testTag(tag)
-        )
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            modifier = Modifier.background(pal.surface)
-        ) {
-            HEX_PRESETS.forEach { preset ->
-                DropdownMenuItem(
-                    text = { Text(preset, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.ink) },
-                    onClick = {
-                        open = false
-                        onPick(preset)
-                    }
-                )
-            }
-        }
     }
 }
 
@@ -1219,35 +1548,39 @@ private fun InlineNumberField(
 ) {
     val focusManager = LocalFocusManager.current
     var text by remember(value) { mutableStateOf(value) }
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
             .width(width)
-            .height(18.dp)
+            .height(38.dp)
             .clip(shape)
             .background(pal.bg)
             .border(1.dp, pal.line, shape)
-            .padding(horizontal = 3.dp, vertical = 2.dp)
-            .testTag(tag),
-        contentAlignment = Alignment.CenterStart
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
         BasicTextField(
             value = text,
             onValueChange = { raw ->
-                text = raw
-                raw.toFloatOrNull()?.let(onValue)
+                text = raw.filter { it.isDigit() || it == '.' }.take(5)
+                text.toFloatOrNull()?.let(onValue)
             },
             singleLine = true,
-            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 6.2.sp, lineHeight = 8.sp, color = pal.muted),
+            textStyle = TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            ),
             cursorBrush = SolidColor(pal.lav),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag(tag)
         )
     }
 }
-
-/* ================================ EXPORT ================================ */
 
 @Composable
 private fun InlineColorRow(label: String, value: String, pal: WebSheetPalette) {
@@ -1259,14 +1592,14 @@ private fun InlineColorRow(label: String, value: String, pal: WebSheetPalette) {
         Text(
             text = label,
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.4.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.896.sp,
             color = pal.muted
         )
         Text(
             text = value,
             fontFamily = FontFamily.Monospace,
-            fontSize = 7.sp,
+            fontSize = 11.5.sp,
             letterSpacing = 0.28.sp,
             color = pal.ink
         )
@@ -1287,9 +1620,38 @@ internal fun WebExportTab(
         TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr)
     }
     var xpFormat by remember { mutableStateOf("poster") }
+    var posterAspect by remember { mutableStateOf(com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5) }
+    var includePosterHud by remember { mutableStateOf(true) }
     var output by remember { mutableStateOf<WebCodeOutput?>(null) }
+    var encodingMp4 by remember { mutableStateOf(false) }
+    var mp4Progress by remember { mutableStateOf(0f) }
     val poster = rememberPosterBitmap(state)
     val artboard = state.artboard
+
+    fun exportMp4() {
+        if (encodingMp4) return
+        encodingMp4 = true
+        mp4Progress = 0f
+        scope.launch {
+            val result = ExportFiles.mp4File(
+                context = context,
+                artboard = artboard,
+                nodes = state.nodes,
+                durationMs = state.motion.durationMs,
+                themeDark = state.themeDark,
+                textMeasurer = textMeasurer,
+                onProgress = { p -> mp4Progress = p }
+            )
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "video/mp4", "Export MP4 video")
+                vm.announce("Exported ${file.name}")
+            }.onFailure { err ->
+                vm.announce("MP4 export failed: ${err.message ?: "encoder unavailable"}")
+            }
+        }
+    }
 
     fun sharePoster(shareTitle: String) {
         scope.launch {
@@ -1300,7 +1662,9 @@ internal fun WebExportTab(
                     nodes = state.nodes,
                     themeDark = state.themeDark,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    textMeasurer = textMeasurer,
+                    aspect = posterAspect,
+                    includeHud = includePosterHud
                 )
             }.getOrNull()
             if (file != null) {
@@ -1415,7 +1779,7 @@ internal fun WebExportTab(
                             Text(
                                 text = "${Math.round(artboard.width)} × ${Math.round(artboard.height)}",
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 6.sp,
+                                fontSize = 11.sp,
                                 letterSpacing = 0.6.sp,
                                 color = Color(0xFF7C7468)
                             )
@@ -1435,14 +1799,14 @@ internal fun WebExportTab(
                     Text(
                         text = "POSTER / ${Math.round(artboard.width)} × ${Math.round(artboard.height)}",
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.1.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 0.732.sp,
                         color = pal.muted
                     )
                     Text(
                         text = "100%",
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.1.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = pal.ink
                     )
@@ -1452,10 +1816,11 @@ internal fun WebExportTab(
             WebSecRow("FORMAT", "EXPORT", pal)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 listOf(
                     Triple("poster", "Poster", "download"),
+                    Triple("mp4", "MP4", "play"),
                     Triple("svg", "SVG", "code"),
                     Triple("png", "PNG", "download"),
                     Triple("gsap", "GSAP", "code"),
@@ -1467,7 +1832,7 @@ internal fun WebExportTab(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .height(48.dp)
                             .clip(shape)
                             .background(if (on) pal.ink else pal.card)
                             .border(1.dp, if (on) Color.Transparent else pal.line, shape)
@@ -1481,8 +1846,8 @@ internal fun WebExportTab(
                         Text(
                             text = label,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.sp,
-                            letterSpacing = 0.36.sp,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.25.sp,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (on) pal.bg else pal.muted,
                             maxLines = 1
@@ -1491,6 +1856,68 @@ internal fun WebExportTab(
                 }
             }
             Spacer(Modifier.height(11.dp))
+            if (xpFormat == "poster") {
+                Text(
+                    text = "POSTER RATIO & HUD",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.896.sp,
+                    color = pal.muted,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    com.example.inkstudio.engine.LayoutMath.PosterAspect.entries.forEach { preset ->
+                        val active = posterAspect == preset
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .clickable { posterAspect = preset }
+                                .testTag("poster_ratio_${preset.id.replace(':', '_')}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = preset.label,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    val hudShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .height(48.dp)
+                            .clip(hudShape)
+                            .background(if (includePosterHud) pal.ink else pal.card)
+                            .border(1.dp, if (includePosterHud) Color.Transparent else pal.line, hudShape)
+                            .clickable { includePosterHud = !includePosterHud }
+                            .testTag("poster_hud_toggle"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (includePosterHud) "HUD ON" else "CLEAN",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (includePosterHud) pal.bg else pal.muted,
+                            maxLines = 1
+                        )
+                    }
+                }
+                InlineColorRow("POSTER", "${posterAspect.width} × ${posterAspect.height}", pal)
+                Spacer(Modifier.height(6.dp))
+            }
             InlineColorRow("CANVAS", "${Math.round(artboard.width)} × ${Math.round(artboard.height)}", pal)
             Spacer(Modifier.height(11.dp))
             Row(
@@ -1501,7 +1928,7 @@ internal fun WebExportTab(
                 Text(
                     text = "BACKGROUND",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 6.4.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 0.896.sp,
                     color = pal.muted
                 )
@@ -1522,10 +1949,51 @@ internal fun WebExportTab(
                     Text(
                         text = bg.ifBlank { "default" },
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 7.sp,
+                        fontSize = 11.5.sp,
                         letterSpacing = 0.28.sp,
                         color = pal.ink
                     )
+                }
+            }
+
+            if (encodingMp4) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "ENCODING MP4 (24 FPS · H.264)",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.5.sp,
+                            color = pal.muted
+                        )
+                        Text(
+                            text = "${(mp4Progress * 100f).roundToInt()}%",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pal.ink
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(pal.line)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(mp4Progress.coerceIn(0.02f, 1f))
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(pal.ink)
+                        )
+                    }
                 }
             }
 
@@ -1533,12 +2001,13 @@ internal fun WebExportTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
-                    .height(42.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(pal.ink)
-                    .clickable {
+                    .background(if (encodingMp4) pal.ink.copy(alpha = 0.55f) else pal.ink)
+                    .clickable(enabled = !encodingMp4) {
                         when (xpFormat) {
                             "poster" -> sharePoster("Export poster")
+                            "mp4" -> exportMp4()
                             "svg" -> exportSvg()
                             "png" -> exportPng()
                             "gsap" -> {
@@ -1566,13 +2035,15 @@ internal fun WebExportTab(
             ) {
                 WebGlyph("download", 14.dp, pal.bg, stroke = 2f)
                 Text(
-                    text = when (xpFormat) {
-                        "poster" -> "Export poster"
-                        "board" -> "Export board file"
+                    text = when {
+                        encodingMp4 -> "Encoding MP4…"
+                        xpFormat == "poster" -> "Export poster"
+                        xpFormat == "mp4" -> "Export MP4 (${String.format(Locale.US, "%.1fs", state.motion.durationMs / 1000f)})"
+                        xpFormat == "board" -> "Export board file"
                         else -> "Export ${xpFormat.uppercase(Locale.US)}"
                     },
                     fontFamily = Jakarta,
-                    fontSize = 9.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.09).sp,
                     color = pal.bg
@@ -1582,7 +2053,7 @@ internal fun WebExportTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 7.dp)
-                    .height(34.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(pal.card)
                     .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1592,12 +2063,12 @@ internal fun WebExportTab(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 WebGlyph("share", 12.dp, pal.ink)
-                Text("Share poster", fontFamily = Jakarta, fontSize = 7.8.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                Text("Share poster", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
             Text(
-                text = "SVG · PNG · GSAP · Lottie · .ink board file",
+                text = "Poster · MP4 · SVG · PNG · GSAP · Lottie · JSON board file",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.8.sp,
+                fontSize = 11.sp,
                 letterSpacing = 0.464.sp,
                 color = pal.muted.copy(alpha = 0.8f),
                 modifier = Modifier.padding(top = 8.dp)
@@ -1661,11 +2132,11 @@ internal fun WebMotionTab(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(34.dp)
+                            .height(36.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(cobalt)
                             .clickable { vm.togglePlayback() }
-                            .padding(start = 9.dp, end = 12.dp)
+                            .padding(start = 10.dp, end = 13.dp)
                             .testTag("motion_play"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1674,7 +2145,7 @@ internal fun WebMotionTab(
                         Text(
                             text = if (motion.isPlaying) "Pause" else "Play",
                             fontFamily = Jakarta,
-                            fontSize = 9.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = cobaltInk,
                             maxLines = 1
@@ -1684,7 +2155,7 @@ internal fun WebMotionTab(
                         Text(
                             text = String.format(Locale.US, "%.2fs", motion.currentTimeMs / 1000f),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 7.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.28.sp,
                             fontWeight = FontWeight.Medium,
                             color = pal.ink,
@@ -1693,32 +2164,38 @@ internal fun WebMotionTab(
                         Text(
                             text = " / ${String.format(Locale.US, "%.2fs", motion.durationMs / 1000f)}",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 7.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.28.sp,
                             color = pal.muted,
                             maxLines = 1
                         )
                     }
-                    Spacer(Modifier.weight(1f))
+                }
+                // Pills get their own row: larger type no longer fits beside Play and the clock.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     val cutShape = RoundedCornerShape(7.dp)
                     Row(
                         modifier = Modifier
-                            .height(26.dp)
+                            .height(34.dp)
                             .clip(cutShape)
                             .background(if (motion.cutOnMotion) pal.ink else Color.Transparent)
                             .border(1.dp, if (motion.cutOnMotion) Color.Transparent else pal.line, cutShape)
                             .clickable { vm.setMotionParams(cutOnMotion = !motion.cutOnMotion) }
-                            .padding(horizontal = 9.dp)
+                            .padding(horizontal = 10.dp)
                             .testTag("motion_cut"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
                         Text(
                             text = "CUT-ON-MOTION",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.9.sp,
-                            letterSpacing = 0.472.sp,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.4.sp,
                             color = if (motion.cutOnMotion) pal.bg else pal.muted,
                             maxLines = 1
                         )
@@ -1726,19 +2203,19 @@ internal fun WebMotionTab(
                     Spacer(Modifier.weight(1f))
                     Box(
                         modifier = Modifier
-                            .height(26.dp)
+                            .height(34.dp)
                             .clip(cutShape)
                             .border(1.dp, pal.line, cutShape)
                             .clickable { onOpenTimeline() }
-                            .padding(horizontal = 9.dp)
+                            .padding(horizontal = 11.dp)
                             .testTag("motion_timeline"),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "TIMELINE",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.9.sp,
-                            letterSpacing = 0.472.sp,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.4.sp,
                             color = pal.muted,
                             maxLines = 1
                         )
@@ -1815,7 +2292,7 @@ internal fun WebMotionTab(
                             Text(
                                 text = "${ms}ms",
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 5.6.sp,
+                                fontSize = 10.5.sp,
                                 letterSpacing = 0.224.sp,
                                 color = pal.muted.copy(alpha = 0.85f)
                             )
@@ -1838,14 +2315,14 @@ internal fun WebMotionTab(
                         Text(
                             text = "BEAT GRID ",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.2.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.31.sp,
                             color = pal.muted
                         )
                         Text(
                             text = "${motion.bpm} BPM",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.2.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.31.sp,
                             fontWeight = FontWeight.Medium,
                             color = pal.ink
@@ -1855,14 +2332,14 @@ internal fun WebMotionTab(
                         Text(
                             text = "BEAT SNAP ",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.2.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.31.sp,
                             color = pal.muted
                         )
                         Text(
                             text = if (motion.beatSnap) "ON" else "OFF",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.2.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.31.sp,
                             fontWeight = FontWeight.Medium,
                             color = pal.ink
@@ -1871,43 +2348,17 @@ internal fun WebMotionTab(
                 }
             }
 
-            WebSecRow("NON-LINEAR EASING & STAGGER", "SPRING", pal)
-            androidx.compose.foundation.layout.FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                listOf(
-                    EasingType.SPRING,
-                    EasingType.EXPO_OUT,
-                    EasingType.QUINT_OUT,
-                    EasingType.OVERSHOOT,
-                    EasingType.ELASTIC
-                ).forEach { ez ->
-                    val on = selectedEasing == ez
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .clip(shape)
-                            .background(if (on) pal.ink else pal.card)
-                            .border(1.dp, if (on) Color.Transparent else pal.line, shape)
-                            .clickable { onEasingChange(ez) }
-                            .padding(horizontal = 12.dp)
-                            .testTag("motion_ease_${ez.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = easeDisplayName(ez),
-                            fontFamily = Jakarta,
-                            fontSize = 7.6.sp,
-                            fontWeight = FontWeight(650),
-                            color = if (on) pal.bg else pal.muted,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
+            WebSecRow("NON-LINEAR EASING & STAGGER", selectedEasing.label.uppercase(Locale.US), pal)
+            com.example.inkstudio.ui.components.InteractiveEasingCard(
+                selected = selectedEasing,
+                onSelect = onEasingChange,
+                accent = cobalt,
+                cardColor = pal.card,
+                lineColor = pal.line,
+                inkColor = pal.ink,
+                mutedColor = pal.muted,
+                modifier = Modifier.padding(top = 7.dp)
+            )
 
             if (selectedNode == null) {
                 WebNote("Select an object to add keyframes or apply spring breathing.", pal, Modifier.padding(top = 8.dp))
@@ -1930,7 +2381,7 @@ internal fun WebMotionTab(
                         Text(
                             text = selectedNode.name,
                             fontFamily = Jakarta,
-                            fontSize = 9.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight(750),
                             color = pal.ink,
                             maxLines = 1,
@@ -1940,7 +2391,7 @@ internal fun WebMotionTab(
                         Text(
                             text = "KEYFRAMES",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.4.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.486.sp,
                             color = pal.muted
                         )
@@ -1971,7 +2422,7 @@ internal fun WebMotionTab(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                             ) {
                                 WebGlyph("flame", 11.dp, cobaltInk)
-                                Text("Spring Breath", fontFamily = Jakarta, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, color = cobaltInk)
+                                Text("Spring Breath", fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = cobaltInk)
                             }
                         }
                     ) + props.map { (label, prop) ->
@@ -1989,11 +2440,11 @@ internal fun WebMotionTab(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                             ) {
-                                Text(label, fontFamily = Jakarta, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+                                Text(label, fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
                                 Text(
                                     text = "+${selectedNode.keyframes[prop]?.size ?: 0}",
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 6.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = pal.muted
                                 )
@@ -2015,7 +2466,7 @@ internal fun WebMotionTab(
                         Text(
                             text = "STAGGER",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.4.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.54.sp,
                             color = pal.muted
                         )
@@ -2037,7 +2488,7 @@ internal fun WebMotionTab(
                                 Text(
                                     text = "${ms}ms",
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 6.sp,
+                                    fontSize = 11.sp,
                                     color = if (on) pal.bg else pal.muted
                                 )
                             }
@@ -2068,7 +2519,7 @@ internal fun WebMotionTab(
                                             .testTag("motion_kinetic_${preset.name.lowercase(Locale.US)}"),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(label, fontFamily = Jakarta, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+                                        Text(label, fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
                                     }
                                 }
                             }
@@ -2083,8 +2534,8 @@ internal fun WebMotionTab(
                 Text(
                     text = "EXPORT TIMELINE",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 6.4.sp,
-                    lineHeight = 7.68.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 13.2.sp,
                     letterSpacing = 1.088.sp,
                     fontWeight = FontWeight.Medium,
                     color = pal.muted
@@ -2110,7 +2561,7 @@ internal fun WebMotionTab(
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                     ) {
                         WebGlyph("code", 12.dp, cobaltInk)
-                        Text("Export GSAP", fontFamily = Jakarta, fontSize = 7.8.sp, fontWeight = FontWeight.ExtraBold, color = cobaltInk)
+                        Text("Export GSAP", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = cobaltInk)
                     }
                     Row(
                         modifier = Modifier
@@ -2132,7 +2583,7 @@ internal fun WebMotionTab(
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                     ) {
                         WebGlyph("fileJson", 12.dp, pal.ink)
-                        Text("Export Lottie", fontFamily = Jakarta, fontSize = 7.8.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                        Text("Export Lottie", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = pal.ink)
                     }
                 }
             }
@@ -2160,16 +2611,24 @@ internal fun WebTimelineTab(
     val kf = selectedNode?.keyframes ?: emptyMap()
     val posTimes = (kf[KeyframeProperty.X].orEmpty().map { it.timeMs } + kf[KeyframeProperty.Y].orEmpty().map { it.timeMs })
         .distinct().sorted()
-    data class Track(val label: String, val dot: Color, val times: List<Long>)
+    data class Track(
+        val label: String,
+        val dot: Color,
+        val times: List<Long>,
+        val prop: KeyframeProperty?
+    )
     val allTracks = listOf(
-        Track("POSITION", Color(0xFFD8B4FE), posTimes),
-        Track("SCALE", Color(0xFF638BFF), kf[KeyframeProperty.SCALE].orEmpty().map { it.timeMs }),
-        Track("OPACITY", Color(0xFFFF8A5B), kf[KeyframeProperty.OPACITY].orEmpty().map { it.timeMs }),
-        Track("ROTATION", Color(0xFFFAD147), kf[KeyframeProperty.ROTATION].orEmpty().map { it.timeMs }),
-        Track("MORPH", Color(0xFF59B8EB), kf[KeyframeProperty.MORPH].orEmpty().map { it.timeMs })
+        Track("POSITION", Color(0xFFD8B4FE), posTimes, KeyframeProperty.Y),
+        Track("SCALE", Color(0xFF638BFF), kf[KeyframeProperty.SCALE].orEmpty().map { it.timeMs }, KeyframeProperty.SCALE),
+        Track("OPACITY", Color(0xFFFF8A5B), kf[KeyframeProperty.OPACITY].orEmpty().map { it.timeMs }, KeyframeProperty.OPACITY),
+        Track("ROTATION", Color(0xFFFAD147), kf[KeyframeProperty.ROTATION].orEmpty().map { it.timeMs }, KeyframeProperty.ROTATION),
+        Track("MORPH", Color(0xFF59B8EB), kf[KeyframeProperty.MORPH].orEmpty().map { it.timeMs }, KeyframeProperty.MORPH)
     )
     val realTracks = allTracks.filter { it.times.isNotEmpty() }
-    val shown = allTracks.take(3) + realTracks.filter { it.label != "POSITION" && it.label != "SCALE" && it.label != "OPACITY" }
+    val shown = allTracks
+    val hasKeyAtPlayhead = selectedNode != null && listOf(
+        KeyframeProperty.X, KeyframeProperty.Y, KeyframeProperty.SCALE, KeyframeProperty.ROTATION, KeyframeProperty.OPACITY
+    ).all { p -> kf[p].orEmpty().any { abs(it.timeMs - motion.currentTimeMs) < 35L } }
     val pct = ((motion.currentTimeMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
     val posKfs = kf[KeyframeProperty.X].orEmpty().sortedBy { it.timeMs }
     val detail = posKfs.firstOrNull { it.timeMs >= motion.currentTimeMs } ?: posKfs.lastOrNull()
@@ -2187,32 +2646,56 @@ internal fun WebTimelineTab(
         ) {
             MockTitle(
                 text = "Three moves, one beat.",
-                sub = "Keyframes on ${selectedNode?.name ?: "the selected layer"}. Tap a diamond to seek.",
+                sub = "Keyframes on ${selectedNode?.name ?: "the selected layer"}. Tap a diamond to seek or +/− to toggle.",
                 pal = pal
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(mockCobalt(pal))
                         .clickable { vm.togglePlayback() }
-                        .padding(start = 9.dp, end = 12.dp)
+                        .padding(horizontal = 12.dp)
                         .testTag("timeline_play"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    WebGlyph(if (motion.isPlaying) "pause" else "play", 11.dp, mockCobaltInk())
+                    WebGlyph(if (motion.isPlaying) "pause" else "play", 12.dp, mockCobaltInk())
                     Text(
                         text = if (motion.isPlaying) "Pause" else "Play",
                         fontFamily = Jakarta,
-                        fontSize = 8.6.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = mockCobaltInk(),
+                        maxLines = 1
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (hasKeyAtPlayhead) Color(0x33EF4444) else pal.card)
+                        .border(1.dp, if (hasKeyAtPlayhead) Color(0xFFEF4444) else pal.line, RoundedCornerShape(10.dp))
+                        .clickable { vm.toggleKeyframeAtCurrentTime() }
+                        .padding(horizontal = 10.dp)
+                        .semantics { contentDescription = if (hasKeyAtPlayhead) "Remove keyframe at playhead" else "Add keyframe at playhead" }
+                        .testTag("timeline_sheet_kf_toggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (hasKeyAtPlayhead) "− Key" else "+ Key",
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasKeyAtPlayhead) Color(0xFFFCA5A5) else pal.ink,
                         maxLines = 1
                     )
                 }
@@ -2220,7 +2703,7 @@ internal fun WebTimelineTab(
                     Text(
                         text = String.format(Locale.US, "%.2fs", motion.currentTimeMs / 1000f),
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.4.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = pal.ink,
                         maxLines = 1
@@ -2228,23 +2711,7 @@ internal fun WebTimelineTab(
                     Text(
                         text = " / ${String.format(Locale.US, "%.2fs", motion.durationMs / 1000f)}",
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.4.sp,
-                        color = pal.muted,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .border(1.dp, pal.line, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "${motion.bpm} BPM · SNAP ${if (motion.beatSnap) "ON" else "OFF"}",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 5.9.sp,
-                        letterSpacing = 0.472.sp,
+                        fontSize = 11.5.sp,
                         color = pal.muted,
                         maxLines = 1
                     )
@@ -2264,71 +2731,101 @@ internal fun WebTimelineTab(
                         .border(1.dp, pal.line, cardShape)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(start = 9.dp, end = 9.dp, top = 9.dp, bottom = 10.dp)
+                        modifier = Modifier.fillMaxWidth().padding(start = 9.dp, end = 4.dp, top = 9.dp, bottom = 10.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 58.dp, end = 1.dp, bottom = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 78.dp, end = 54.dp, bottom = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { f ->
                                 Text(
                                     text = String.format(Locale.US, "%.2f", duration / 1000f * f),
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 5.2.sp,
+                                    fontSize = 11.sp,
                                     color = pal.muted
                                 )
                             }
                         }
                         shown.forEachIndexed { idx, track ->
                             if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                            val laneHasNow = track.times.any { abs(it - motion.currentTimeMs) < 35L }
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(31.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.width(52.dp),
+                                    modifier = Modifier.width(72.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(Modifier.size(4.dp).clip(CircleShape).background(track.dot))
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(track.dot))
                                     Text(
                                         text = track.label,
                                         fontFamily = FontFamily.Monospace,
-                                        fontSize = 5.5.sp,
-                                        letterSpacing = 0.33.sp,
+                                        fontSize = 11.sp,
+                                        letterSpacing = 0.25.sp,
                                         color = pal.muted,
                                         maxLines = 1
                                     )
                                 }
-                                BoxWithConstraints(Modifier.weight(1f).height(31.dp)) {
+                                BoxWithConstraints(Modifier.weight(1f).height(48.dp)) {
                                     val laneW = maxWidth
                                     Canvas(Modifier.fillMaxSize()) {
                                         for (i in 0..3) {
                                             val x = size.width * i / 4f
                                             drawLine(pal.line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                                         }
-                                        drawLine(webLineStrong(pal), Offset(0f, 15.dp.toPx()), Offset(size.width, 15.dp.toPx()), 1.dp.toPx())
+                                        drawLine(webLineStrong(pal), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 1.dp.toPx())
                                     }
                                     track.times.forEachIndexed { i, ms ->
                                         val leftPct = ((ms.toFloat() / duration.toFloat()) * 100f).coerceIn(0f, 100f)
                                         val past = ms <= motion.currentTimeMs
                                         Box(
                                             modifier = Modifier
-                                                .offset(x = laneW * (leftPct / 100f) - 4.5.dp, y = 11.dp)
-                                                .size(9.dp)
-                                                .rotate(45f)
-                                                .clip(RoundedCornerShape(1.5.dp))
-                                                .background(if (past) Color(0xFF638BFF) else pal.ink)
+                                                .offset(x = laneW * (leftPct / 100f) - 24.dp, y = 0.dp)
+                                                .size(48.dp)
                                                 .clickable { vm.setTimelineScrub(ms) }
+                                                .semantics { contentDescription = "Seek ${track.label} keyframe at ${String.format(Locale.US, "%.2fs", ms / 1000f)}" }
                                                 .testTag("timeline_kf_${track.label}_${ms}_$i"),
-                                        )
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(9.dp)
+                                                    .rotate(45f)
+                                                    .clip(RoundedCornerShape(1.5.dp))
+                                                    .background(if (past) Color(0xFF638BFF) else pal.ink)
+                                            )
+                                        }
                                     }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val prop = track.prop
+                                            if (prop != null) vm.toggleKeyframeAtCurrentTime(prop)
+                                        }
+                                        .semantics {
+                                            contentDescription = if (laneHasNow) "Remove ${track.label} keyframe" else "Add ${track.label} keyframe"
+                                        }
+                                        .testTag("timeline_lane_toggle_${track.label.lowercase(Locale.US)}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (laneHasNow) "−" else "+",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (laneHasNow) Color(0xFFEF4444) else pal.muted
+                                    )
                                 }
                             }
                         }
                     }
-                    val px = 68.dp + (cardW - 77.dp) * pct
+                    val px = 87.dp + (cardW - 145.dp) * pct
                     Box(Modifier.matchParentSize()) {
                         Box(
                             modifier = Modifier
@@ -2363,76 +2860,16 @@ internal fun WebTimelineTab(
             }
 
             WebSecRow("EASING", "$easeName · ${motion.bpm}", pal)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val curveShape = RoundedCornerShape(9.dp)
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(curveShape)
-                        .background(pal.card)
-                        .border(1.dp, pal.line, curveShape)
-                        .padding(2.dp)
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val s = size.width / 46f
-                        val p = Path().apply {
-                            moveTo(6f * s, 40f * s)
-                            cubicTo(26f * s, 40f * s, 22f * s, 8f * s, 40f * s, 6f * s)
-                        }
-                        drawPath(
-                            p, pal.ink.copy(alpha = 0.75f),
-                            style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawCircle(pal.ink, 2.4f * s, Offset(6f * s, 40f * s))
-                        drawCircle(pal.ink, 2.4f * s, Offset(40f * s, 6f * s))
-                    }
-                }
-                Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
-                    Text(
-                        text = easeName,
-                        fontFamily = Jakarta,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pal.ink
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = easeCurveText(selectedEasing),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 5.6.sp,
-                        letterSpacing = 0.224.sp,
-                        color = pal.muted,
-                        maxLines = 1
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(EasingType.SPRING to "Spring", EasingType.EXPO_OUT to "Expo").forEach { (e, label) ->
-                        val on = selectedEasing == e
-                        val shape = RoundedCornerShape(999.dp)
-                        Box(
-                            modifier = Modifier
-                                .clip(shape)
-                                .background(if (on) pal.ink else Color.Transparent)
-                                .border(1.dp, if (on) Color.Transparent else pal.line, shape)
-                                .clickable { onEasingChange(e) }
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
-                                .testTag("timeline_pill_${e.id}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = Jakarta,
-                                fontSize = 6.4.sp,
-                                color = if (on) pal.bg else pal.muted
-                            )
-                        }
-                    }
-                }
-            }
+            com.example.inkstudio.ui.components.InteractiveEasingCard(
+                selected = selectedEasing,
+                onSelect = onEasingChange,
+                accent = mockAccent(pal),
+                cardColor = pal.card,
+                lineColor = pal.line,
+                inkColor = pal.ink,
+                mutedColor = pal.muted,
+                modifier = Modifier.padding(top = 8.dp)
+            )
 
             if (detail != null) {
                 val idxLabel = detailIdx.toString().padStart(2, '0')
@@ -2460,7 +2897,7 @@ internal fun WebTimelineTab(
                             Text(
                                 text = label,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 5.1.sp,
+                                fontSize = 10.5.sp,
                                 letterSpacing = 0.51.sp,
                                 color = pal.muted
                             )
@@ -2468,7 +2905,7 @@ internal fun WebTimelineTab(
                             Text(
                                 text = value,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 7.4.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = pal.ink,
                                 maxLines = 1,
@@ -2496,7 +2933,7 @@ internal fun WebTimelineTab(
                     Text(
                         text = String.format(Locale.US, "%.2fs", motion.durationMs / 1000f),
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.6.sp,
+                        fontSize = 11.sp,
                         color = pal.ink
                     )
                 }

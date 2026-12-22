@@ -26,7 +26,7 @@ object BlockHtmlExporter {
 
     fun build(node: SceneNode, item: CatalogueItem?): BlockHtmlFiles {
         val style = node.blockStyle ?: defaultStyle(node)
-        val title = style.title.ifBlank { node.name.ifBlank { item?.name ?: "Motion Lab block" } }
+        val title = style.title.ifBlank { node.name.ifBlank { item?.name ?: "Ink Studio block" } }
         val body = style.body.ifBlank { item?.description.orEmpty() }
         val base = "ml-" + slug(title)
         val brand = item?.brand?.name?.replaceFirstChar { it.uppercase() } ?: "Native"
@@ -100,7 +100,7 @@ $markup
             BlockFont.MONO -> "ui-monospace, \"SFMono-Regular\", Menlo, Consolas, monospace"
         }
         // The values above are all validated or clamped before they reach CSS.
-        return """/* Motion Lab static block export. The same CSS is embedded in the HTML. */
+        return """/* Ink Studio static block export. The same CSS is embedded in the HTML. */
 :root {
   --ml-bg: $bg;
   --ml-surface: $surface;
@@ -170,7 +170,7 @@ body {
     }
 
     private fun defaultStyle(node: SceneNode): BlockStyle = BlockStyle(
-        title = node.name.ifBlank { "Motion Lab block" },
+        title = node.name.ifBlank { "Ink Studio block" },
         body = node.text.orEmpty(),
         bgHex = "#18181B",
         surfaceHex = "#27272A",

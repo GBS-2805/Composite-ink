@@ -51,6 +51,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.example.inkstudio.data.DeviceKind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -87,7 +97,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.DeviceFrames
-import com.example.inkstudio.data.DeviceKind
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.FigmaBridge
@@ -269,7 +278,7 @@ internal fun WebImportTab(
                 Text(
                     text = "Drop a file here",
                     fontFamily = Jakarta,
-                    fontSize = 11.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight(750),
                     letterSpacing = (-0.115).sp,
                     color = pal.ink
@@ -277,7 +286,7 @@ internal fun WebImportTab(
                 Text(
                     text = "or choose from your device",
                     fontFamily = Jakarta,
-                    fontSize = 8.sp,
+                    fontSize = 12.sp,
                     color = pal.muted
                 )
                 Row(
@@ -297,7 +306,7 @@ internal fun WebImportTab(
                     Text(
                         text = "Upload File",
                         fontFamily = Jakarta,
-                        fontSize = 8.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = pal.ink
                     )
@@ -339,7 +348,7 @@ internal fun WebImportTab(
                     Text(
                         text = label,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.4.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 0.512.sp,
                         color = pal.muted
                     )
@@ -364,8 +373,8 @@ internal fun WebImportTab(
                 onValueChange = { figmaInput = it },
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 7.4.sp,
-                    lineHeight = 12.21.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 19.sp,
                     color = if (pal.bg == Color(0xFF0A0A0C)) Color(0xFFDCD8D0) else Color(0xFF3E3A35)
                 ),
                 cursorBrush = SolidColor(pal.lav),
@@ -398,7 +407,7 @@ internal fun WebImportTab(
             Text(
                 text = "Map JSON / SVG to Board",
                 fontFamily = Jakarta,
-                fontSize = 8.5.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight(750),
                 letterSpacing = (-0.085).sp,
                 color = pal.ink
@@ -460,18 +469,15 @@ internal fun WebPluginsTab(
         ) {
             // Fetch Plugin from Link
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     TwH3("Fetch Plugin from Link", tw, mono = true)
                     Text(
                         text = "GITHUB · FIGMA · RAW",
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp,
-                        color = tw.ink,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.5.sp,
+                        color = tw.muted,
                         maxLines = 1
                     )
                 }
@@ -503,10 +509,10 @@ internal fun WebPluginsTab(
                         ) {
                             if (pluginUrl.isEmpty()) {
                                 Text(
-                                    text = "https://github.com/owner/figma-plugin or figma.com/community/plugin/...",
+                                    text = "Paste a plug-in URL",
                                     fontFamily = Jakarta,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 14.sp,
+                                    lineHeight = 18.7.sp,
                                     color = tw.muted,
                                     maxLines = 1,
                                     softWrap = false,
@@ -517,7 +523,7 @@ internal fun WebPluginsTab(
                                 value = pluginUrl,
                                 onValueChange = { pluginUrl = it },
                                 singleLine = true,
-                                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = tw.ink),
+                                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 18.7.sp, color = tw.ink),
                                 cursorBrush = SolidColor(tw.accent),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -556,7 +562,7 @@ internal fun WebPluginsTab(
                         Text(
                             text = "Fetch",
                             fontFamily = Jakarta,
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = tw.accentInk,
                             maxLines = 1
@@ -567,8 +573,8 @@ internal fun WebPluginsTab(
                     Text(
                         text = state.pluginError,
                         fontFamily = Jakarta,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 18.7.sp,
                         fontWeight = FontWeight.Medium,
                         color = tw.rose,
                         modifier = Modifier.testTag("plugin_error")
@@ -595,8 +601,8 @@ internal fun WebPluginsTab(
                         Text(
                             text = "Paste a GitHub plug-in repo (or a raw manifest.json / JSON / SVG URL) above to pull it into this shelf.",
                             fontFamily = Jakarta,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 18.7.sp,
                             color = tw.muted
                         )
                     }
@@ -625,8 +631,8 @@ internal fun WebPluginsTab(
                                             Text(
                                                 text = plug.name,
                                                 fontFamily = Jakarta,
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
+                                                fontSize = 14.sp,
+                                                lineHeight = 18.7.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = tw.ink,
                                                 maxLines = 1,
@@ -642,8 +648,8 @@ internal fun WebPluginsTab(
                                                 Text(
                                                     text = plug.kind.uppercase(Locale.US),
                                                     fontFamily = FontFamily.Monospace,
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 15.sp,
+                                                    fontSize = 13.5.sp,
+                                                    lineHeight = 20.2.sp,
                                                     color = tw.ink,
                                                     maxLines = 1
                                                 )
@@ -654,8 +660,8 @@ internal fun WebPluginsTab(
                                             Text(
                                                 text = plug.description,
                                                 fontFamily = Jakarta,
-                                                fontSize = 11.sp,
-                                                lineHeight = 16.sp,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.4.sp,
                                                 color = tw.muted,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
@@ -695,7 +701,7 @@ internal fun WebPluginsTab(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             WebGlyph("play", 13.dp, tw.accentInk, stroke = 2f)
-                                            Text("Run on Board", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tw.accentInk)
+                                            Text("Run on Board", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = tw.accentInk)
                                         }
                                     }
                                     if (!plug.uiHtml.isNullOrBlank()) {
@@ -710,7 +716,7 @@ internal fun WebPluginsTab(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             WebGlyph("external", 13.dp, tw.ink)
-                                            Text("Open UI", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tw.ink)
+                                            Text("Open UI", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tw.ink)
                                         }
                                     }
                                     if (!plug.codeJs.isNullOrBlank() || !plug.manifestJson.isNullOrBlank()) {
@@ -731,7 +737,7 @@ internal fun WebPluginsTab(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             WebGlyph("code", 13.dp, tw.ink)
-                                            Text("Code", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tw.ink)
+                                            Text("Code", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tw.ink)
                                         }
                                     }
                                 }
@@ -768,7 +774,7 @@ internal fun WebPluginsTab(
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                         ) {
                             WebGlyph("code", 15.dp, tw.ink)
-                            Text("View code.ts", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tw.ink, maxLines = 1)
+                            Text("View code.ts", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tw.ink, maxLines = 1)
                         }
                         Row(
                             modifier = Modifier
@@ -785,7 +791,7 @@ internal fun WebPluginsTab(
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                         ) {
                             WebGlyph("sliders", 15.dp, tw.ink)
-                            Text("View manifest", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tw.ink, maxLines = 1)
+                            Text("View manifest", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tw.ink, maxLines = 1)
                         }
                     }
                 }
@@ -820,20 +826,60 @@ internal fun WebPluginsTab(
                                 modifier = Modifier.weight(1f)
                             )
                             Box(
-                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable { uiPreview = null },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { uiPreview = null }
+                                    .semantics { contentDescription = "Close preview" },
                                 contentAlignment = Alignment.Center
                             ) { WebGlyph("x", 18.dp, tw.muted) }
                         }
                         Box(Modifier.fillMaxWidth().height(0.8.dp).background(tw.line))
-                        AndroidView(
-                            factory = { ctx ->
-                                WebView(ctx).apply {
-                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                    loadDataWithBaseURL(null, plug.uiHtml.orEmpty(), "text/html", "utf-8", null)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(384.dp)
-                        )
+                        var previewUnavailable by remember(plug.id) { mutableStateOf(false) }
+                        if (previewUnavailable) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(384.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Preview unavailable on this device.",
+                                    fontFamily = Jakarta,
+                                    fontSize = 15.sp,
+                                    color = tw.muted
+                                )
+                            }
+                        } else {
+                            AndroidView(
+                                factory = { ctx ->
+                                    try {
+                                        WebView(ctx).apply {
+                                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+                                            webViewClient = object : android.webkit.WebViewClient() {
+                                                override fun onRenderProcessGone(
+                                                    view: WebView?,
+                                                    detail: android.webkit.RenderProcessGoneDetail?
+                                                ): Boolean {
+                                                    view?.let { com.example.inkstudio.ui.studio.safeDestroyBlockWebView(it) }
+                                                    previewUnavailable = true
+                                                    return true
+                                                }
+                                            }
+                                            loadDataWithBaseURL(null, plug.uiHtml.orEmpty(), "text/html", "utf-8", null)
+                                        }
+                                    } catch (_: Throwable) {
+                                        previewUnavailable = true
+                                        android.view.View(ctx)
+                                    }
+                                },
+                                onRelease = { view ->
+                                    if (view is WebView) {
+                                        com.example.inkstudio.ui.studio.safeDestroyBlockWebView(view)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(384.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -841,44 +887,11 @@ internal fun WebPluginsTab(
     }
 }
 
-/* ================================= FRAME ================================= */
-
 private val FRAME_DEVICE_GROUPS = listOf(
     DeviceKind.PHONE to "Phone",
     DeviceKind.TABLET to "Tablet",
     DeviceKind.LAPTOP to "Laptop"
 )
-
-@Composable
-private fun FrameChip(
-    label: String,
-    selected: Boolean,
-    testTag: String,
-    tw: WebTwPalette,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(8.dp)
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .background(if (selected) tw.accent.copy(alpha = 0.15f) else tw.surface2)
-            .border(0.8.dp, if (selected) tw.accent else tw.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontFamily = Jakarta,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = tw.ink,
-            maxLines = 1
-        )
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -894,10 +907,133 @@ internal fun WebFrameTab(
     val recentFrames = state.recentDeviceIds.mapNotNull { DeviceFrames.find(it) }
     val groups = KitsRepository.ARTBOARD_GROUPS
     val headShape = RoundedCornerShape(12.dp)
+    val focusManager = LocalFocusManager.current
+    val nameFocusRequester = remember { FocusRequester() }
+    var nameDraft by remember(artboard.id, artboard.name) {
+        mutableStateOf(TextFieldValue(artboard.name.take(60), selection = TextRange(0, artboard.name.take(60).length)))
+    }
+    val trimmedName = nameDraft.text.trim().take(60)
+    val canSaveName = trimmedName.isNotEmpty() && trimmedName != artboard.name
+    val cancelName = {
+        nameDraft = TextFieldValue(artboard.name.take(60))
+        focusManager.clearFocus()
+    }
+    val saveName = {
+        val next = nameDraft.text.trim().take(60)
+        if (next.isNotEmpty() && next != artboard.name) {
+            vm.renameArtboard(next)
+            focusManager.clearFocus()
+            vm.openSheet(null)
+        }
+    }
+    LaunchedEffect(state.focusArtboardName, artboard.id) {
+        if (state.focusArtboardName) {
+            delay(60)
+            val current = artboard.name.take(60)
+            nameDraft = TextFieldValue(current, selection = TextRange(0, current.length))
+            nameFocusRequester.requestFocus()
+            vm.clearFrameNameFocus()
+        }
+    }
     Column(
         modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "BOARD NAME",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.5.sp,
+                lineHeight = 18.8.sp,
+                letterSpacing = 1.44.sp,
+                color = tw.muted
+            )
+            BasicTextField(
+                value = nameDraft,
+                onValueChange = { next ->
+                    nameDraft = if (next.text.length <= 60) next else next.copy(text = next.text.take(60), selection = TextRange(60))
+                },
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontFamily = Jakarta,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tw.ink
+                ),
+                cursorBrush = SolidColor(tw.ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { saveName() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tw.surface2)
+                    .border(0.8.dp, tw.line, RoundedCornerShape(10.dp))
+                    .focusRequester(nameFocusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                            cancelName()
+                            true
+                        } else false
+                    }
+                    .testTag("frame_name_field"),
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (nameDraft.text.isEmpty()) {
+                            Text(
+                                text = "Board name",
+                                fontFamily = Jakarta,
+                                fontSize = 14.sp,
+                                color = tw.muted
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(tw.surface2)
+                        .border(0.8.dp, tw.line, RoundedCornerShape(10.dp))
+                        .clickable(onClick = cancelName)
+                        .testTag("frame_name_cancel"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Cancel", fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = tw.ink)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (canSaveName) tw.accent else tw.surface3)
+                        .clickable(enabled = canSaveName, onClick = saveName)
+                        .testTag("frame_name_save"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Save",
+                        fontFamily = Jakarta,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (canSaveName) tw.accentInk else tw.muted
+                    )
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -927,8 +1063,8 @@ internal fun WebFrameTab(
                 Text(
                     text = "${Math.round(artboard.width)}×${Math.round(artboard.height)}",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 19.1.sp,
                     color = tw.ink2,
                     maxLines = 1
                 )
@@ -936,8 +1072,8 @@ internal fun WebFrameTab(
             Text(
                 text = if (currentFrame == null) "No frame" else "Frame · ${currentFrame.name}",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 18.9.sp,
                 letterSpacing = 0.6.sp,
                 color = tw.muted,
                 maxLines = 1
@@ -953,8 +1089,8 @@ internal fun WebFrameTab(
                             Text(
                                 text = label.uppercase(Locale.US),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 9.sp,
-                                lineHeight = 13.5.sp,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.8.sp,
                                 letterSpacing = 1.44.sp,
                                 color = tw.muted
                             )
@@ -989,8 +1125,8 @@ internal fun WebFrameTab(
                                                 Text(
                                                     text = ab.name,
                                                     fontFamily = Jakarta,
-                                                    fontSize = 11.sp,
-                                                    lineHeight = 16.5.sp,
+                                                    fontSize = 14.sp,
+                                                    lineHeight = 21.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = tw.ink,
                                                     maxLines = 1,
@@ -999,8 +1135,8 @@ internal fun WebFrameTab(
                                                 Text(
                                                     text = "${Math.round(ab.width)}×${Math.round(ab.height)}",
                                                     fontFamily = FontFamily.Monospace,
-                                                    fontSize = 9.sp,
-                                                    lineHeight = 13.5.sp,
+                                                    fontSize = 12.5.sp,
+                                                    lineHeight = 18.8.sp,
                                                     color = if (active) tw.ink2 else tw.muted,
                                                     maxLines = 1
                                                 )
@@ -1031,8 +1167,8 @@ internal fun WebFrameTab(
                 Text(
                     text = "Recent",
                     fontFamily = Jakarta,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.7.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = tw.muted
                 )
@@ -1055,8 +1191,8 @@ internal fun WebFrameTab(
                         Text(
                             text = label.uppercase(Locale.US),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 9.sp,
-                            lineHeight = 13.5.sp,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.8.sp,
                             letterSpacing = 1.44.sp,
                             color = tw.muted
                         )
@@ -1078,8 +1214,8 @@ internal fun WebFrameTab(
                 Text(
                     text = "Finish",
                     fontFamily = Jakarta,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.7.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = tw.muted
                 )
@@ -1101,7 +1237,38 @@ internal fun WebFrameTab(
     }
 }
 
+
 /* ================================ LAYERS ================================ */
+
+@Composable
+private fun FrameChip(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    tw: WebTwPalette,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) tw.accent.copy(alpha = 0.15f) else tw.surface2)
+            .border(0.8.dp, if (selected) tw.accent else tw.line, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = tw.ink,
+            maxLines = 1
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1111,148 +1278,124 @@ internal fun WebLayersTab(
     modifier: Modifier = Modifier
 ) {
     val tw = webTwPalette(state.themeDark)
+    val groups = KitsRepository.ARTBOARD_GROUPS
     Column(
         modifier = modifier.offset(y = (-1.33).dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        val frameShape = RoundedCornerShape(12.dp)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(frameShape)
-                .background(tw.surface2)
-                .border(0.8.dp, tw.line, frameShape)
-                .clickable { vm.openSheet(SheetTab.FRAME) }
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .testTag("layers_frame_row"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Frame · ${state.artboard.name}",
-                fontFamily = Jakarta,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = tw.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).widthIn(min = 0.dp)
-            )
-            Text(
-                text = "›",
-                fontFamily = Jakarta,
-                fontSize = 18.sp,
-                lineHeight = 18.sp,
-                color = tw.muted
-            )
-        }
-
-        // Scene Stack
+        // Artboard Frame
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TwH3("Scene Stack (${state.nodes.size})", tw)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val reversed = state.nodes.asReversed()
-                reversed.forEachIndexed { revIdx, node ->
-                    val actualIdx = state.nodes.size - 1 - revIdx
-                    val isSel = state.selectedIds.contains(node.id)
-                    val rowShape = RoundedCornerShape(12.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clip(rowShape)
-                            .background(if (isSel) tw.surface2 else tw.surface)
-                            .border(0.8.dp, if (isSel) tw.accent else tw.line, rowShape)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .testTag("layer_row_${node.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .widthIn(min = 0.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable {
-                                    vm.selectOnlyLayer(LayerTarget(nodeId = node.id))
-                                    vm.openSheet(SheetTab.INSPECTOR)
-                                }
-                                .padding(vertical = 4.dp)
-                        ) {
+            TwH3("Artboard Frame", tw)
+            Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
+                groups.forEach { (label, items) ->
+                    if (items.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = node.name,
-                                fontFamily = Jakarta,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tw.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${layerTypeLabel(node)} · ${Math.round(node.opacity * 100)}% · ${node.blendMode.name.lowercase(Locale.US)}",
+                                text = label.uppercase(Locale.US),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 16.5.sp,
-                                color = tw.muted,
-                                maxLines = 1
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.8.sp,
+                                letterSpacing = 1.44.sp,
+                                color = tw.muted
                             )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val upDisabled = actualIdx >= state.nodes.size - 1
-                            val downDisabled = actualIdx <= 0
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .alpha(if (upDisabled) 0.25f else 1f)
-                                    .clickable(enabled = !upDisabled) { vm.moveLayerBy(node.id, -1) }
-                                    .semantics { contentDescription = "Move ${node.name} up" }
-                                    .testTag("layer_up_${node.id}"),
-                                contentAlignment = Alignment.Center
-                            ) { WebGlyph("arrowUp", 15.dp, tw.ink2) }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .alpha(if (downDisabled) 0.25f else 1f)
-                                    .clickable(enabled = !downDisabled) { vm.moveLayerBy(node.id, 1) }
-                                    .semantics { contentDescription = "Move ${node.name} down" }
-                                    .testTag("layer_down_${node.id}"),
-                                contentAlignment = Alignment.Center
-                            ) { WebGlyph("arrowDown", 15.dp, tw.ink2) }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { vm.toggleLayerVisibility(LayerTarget(nodeId = node.id)) }
-                                    .semantics {
-                                        contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}"
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        rowItems.forEach { ab ->
+                                            val active = state.artboard.width == ab.width && state.artboard.height == ab.height && state.artboard.device == ab.device
+                                            val shape = RoundedCornerShape(8.dp)
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 40.dp)
+                                                    .clip(shape)
+                                                    .background(if (active) tw.accent.copy(alpha = 0.15f) else tw.surface2)
+                                                    .border(
+                                                        0.8.dp,
+                                                        if (active) tw.accent else tw.line,
+                                                        shape
+                                                    )
+                                                    .clickable { vm.setArtboard(ab) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .testTag("layer_preset_${ab.id}"),
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = ab.name,
+                                                    fontFamily = Jakarta,
+                                                    fontSize = 14.sp,
+                                                    lineHeight = 21.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = tw.ink,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${Math.round(ab.width)}×${Math.round(ab.height)}",
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 12.5.sp,
+                                                    lineHeight = 18.8.sp,
+                                                    color = if (active) tw.ink2 else tw.muted,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                                     }
-                                    .testTag("layer_eye_${node.id}"),
-                                contentAlignment = Alignment.Center
-                            ) { WebGlyph(if (node.visible) "eye" else "eyeOff", 15.dp, tw.ink2) }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { vm.toggleLayerLocked(LayerTarget(nodeId = node.id)) }
-                                    .semantics {
-                                        contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}"
-                                    }
-                                    .testTag("layer_lock_${node.id}"),
-                                contentAlignment = Alignment.Center
-                            ) { WebGlyph(if (node.locked) "lock" else "unlock", 15.dp, tw.ink2) }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Device Frame: put any model's frame around this board, or remove it.
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TwH3("Device Frame", tw)
+            val curDevice = state.artboard.device
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FrameChip("None", curDevice == "", "device_frame_none", tw) { vm.setDevice("") }
+                DeviceFrames.ALL.values.forEach { f ->
+                    FrameChip(f.name, curDevice == f.id, "device_frame_${f.id}", tw) { vm.setDevice(f.id) }
+                }
+            }
+            if (curDevice.isNotBlank()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FrameChip("Model colour", state.artboard.deviceFinish == "", "device_finish_auto", tw) {
+                        vm.setDeviceFinish("")
+                    }
+                    DeviceFrames.FINISHES.forEach { f ->
+                        FrameChip(f.name, state.artboard.deviceFinish == f.id, "device_finish_${f.id}", tw) {
+                            vm.setDeviceFinish(f.id)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Scene Stack with search, type filters, batch actions, and drag reorder
+        com.example.inkstudio.ui.components.SceneStackSection(
+            state = state,
+            vm = vm,
+            surfaceColor = tw.surface,
+            surface2Color = tw.surface2,
+            inkColor = tw.ink,
+            ink2Color = tw.ink2,
+            mutedColor = tw.muted,
+            lineColor = tw.line,
+            accentColor = tw.accent,
+            typeLabelFor = { n -> if (n.benchoBlock != null) "card" else n.type.name.lowercase(Locale.US) }
+        )
     }
 }
 
@@ -1348,7 +1491,7 @@ internal fun WebShareTab(
                 Text(
                     text = artboard.name,
                     fontFamily = Jakarta,
-                    fontSize = 9.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight(750),
                     letterSpacing = (-0.14).sp,
                     color = pal.ink,
@@ -1359,7 +1502,7 @@ internal fun WebShareTab(
                 Text(
                     text = "${Math.round(artboard.width)} × ${Math.round(artboard.height)} · ${state.nodes.size} LAYERS",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.7.sp,
+                    fontSize = 10.5.sp,
                     letterSpacing = 0.456.sp,
                     color = pal.muted,
                     maxLines = 1
@@ -1374,7 +1517,7 @@ internal fun WebShareTab(
                 Text(
                     text = "LIVE",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.3.sp,
+                    fontSize = 10.5.sp,
                     letterSpacing = 0.53.sp,
                     color = pal.ink
                 )
@@ -1397,7 +1540,7 @@ internal fun WebShareTab(
             Text(
                 text = link,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 6.4.sp,
+                fontSize = 11.sp,
                 letterSpacing = 0.128.sp,
                 color = pal.ink,
                 maxLines = 1,
@@ -1420,7 +1563,7 @@ internal fun WebShareTab(
                 Text(
                     text = "Copy",
                     fontFamily = Jakarta,
-                    fontSize = 7.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = mockCobaltInk(),
                     maxLines = 1
@@ -1443,8 +1586,8 @@ internal fun WebShareTab(
             Text(
                 text = webBreakAll(embed),
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.8.sp,
-                lineHeight = 9.3.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 16.8.sp,
                 color = pal.muted,
                 maxLines = 6,
                 overflow = TextOverflow.Clip,
@@ -1509,11 +1652,11 @@ private fun ShareRow(label: String, value: String, pal: WebSheetPalette, first: 
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontFamily = Jakarta, fontSize = 7.8.sp, color = pal.muted)
+        Text(label, fontFamily = Jakarta, fontSize = 12.sp, color = pal.muted)
         Text(
             value,
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.2.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.372.sp,
             color = pal.ink,
             maxLines = 1
@@ -1584,7 +1727,7 @@ private fun StateCard(
         Text(
             text = tag,
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.1.sp,
+            fontSize = 10.5.sp,
             letterSpacing = 0.714.sp,
             color = pal.muted
         )
@@ -1602,8 +1745,8 @@ private fun StateCard(
         Text(
             text = title,
             fontFamily = Jakarta,
-            fontSize = 8.8.sp,
-            lineHeight = 9.68.sp,
+            fontSize = 12.5.sp,
+            lineHeight = 14.5.sp,
             fontWeight = FontWeight(750),
             letterSpacing = (-0.088).sp,
             color = pal.ink,
@@ -1612,8 +1755,8 @@ private fun StateCard(
         Text(
             text = body,
             fontFamily = Jakarta,
-            fontSize = 6.8.sp,
-            lineHeight = 9.52.sp,
+            fontSize = 11.5.sp,
+            lineHeight = 16.1.sp,
             color = pal.muted,
             modifier = Modifier.padding(top = 3.dp)
         )
@@ -1632,7 +1775,7 @@ private fun StateCard(
             Text(
                 text = buttonLabel,
                 fontFamily = Jakarta,
-                fontSize = 6.6.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (primary) pal.bg else pal.ink
             )
@@ -1764,12 +1907,12 @@ internal fun WebStatesTab(
                             Box(
                                 modifier = Modifier.size(26.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text("✓", fontSize = 12.sp, color = pal.ink) }
+                            ) { Text("✓", fontSize = 14.sp, color = pal.ink) }
                         } else {
                             Text(
                                 text = if (readState == "stopped") "STOPPED" else "NOT READ",
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 6.sp,
+                                fontSize = 11.sp,
                                 letterSpacing = 0.72.sp,
                                 color = pal.muted
                             )
@@ -1810,7 +1953,7 @@ internal fun WebStatesTab(
                         Text(
                             text = if (online.value) "ONLINE" else "OFFLINE",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 6.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.72.sp,
                             color = if (online.value) pal.muted else Color(0xFFFB4F8F)
                         )
@@ -1835,7 +1978,7 @@ internal fun WebStatesTab(
                         Box(
                             modifier = Modifier.size(26.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text("✓", fontSize = 12.sp, color = pal.ink) }
+                        ) { Text("✓", fontSize = 14.sp, color = pal.ink) }
                     },
                     artModifier = Modifier.border(1.dp, pal.line, RoundedCornerShape(9.dp)),
                     title = "No board link error",
@@ -1860,8 +2003,8 @@ internal fun WebStatesTab(
             Text(
                 text = "COPY: SHORT TITLE, ONE LINE OF HELP. NEVER BLAME THE PERSON.",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.8.sp,
-                lineHeight = 9.28.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 16.8.sp,
                 letterSpacing = 0.29.sp,
                 color = pal.muted
             )
@@ -1887,7 +2030,7 @@ private fun TogglePill(label: String, pressed: Boolean, pal: WebSheetPalette, on
         Text(
             text = label,
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.8.sp,
+            fontSize = 10.5.sp,
             color = if (pressed) pal.bg else pal.muted
         )
     }
@@ -1909,7 +2052,7 @@ private fun SettingRow(
         Text(
             text = key,
             fontFamily = Jakarta,
-            fontSize = 7.8.sp,
+            fontSize = 12.sp,
             color = pal.muted
         )
         trailing()
@@ -1952,7 +2095,7 @@ internal fun WebSettingsTab(
                     Text(
                         text = label,
                         fontFamily = Jakarta,
-                        fontSize = 7.2.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight(650),
                         color = if (on) pal.bg else pal.muted
                     )
@@ -2014,8 +2157,8 @@ internal fun WebSettingsTab(
                         Text(
                             text = title,
                             fontFamily = Jakarta,
-                            fontSize = 8.sp,
-                            lineHeight = 11.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 16.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = pal.ink,
                             maxLines = 1
@@ -2024,8 +2167,8 @@ internal fun WebSettingsTab(
                         Text(
                             text = sub,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.sp,
-                            lineHeight = 7.5.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.8.sp,
                             letterSpacing = 0.2.sp,
                             color = pal.muted,
                             maxLines = 1
@@ -2106,7 +2249,7 @@ internal fun WebSettingsTab(
                     Text(
                         text = label,
                         fontFamily = Jakarta,
-                        fontSize = 7.2.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight(650),
                         color = if (on) pal.bg else pal.muted
                     )
@@ -2159,7 +2302,7 @@ internal fun WebSettingsTab(
             Text(
                 text = "8 PX",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 5.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 0.4.sp,
                 color = pal.muted,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp)
@@ -2195,7 +2338,7 @@ internal fun WebSettingsTab(
                     Text(
                         text = k,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.2.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 0.31.sp,
                         fontWeight = FontWeight.Medium,
                         color = pal.muted
@@ -2210,13 +2353,35 @@ internal fun WebSettingsTab(
                         Text(
                             text = v,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 5.8.sp,
+                            fontSize = 10.5.sp,
                             color = pal.muted,
                             maxLines = 1
                         )
                     }
                 }
             }
+        }
+        WebLiSec("HELP", "ONBOARDING", pal)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(12.dp))
+                .clickable { vm.showOnboardingTips() }
+                .padding(horizontal = 14.dp)
+                .testTag("settings_show_tips"),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = "Show quick tips again",
+                fontFamily = Jakarta,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink
+            )
         }
         Spacer(Modifier.height(28.dp))
     }
@@ -2239,8 +2404,8 @@ private fun WheelSettingSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
-            Text(valueText, fontFamily = FontFamily.Monospace, fontSize = 6.4.sp, color = pal.muted)
+            Text(label, fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+            Text(valueText, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.muted)
         }
         androidx.compose.material3.Slider(
             value = value,

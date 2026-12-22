@@ -340,15 +340,28 @@ object SvgExporter {
                 val family = fontFamily(node.fontFamily)
                 val weight = fontWeight(node.fontWeight)
                 val size = node.fontSize.coerceIn(10f, 96f)
+                val transformed = TypographyMath.applyTransform(node.text ?: node.name, node.textTransform)
+                val anchor = TypographyMath.svgTextAnchor(node.textAlign)
+                val xPos = when (anchor) {
+                    "middle" -> w / 2f
+                    "end" -> w
+                    else -> 0f
+                }
+                val trackingPx = TypographyMath.effectiveLetterSpacingPx(size, node.letterSpacingEm)
+                val lineHeightPx = TypographyMath.effectiveLineHeightPx(size, node.lineHeightMultiplier)
                 content.append(
                     textTag(
-                        text = node.text ?: node.name,
-                        x = 0f,
+                        text = transformed,
+                        x = xPos,
                         top = 0f,
                         size = size,
                         color = txtColor,
                         weight = weight,
-                        family = family
+                        family = family,
+                        italic = node.textItalic,
+                        anchor = anchor,
+                        letterSpacingPx = trackingPx,
+                        lineHeightPx = lineHeightPx
                     )
                 )
             }
@@ -441,14 +454,33 @@ object SvgExporter {
         size: Float,
         color: Rgba,
         weight: Int,
-        family: String
+        family: String,
+        italic: Boolean = false,
+        anchor: String = "start",
+        letterSpacingPx: Float = 0f,
+        lineHeightPx: Float = size * 1.25f
     ): String {
         if (text.isBlank()) return ""
         val baseline = top + size * 0.8f
+        val lines = text.split('\n')
+        val styleAttrs = buildString {
+            if (color.a != 255) append(" fill-opacity=\"${num(color.a / 255f)}\"")
+            if (italic) append(" font-style=\"italic\"")
+            if (anchor != "start") append(" text-anchor=\"$anchor\"")
+            if (letterSpacingPx != 0f) append(" letter-spacing=\"${num(letterSpacingPx)}\"")
+        }
+        val body = if (lines.size == 1) {
+            escape(text)
+        } else {
+            lines.mapIndexed { idx, line ->
+                val dy = if (idx == 0) "0" else num(lineHeightPx)
+                "<tspan x=\"${num(x)}\" dy=\"$dy\">${escape(line)}</tspan>"
+            }.joinToString("")
+        }
         return "<text xml:space=\"preserve\" x=\"${num(x)}\" y=\"${num(baseline)}\" fill=\"#${rgb(color)}\"" +
-            (if (color.a != 255) " fill-opacity=\"${num(color.a / 255f)}\"" else "") +
+            styleAttrs +
             " font-family=\"${escape(family)}\" font-size=\"${num(size)}\" font-weight=\"$weight\">" +
-            escape(text) +
+            body +
             "</text>"
     }
 

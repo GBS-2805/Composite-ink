@@ -1,0 +1,153 @@
+package com.example.inkstudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
+
+/**
+ * Compact floating horizontal artboard switcher anchored below the canvas top bar.
+ * Lets users jump between artboards in one tap and see each board's layer count.
+ */
+@Composable
+fun ArtboardSwitcherStrip(
+    artboards: List<Artboard>,
+    activeArtboardId: String,
+    nodes: List<SceneNode>,
+    themeDark: Boolean,
+    accentColor: Color,
+    onSelectArtboard: (String) -> Unit,
+    onOpenBoardsManager: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (artboards.isEmpty()) return
+    val haptic = LocalHapticFeedback.current
+    val pillBg = if (themeDark) Color(0xE018181C) else Color(0xF2FFFFFF)
+    val pillLine = if (themeDark) Color(0x33F2EEE6) else Color(0x2B121211)
+    val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)
+    val muted = if (themeDark) Color(0xFFA1A1AA) else Color(0xFF5A5651)
+
+    Row(
+        modifier = modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .testTag("artboard_switcher_strip"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        artboards.forEach { board ->
+            val active = board.id == activeArtboardId
+            val layerCount = nodes.count {
+                it.artboardId == board.id || (it.artboardId.isBlank() && board.id == artboards.firstOrNull()?.id)
+            }
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .height(48.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectArtboard(board.id)
+                    }
+                    .semantics { contentDescription = "Switch to artboard ${board.name}, $layerCount layers" }
+                    .testTag("artboard_chip_${board.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (active) accentColor.copy(alpha = 0.22f) else pillBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (active) accentColor else pillLine,
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = board.name.ifBlank { "Board" },
+                        fontFamily = Jakarta,
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) ink else muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (active) accentColor else pillLine)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = layerCount.toString(),
+                            fontFamily = Mono,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) Color(0xFF141417) else ink
+                        )
+                    }
+                }
+            }
+        }
+
+        // Quick "+" chip to open Boards manager / create another board
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onOpenBoardsManager()
+                }
+                .semantics { contentDescription = "Manage or add boards" }
+                .testTag("artboard_switcher_add"),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(pillBg)
+                    .border(1.dp, pillLine, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}

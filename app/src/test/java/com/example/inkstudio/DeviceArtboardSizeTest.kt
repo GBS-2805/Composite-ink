@@ -8,11 +8,14 @@ import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** Device artboards stay at their frame's real screen size; plain boards stay resizable. */
 @RunWith(RobolectricTestRunner::class)
@@ -114,5 +117,140 @@ class DeviceArtboardSizeTest {
             listOf("iphone-16-pro-max", "iphone-16-pro", "iphone-16", "iphone-15-pro-max"),
             vm.uiState.value.recentDeviceIds
         )
+    }
+
+    @Test
+    fun frameChangeAnnouncesUndoableAndUndoRestoresThePreviousFrame() {
+        val vm = loadedVm()
+        vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-first" })
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("", vm.uiState.value.artboard.device)
+
+        vm.setDevice("iphone-16-pro")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("iphone-16-pro", vm.uiState.value.artboard.device)
+        assertEquals(402f, vm.uiState.value.artboard.width, 0.001f)
+        assertEquals("iPhone 16 Pro", vm.uiState.value.artboard.name)
+        assertTrue(vm.uiState.value.announcement.isNotBlank())
+        assertTrue(vm.uiState.value.announcementUndoable)
+
+        vm.undo()
+        shadowOf(Looper.getMainLooper()).idle()
+        val restored = vm.uiState.value.artboard
+        assertEquals("", restored.device)
+        assertEquals(390f, restored.width, 0.001f)
+        assertEquals(700f, restored.height, 0.001f)
+        assertEquals("My first board", restored.name)
+        assertFalse(vm.uiState.value.announcementUndoable)
+    }
+
+    @Test
+    fun renameArtboardTrimsAndUpdatesName() {
+        val vm = loadedVm()
+        vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-first" })
+        shadowOf(Looper.getMainLooper()).idle()
+        vm.renameArtboard("  Renamed board  ")
+        shadowOf(Looper.getMainLooper()).idle()
+        val board = vm.uiState.value.artboard
+        assertEquals("Renamed board", board.name)
+        assertEquals(390f, board.width, 0.001f)
+        assertEquals(700f, board.height, 0.001f)
+        assertEquals(listOf("board"), board.tags)
+        assertTrue(vm.uiState.value.announcement.contains("Renamed board"))
+        assertTrue(vm.uiState.value.announcementUndoable)
+    }
+
+    @Test
+    fun renameArtboardRejectsBlankAndUnchanged() {
+        val vm = loadedVm()
+        val original = vm.uiState.value.artboard.name
+        vm.renameArtboard("   ")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(original, vm.uiState.value.artboard.name)
+        assertFalse(vm.uiState.value.canUndo)
+        vm.renameArtboard("  $original  ")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(original, vm.uiState.value.artboard.name)
+        assertFalse(vm.uiState.value.canUndo)
+    }
+
+    @Test
+    fun renameArtboardUndoRestoresOldName() {
+        val vm = loadedVm()
+        vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-first" })
+        shadowOf(Looper.getMainLooper()).idle()
+        val old = vm.uiState.value.artboard.name
+        vm.renameArtboard("New board name")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("New board name", vm.uiState.value.artboard.name)
+        vm.undo()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(old, vm.uiState.value.artboard.name)
+        assertEquals(390f, vm.uiState.value.artboard.width, 0.001f)
+    }
+
+    @Test
+    fun renameArtboardClampsToSixtyCharacters() {
+        val vm = loadedVm()
+        vm.renameArtboard("x".repeat(80))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(60, vm.uiState.value.artboard.name.length)
+    }
+
+    @Test
+    fun openFramePickerFocusesNameOnlyWhenAsked() {
+        val vm = loadedVm()
+        vm.openFramePicker(true)
+        assertEquals(SheetTab.FRAME, vm.uiState.value.activeSheet)
+        assertTrue(vm.uiState.value.focusArtboardName)
+        vm.openFramePicker()
+        assertEquals(SheetTab.FRAME, vm.uiState.value.activeSheet)
+        assertFalse(vm.uiState.value.focusArtboardName)
+        vm.openFramePicker(true)
+        vm.openSheet(SheetTab.FRAME)
+        assertFalse(vm.uiState.value.focusArtboardName)
+        vm.openFramePicker(true)
+        vm.clearFrameNameFocus()
+        assertFalse(vm.uiState.value.focusArtboardName)
+        vm.openFramePicker(true)
+        vm.openSheet(null)
+        assertFalse(vm.uiState.value.focusArtboardName)
+    }
+
+    @Test
+    fun plainAnnouncementIsNotUndoableAndClearsAfter2400Ms() {
+        val vm = loadedVm()
+        val main = shadowOf(Looper.getMainLooper())
+        vm.announce("plain")
+        main.idle()
+        assertEquals("plain", vm.uiState.value.announcement)
+        assertFalse(vm.uiState.value.announcementUndoable)
+
+        main.idleFor(2399, TimeUnit.MILLISECONDS)
+        assertEquals("plain", vm.uiState.value.announcement)
+        main.idleFor(1, TimeUnit.MILLISECONDS)
+        assertEquals("", vm.uiState.value.announcement)
+        assertFalse(vm.uiState.value.announcementUndoable)
+    }
+
+    @Test
+    fun undoableAnnouncementStaysAt2400MsAndClearsAfter5000Ms() {
+        val vm = loadedVm()
+        val main = shadowOf(Looper.getMainLooper())
+        vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-first" })
+        main.idle()
+        vm.setDevice("iphone-16-pro")
+        main.idle()
+        val message = vm.uiState.value.announcement
+        assertTrue(message.isNotBlank())
+        assertTrue(vm.uiState.value.announcementUndoable)
+
+        main.idleFor(2400, TimeUnit.MILLISECONDS)
+        assertEquals(message, vm.uiState.value.announcement)
+        assertTrue(vm.uiState.value.announcementUndoable)
+
+        main.idleFor(2600, TimeUnit.MILLISECONDS)
+        assertEquals("", vm.uiState.value.announcement)
+        assertFalse(vm.uiState.value.announcementUndoable)
     }
 }

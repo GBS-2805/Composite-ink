@@ -80,9 +80,11 @@ object CanvasRenderer {
         gridMode: GridMode,
         viewport: CanvasViewport,
         themeDark: Boolean,
-        gridSize: Float = 8f
+        gridSize: Float = 8f,
+        opacity: Float = 1f
     ) {
-        if (gridMode == GridMode.NONE) return
+        val safeOpacity = opacity.coerceIn(0f, 1f)
+        if (gridMode == GridMode.NONE || safeOpacity <= 0.01f) return
         val zoomFactor = when {
             viewport.zoom < 0.5f -> 4f
             viewport.zoom < 1.2f -> 2f
@@ -92,8 +94,10 @@ object CanvasRenderer {
         val step = spacingWorld * viewport.zoom
         if (step < 5f) return
 
-        val dotColor = if (themeDark) Color(0x38FFFFFF) else Color(0x3213151A)
-        val lineColor = if (themeDark) Color(0x16FFFFFF) else Color(0x1613151A)
+        val dotBase = if (themeDark) Color(0x38FFFFFF) else Color(0x3213151A)
+        val lineBase = if (themeDark) Color(0x16FFFFFF) else Color(0x1613151A)
+        val dotColor = dotBase.copy(alpha = (dotBase.alpha * safeOpacity).coerceIn(0f, 1f))
+        val lineColor = lineBase.copy(alpha = (lineBase.alpha * safeOpacity).coerceIn(0f, 1f))
 
         val ox = ((viewport.panX % step) + step) % step
         val oy = ((viewport.panY % step) + step) % step
@@ -525,7 +529,7 @@ object CanvasRenderer {
                                 dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
                                 dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
                                 alpha = eval.opacity,
-                                filterQuality = FilterQuality.Medium
+                                filterQuality = FilterQuality.High
                             )
                         }
                     }
@@ -593,8 +597,6 @@ object CanvasRenderer {
                     }
                 }
                 NodeType.TEXT -> {
-                    // Web VectorCanvas text: Plus Jakarta Sans (or Mono), SVG whitespace
-                    // collapse, web tracking (0.08em small / -0.025em large), baseline y=fs*0.95.
                     val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
                     val fam = when (node.fontFamily) {
                         "Serif" -> FontFamily.Serif
@@ -604,22 +606,37 @@ object CanvasRenderer {
                     }
                     val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
                     val fs = node.fontSize.coerceIn(10f, 96f)
-                    val raw = (node.text ?: node.name).replace(Regex("\\s+"), " ").trim()
-                    val tracking = if (fs < 16f) fs * 0.08f else -fs * 0.025f
+                    val rawInput = (node.text ?: node.name).trim()
+                    val transformed = com.example.inkstudio.engine.TypographyMath.applyTransform(rawInput, node.textTransform)
+                    val tracking = com.example.inkstudio.engine.TypographyMath.effectiveLetterSpacingPx(fs, node.letterSpacingEm)
+                    val lineHeightPx = com.example.inkstudio.engine.TypographyMath.effectiveLineHeightPx(fs, node.lineHeightMultiplier)
+                    val composeAlign = when (node.textAlign.lowercase()) {
+                        "center" -> androidx.compose.ui.text.style.TextAlign.Center
+                        "right" -> androidx.compose.ui.text.style.TextAlign.End
+                        else -> androidx.compose.ui.text.style.TextAlign.Start
+                    }
                     val measured = textMeasurer.measure(
-                        text = raw,
+                        text = transformed,
                         style = TextStyle(
                             color = txtColor.copy(alpha = eval.opacity),
                             fontSize = worldSp(fs, fontScale),
                             fontWeight = fw,
+                            fontStyle = if (node.textItalic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
                             fontFamily = fam,
-                            letterSpacing = worldSp(tracking, fontScale)
+                            letterSpacing = worldSp(tracking, fontScale),
+                            lineHeight = worldSp(lineHeightPx, fontScale),
+                            textAlign = composeAlign
                         ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Clip,
                         constraints = Constraints(maxWidth = w.roundToInt().coerceAtLeast(1))
                     )
-                    drawText(measured, topLeft = Offset(0f, fs * 0.95f - measured.firstBaseline))
+                    val boxW = w.coerceAtLeast(1f)
+                    val alignOffsetX = when (node.textAlign.lowercase()) {
+                        "center" -> ((boxW - measured.size.width) / 2f).coerceAtLeast(0f)
+                        "right" -> (boxW - measured.size.width).coerceAtLeast(0f)
+                        else -> 0f
+                    }
+                    drawText(measured, topLeft = Offset(alignOffsetX, fs * 0.95f - measured.firstBaseline))
                 }
                 NodeType.CARD -> {
                     // Web VectorCanvas card rules (title 17 world px Jakarta Bold, baseline
@@ -755,9 +772,9 @@ object CanvasRenderer {
                 anchors.forEach { a ->
                     drawLine(WheelChrome.PolygonHandle, Offset(a.x, a.y), Offset(a.inX, a.inY), strokeWidth = 1.2f / z)
                     drawLine(WheelChrome.PolygonHandle, Offset(a.x, a.y), Offset(a.outX, a.outY), strokeWidth = 1.2f / z)
-                    drawCircle(WheelChrome.PolygonHandle, radius = 3.5f / z, center = Offset(a.inX, a.inY))
-                    drawCircle(WheelChrome.PolygonHandle, radius = 3.5f / z, center = Offset(a.outX, a.outY))
-                    val half = 4.5f / z
+                    drawCircle(WheelChrome.PolygonHandle, radius = 6f / z, center = Offset(a.inX, a.inY))
+                    drawCircle(WheelChrome.PolygonHandle, radius = 6f / z, center = Offset(a.outX, a.outY))
+                    val half = 6f / z
                     drawRect(
                         color = Color.White,
                         topLeft = Offset(a.x - half, a.y - half),
@@ -797,6 +814,18 @@ object CanvasRenderer {
             drawPath(brackets, accent.copy(alpha = 0.3f), style = Stroke(width = 4f / z))
             drawPath(brackets, accent, style = Stroke(width = 1.5f / z))
 
+            // Visible 12 dp corner handles inside the 48 dp touch targets.
+            val cornerRadius = 6f / z
+            listOf(
+                Offset(0f, 0f),
+                Offset(w, 0f),
+                Offset(w, h),
+                Offset(0f, h)
+            ).forEach { c ->
+                drawCircle(Color.White, radius = cornerRadius, center = c)
+                drawCircle(accent, radius = cornerRadius, center = c, style = Stroke(2f / z))
+            }
+
             // Fine crosshair at the selection centre.
             val cross = accent.copy(alpha = 0.9f)
             drawLine(cross, Offset(w / 2f - 9f / z, h / 2f), Offset(w / 2f + 9f / z, h / 2f), strokeWidth = 1.2f / z)
@@ -812,7 +841,8 @@ object CanvasRenderer {
                     end = Offset(w / 2f, -rotOffset),
                     strokeWidth = 1.2f / z
                 )
-                drawCircle(accent, radius = 3.5f / z, center = Offset(w / 2f, -rotOffset))
+                drawCircle(Color.White, radius = 6.5f / z, center = Offset(w / 2f, -rotOffset))
+                drawCircle(accent, radius = 6.5f / z, center = Offset(w / 2f, -rotOffset), style = Stroke(2f / z))
                 if (singleNode.type == NodeType.POLYGON && !singleNode.anchorsModified) {
                     val pHandle = VectorMath.getPolygonSidesHandleLocal(singleNode)
                     drawCircle(WheelChrome.PolygonHandle, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y))
@@ -848,6 +878,122 @@ object CanvasRenderer {
                     )
                 )
             }
+        }
+    }
+
+    /** User-pinned ruler guides: teal dashed hairlines spanning the artboard. */
+    fun DrawScope.drawPinnedGuides(
+        artboard: Artboard,
+        zoom: Float,
+        textMeasurer: TextMeasurer,
+        fontScale: Float
+    ) {
+        if (artboard.pinnedGuides.isEmpty()) return
+        val guideColor = Color(0xFF06B6D4)
+        val dash = PathEffect.dashPathEffect(floatArrayOf(6f / zoom, 4f / zoom))
+        val z = zoom.coerceAtLeast(0.1f)
+        artboard.pinnedGuides.forEach { pg ->
+            val p1 = if (pg.isVertical) {
+                Offset(artboard.x + pg.position, artboard.y - 14f / z)
+            } else {
+                Offset(artboard.x - 14f / z, artboard.y + pg.position)
+            }
+            val p2 = if (pg.isVertical) {
+                Offset(artboard.x + pg.position, artboard.y + artboard.height + 14f / z)
+            } else {
+                Offset(artboard.x + artboard.width + 14f / z, artboard.y + pg.position)
+            }
+            drawLine(
+                color = guideColor.copy(alpha = 0.88f),
+                start = p1,
+                end = p2,
+                strokeWidth = 1.25f / z,
+                pathEffect = dash
+            )
+            val labelText = "${pg.position.toInt()}"
+            val labelOffset = if (pg.isVertical) {
+                Offset(artboard.x + pg.position + 4f / z, artboard.y + 4f / z)
+            } else {
+                Offset(artboard.x + 4f / z, artboard.y + pg.position + 4f / z)
+            }
+            drawText(
+                textMeasurer = textMeasurer,
+                text = labelText,
+                topLeft = labelOffset,
+                style = TextStyle(
+                    color = guideColor,
+                    fontSize = worldSp(8.5f, fontScale),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+
+    /** Live distance measurements shown while moving a single selected layer. */
+    fun DrawScope.drawSpacingMeasurements(
+        measurements: List<com.example.inkstudio.engine.LayoutMath.SpacingMeasurement>,
+        zoom: Float,
+        textMeasurer: TextMeasurer,
+        fontScale: Float
+    ) {
+        if (measurements.isEmpty()) return
+        val z = zoom.coerceAtLeast(0.1f)
+        val lineColor = Color(0xFFEC4899)
+        val boardColor = Color(0xFF8B5CF6)
+        val tick = 4f / z
+
+        measurements.forEach { m ->
+            val color = if (m.toArtboard) boardColor else lineColor
+            val start = if (m.isHorizontal) Offset(m.start, m.crossPos) else Offset(m.crossPos, m.start)
+            val end = if (m.isHorizontal) Offset(m.end, m.crossPos) else Offset(m.crossPos, m.end)
+            drawLine(
+                color = color.copy(alpha = 0.9f),
+                start = start,
+                end = end,
+                strokeWidth = 1.2f / z
+            )
+            if (m.isHorizontal) {
+                drawLine(color, Offset(m.start, m.crossPos - tick), Offset(m.start, m.crossPos + tick), strokeWidth = 1.1f / z)
+                drawLine(color, Offset(m.end, m.crossPos - tick), Offset(m.end, m.crossPos + tick), strokeWidth = 1.1f / z)
+            } else {
+                drawLine(color, Offset(m.crossPos - tick, m.start), Offset(m.crossPos + tick, m.start), strokeWidth = 1.1f / z)
+                drawLine(color, Offset(m.crossPos - tick, m.end), Offset(m.crossPos + tick, m.end), strokeWidth = 1.1f / z)
+            }
+            val measured = textMeasurer.measure(
+                AnnotatedString(m.label),
+                TextStyle(
+                    color = Color.White,
+                    fontSize = worldSp(8.5f, fontScale),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            val padX = 3.5f / z
+            val padY = 1.5f / z
+            val midX = (start.x + end.x) / 2f
+            val midY = (start.y + end.y) / 2f
+            val pillW = measured.size.width / z + padX * 2f
+            val pillH = measured.size.height / z + padY * 2f
+            val pillLeft = midX - pillW / 2f
+            val pillTop = midY - pillH / 2f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(pillLeft, pillTop),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(3f / z, 3f / z)
+            )
+            drawText(
+                textMeasurer = textMeasurer,
+                text = m.label,
+                topLeft = Offset(pillLeft + padX, pillTop + padY),
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = worldSp(8.5f, fontScale),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            )
         }
     }
 

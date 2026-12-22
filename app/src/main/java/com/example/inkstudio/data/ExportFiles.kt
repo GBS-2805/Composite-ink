@@ -7,6 +7,7 @@ import android.util.Base64
 import androidx.core.content.FileProvider
 import com.example.inkstudio.engine.ExportArchive
 import com.example.inkstudio.engine.ScenePngExporter
+import com.example.inkstudio.engine.SceneVideoExporter
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
@@ -116,7 +117,9 @@ object ExportFiles {
         nodes: List<SceneNode>,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect = com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5,
+        includeHud: Boolean = true
     ): File {
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val rendered = ScenePngExporter.renderPoster(
@@ -125,7 +128,9 @@ object ExportFiles {
             themeDark = themeDark,
             timeMs = timeMs,
             textMeasurer = textMeasurer,
-            images = images
+            images = images,
+            aspect = aspect,
+            includeHud = includeHud
         )
         images.values.forEach { it.recycle() }
         return withContext(Dispatchers.IO) { write(context, rendered.name, rendered.bytes) }
@@ -169,6 +174,33 @@ object ExportFiles {
         }
         return withContext(Dispatchers.IO) {
             writeZip(context, entries, "inkstudio-all-boards.zip")
+        }
+    }
+
+    suspend fun mp4File(
+        context: Context,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        durationMs: Long,
+        themeDark: Boolean,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.Default) {
+        val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
+        val target = File(directory(context), SceneVideoExporter.fileName(artboard))
+        try {
+            SceneVideoExporter.renderMp4(
+                outputFile = target,
+                artboard = artboard,
+                nodes = nodes,
+                durationMs = durationMs,
+                themeDark = themeDark,
+                textMeasurer = textMeasurer,
+                images = images,
+                onProgress = onProgress
+            )
+        } finally {
+            images.values.forEach { it.recycle() }
         }
     }
 }

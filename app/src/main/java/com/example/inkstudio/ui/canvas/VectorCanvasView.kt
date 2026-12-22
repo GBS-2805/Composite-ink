@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas as FoundationCanvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,11 +78,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -113,12 +120,16 @@ import com.example.inkstudio.ui.theme.WheelChrome
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -165,6 +176,8 @@ fun VectorCanvasView(
     onZoomFitOrSelection: () -> Unit,
     onToolReturnSelect: () -> Unit,
     onOpenEditSheet: () -> Unit,
+    onLongPressEmpty: (Float, Float) -> Unit = { _, _ -> },
+    onLongPressSelection: (Float, Float) -> Unit = { _, _ -> },
     onDuplicateSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
     onGroupSelected: () -> Unit = {},
@@ -180,6 +193,11 @@ fun VectorCanvasView(
     onClearAtomPick: () -> Unit = {},
     onExitAtomMode: () -> Unit = {},
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
+    onMovePinnedGuide: (String, Float, Boolean) -> Unit = { _, _, _ -> },
+    onRemovePinnedGuide: (String) -> Unit = {},
+    onInteractionChange: (Boolean) -> Unit = {},
+    focusMode: Boolean = false,
+    legacySelectionPill: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -194,18 +212,29 @@ fun VectorCanvasView(
     val latestOnAppendPenAnchor by rememberUpdatedState(onAppendPenAnchor)
     val latestOnUpdateLastPenAnchor by rememberUpdatedState(onUpdateLastPenAnchor)
     val latestOnCommitPenDraft by rememberUpdatedState(onCommitPenDraft)
+    val latestOnCancelPenDraft by rememberUpdatedState(onCancelPenDraft)
     val latestOnSampleColor by rememberUpdatedState(onSampleColor)
     val latestOnZoomFitOrSelection by rememberUpdatedState(onZoomFitOrSelection)
     val latestOnToolReturnSelect by rememberUpdatedState(onToolReturnSelect)
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
+    val latestOnLongPressEmpty by rememberUpdatedState(onLongPressEmpty)
+    val latestOnLongPressSelection by rememberUpdatedState(onLongPressSelection)
     val latestOnBlockEngineState by rememberUpdatedState(onBlockEngineState)
     val latestOnEnterAtomMode by rememberUpdatedState(onEnterAtomMode)
     val latestOnPickAtom by rememberUpdatedState(onPickAtom)
     val latestOnBeginAtomTextEdit by rememberUpdatedState(onBeginAtomTextEdit)
     val latestOnClearAtomPick by rememberUpdatedState(onClearAtomPick)
     val latestOnExitAtomMode by rememberUpdatedState(onExitAtomMode)
+    val latestOnMoveGuide by rememberUpdatedState(onMovePinnedGuide)
+    val latestOnRemoveGuide by rememberUpdatedState(onRemovePinnedGuide)
+    val latestOnInteractionChange by rememberUpdatedState(onInteractionChange)
+    DisposableEffect(Unit) {
+        onDispose { latestOnInteractionChange(false) }
+    }
 
     val gestureMachine = remember { CanvasGestureMachine() }
+    val haptic = LocalHapticFeedback.current
+    var lastRotationSnapStep by remember { mutableStateOf<Int?>(null) }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
     val context = LocalContext.current
@@ -314,7 +343,19 @@ fun VectorCanvasView(
                             when (action) {
                                 is CanvasGestureAction.SetViewport -> latestOnViewportChange(action.viewport)
                                 is CanvasGestureAction.Select -> latestOnSelectNodes(action.ids)
-                                is CanvasGestureAction.SetNodes -> latestOnMutateNodes(action.recordHistory) { action.nodes }
+                                is CanvasGestureAction.SetNodes -> {
+                                    val selId = latestState.selectedIds.singleOrNull()
+                                    val prevRot = selId?.let { id -> latestState.nodes.firstOrNull { it.id == id }?.rotation }
+                                    latestOnMutateNodes(action.recordHistory) { action.nodes }
+                                    val nextRot = selId?.let { id -> action.nodes.firstOrNull { it.id == id }?.rotation }
+                                    if (prevRot != null && nextRot != null && abs(nextRot - prevRot) > 0.01f) {
+                                        val step = Math.round(nextRot / 15f)
+                                        if (lastRotationSnapStep != null && lastRotationSnapStep != step) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        lastRotationSnapStep = step
+                                    }
+                                }
                                 is CanvasGestureAction.SetGuides -> latestOnLiveGuides(action.guides)
                                 is CanvasGestureAction.SetMarquee -> marqueeRect = action.rect?.toComposeRect()
                                 is CanvasGestureAction.SetDraftShape -> draftShapeRect = action.rect?.toComposeRect()
@@ -400,16 +441,60 @@ fun VectorCanvasView(
                                     )?.let { node -> latestOnAddNode(node) }
                                 }
                                 CanvasGestureAction.ReturnToSelect -> latestOnToolReturnSelect()
+                                is CanvasGestureAction.ShowQuickMenu -> {
+                                    if (action.kind == CanvasQuickMenuKind.SELECTION) {
+                                        latestOnLongPressSelection(action.x, action.y)
+                                    } else {
+                                        latestOnLongPressEmpty(action.x, action.y)
+                                    }
+                                }
                             }
                         }
                     }
 
-                    var livePointerId: Int? = null
+                    fun ctxFor(s: StudioUiState, w: Float, h: Float) = CanvasGestureContext(
+                        canvasWidth = w,
+                        canvasHeight = h,
+                        artboard = s.artboard,
+                        viewport = s.viewport,
+                        nodes = s.nodes,
+                        selectedIds = s.selectedIds,
+                        activeTool = s.activeTool,
+                        snapToGrid = s.snapToGrid,
+                        snapToPixel = s.snapToPixel,
+                        smartGuidesEnabled = s.smartGuidesEnabled,
+                        gridSpacing = s.gridSize,
+                        snapThreshold = s.snapThreshold,
+                        blockContentBox = s.blockContentBox,
+                        blockFit = s.htmlBlocks.associate { rec ->
+                            rec.id to com.example.inkstudio.data.BlockFitClasses.classFor(rec, s.blockContentBox[s.nodes.firstOrNull { it.htmlBlockId == rec.id }?.id])
+                        },
+                        isEditingText = s.editingTextNodeId != null,
+                        isPlaying = s.motion.isPlaying,
+                        penDraftAnchors = s.penDraftAnchors,
+                        atomModeNodeId = s.atomModeNodeId,
+                        blockAtoms = s.blockAtoms,
+                        blockAtomNatH = s.blockAtomNatH
+                    )
+                    val livePointers = mutableSetOf<Int>()
+                    val activePointerIds = mutableSetOf<Int>()
+                    var longPressJob: Job? = null
+                    var longPressPointerId = -1
+                    var longPressX = 0f
+                    var longPressY = 0f
+                    var longPressTime = 0L
+                    var lastLayoutW = 0f
+                    var lastLayoutH = 0f
+                    coroutineScope {
+                    val timerScope = this
+                    try {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
                             val layoutW = this@pointerInput.size.width / d
                             val layoutH = this@pointerInput.size.height / d
+                            lastLayoutW = layoutW
+                            lastLayoutH = layoutH
                             for (change in event.changes) {
                                 val st = latestState
                                 val x = change.position.x / d
@@ -418,75 +503,125 @@ fun VectorCanvasView(
                                 val time = change.uptimeMillis
                                 val isDown = change.pressed && !change.previousPressed
                                 val isUp = !change.pressed && change.previousPressed
-                                val liveTouch = interactiveLiveNode(st, boardResting)
-                                val activeLive = livePointerId
-                                if (activeLive != null) {
-                                    // One live touch owns the gesture; ignore other pointers until it ends.
-                                    if (pointerId == activeLive) {
-                                        if (liveTouch != null) {
-                                            val frac = liveBlockFractionAnywhere(
-                                                liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
-                                            )
-                                            when {
-                                                isUp -> {
-                                                    liveTouchController.up(frac.first, frac.second, time)
-                                                    livePointerId = null
-                                                }
-                                                change.pressed -> liveTouchController.move(frac.first, frac.second, time)
-                                                else -> {
-                                                    liveTouchController.cancel(time)
-                                                    livePointerId = null
+                                if (isDown) {
+                                    activePointerIds.add(pointerId)
+                                    if (activePointerIds.size == 1) {
+                                        latestOnInteractionChange(true)
+                                        longPressJob?.cancel()
+                                        longPressJob = null
+                                        longPressPointerId = pointerId
+                                        longPressX = x
+                                        longPressY = y
+                                        longPressTime = time
+                                        val canLongPress = st.activeTool == ToolId.SELECT &&
+                                            !st.motion.isPlaying &&
+                                            st.editingTextNodeId == null &&
+                                            st.atomModeNodeId == null
+                                        if (canLongPress) {
+                                            longPressJob = timerScope.launch {
+                                                delay(LONG_PRESS_MS)
+                                                if (activePointerIds.size == 1 && longPressPointerId == pointerId) {
+                                                    val sNow = latestState
+                                                    val acts = machine.onTick(
+                                                        ctxFor(sNow, lastLayoutW, lastLayoutH),
+                                                        longPressX,
+                                                        longPressY,
+                                                        longPressTime + LONG_PRESS_MS
+                                                    )
+                                                    if (acts.isNotEmpty()) applyActions(acts)
                                                 }
                                             }
-                                        } else {
-                                            liveTouchController.cancel(time)
-                                            livePointerId = null
+                                        }
+                                    } else {
+                                        longPressJob?.cancel()
+                                        longPressJob = null
+                                    }
+                                }
+                                if (!change.pressed) {
+                                    longPressJob?.cancel()
+                                    longPressJob = null
+                                }
+                                if (!change.pressed && activePointerIds.remove(pointerId) && activePointerIds.isEmpty()) {
+                                    latestOnInteractionChange(false)
+                                    lastRotationSnapStep = null
+                                }
+                                val liveTouch = interactiveLiveNode(st, boardResting)
+                                // Live multi-touch bridge: every active pointer inside
+                                // the block body goes straight to its WebView. Other
+                                // pointers are ignored while a live gesture is active,
+                                // so the canvas never starts pinch, pan or marquee.
+                                fun liveFractionFor(node: SceneNode): Pair<Float, Float>? {
+                                    val onAtomsPill = st.activeSheet == null &&
+                                        st.atomModeNodeId == null &&
+                                        atomsPillContains(node, st.viewport, st.artboard, layoutW, layoutH, x, y)
+                                    if (onAtomsPill) return null
+                                    val chrome = liveBlockChromeHit(
+                                        node, x, y, st.viewport, st.artboard, layoutW, layoutH
+                                    )
+                                    if (chrome == LiveBlockChrome.RESIZE || chrome == LiveBlockChrome.ROTATE ||
+                                        chrome == LiveBlockChrome.MOVE_GRIP || chrome == LiveBlockChrome.MOVE_BAND
+                                    ) return null
+                                    return liveBlockTouchFraction(node, x, y, st.viewport, st.artboard, layoutW, layoutH)
+                                }
+                                if (livePointers.isNotEmpty()) {
+                                    if (liveTouch == null) {
+                                        liveTouchController.cancel(time)
+                                        livePointers.clear()
+                                    } else if (pointerId in livePointers) {
+                                        val frac = liveBlockFractionAnywhere(
+                                            liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
+                                        )
+                                        when {
+                                            isUp -> {
+                                                liveTouchController.up(pointerId, frac.first, frac.second, time)
+                                                livePointers.remove(pointerId)
+                                            }
+                                            change.pressed -> liveTouchController.move(pointerId, frac.first, frac.second, time)
+                                            else -> {
+                                                liveTouchController.up(pointerId, frac.first, frac.second, time)
+                                                livePointers.remove(pointerId)
+                                            }
+                                        }
+                                    } else if (isDown) {
+                                        val frac = liveFractionFor(liveTouch)
+                                        if (frac != null) {
+                                            livePointers.add(pointerId)
+                                            liveTouchController.down(pointerId, frac.first, frac.second, time)
+                                            longPressJob?.cancel()
+                                            longPressJob = null
                                         }
                                     }
                                     change.consume()
                                     continue
                                 }
                                 if (isDown && liveTouch != null) {
-                                    // A tap on the ATOMS pill always belongs to the
-                                    // pill, even when the pill sits over the live
-                                    // block (rotated or clamped blocks). Skip the
-                                    // live WebView touch so the pill hit test runs.
-                                    val onAtomsPill = st.activeSheet == null &&
-                                        st.atomModeNodeId == null &&
-                                        atomsPillContains(
-                                            liveTouch, st.viewport, st.artboard, layoutW, layoutH, x, y
-                                        )
-                                    val frac = if (onAtomsPill) null else liveBlockTouchFraction(
-                                        liveTouch, x, y, st.viewport, st.artboard, layoutW, layoutH
-                                    )
+                                    val frac = liveFractionFor(liveTouch)
                                     if (frac != null) {
-                                        livePointerId = pointerId
-                                        liveTouchController.down(frac.first, frac.second, time)
+                                        livePointers.add(pointerId)
+                                        liveTouchController.down(pointerId, frac.first, frac.second, time)
+                                        longPressJob?.cancel()
+                                        longPressJob = null
                                         change.consume()
                                         continue
                                     }
-                                    // Border strip or resize handle belongs to the canvas.
+                                    // Outside corner handles, move grip, outer band and
+                                    // the ATOMS pill belong to the editor.
                                 }
                                 if (isDown) liveTouchController.clearFocus()
-                                val ctx = CanvasGestureContext(
-                                    canvasWidth = layoutW,
-                                    canvasHeight = layoutH,
-                                    artboard = st.artboard,
-                                    viewport = st.viewport,
-                                    nodes = st.nodes,
-                                    selectedIds = st.selectedIds,
-                                    activeTool = st.activeTool,
-                                    snapToGrid = st.snapToGrid,
-                                    snapToPixel = st.snapToPixel,
-                                    smartGuidesEnabled = st.smartGuidesEnabled,
-                                    gridSpacing = st.gridSize,
-                                    isEditingText = st.editingTextNodeId != null,
-                                    isPlaying = st.motion.isPlaying,
-                                    penDraftAnchors = st.penDraftAnchors,
-                                    atomModeNodeId = st.atomModeNodeId,
-                                    blockAtoms = st.blockAtoms,
-                                    blockAtomNatH = st.blockAtomNatH
-                                )
+                                val ctx = ctxFor(st, layoutW, layoutH)
+                                if (isDown) {
+                                    val ss = st.selectedIds.singleOrNull()
+                                    lastRotationSnapStep = ss?.let { id ->
+                                        Math.round((st.nodes.firstOrNull { it.id == id }?.rotation ?: 0f) / 15f)
+                                    }
+                                }
+                                if (change.pressed && change.previousPressed && longPressJob != null &&
+                                    activePointerIds.size == 1 &&
+                                    hypot(x - longPressX, y - longPressY) > LONG_PRESS_SLOP_DP
+                                ) {
+                                    longPressJob?.cancel()
+                                    longPressJob = null
+                                }
                                 val actions = when {
                                     isDown ->
                                         machine.onPointerDown(ctx, pointerId, x, y, time)
@@ -501,6 +636,20 @@ fun VectorCanvasView(
                             }
                         }
                     }
+                    } finally {
+                        if (livePointers.isNotEmpty()) {
+                            liveTouchController.cancel(android.os.SystemClock.uptimeMillis())
+                            livePointers.clear()
+                        }
+                        longPressJob?.cancel()
+                        longPressJob = null
+                        lastRotationSnapStep = null
+                        if (activePointerIds.isNotEmpty()) {
+                            activePointerIds.clear()
+                            latestOnInteractionChange(false)
+                        }
+                    }
+                    }
             }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -511,7 +660,7 @@ fun VectorCanvasView(
                     zoom = renderScale,
                     rotation = 0f
                 )
-                drawInfiniteGrid(state.gridMode, gridVp, state.themeDark, state.gridSize)
+                drawInfiniteGrid(state.gridMode, gridVp, state.themeDark, state.gridSize, state.gridOpacity)
                 withTransform({
                     translate(left = originX, top = originY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
@@ -564,6 +713,21 @@ fun VectorCanvasView(
                             }
                         }
                     }
+                    state.artboards.forEach { board ->
+                        with(CanvasRenderer) {
+                            drawPinnedGuides(board, renderScale, textMeasurer, densityScale)
+                        }
+                    }
+                    if (state.smartGuidesEnabled && state.liveGuides.isNotEmpty() && selectedNodes.size == 1) {
+                        val moving = selectedNodes[0]
+                        val others = state.nodes.filter {
+                            (it.artboardId.isBlank() || it.artboardId == activeBoard.id) && it.id != moving.id
+                        }
+                        val measurements = com.example.inkstudio.engine.LayoutMath.computeSpacingMeasurements(moving, activeBoard, others)
+                        with(CanvasRenderer) {
+                            drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
+                        }
+                    }
                     drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale)
                     drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
@@ -602,6 +766,105 @@ fun VectorCanvasView(
         val selectedBenchoId = selectedNodes.singleOrNull()?.takeIf { !it.benchoBlock.isNullOrBlank() }?.id
         val liveNode = htmlNodesOnActiveBoard.lastOrNull { it.id in state.selectedIds } ?: htmlNodesOnActiveBoard.lastOrNull()
 
+        if (state.atomModeNodeId != null) {
+            BackHandler { latestOnExitAtomMode() }
+        }
+        // Move grip overlay: a 72 x 26 dp pill centred just above a single
+        // selected live block. Touches on it are handled by the gesture machine
+        // (liveBlockChromeHit MOVE_GRIP); this Box only draws.
+        run {
+            val gripNode = selectedNodes.singleOrNull()?.takeIf {
+                !it.htmlBlockId.isNullOrBlank() && it.visible && !it.locked &&
+                    state.atomModeNodeId == null && state.activeSheet == null && !focusMode
+            }
+            if (gripNode != null) {
+                val topCenter = canvasWorldToScreen(
+                    CanvasPoint(gripNode.x + gripNode.width / 2f, gripNode.y),
+                    state.viewport, activeBoard, canvasWidthDp, canvasHeightDp
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 44f).dp)
+                        .size(72.dp, 26.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFF1A1917).copy(alpha = 0.92f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
+                        .testTag("block_move_grip"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "⋮⋮",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 13.sp
+                    )
+                }
+            }
+        }
+        // Draggable 48dp handle pills for pinned ruler guides on the active artboard (double-tap to delete).
+        if (activeBoard.pinnedGuides.isNotEmpty()) {
+            activeBoard.pinnedGuides.forEach { pg ->
+                val handleWorld = if (pg.isVertical) {
+                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
+                } else {
+                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
+                }
+                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+                val hx = (screenDp.x - 24f).dp
+                val hy = (screenDp.y - 24f).dp
+                val guidePosRef by rememberUpdatedState(pg.position)
+                val zoomRef by rememberUpdatedState(zoom)
+                Box(
+                    modifier = Modifier
+                        .offset(x = hx, y = hy)
+                        .size(48.dp)
+                        .pointerInput(pg.id, pg.isVertical) {
+                            detectDragGestures(
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val deltaWorld = if (pg.isVertical) {
+                                        dragAmount.x / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    } else {
+                                        dragAmount.y / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    }
+                                    latestOnMoveGuide(pg.id, guidePosRef + deltaWorld, false)
+                                }
+                            )
+                        }
+                        .pointerInput(pg.id) {
+                            detectTapGestures(onDoubleTap = { latestOnRemoveGuide(pg.id) })
+                        }
+                        .semantics {
+                            contentDescription = if (pg.isVertical) {
+                                "Vertical guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            } else {
+                                "Horizontal guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            }
+                        }
+                        .testTag("pinned_guide_handle_${pg.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = if (pg.isVertical) 24.dp else 30.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF06B6D4))
+                            .border(1.dp, Color.White, RoundedCornerShape(999.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (pg.isVertical) "↕${pg.position.roundToInt()}" else "↔${pg.position.roundToInt()}",
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
         // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
         state.artboards.forEach { board ->
             val boardTopDp = canvasWorldToScreen(
@@ -617,7 +880,12 @@ fun VectorCanvasView(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(boardTopPx.x.roundToInt(), boardTopPx.y.roundToInt()) }
-                    .size(boardWidthDp.dp, boardHeightDp.dp)
+                    // requiredSize with unbounded wrap keeps the clip box at the
+                    // full artboard size. Plain size() gets clamped to the canvas
+                    // when the board is larger than the screen (zoomed in), which
+                    // cut off images and live blocks left of / right of that box.
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                    .requiredSize(boardWidthDp.dp, boardHeightDp.dp)
                     .clipToBounds()
             ) {
                 state.nodes.forEachIndexed { idx, node ->
@@ -697,6 +965,7 @@ fun VectorCanvasView(
                                             cvdMode = if (node.id == selectedBenchoId) state.testerMode else null,
                                             contentHeightDp = state.blockAtomNatH[node.id]
                                                 ?: (node.height * 520f / max(1f, node.width)),
+                                            contentBox = state.blockContentBox[node.id],
                                             interactive = node.id == liveTouchNode?.id,
                                             atomMode = node.id == state.atomModeNodeId,
                                             touchController = if (node.id == liveTouchNode?.id) liveTouchController else null,
@@ -765,9 +1034,16 @@ fun VectorCanvasView(
                         if (atomsVisible) {
                             // Web LKLayer ATOMS overlay: dashed rects in natural coordinates.
                             val accent = selAccent
-                            // The live page is 520 CSS wide at its natural height; the
-                            // node keeps the same aspect ratio, so one scale fits both axes.
-                            val sx = widthDp / 520f
+                            // The live page is drawn through its measured content box:
+                            // page CSS (box.x, box.y, box.w) maps to the node rectangle.
+                            // Atom rects are in page CSS pixels, so apply the same mapping
+                            // here as ScaledBlockContainer does, or the dashed boxes sit
+                            // off the atoms they belong to.
+                            val cbox = state.blockContentBox[node.id]
+                            val boxX = cbox?.x ?: 0f
+                            val boxY = cbox?.y ?: 0f
+                            val boxW = (cbox?.w ?: 520f).coerceAtLeast(1f)
+                            val sx = widthDp / boxW
                             val sy = sx
                             // Clip to the block box: atoms of content scrolled out
                             // of a block's inner scroller must not draw over
@@ -777,7 +1053,7 @@ fun VectorCanvasView(
                                 val on = state.atomSelectedId == a.id
                                 FoundationCanvas(
                                     modifier = Modifier
-                                        .offset(x = (a.x * sx).dp, y = (a.y * sy).dp)
+                                        .offset(x = ((a.x - boxX) * sx).dp, y = ((a.y - boxY) * sy).dp)
                                         .size((a.w * sx).coerceAtLeast(1f).dp, (a.h * sy).coerceAtLeast(1f).dp)
                                 ) {
                                     val radius = CornerRadius(4.dp.toPx())
@@ -885,7 +1161,7 @@ fun VectorCanvasView(
 
         // Web phone selection bubble (App.tsx 2059-2113): edit / duplicate /
         // group / ungroup / delete, placed below the selection and above the zoom pill.
-        val showSelectionPill = state.selectedIds.isNotEmpty() && state.activeSheet == null &&
+        val showSelectionPill = legacySelectionPill && !focusMode && state.selectedIds.isNotEmpty() && state.activeSheet == null &&
             state.editingTextNodeId == null
         if (showSelectionPill) {
             val selOneGroup = selectedNodes.isNotEmpty() &&
@@ -993,7 +1269,7 @@ fun VectorCanvasView(
         }
 
         // Web icon swap chip: a lone selected icon path gets a "swap icon" pill under it.
-        val swapNode = if (selectedNodes.size == 1 && state.activeSheet == null && state.editingTextNodeId == null) {
+        val swapNode = if (!focusMode && selectedNodes.size == 1 && state.activeSheet == null && state.editingTextNodeId == null) {
             selectedNodes[0].takeIf { n ->
                 n.type == NodeType.PATH &&
                     (n.iconId != null || WebIcons.entries(context).any { e -> e.name == n.name })
@@ -1048,15 +1324,33 @@ fun VectorCanvasView(
             )
         }
 
+        // Phone Back leaves Pen mode: drop the draft and return to Select. The
+        // corner Tools wheel is paused while a pen tool is active.
+        val penModeActive = state.activeTool == ToolId.PEN || state.activeTool == ToolId.CURVATURE_PEN
+        BackHandler(enabled = penModeActive || state.penDraftAnchors.isNotEmpty()) {
+            latestOnCancelPenDraft()
+            latestOnToolReturnSelect()
+        }
+
         // Pen Draft action bar
         if (state.penDraftAnchors.isNotEmpty()) {
+            // Same guard as the text edit HUD: artboard tags hang 26 dp above the frame and
+            // are pushed below the 74 dp header guard, so sit 10 dp under their bottom edge.
+            val board = state.artboard
+            val tagTop = maxOf(
+                canvasWorldToScreen(
+                    CanvasPoint(board.x, board.y), state.viewport, board, canvasWidthDp, canvasHeightDp
+                ).y - 26f,
+                74f
+            )
+            val barTop = (tagTop + 24f + 10f).coerceIn(106f, 300f)
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 74.dp)
+                    .padding(top = barTop.dp)
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
             ) {
                 Row(
@@ -1336,8 +1630,8 @@ fun CanvasTextEditHud(
  * Web LKLayer: only a single selected live block is interactive on the canvas,
  * and never while a sheet, atoms mode, text editing or playback is active.
  */
-private fun interactiveLiveNode(state: StudioUiState, boardResting: Boolean): SceneNode? {
-    if (!boardResting || state.activeSheet != null || state.atomModeNodeId != null ||
+private fun interactiveLiveNode(state: StudioUiState, boardResting: Boolean = true): SceneNode? {
+    if (state.activeSheet != null || state.atomModeNodeId != null ||
         state.editingTextNodeId != null || state.atomInlineEdit != null ||
         state.activeTool != ToolId.SELECT || state.motion.isPlaying
     ) return null

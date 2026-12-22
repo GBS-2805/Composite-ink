@@ -30,6 +30,68 @@ data class KitDefinition(
     val buildNodes: (tokens: DesignTokens, centerX: Float, centerY: Float) -> List<SceneNode>
 )
 
+enum class BoardTemplate(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val width: Float,
+    val height: Float,
+    val group: String,
+    val tags: List<String>,
+    val accentHex: String
+) {
+    BLANK(
+        id = "blank",
+        title = "Blank canvas",
+        subtitle = "1080 × 1080 empty square",
+        width = 1080f,
+        height = 1080f,
+        group = "Canvas & Print",
+        tags = listOf("canvas", "blank"),
+        accentHex = "#A1A1AA"
+    ),
+    STARTER(
+        id = "starter",
+        title = "First board",
+        subtitle = "390 × 700 heading, card & motion blob",
+        width = 390f,
+        height = 700f,
+        group = "Mobile",
+        tags = listOf("starter", "motion"),
+        accentHex = "#E2B6F6"
+    ),
+    MOBILE_APP(
+        id = "mobile_app",
+        title = "Mobile screen",
+        subtitle = "393 × 852 app hero & CTA layout",
+        width = 393f,
+        height = 852f,
+        group = "Mobile",
+        tags = listOf("mobile", "app"),
+        accentHex = "#638BFF"
+    ),
+    SOCIAL_POSTER(
+        id = "social_poster",
+        title = "Social poster",
+        subtitle = "1080 × 1350 bold editorial card",
+        width = 1080f,
+        height = 1350f,
+        group = "Social",
+        tags = listOf("poster", "social"),
+        accentHex = "#F59E0B"
+    ),
+    DASHBOARD_CARD(
+        id = "dashboard_card",
+        title = "Dashboard card",
+        subtitle = "800 × 520 metric header & summary grid",
+        width = 800f,
+        height = 520f,
+        group = "Web",
+        tags = listOf("dashboard", "metrics"),
+        accentHex = "#3DBCAA"
+    )
+}
+
 object KitsRepository {
 
     /** Web's default board token set (StudioSheet Styles shows Industrial Steel). */
@@ -318,33 +380,40 @@ object KitsRepository {
     fun createInitialScene(tokens: DesignTokens): List<SceneNode> = listOf(
         SceneNode(
             id = VectorMath.uid("kicker"), name = "System Kicker", type = NodeType.TEXT,
-            x = 44f, y = 112f, width = 260f, height = 24f, fill = FillValue(tokens.primaryHex),
-            text = "M Y   D E S I G N   S Y S T E M", fontSize = 13f, fontWeight = 600
+            x = 32f, y = 110f, width = 260f, height = 24f, fill = FillValue(tokens.primaryHex),
+            text = "I N K   S T U D I O", fontSize = 12f, fontWeight = 600
         ),
         SceneNode(
             id = VectorMath.uid("heading"), name = "First board", type = NodeType.TEXT,
-            x = 44f, y = 148f, width = 280f, height = 54f, fill = FillValue(tokens.surfaceHex),
+            x = 32f, y = 142f, width = 300f, height = 54f, fill = FillValue(tokens.inkHex),
             text = "First board", fontSize = 42f, fontWeight = 700,
             keyframes = mapOf(
                 KeyframeProperty.Y to listOf(
-                    Keyframe(VectorMath.uid("kf"), 0L, 160f, EasingType.EXPO_OUT),
-                    Keyframe(VectorMath.uid("kf"), 650L, 148f, EasingType.EXPO_OUT)
+                    Keyframe(VectorMath.uid("kf"), 0L, 156f, EasingType.EXPO_OUT),
+                    Keyframe(VectorMath.uid("kf"), 650L, 142f, EasingType.EXPO_OUT)
                 )
             ),
             staggerMs = 40L
         ),
         SceneNode(
+            id = VectorMath.uid("subtitle"), name = "Starter Subtitle", type = NodeType.TEXT,
+            x = 32f, y = 204f, width = 316f, height = 42f, fill = FillValue("#A1A1AA"),
+            text = "Tap any layer to edit, or spin the corner wheels to add blocks and tools.",
+            fontSize = 14f, fontWeight = 400, staggerMs = 50L
+        ),
+        SceneNode(
             id = VectorMath.uid("card"), name = "Weekly report", type = NodeType.CARD,
             kitId = "kit-card", tokenBound = true,
-            x = 24f, y = 344f, width = 204f, height = 158f, fill = FillValue(tokens.surfaceHex),
+            x = 24f, y = 328f, width = 212f, height = 166f, fill = FillValue(tokens.surfaceHex),
+            strokeHex = "#3F3F46", strokeWidth = 1.25f,
             cornerRadius = tokens.radius, cardTitle = "Weekly report",
             cardSubtitle = "Your highlights, summarised every Monday morning.",
             cardAction = "View report ->", staggerMs = 60L
         ),
         SceneNode(
-            id = VectorMath.uid("blob"), name = "Muted Pebble Blob", type = NodeType.BLOB,
-            x = 256f, y = 332f, width = 150f, height = 164f, fill = FillValue("#8E9196"),
-            opacity = 0.94f, anchors = VectorMath.generateBlobAnchors(150f, 164f, 6, 2.4f),
+            id = VectorMath.uid("blob"), name = "Lilac Pebble Blob", type = NodeType.BLOB,
+            x = 256f, y = 322f, width = 140f, height = 166f, fill = FillValue("#B8A9C9"),
+            opacity = 0.94f, anchors = VectorMath.generateBlobAnchors(140f, 166f, 6, 2.4f),
             closed = true,
             keyframes = mapOf(
                 KeyframeProperty.SCALE to listOf(
@@ -355,4 +424,126 @@ object KitsRepository {
             )
         )
     )
+
+    fun createTemplateScene(template: BoardTemplate, tokens: DesignTokens, artboardId: String): List<SceneNode> {
+        val raw = when (template) {
+            BoardTemplate.BLANK -> emptyList()
+            BoardTemplate.STARTER -> createInitialScene(tokens)
+            BoardTemplate.MOBILE_APP -> listOf(
+                SceneNode(
+                    id = VectorMath.uid("badge"), name = "App Eyebrow", type = NodeType.TEXT,
+                    x = 28f, y = 84f, width = 220f, height = 22f, fill = FillValue("#638BFF"),
+                    text = "N E W   R E L E A S E", fontSize = 11f, fontWeight = 600
+                ),
+                SceneNode(
+                    id = VectorMath.uid("hero"), name = "Hero Title", type = NodeType.TEXT,
+                    x = 28f, y = 116f, width = 336f, height = 96f, fill = FillValue(tokens.inkHex),
+                    text = "Ship fluid\ninterfaces.", fontSize = 40f, fontWeight = 700,
+                    keyframes = mapOf(
+                        KeyframeProperty.Y to listOf(
+                            Keyframe(VectorMath.uid("kf"), 0L, 134f, EasingType.EXPO_OUT),
+                            Keyframe(VectorMath.uid("kf"), 600L, 116f, EasingType.EXPO_OUT)
+                        )
+                    )
+                ),
+                SceneNode(
+                    id = VectorMath.uid("copy"), name = "Hero Subtitle", type = NodeType.TEXT,
+                    x = 28f, y = 224f, width = 330f, height = 46f, fill = FillValue("#A1A1AA"),
+                    text = "Compose real motion, typography, and interactive cards in one place.",
+                    fontSize = 14f, fontWeight = 400
+                ),
+                SceneNode(
+                    id = VectorMath.uid("panel"), name = "Feature Card", type = NodeType.CARD,
+                    kitId = "kit-card", tokenBound = true,
+                    x = 28f, y = 304f, width = 337f, height = 190f, fill = FillValue(tokens.surfaceHex),
+                    strokeHex = "#3F3F46", strokeWidth = 1.25f,
+                    cornerRadius = 16f, cardTitle = "Design tokens",
+                    cardSubtitle = "Update colors and radius once to restyle every card on the board.",
+                    cardAction = "Explore kits ->", staggerMs = 60L
+                ),
+                SceneNode(
+                    id = VectorMath.uid("cta"), name = "Primary CTA", type = NodeType.RECT,
+                    x = 28f, y = 524f, width = 337f, height = 54f, fill = FillValue("#638BFF"),
+                    cornerRadius = 14f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("cta_label"), name = "CTA Label", type = NodeType.TEXT,
+                    x = 28f, y = 540f, width = 337f, height = 24f, fill = FillValue("#FFFFFF"),
+                    text = "Get started", fontSize = 15f, fontWeight = 700
+                )
+            )
+            BoardTemplate.SOCIAL_POSTER -> listOf(
+                SceneNode(
+                    id = VectorMath.uid("poster_bg"), name = "Poster Backdrop", type = NodeType.RECT,
+                    x = 64f, y = 64f, width = 952f, height = 1222f, fill = FillValue(tokens.surfaceHex),
+                    strokeHex = "#3F3F46", strokeWidth = 3f, cornerRadius = 36f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("poster_orb"), name = "Accent Orb", type = NodeType.BLOB,
+                    x = 560f, y = 160f, width = 400f, height = 400f, fill = FillValue(tokens.primaryHex),
+                    opacity = 0.88f, anchors = VectorMath.generateBlobAnchors(400f, 400f, 7, 2.2f),
+                    closed = true,
+                    keyframes = mapOf(
+                        KeyframeProperty.SCALE to listOf(
+                            Keyframe(VectorMath.uid("kf"), 0L, 0.94f, EasingType.SPRING),
+                            Keyframe(VectorMath.uid("kf"), 1200L, 1.06f, EasingType.SPRING),
+                            Keyframe(VectorMath.uid("kf"), 2400L, 0.94f, EasingType.SPRING)
+                        )
+                    )
+                ),
+                SceneNode(
+                    id = VectorMath.uid("poster_tag"), name = "Poster Kicker", type = NodeType.TEXT,
+                    x = 124f, y = 150f, width = 460f, height = 40f, fill = FillValue(tokens.primaryHex),
+                    text = "I N K   S T U D I O   ·   2 0 2 6", fontSize = 24f, fontWeight = 600
+                ),
+                SceneNode(
+                    id = VectorMath.uid("poster_title"), name = "Poster Headline", type = NodeType.TEXT,
+                    x = 124f, y = 740f, width = 820f, height = 260f, fill = FillValue(tokens.inkHex),
+                    text = "Design that\nmoves with\nintent.", fontSize = 84f, fontWeight = 700
+                ),
+                SceneNode(
+                    id = VectorMath.uid("poster_sub"), name = "Poster Footer", type = NodeType.TEXT,
+                    x = 124f, y = 1140f, width = 760f, height = 60f, fill = FillValue("#A1A1AA"),
+                    text = "Crafted locally on Android · Export PNG, SVG & motion.", fontSize = 28f, fontWeight = 400
+                )
+            )
+            BoardTemplate.DASHBOARD_CARD -> listOf(
+                SceneNode(
+                    id = VectorMath.uid("dash_title"), name = "Dashboard Heading", type = NodeType.TEXT,
+                    x = 44f, y = 40f, width = 420f, height = 44f, fill = FillValue(tokens.inkHex),
+                    text = "Studio Overview", fontSize = 30f, fontWeight = 700
+                ),
+                SceneNode(
+                    id = VectorMath.uid("dash_sub"), name = "Dashboard Date", type = NodeType.TEXT,
+                    x = 44f, y = 84f, width = 420f, height = 24f, fill = FillValue("#A1A1AA"),
+                    text = "Updated just now · Local workspace", fontSize = 14f, fontWeight = 400
+                ),
+                SceneNode(
+                    id = VectorMath.uid("dash_c1"), name = "Metric Card 1", type = NodeType.CARD,
+                    kitId = "kit-card", tokenBound = true,
+                    x = 44f, y = 136f, width = 344f, height = 160f, fill = FillValue(tokens.surfaceHex),
+                    strokeHex = "#3F3F46", strokeWidth = 1.25f, cornerRadius = 14f,
+                    cardTitle = "12,480", cardSubtitle = "Monthly active frames rendered", cardAction = "+18.4% ->"
+                ),
+                SceneNode(
+                    id = VectorMath.uid("dash_c2"), name = "Metric Card 2", type = NodeType.CARD,
+                    kitId = "kit-card", tokenBound = true,
+                    x = 412f, y = 136f, width = 344f, height = 160f, fill = FillValue(tokens.surfaceHex),
+                    strokeHex = "#3F3F46", strokeWidth = 1.25f, cornerRadius = 14f,
+                    cardTitle = "98.6%", cardSubtitle = "On-target 60fps playback", cardAction = "Inspect ->"
+                ),
+                SceneNode(
+                    id = VectorMath.uid("dash_bar"), name = "Summary Banner", type = NodeType.RECT,
+                    x = 44f, y = 324f, width = 712f, height = 144f, fill = FillValue(tokens.surfaceHex),
+                    strokeHex = "#3DBCAA", strokeWidth = 1.5f, cornerRadius = 14f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("dash_bar_label"), name = "Banner Text", type = NodeType.TEXT,
+                    x = 72f, y = 376f, width = 620f, height = 36f, fill = FillValue(tokens.inkHex),
+                    text = "Drop any chart or table block here from Kits.", fontSize = 18f, fontWeight = 600
+                )
+            )
+        }
+        return raw.map { it.copy(artboardId = artboardId) }
+    }
 }

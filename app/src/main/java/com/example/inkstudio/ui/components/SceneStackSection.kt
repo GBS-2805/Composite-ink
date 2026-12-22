@@ -1,0 +1,553 @@
+package com.example.inkstudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.example.inkstudio.data.LayerTree
+import com.example.inkstudio.model.LayerTarget
+import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.viewmodel.StudioUiState
+import com.example.inkstudio.viewmodel.StudioViewModel
+import java.util.Locale
+
+/**
+ * Upgraded Scene Stack section for the Layers tab:
+ * - Search bar and type filter chips (All, Text, Shape, Block, Media)
+ * - Batch multi-select actions (Hide/Show, Lock/Unlock, Delete with confirm)
+ * - Direct vertical drag-to-reorder handle on every row with haptic feedback
+ */
+@Composable
+fun SceneStackSection(
+    state: StudioUiState,
+    vm: StudioViewModel,
+    surfaceColor: Color,
+    surface2Color: Color,
+    inkColor: Color,
+    ink2Color: Color,
+    mutedColor: Color,
+    lineColor: Color,
+    accentColor: Color,
+    typeLabelFor: (SceneNode) -> String,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val rowStepPx = with(density) { 64.dp.toPx() }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var activeFilter by remember { mutableStateOf(LayerTree.LayerFilter.ALL) }
+    var batchMode by remember { mutableStateOf(false) }
+    var batchIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
+    var draggingNodeId by remember { mutableStateOf<String?>(null) }
+    var dragVisualOffsetY by remember { mutableFloatStateOf(0f) }
+
+    val boardNodes = remember(state.nodes, state.activeArtboardId) {
+        state.nodes.filter { it.artboardId == state.activeArtboardId || it.artboardId.isBlank() }
+    }
+    val filteredTopFirst = remember(boardNodes, searchQuery, activeFilter) {
+        LayerTree.filterNodes(boardNodes, searchQuery, activeFilter).asReversed()
+    }
+    val canDragReorder = searchQuery.isBlank() && activeFilter == LayerTree.LayerFilter.ALL && !batchMode
+    val activeBatchNodes = remember(boardNodes, batchIds) {
+        boardNodes.filter { it.id in batchIds }
+    }
+    val allSelectedHidden = activeBatchNodes.isNotEmpty() && activeBatchNodes.none { it.visible }
+    val allSelectedLocked = activeBatchNodes.isNotEmpty() && activeBatchNodes.all { it.locked }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Header + Batch mode toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Scene Stack (${filteredTopFirst.size}/${boardNodes.size})",
+                fontFamily = Jakarta,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = inkColor
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .height(48.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        batchMode = !batchMode
+                        if (!batchMode) batchIds = emptySet()
+                    }
+                    .semantics { contentDescription = if (batchMode) "Exit batch selection" else "Batch select layers" }
+                    .testTag("layers_batch_toggle"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (batchMode) accentColor.copy(alpha = 0.2f) else surface2Color)
+                        .border(1.dp, if (batchMode) accentColor else lineColor, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (batchMode) "Done" else "Batch",
+                        fontFamily = Mono,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (batchMode) accentColor else inkColor
+                    )
+                }
+            }
+        }
+
+        // Search bar (48dp height)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(surface2Color)
+                .border(1.dp, lineColor, RoundedCornerShape(12.dp))
+                .padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Rounded.Search, contentDescription = null, tint = mutedColor, modifier = Modifier.size(18.dp))
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = Jakarta, fontSize = 13.sp, color = inkColor),
+                    cursorBrush = SolidColor(accentColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("layers_search_input")
+                )
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = "Search layers…",
+                        fontFamily = Jakarta,
+                        fontSize = 13.sp,
+                        color = mutedColor
+                    )
+                }
+            }
+            if (searchQuery.isNotEmpty()) {
+                IconButton(
+                    onClick = { searchQuery = "" },
+                    modifier = Modifier.size(48.dp).testTag("layers_search_clear")
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = mutedColor, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+
+        // Type filter chips (48dp touch height)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            LayerTree.LayerFilter.entries.forEach { f ->
+                val active = activeFilter == f
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            activeFilter = f
+                        }
+                        .semantics { contentDescription = "Filter layers by ${f.label}" }
+                        .testTag("layers_filter_${f.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (active) accentColor.copy(alpha = 0.2f) else surfaceColor)
+                            .border(1.dp, if (active) accentColor else lineColor, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = f.label,
+                            fontFamily = Mono,
+                            fontSize = 9.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) inkColor else mutedColor
+                        )
+                    }
+                }
+            }
+        }
+
+        // Batch actions bar
+        if (batchMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentColor.copy(alpha = 0.12f))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .testTag("layers_batch_bar"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .clickable {
+                            batchIds = if (batchIds.size == filteredTopFirst.size && filteredTopFirst.isNotEmpty()) {
+                                emptySet()
+                            } else {
+                                filteredTopFirst.map { it.id }.toSet()
+                            }
+                        }
+                        .padding(horizontal = 6.dp)
+                        .testTag("layers_batch_select_all"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (batchIds.isEmpty()) "All (${filteredTopFirst.size})" else "${batchIds.size} sel",
+                        fontFamily = Mono,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = inkColor
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            if (batchIds.isNotEmpty()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setBatchVisibility(batchIds, visible = allSelectedHidden)
+                            }
+                        },
+                        enabled = batchIds.isNotEmpty(),
+                        modifier = Modifier.size(48.dp).testTag("layers_batch_visibility")
+                    ) {
+                        Icon(
+                            if (allSelectedHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            contentDescription = if (allSelectedHidden) "Show selected layers" else "Hide selected layers",
+                            tint = if (batchIds.isNotEmpty()) inkColor else mutedColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (batchIds.isNotEmpty()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setBatchLocked(batchIds, locked = !allSelectedLocked)
+                            }
+                        },
+                        enabled = batchIds.isNotEmpty(),
+                        modifier = Modifier.size(48.dp).testTag("layers_batch_lock")
+                    ) {
+                        Icon(
+                            if (allSelectedLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                            contentDescription = if (allSelectedLocked) "Unlock selected layers" else "Lock selected layers",
+                            tint = if (batchIds.isNotEmpty()) inkColor else mutedColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (batchIds.isNotEmpty()) confirmBatchDelete = true
+                        },
+                        enabled = batchIds.isNotEmpty(),
+                        modifier = Modifier.size(48.dp).testTag("layers_batch_delete")
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete selected layers",
+                            tint = if (batchIds.isNotEmpty()) Color(0xFFDC2626) else mutedColor,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredTopFirst.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(surfaceColor)
+                    .border(1.dp, lineColor, RoundedCornerShape(12.dp))
+                    .padding(vertical = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (boardNodes.isEmpty()) "No layers on this artboard yet." else "No layers match your search or filter.",
+                    fontFamily = Jakarta,
+                    fontSize = 12.sp,
+                    color = mutedColor
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                filteredTopFirst.forEach { node ->
+                    val isDragging = draggingNodeId == node.id
+                    val isSel = if (batchMode) node.id in batchIds else state.selectedIds.contains(node.id)
+                    val rowShape = RoundedCornerShape(12.dp)
+                    val nodeIdRef by rememberUpdatedState(node.id)
+                    var dragAccum by remember(node.id) { mutableFloatStateOf(0f) }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragVisualOffsetY else 0f
+                                shadowElevation = if (isDragging) 12f else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                            }
+                            .heightIn(min = 56.dp)
+                            .clip(rowShape)
+                            .background(if (isSel || isDragging) surface2Color else surfaceColor)
+                            .border(
+                                width = if (isSel || isDragging) 1.2.dp else 0.8.dp,
+                                color = if (isSel || isDragging) accentColor else lineColor,
+                                shape = rowShape
+                            )
+                            .padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
+                            .testTag("layer_row_${node.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (batchMode) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    batchIds = if (node.id in batchIds) batchIds - node.id else batchIds + node.id
+                                },
+                                modifier = Modifier.size(48.dp).testTag("layer_check_${node.id}")
+                            ) {
+                                Icon(
+                                    if (node.id in batchIds) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                    contentDescription = if (node.id in batchIds) "Deselect ${node.name}" else "Select ${node.name}",
+                                    tint = if (node.id in batchIds) accentColor else mutedColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        } else {
+                            // Drag handle for direct reordering
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .alpha(if (canDragReorder) 1f else 0.25f)
+                                    .pointerInput(node.id, canDragReorder) {
+                                        if (!canDragReorder) return@pointerInput
+                                        detectVerticalDragGestures(
+                                            onDragStart = {
+                                                draggingNodeId = nodeIdRef
+                                                dragAccum = 0f
+                                                dragVisualOffsetY = 0f
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDragEnd = {
+                                                draggingNodeId = null
+                                                dragAccum = 0f
+                                                dragVisualOffsetY = 0f
+                                            },
+                                            onDragCancel = {
+                                                draggingNodeId = null
+                                                dragAccum = 0f
+                                                dragVisualOffsetY = 0f
+                                            },
+                                            onVerticalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragAccum += dragAmount
+                                                dragVisualOffsetY = dragAccum
+                                                val steps = (dragAccum / rowStepPx).toInt()
+                                                if (steps != 0) {
+                                                    vm.moveLayerBy(nodeIdRef, steps)
+                                                    dragAccum -= steps * rowStepPx
+                                                    dragVisualOffsetY = dragAccum
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+                                        )
+                                    }
+                                    .semantics { contentDescription = "Drag to reorder ${node.name}" }
+                                    .testTag("layer_drag_${node.id}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.DragIndicator,
+                                    contentDescription = null,
+                                    tint = if (isDragging) accentColor else ink2Color,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    if (batchMode) {
+                                        batchIds = if (node.id in batchIds) batchIds - node.id else batchIds + node.id
+                                    } else {
+                                        vm.selectOnlyLayer(LayerTarget(nodeId = node.id))
+                                        vm.openSheet(SheetTab.INSPECTOR)
+                                    }
+                                }
+                                .padding(vertical = 4.dp, horizontal = 2.dp)
+                        ) {
+                            Text(
+                                text = node.name,
+                                fontFamily = Jakarta,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (node.visible) inkColor else mutedColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${typeLabelFor(node)} · ${Math.round(node.opacity * 100)}% · ${node.blendMode.name.lowercase(Locale.US)}",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                color = mutedColor,
+                                maxLines = 1
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.toggleLayerVisibility(LayerTarget(nodeId = node.id))
+                                },
+                                modifier = Modifier.size(48.dp).testTag("layer_eye_${node.id}")
+                            ) {
+                                Icon(
+                                    if (node.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}",
+                                    tint = if (node.visible) ink2Color else mutedColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.toggleLayerLocked(LayerTarget(nodeId = node.id))
+                                },
+                                modifier = Modifier.size(48.dp).testTag("layer_lock_${node.id}")
+                            ) {
+                                Icon(
+                                    if (node.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}",
+                                    tint = if (node.locked) accentColor else ink2Color,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmBatchDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmBatchDelete = false },
+            title = { Text("Delete ${batchIds.size} layers?", fontFamily = Jakarta, fontWeight = FontWeight.Bold) },
+            text = { Text("You can undo this immediately from the timeline toolbar.", fontFamily = Jakarta) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteLayersByIds(batchIds)
+                        batchIds = emptySet()
+                        batchMode = false
+                        confirmBatchDelete = false
+                    }
+                ) {
+                    Text("Delete", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBatchDelete = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}

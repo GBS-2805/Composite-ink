@@ -35,24 +35,41 @@ internal data class WheelGlState(
     val heatOn: Float,
     val time: Float,
     val heat: Boolean,
-    val excl: FloatArray
+    val excl: FloatArray,
+    val interactive: Boolean = false
 ) {
     // Frozen proof clocks and settled rest frames produce identical state;
     // skip the GL draw so the emulator/software GL pipe stays free for HWUI.
     fun sameAs(o: WheelGlState): Boolean =
         count == o.count && hotX == o.hotX && hotY == o.hotY &&
             hotRadius == o.hotRadius && heatOn == o.heatOn && time == o.time &&
-            heat == o.heat && blobData.contentEquals(o.blobData) &&
+            heat == o.heat && interactive == o.interactive &&
+            blobData.contentEquals(o.blobData) &&
+            coolData.contentEquals(o.coolData) && excl.contentEquals(o.excl)
+
+    // Compare everything except ambient time so idle software-GL frames don't
+    // hammer SwiftShader for a sub-pixel wobble.
+    fun geometrySameAs(o: WheelGlState): Boolean =
+        count == o.count && hotX == o.hotX && hotY == o.hotY &&
+            hotRadius == o.hotRadius && heatOn == o.heatOn &&
+            heat == o.heat &&
+            blobData.contentEquals(o.blobData) &&
             coolData.contentEquals(o.coolData) && excl.contentEquals(o.excl)
 }
 
-internal class WheelGlTextureView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
+internal class WheelGlTextureView(
+    context: Context,
+    private val onGlFailure: () -> Unit = {},
+    private val onRendererDetected: (Boolean) -> Unit = {}
+) : TextureView(context), TextureView.SurfaceTextureListener {
+    private val wakeLock = Object()
     private val pending = AtomicReference<WheelGlState?>(null)
     private val egl = WheelEgl()
     @Volatile private var running = false
+    @Volatile private var bufferW = 0
+    @Volatile private var bufferH = 0
+    @Volatile private var isSoftware = false
     private var renderThread: Thread? = null
-    private var bufferW = 0
-    private var bufferH = 0
 
     init {
         isOpaque = false
@@ -63,6 +80,7 @@ internal class WheelGlTextureView(context: Context) : TextureView(context), Text
 
     fun submit(state: WheelGlState) {
         pending.set(state)
+        synchronized(wakeLock) { wakeLock.notifyAll() }
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
@@ -70,48 +88,105 @@ internal class WheelGlTextureView(context: Context) : TextureView(context), Text
         bufferH = height
         running = true
         renderThread = Thread({
-            if (!egl.create(surface)) {
+            var created = false
+            var software = false
+            try {
+                // Brief settle so ViewRootImpl commits its initial frame before
+                // wheel EGL contexts initialize on the shared GL pipe.
+                Thread.sleep(160L)
+                if (!running) return@Thread
+                created = synchronized(WHEEL_GL_LOCK) {
+                    val ok = egl.create(surface)
+                    if (ok) {
+                        val renderer = (GLES20.glGetString(GLES20.GL_RENDERER) ?: "").lowercase()
+                        software = SOFTWARE_RENDERERS.any { renderer.contains(it) }
+                        isSoftware = software
+                        egl.configureBackingScale(if (software) SOFTWARE_BUFFER_SCALE else WHEEL_BUFFER_SCALE)
+                        Log.d("WheelGl", "renderer=$renderer software=$software")
+                    }
+                    ok
+                }
+            } catch (_: InterruptedException) {
+                return@Thread
+            } catch (t: Throwable) {
+                Log.w("WheelGl", "EGL init failed; falling back to static wheel art", t)
+                created = false
+            }
+            if (!created || !running) {
                 running = false
+                runCatching { egl.release() }
+                if (!created) post { onGlFailure() }
                 return@Thread
             }
-            val renderer = (GLES20.glGetString(GLES20.GL_RENDERER) ?: "").lowercase()
-            val software = SOFTWARE_RENDERERS.any { renderer.contains(it) }
-            Log.d("WheelGl", "renderer=$renderer software=$software")
+            post { onRendererDetected(software) }
             var lastDrawn: WheelGlState? = null
             try {
-                // On software GL, let HWUI finish its startup shader compile
-                // before the wheel threads start using the shared GL pipe.
-                if (software) Thread.sleep(1200)
                 while (running) {
                     val frameStart = SystemClock.uptimeMillis()
                     val next = pending.getAndSet(null)
-                    if (next != null && (lastDrawn == null || !next.sameAs(lastDrawn!!))) {
-                        egl.draw(next, bufferW, bufferH)
-                        egl.swap()
+                    if (next == null) {
+                        synchronized(wakeLock) {
+                            if (running && pending.get() == null) {
+                                wakeLock.wait(250L)
+                            }
+                        }
+                        continue
+                    }
+                    val skipIdleSoftware = software && !next.interactive &&
+                        lastDrawn != null && next.geometrySameAs(lastDrawn!!)
+                    val unchanged = lastDrawn != null && next.sameAs(lastDrawn!!)
+                    if (!unchanged && !skipIdleSoftware) {
+                        if (software) {
+                            synchronized(WHEEL_GL_LOCK) {
+                                egl.draw(next, bufferW, bufferH)
+                                egl.swap()
+                            }
+                        } else {
+                            egl.draw(next, bufferW, bufferH)
+                            egl.swap()
+                        }
                         lastDrawn = next
                     }
-                    val minInterval = if (software) 220L else 4L
+                    val minInterval = when {
+                        next.interactive && software -> 28L
+                        next.interactive -> 16L
+                        software -> 200L
+                        else -> 33L
+                    }
                     val waitMs = minInterval - (SystemClock.uptimeMillis() - frameStart)
-                    if (waitMs > 4L) Thread.sleep(waitMs) else Thread.sleep(4)
+                    if (waitMs > 2L) {
+                        synchronized(wakeLock) {
+                            if (running) wakeLock.wait(waitMs)
+                        }
+                    }
                 }
             } catch (_: InterruptedException) {
+            } catch (t: Throwable) {
+                Log.w("WheelGl", "EGL render failed; falling back to static wheel art", t)
+                post { onGlFailure() }
             } finally {
-                egl.release()
+                running = false
+                runCatching { egl.release() }
             }
-        }, "wheel-gl").apply { start() }
+        }, "wheel-gl").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
         bufferW = width
         bufferH = height
+        synchronized(wakeLock) { wakeLock.notifyAll() }
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         running = false
+        synchronized(wakeLock) { wakeLock.notifyAll() }
         renderThread?.let { thread ->
             thread.interrupt()
             try {
-                thread.join(600)
+                thread.join(250)
             } catch (_: InterruptedException) {
             }
         }
@@ -122,6 +197,8 @@ internal class WheelGlTextureView(context: Context) : TextureView(context), Text
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
 }
 
+private val WHEEL_GL_LOCK = Any()
+private const val SOFTWARE_BUFFER_SCALE = 1.5f
 private val SOFTWARE_RENDERERS = listOf("swiftshader", "emulator", "translator", "llvmpipe", "softpipe")
 
 private class WheelEgl {
@@ -133,6 +210,11 @@ private class WheelEgl {
     private var quadBuf = 0
     private var fbo = 0
     private var fboTexture = 0
+    private var fboW = 0
+    private var fboH = 0
+    private var aPosProgram = -1
+    private var aPosBlit = -1
+    private var uTexBlit = -1
     private var uRes = -1
     private var uCount = -1
     private var uBlobs = -1
@@ -165,13 +247,13 @@ private class WheelEgl {
         if (!EGL14.eglChooseConfig(display, configAttrs, 0, configs, 0, 1, numConfigs, 0) ||
             numConfigs[0] <= 0 || configs[0] == null
         ) return false
-        val config = configs[0]!!
+        val chosenConfig = configs[0] ?: return false
         context = EGL14.eglCreateContext(
-            display, config, EGL14.EGL_NO_CONTEXT,
+            display, chosenConfig, EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0
         )
         if (context == EGL14.EGL_NO_CONTEXT) return false
-        surface = EGL14.eglCreateWindowSurface(display, config, texture, intArrayOf(EGL14.EGL_NONE), 0)
+        surface = EGL14.eglCreateWindowSurface(display, chosenConfig, texture, intArrayOf(EGL14.EGL_NONE), 0)
         if (surface == EGL14.EGL_NO_SURFACE) return false
         if (!EGL14.eglMakeCurrent(display, surface, surface, context)) return false
 
@@ -189,8 +271,8 @@ private class WheelEgl {
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices.size * 4, vb, GLES20.GL_STATIC_DRAW)
 
         // Web canvas backing store: 172 x 210 CSS px * min(dpr, 2).
-        val fw = (WHEEL_WIDTH_DP * WHEEL_BUFFER_SCALE).toInt()
-        val fh = (WHEEL_HEIGHT_DP * WHEEL_BUFFER_SCALE).toInt()
+        fboW = (WHEEL_WIDTH_DP * WHEEL_BUFFER_SCALE).toInt()
+        fboH = (WHEEL_HEIGHT_DP * WHEEL_BUFFER_SCALE).toInt()
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
         fboTexture = tex[0]
@@ -201,7 +283,7 @@ private class WheelEgl {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexImage2D(
             GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
-            fw, fh, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
+            fboW, fboH, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
         )
         val fbs = IntArray(1)
         GLES20.glGenFramebuffers(1, fbs, 0)
@@ -216,6 +298,9 @@ private class WheelEgl {
         }
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
 
+        aPosProgram = GLES20.glGetAttribLocation(program, "a_pos")
+        aPosBlit = GLES20.glGetAttribLocation(blitProgram, "a_pos")
+        uTexBlit = GLES20.glGetUniformLocation(blitProgram, "u_tex")
         uRes = GLES20.glGetUniformLocation(program, "u_resolution")
         uCount = GLES20.glGetUniformLocation(program, "u_count")
         uBlobs = GLES20.glGetUniformLocation(program, "u_blobs[0]")
@@ -229,15 +314,37 @@ private class WheelEgl {
         return true
     }
 
+    fun configureBackingScale(scale: Float) {
+        val nw = (WHEEL_WIDTH_DP * scale).toInt().coerceAtLeast(64)
+        val nh = (WHEEL_HEIGHT_DP * scale).toInt().coerceAtLeast(64)
+        if (nw == fboW && nh == fboH) return
+        fboW = nw
+        fboH = nh
+        if (fboTexture == 0) return
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexture)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
+            fboW, fboH, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
+        )
+    }
+
     fun draw(state: WheelGlState, viewW: Int, viewH: Int) {
         if (viewW <= 0 || viewH <= 0) return
-        val fw = (WHEEL_WIDTH_DP * WHEEL_BUFFER_SCALE).toInt()
-        val fh = (WHEEL_HEIGHT_DP * WHEEL_BUFFER_SCALE).toInt()
+        val fw = fboW
+        val fh = fboH
         java.util.Arrays.fill(blobFlat, 0f)
         java.util.Arrays.fill(coolFlat, 0f)
         val n = state.count.coerceIn(0, MAX_BLOBS)
-        System.arraycopy(state.blobData, 0, blobFlat, 0, n * 4)
-        System.arraycopy(state.coolData, 0, coolFlat, 0, n)
+        for (i in 0 until n) {
+            val base = i * 4
+            val sigma = state.blobData[base + 2]
+            blobFlat[base] = state.blobData[base]
+            blobFlat[base + 1] = state.blobData[base + 1]
+            // Precompute 1 / (2 * sigma^2) so the fragment shader skips 34 divisions per pixel.
+            blobFlat[base + 2] = if (sigma > 0.001f) 1f / (2f * sigma * sigma) else 0f
+            blobFlat[base + 3] = state.blobData[base + 3]
+            coolFlat[i] = state.coolData[i]
+        }
 
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
@@ -255,27 +362,21 @@ private class WheelEgl {
         GLES20.glUniform4f(uExcl0, state.excl[0], state.excl[1], state.excl[2], state.excl[3])
         GLES20.glUniform4f(uExcl1, state.excl[4], state.excl[5], state.excl[6], state.excl[7])
         GLES20.glUniform1fv(uCool, MAX_BLOBS, coolFlat, 0)
-        drawQuad(program)
+        drawQuad(aPosProgram)
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         GLES20.glViewport(0, 0, viewW, viewH)
         GLES20.glClearColor(0f, 0f, 0f, 0f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUseProgram(blitProgram)
-        val loc = GLES20.glGetAttribLocation(blitProgram, "a_pos")
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexture)
-        val texLoc = GLES20.glGetUniformLocation(blitProgram, "u_tex")
-        GLES20.glUniform1i(texLoc, 0)
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadBuf)
-        GLES20.glEnableVertexAttribArray(loc)
-        GLES20.glVertexAttribPointer(loc, 2, GLES20.GL_FLOAT, false, 0, 0)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(loc)
+        GLES20.glUniform1i(uTexBlit, 0)
+        drawQuad(aPosBlit)
     }
 
-    private fun drawQuad(prog: Int) {
-        val loc = GLES20.glGetAttribLocation(prog, "a_pos")
+    private fun drawQuad(loc: Int) {
+        if (loc < 0) return
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadBuf)
         GLES20.glEnableVertexAttribArray(loc)
         GLES20.glVertexAttribPointer(loc, 2, GLES20.GL_FLOAT, false, 0, 0)
@@ -291,10 +392,17 @@ private class WheelEgl {
 
     fun release() {
         if (display != EGL14.EGL_NO_DISPLAY) {
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
-            if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
+            runCatching {
+                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            }
+            if (surface != EGL14.EGL_NO_SURFACE) {
+                runCatching { EGL14.eglDestroySurface(display, surface) }
+            }
+            if (context != EGL14.EGL_NO_CONTEXT) {
+                runCatching { EGL14.eglDestroyContext(display, context) }
+            }
+            // Do NOT call eglTerminate(EGL_DEFAULT_DISPLAY): it is shared process-wide
+            // with HWUI/Compose and the second wheel TextureView.
         }
         display = EGL14.EGL_NO_DISPLAY
         context = EGL14.EGL_NO_CONTEXT
@@ -380,8 +488,10 @@ float fastExpNeg(float t) {
 }
 
 vec2 evalBlob(vec2 p, vec4 b, float cool) {
+  if (b.w <= 0.0) return vec2(0.0);
   vec2 d = p - b.xy;
-  float t = dot(d, d) / (2.0 * b.z * b.z);
+  // b.z is precomputed 1.0 / (2.0 * sigma * sigma) on the CPU.
+  float t = dot(d, d) * b.z;
   // t >= 12 -> exp(-t) < 6.2e-6; summing all 34 blobs stays under 2e-4
   // field, far below the 0.40 edge and its 0.042 half width. Skipping the
   // tail is visually identical to FRAG_SRC and keeps software GL moving.
@@ -399,12 +509,14 @@ __BLOB_EVAL__
   if (u_excl0.z > 0.0) {
     vec2 q0 = abs(p - u_excl0.xy) - u_excl0.zw;
     float d0 = length(max(q0, 0.0)) + min(max(q0.x, q0.y), 0.0);
-    fAcc -= 1.4 * exp(-max(d0, 0.0) / 7.0);
+    float t0 = max(d0, 0.0) * 0.14285714;
+    if (t0 < 10.0) fAcc -= 1.4 * fastExpNeg(t0);
   }
   if (u_excl1.z > 0.0) {
     vec2 q1 = abs(p - u_excl1.xy) - u_excl1.zw;
     float d1 = length(max(q1, 0.0)) + min(max(q1.x, q1.y), 0.0);
-    fAcc -= 1.4 * exp(-max(d1, 0.0) / 7.0);
+    float t1 = max(d1, 0.0) * 0.14285714;
+    if (t1 < 10.0) fAcc -= 1.4 * fastExpNeg(t1);
   }
   f = fAcc;
   coolMask = clamp(cAcc / max(fAcc, 0.0001), 0.0, 1.0);

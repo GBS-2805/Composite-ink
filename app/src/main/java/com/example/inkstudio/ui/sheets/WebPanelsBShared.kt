@@ -125,7 +125,7 @@ internal fun webTwPalette(dark: Boolean): WebTwPalette =
         surface3 = Color(0xFFE4E4E7),
         ink = Color(0xFF18181B),
         ink2 = Color(0xFF3F3F46),
-        muted = Color(0xFF71717A),
+        muted = Color(0xFF6B6B73),
         line = Color(0x1A18181B),
         lineStrong = Color(0x2E18181B),
         accent = Color(0xFFB583CE),
@@ -174,21 +174,21 @@ internal fun MockTitle(
             text = text,
             fontFamily = Jakarta,
             fontSize = 20.sp,
-            lineHeight = 20.8.sp,
+            lineHeight = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.9).sp,
             color = pal.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.height(20.8.dp)
+            modifier = Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
         )
         Spacer(Modifier.height(5.dp))
         Text(
             text = sub,
             fontFamily = Jakarta,
-            fontSize = 8.4.sp,
-            lineHeight = 12.18.sp,
+            fontSize = 12.5.sp,
+            lineHeight = 18.1.sp,
             color = pal.muted,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             modifier = Modifier.heightIn(min = 12.18.dp)
@@ -207,7 +207,7 @@ internal fun MockSwitch(
 ) {
     Box(
         modifier = modifier
-            .size(31.dp, 18.dp)
+            .size(46.dp, 28.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (on) mockCobalt(pal) else mockLine2(pal))
             .clickable { onClick() }
@@ -215,8 +215,8 @@ internal fun MockSwitch(
     ) {
         Box(
             modifier = Modifier
-                .padding(start = if (on) 15.dp else 2.dp, top = 2.dp)
-                .size(14.dp)
+                .padding(start = if (on) 21.dp else 4.dp, top = 4.dp)
+                .size(20.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color.White)
         )
@@ -225,7 +225,7 @@ internal fun MockSwitch(
 
 internal enum class MockBtnStyle { CARD, INK, PRI }
 
-/** Mockup `.btn`: 35 high, radius 10, Jakarta 7.8 weight 750. */
+/** Action button: 44 high, radius 12, Jakarta 12 weight 750. */
 @Composable
 internal fun MockBtn(
     label: String,
@@ -236,7 +236,7 @@ internal fun MockBtn(
     tag: String = "",
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     val bg = when (style) {
         MockBtnStyle.CARD -> pal.card
         MockBtnStyle.INK -> pal.ink
@@ -249,7 +249,7 @@ internal fun MockBtn(
     }
     Box(
         modifier = modifier
-            .height(35.dp)
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .then(if (style == MockBtnStyle.CARD) Modifier.border(1.dp, pal.line, shape) else Modifier)
@@ -260,8 +260,8 @@ internal fun MockBtn(
         Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 7.8.sp,
-            lineHeight = 10.sp,
+            fontSize = 12.sp,
+            lineHeight = 15.4.sp,
             fontWeight = FontWeight(750),
             color = fg,
             maxLines = 1
@@ -269,7 +269,7 @@ internal fun MockBtn(
     }
 }
 
-/** Mockup `.pill`: 25 high, radius 99, Jakarta 7.2 weight 650. */
+/** Option pill: 36 high, radius 99, Jakarta 12 weight 650. */
 @Composable
 internal fun MockPill(
     label: String,
@@ -281,19 +281,19 @@ internal fun MockPill(
 ) {
     Box(
         modifier = modifier
-            .height(25.dp)
+            .height(36.dp)
             .clip(RoundedCornerShape(99.dp))
             .background(if (on) pal.ink else pal.card)
             .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(99.dp))
             .clickable { onClick() }
-            .padding(horizontal = 9.dp)
+            .padding(horizontal = 10.dp)
             .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 7.2.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight(650),
             color = if (on) pal.bg else pal.muted,
             maxLines = 1
@@ -301,7 +301,7 @@ internal fun MockPill(
     }
 }
 
-/** Mockup `.seg`: 2.5px padding, 25px buttons, active ink. */
+/** Segmented option control: 46 high, 38 inner buttons, active ink. */
 @Composable
 internal fun MockSeg(
     options: List<Pair<String, Boolean>>,
@@ -313,19 +313,19 @@ internal fun MockSeg(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(33.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .height(46.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(pal.card)
-            .border(1.dp, pal.line, RoundedCornerShape(9.dp))
-            .padding(2.5.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+            .border(1.dp, pal.line, RoundedCornerShape(13.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { i, (label, on) ->
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(25.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (on) pal.ink else Color.Transparent)
                     .clickable { onSelect(i) }
                     .then(if (i < tags.size && tags[i].isNotBlank()) Modifier.testTag(tags[i]) else Modifier),
@@ -334,7 +334,7 @@ internal fun MockSeg(
                 Text(
                     text = label,
                     fontFamily = Jakarta,
-                    fontSize = 7.2.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight(650),
                     color = if (on) pal.bg else pal.muted,
                     maxLines = 1
@@ -366,8 +366,8 @@ internal fun MockCodeBox(
         if (onText != null) onText() else Text(
             text = text,
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.8.sp,
-            lineHeight = 9.86.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 17.8.sp,
             color = textColor
         )
     }
@@ -663,29 +663,27 @@ internal fun WebPanelTitle(
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth()) {
+        // No fixed heights here: a capped box clips the descenders (the "g" in "Bring a file in.").
         Text(
             text = if (uppercaseTitle) text.uppercase(Locale.US) else text,
             fontFamily = Jakarta,
             fontSize = if (uppercaseTitle) 16.sp else 27.sp,
-            lineHeight = if (uppercaseTitle) 19.2.sp else 27.54.sp,
+            lineHeight = if (uppercaseTitle) 20.sp else 32.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = if (uppercaseTitle) (-0.16).sp else (-1.35).sp,
             color = pal.ink,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier
-                .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .height(if (uppercaseTitle) 19.2.dp else 27.54.dp)
-                .offset(y = if (uppercaseTitle) (-1.5).dp else (-4.4).dp)
+            modifier = Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
         )
         Spacer(Modifier.height(if (uppercaseTitle) 4.dp else 5.dp))
         Text(
             text = sub,
             fontFamily = Jakarta,
-            fontSize = if (uppercaseTitle) 7.8.sp else 9.5.sp,
-            lineHeight = if (uppercaseTitle) 11.31.sp else 13.3.sp,
+            fontSize = if (uppercaseTitle) 12.sp else 13.sp,
+            lineHeight = if (uppercaseTitle) 17.sp else 18.sp,
             color = pal.muted,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.height(if (uppercaseTitle) 11.31.dp else 13.3.dp)
+            modifier = Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
         )
     }
 }
@@ -706,8 +704,8 @@ internal fun WebSecRow(
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.5.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.5.sp,
             letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
             color = pal.ink.copy(alpha = 0.82f),
@@ -716,8 +714,8 @@ internal fun WebSecRow(
         Text(
             text = right.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.7.sp,
             letterSpacing = 0.6.sp,
             color = pal.muted,
             maxLines = 1
@@ -742,8 +740,8 @@ internal fun WebLiSec(
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.5.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.5.sp,
             letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
             color = pal.ink.copy(alpha = 0.82f),
@@ -752,8 +750,8 @@ internal fun WebLiSec(
         Text(
             text = right.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.7.sp,
             letterSpacing = 0.6.sp,
             color = pal.muted,
             maxLines = 1
@@ -772,8 +770,8 @@ internal fun WebNote(text: String, pal: WebSheetPalette, modifier: Modifier = Mo
         Text(
             text = text,
             fontFamily = Jakarta,
-            fontSize = 7.6.sp,
-            lineHeight = 11.02.sp,
+            fontSize = 12.sp,
+            lineHeight = 17.4.sp,
             color = pal.muted
         )
     }
@@ -872,8 +870,8 @@ internal fun WebCodeDialog(
                     Text(
                         text = output.code,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 18.7.sp,
                         color = tw.ink,
                         modifier = Modifier.testTag("code_body")
                     )
@@ -903,7 +901,7 @@ internal fun WebCodeDialog(
                         Text(
                             text = if (copied) "Copied" else "Copy",
                             fontFamily = Jakarta,
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = tw.ink
                         )
@@ -932,7 +930,7 @@ internal fun WebCodeDialog(
                         Text(
                             text = "Download ${output.filename}",
                             fontFamily = Jakarta,
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = tw.accentInk,
                             maxLines = 1
@@ -981,7 +979,7 @@ fun ImportReportCard(report: com.example.inkstudio.engine.imports.ImportReport) 
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 report.headline,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (report.error != null) androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag(if (report.error != null) "import_report_error" else "import_report")
@@ -989,7 +987,7 @@ fun ImportReportCard(report: com.example.inkstudio.engine.imports.ImportReport) 
             report.notes.forEach { note ->
                 Text(
                     "• $note",
-                    fontSize = 10.sp,
+                    fontSize = 13.5.sp,
                     color = if (report.error != null) androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

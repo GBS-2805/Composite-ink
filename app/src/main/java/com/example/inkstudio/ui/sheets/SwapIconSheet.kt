@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,7 +96,7 @@ fun SwapIconSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(card)
                     .border(1.dp, line, RoundedCornerShape(10.dp))
@@ -116,27 +117,35 @@ fun SwapIconSheet(
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 categories.forEach { cat ->
                     val on = cat == category
                     Box(
                         modifier = Modifier
-                            .height(30.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (on) accent else card)
-                            .border(1.dp, if (on) accent else line, RoundedCornerShape(999.dp))
-                            .clickable { category = cat }
-                            .padding(horizontal = 10.dp),
+                            .minimumInteractiveComponentSize()
+                            .height(48.dp)
+                            .clickable { category = cat },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            cat,
-                            fontFamily = Mono,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (on) Color(0xFF24152E) else muted
-                        )
+                        Box(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (on) accent else card)
+                                .border(1.dp, if (on) accent else line, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                cat,
+                                fontFamily = Mono,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (on) Color(0xFF24152E) else muted
+                            )
+                        }
                     }
                 }
             }

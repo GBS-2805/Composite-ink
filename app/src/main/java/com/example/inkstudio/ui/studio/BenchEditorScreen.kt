@@ -31,8 +31,13 @@ import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +46,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,10 +111,14 @@ fun BenchEditorScreen(
     onBack: () -> Unit = {},
     onOpenSheet: (com.example.inkstudio.model.SheetTab) -> Unit = {},
     onCopied: (String) -> Unit = {},
+    onToggleFavorite: (String) -> Unit = {},
+    onResetStyle: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPickerDialog by remember { mutableStateOf(false) }
     var pickerSearch by remember { mutableStateOf("") }
+    var compareAllStages by remember { mutableStateOf(false) }
+    var previewDark by remember { mutableStateOf(false) }
     val selectedBlock = state.benchBlocks.find { it.id == state.selectedBenchBlockId }
         ?: state.benchBlocks.firstOrNull()
     val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -126,23 +136,30 @@ fun BenchEditorScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("bench_back"),
                 contentAlignment = Alignment.Center
             ) {
-                Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(
                     text = selectedBlock?.style?.title?.ifBlank { null }
                         ?: state.catalogueItems.find { it.id == selectedBlock?.itemId }?.name
@@ -162,32 +179,54 @@ fun BenchEditorScreen(
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
+            if (selectedBlock != null) {
+                val isFav = selectedBlock.itemId in state.favoriteBlockIds
+                IconButton(
+                    onClick = { onToggleFavorite(selectedBlock.itemId) },
+                    modifier = Modifier.size(48.dp).testTag("bench_favorite")
+                ) {
+                    Icon(
+                        if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = if (isFav) "Remove from favorites" else "Save to favorites",
+                        tint = if (isFav) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("bench_close"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "Close",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
         // Tab row: Blocks active, the other tabs open their real sheets on the board.
         Row(
-            modifier = Modifier.fillMaxWidth().height(38.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val tabs = listOf(
                     "Blocks" to com.example.inkstudio.model.SheetTab.BLOCKS,
@@ -199,20 +238,27 @@ fun BenchEditorScreen(
                     val selected = label == "Blocks"
                     Box(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable(enabled = !selected) { onOpenSheet(tab) }
-                            .padding(horizontal = 9.dp),
+                            .minimumInteractiveComponentSize()
+                            .height(48.dp)
+                            .clickable(enabled = !selected) { onOpenSheet(tab) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontFamily = Jakarta,
-                            fontSize = 8.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .padding(horizontal = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 9.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -238,14 +284,19 @@ fun BenchEditorScreen(
             val item = state.catalogueItems.find { it.id == block.itemId }
             val frameWidth = (state.benchStageWidth ?: item?.frame ?: 320).coerceAtLeast(240)
             val title = block.style.title.ifBlank { item?.name ?: "Untitled block" }
-            val previewStyle = remember(block.style) {
-                block.style.copy(bgHex = "#F7F5EF", surfaceHex = "#FFFFFF", inkHex = "#151513")
+            val previewStyle = remember(block.style, previewDark) {
+                if (previewDark) {
+                    block.style.copy(bgHex = "#151518", surfaceHex = "#1F2026", inkHex = "#F4F4F5")
+                } else {
+                    block.style.copy(bgHex = "#F7F5EF", surfaceHex = "#FFFFFF", inkHex = "#151513")
+                }
             }
+            val previewPaper = if (previewDark) Color(0xFF151518) else Color(0xFFF7F5EF)
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             val codeSnippet = item?.install?.takeIf { it.isNotBlank() }
                 ?: item?.source?.takeIf { it.isNotBlank() }
                 ?: "block ${block.id} · ${frameWidth} dp"
-            val widths = listOf(null to "Block", 375 to "375", 768 to "768", 1280 to "1280")
+            val widths = listOf(null to "Auto", 375 to "375", 768 to "768", 1280 to "1280")
             val nextWidth = widths[(widths.indexOfFirst { it.first == state.benchStageWidth } + 1) % widths.size].first
 
             LazyColumn(
@@ -255,35 +306,169 @@ fun BenchEditorScreen(
             ) {
                 item(key = "bench-${block.id}") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // block.html: framed bench preview first.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFF7F5EF))
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        // Direct stage width switcher + Compare all 3 + light/dark paper toggle
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                val scale = (maxWidth / frameWidth.dp).coerceAtMost(1f)
-                                EditableBlockRenderer(
-                                    item = item,
-                                    style = previewStyle,
-                                    interactive = false,
+                            items(widths) { (w, label) ->
+                                val active = !compareAllStages && state.benchStageWidth == w
+                                Box(
                                     modifier = Modifier
-                                        .width(frameWidth.dp)
-                                        .graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = TransformOrigin(0.5f, 0f))
-                                )
+                                        .minimumInteractiveComponentSize()
+                                        .height(48.dp)
+                                        .clickable {
+                                            compareAllStages = false
+                                            onStageWidthChange(w)
+                                        }
+                                        .testTag("bench_stage_${label.lowercase()}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, if (active) Color.Transparent else MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 11.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontFamily = Mono,
+                                            fontSize = 8.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
-                            Row(
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .height(48.dp)
+                                        .clickable { compareAllStages = !compareAllStages }
+                                        .testTag("bench_compare_stages"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (compareAllStages) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, if (compareAllStages) Color.Transparent else MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 11.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Compare 3",
+                                            fontFamily = Mono,
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (compareAllStages) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (compareAllStages) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(375 to "PHONE", 768 to "TABLET", 1280 to "DESKTOP").forEach { (w, label) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(108.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(previewPaper)
+                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                    ) {
+                                        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            val scale = (maxWidth / w.dp).coerceAtMost(1f)
+                                            EditableBlockRenderer(
+                                                item = item,
+                                                style = previewStyle,
+                                                interactive = false,
+                                                modifier = Modifier
+                                                    .width(w.dp)
+                                                    .graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = TransformOrigin(0.5f, 0f))
+                                            )
+                                        }
+                                        Text(
+                                            text = "$label · ${w}dp",
+                                            fontFamily = Mono,
+                                            fontSize = 7.sp,
+                                            color = if (previewDark) Color(0xFFD4D4D8) else Color(0xFF3B3833),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                                .background((if (previewDark) Color(0xFF27272A) else Color.White).copy(alpha = 0.88f), RoundedCornerShape(5.dp))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            // block.html: framed bench preview first with surface polarity toggle.
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(7.dp)
-                                    .background(Color.White.copy(alpha = 0.82f), RoundedCornerShape(5.dp))
-                                    .border(1.dp, Color(0x2E141210), RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    .fillMaxWidth()
+                                    .height(164.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(previewPaper)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                             ) {
-                                Text("$frameWidth dp", fontFamily = Mono, fontSize = 5.4.sp, letterSpacing = 0.4.sp, color = Color(0xFF3B3833))
+                                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    val scale = (maxWidth / frameWidth.dp).coerceAtMost(1f)
+                                    EditableBlockRenderer(
+                                        item = item,
+                                        style = previewStyle,
+                                        interactive = false,
+                                        modifier = Modifier
+                                            .width(frameWidth.dp)
+                                            .graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = TransformOrigin(0.5f, 0f))
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { previewDark = !previewDark },
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .size(48.dp)
+                                        .testTag("bench_preview_polarity")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background((if (previewDark) Color(0xFF27272A) else Color.White).copy(alpha = 0.9f))
+                                            .border(1.dp, Color(0x33141210), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            if (previewDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = if (previewDark) "Preview on light paper" else "Preview on dark paper",
+                                            tint = if (previewDark) Color(0xFFFDE68A) else Color(0xFF3B3833),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(7.dp)
+                                        .background((if (previewDark) Color(0xFF27272A) else Color.White).copy(alpha = 0.88f), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Color(0x2E141210), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        "$frameWidth dp",
+                                        fontFamily = Mono,
+                                        fontSize = 7.sp,
+                                        letterSpacing = 0.4.sp,
+                                        color = if (previewDark) Color(0xFFE4E4E7) else Color(0xFF3B3833)
+                                    )
+                                }
                             }
                         }
                         // block.html: title, real description, kind badge.
@@ -366,12 +551,12 @@ fun BenchEditorScreen(
                                 onClick = { onPromoteToCanvas(block) },
                                 icon = Icons.Rounded.ArrowOutward,
                                 modifier = Modifier.weight(1f),
-                                height = 35.dp,
+                                height = 48.dp,
                                 testTag = "bench_drop_canvas_${block.id}"
                             )
                             Box(
                                 modifier = Modifier
-                                    .height(35.dp)
+                                    .height(48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(MaterialTheme.colorScheme.background)
                                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
@@ -379,11 +564,11 @@ fun BenchEditorScreen(
                                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(codeSnippet))
                                         onCopied("Copied block code")
                                     }
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = 14.dp)
                                     .testTag("bench_copy_code"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Copy code", fontFamily = Jakarta, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Copy code", fontFamily = Jakarta, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                         // Token editor stays below the mockup sections.
@@ -397,22 +582,28 @@ fun BenchEditorScreen(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 items(state.benchBlocks, key = { it.id }) { b ->
                                     val label = b.style.title.ifBlank { state.catalogueItems.find { it.id == b.itemId }?.name ?: "Block" }
-                                    MockupPill(label = label, selected = b.id == block.id, onClick = { onSelectBlock(b.id) }, height = 26.dp, fontSize = 6.4.sp, mono = false)
+                                    Box(
+                                        modifier = Modifier.minimumInteractiveComponentSize().height(48.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        MockupPill(label = label, selected = b.id == block.id, onClick = { onSelectBlock(b.id) }, height = 30.dp, fontSize = 8.sp, mono = false)
+                                    }
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                             SmallBenchAction(Icons.Rounded.ArrowUpward, "Move up") { onMoveBlock(block.id, true) }
                             SmallBenchAction(Icons.Rounded.ArrowDownward, "Move down") { onMoveBlock(block.id, false) }
                             SmallBenchAction(Icons.Rounded.ContentCopy, "Duplicate block") { onDuplicateBlock(block.id) }
+                            SmallBenchAction(Icons.Rounded.RestartAlt, "Reset style") { onResetStyle(block.id) }
                             SmallBenchAction(Icons.Rounded.DeleteOutline, "Remove block") { onRemoveBlock(block.id) }
                             Spacer(Modifier.weight(1f))
                             MockupPill(
-                                label = "+ Add block",
+                                label = "+ Add",
                                 selected = true,
                                 onClick = { showPickerDialog = true },
-                                height = 28.dp,
-                                fontSize = 6.6.sp,
+                                height = 40.dp,
+                                fontSize = 9.sp,
                                 mono = false,
                                 inkSelected = true,
                                 testTag = "bench_add_block_button"
@@ -610,11 +801,11 @@ private fun SmallBenchAction(
     description: String,
     onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         Icon(
             icon,
             contentDescription = description,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

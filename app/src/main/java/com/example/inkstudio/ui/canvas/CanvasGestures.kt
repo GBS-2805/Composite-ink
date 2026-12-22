@@ -20,6 +20,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** Long-press delay before the one-finger quick menu opens. */
+const val LONG_PRESS_MS = 450L
+
+/** Finger movement in dp that cancels the long-press timer. */
+const val LONG_PRESS_SLOP_DP = 8f
+
+/** Touch target diameter in dp around each selection corner and the rotate knob. */
+const val SELECTION_HANDLE_HIT_DP = 48f
+
 /** A point in screen dp or world dp. World units are the artboard units. */
 data class CanvasPoint(val x: Float, val y: Float)
 
@@ -65,18 +74,23 @@ object CanvasViewportMath {
         val m = frame?.let { DeviceFrames.margins(it) }
         val frameW = artboard.width + (m?.left ?: 0f) + (m?.right ?: 0f)
         val frameH = artboard.height + (m?.top ?: 0f) + (m?.bottom ?: 0f)
+        // The 57dp SiteChrome row sits above the canvas, so the real canvas
+        // height is vh + 120 - 57. Leave 100dp above the frame (74dp header
+        // guard + 26dp artboard tag) and 80dp below it: usable height is
+        // vh - 117dp, and the fitted frame centre moves down by 10dp.
+        val fitHeight = max(1f, vh - 117f)
         // Low floor so wide laptop mockups still fit whole on a phone-width canvas.
         val fitZoom = VectorMath.clamp(
             min(
                 (vw - 24f) / max(1f, frameW),
-                (vh - 40f) / max(1f, frameH)
+                fitHeight / max(1f, frameH)
             ),
             0.15f,
             2.2f
         )
         return CanvasViewport(
             panX = if (m != null) -((m.right - m.left) / 2f) * fitZoom else 0f,
-            panY = if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f,
+            panY = (if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f) + 10f,
             zoom = fitZoom,
             rotation = 0f
         )
@@ -218,10 +232,20 @@ fun atomsPillPlacement(
     val overlapsBlock = left < maxX && left + ATOMS_PILL_WIDTH_DP > minX &&
         top < maxY && top + ATOMS_PILL_HEIGHT_DP > minY
     // Tag guard pushed the pill onto a top-of-artboard block: put it on the
-    // tag row line at the right canvas edge, clear of the block and the chips.
+    // tag row line, right after the left tag chips (MY + add). The right end
+    // of that row holds the artboard switcher strip with its own add chip,
+    // so a pill placed there sits under that button and cannot be tapped.
     if (naturalTop < minTop && overlapsBlock) {
         val rowTop = tagTop.coerceIn(0f, maxOf(0f, canvasHeight - ATOMS_PILL_HEIGHT_DP))
-        return AtomsPillPlacement(maxLeft, rowTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+        val tagLabel = (artboard.name.split(' ').firstOrNull() ?: "AB").uppercase()
+        val chipW = maxOf(16f + tagLabel.length * 6.2f, 48f)
+        val afterChips = (boardTop.x + chipW + 6f + 24f + 8f).coerceIn(8f, maxLeft)
+        val candOverlaps = afterChips < maxX && afterChips + ATOMS_PILL_WIDTH_DP > minX &&
+            rowTop < maxY && rowTop + ATOMS_PILL_HEIGHT_DP > minY
+        // If the block also covers that spot (block starts under the header
+        // guard), fall back to the right edge like before.
+        val rowLeft = if (candOverlaps) maxLeft else afterChips
+        return AtomsPillPlacement(rowLeft, rowTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
     }
     return AtomsPillPlacement(left, top, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
 }
@@ -253,6 +277,9 @@ data class CanvasGestureContext(
     val snapToPixel: Boolean = false,
     val smartGuidesEnabled: Boolean = true,
     val gridSpacing: Float = 8f,
+    val snapThreshold: Float = 6f,
+    val blockContentBox: Map<String, com.example.inkstudio.model.BlockContentBox> = emptyMap(),
+    val blockFit: Map<String, com.example.inkstudio.data.BlockFitClass> = emptyMap(),
     val isEditingText: Boolean = false,
     val isPlaying: Boolean = false,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
@@ -285,6 +312,7 @@ sealed class CanvasGestureAction {
         val current: CanvasPoint
     ) : CanvasGestureAction()
     object ReturnToSelect : CanvasGestureAction()
+    data class ShowQuickMenu(val kind: CanvasQuickMenuKind, val x: Float, val y: Float) : CanvasGestureAction()
 }
 
 enum class CanvasGestureMode {
@@ -321,6 +349,14 @@ class CanvasGestureMachine {
         var time: Long = -10_000L
     )
 
+    private data class LongPressHold(
+        val pointerId: Int,
+        val timeMs: Long,
+        val x: Float,
+        val y: Float,
+        var fired: Boolean = false
+    )
+
     private data class MultiTouchStart(
         val dist: Float,
         val midX: Float,
@@ -352,6 +388,7 @@ class CanvasGestureMachine {
     private var draftCurrent: CanvasPoint? = null
     private var lastTap = TapRecord()
     private var lastAnchorTap = AnchorTapRecord()
+    private var longPressHold: LongPressHold? = null
 
     val mode: CanvasGestureMode get() = interaction.mode
     val pointerCount: Int get() = pointers.size
@@ -365,6 +402,7 @@ class CanvasGestureMachine {
         draftCurrent = null
         lastTap = TapRecord()
         lastAnchorTap = AnchorTapRecord()
+        longPressHold = null
     }
 
     fun onPointerDown(
@@ -402,6 +440,7 @@ class CanvasGestureMachine {
             interaction = Interaction()
             marquee = null
             draftCurrent = null
+            longPressHold = null
             actions += CanvasGestureAction.SetMarquee(null)
             actions += CanvasGestureAction.SetDraftShape(null)
             actions += CanvasGestureAction.SetGuides(emptyList())
@@ -428,8 +467,17 @@ class CanvasGestureMachine {
                 lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
                 return actions
             }
-            val ux = local.x / max(1f, node.width) * 520f
-            val uy = local.y / max(1f, node.width) * 520f
+            // The page is drawn through its measured content box: the box
+            // (box.x, box.y, box.w) maps to the node rectangle. Atoms are in
+            // page CSS pixels, so undo that mapping before the hit test.
+            val box = ctx.blockContentBox[node.id]
+            val boxX = box?.x ?: 0f
+            val boxY = box?.y ?: 0f
+            val boxW = (box?.w ?: 520f).coerceAtLeast(1f)
+            val fx = local.x / max(1f, node.width)
+            val fy = local.y / max(1f, node.width)
+            val ux = boxX + fx * boxW
+            val uy = boxY + fy * boxW
             val rects = (ctx.blockAtoms[node.id] ?: emptyList()).filter { it.id != "bg" }
             val hits = rects.filter { a ->
                 ux >= a.x - 6f && ux <= a.x + a.w + 6f && uy >= a.y - 6f && uy <= a.y + a.h + 6f
@@ -482,12 +530,35 @@ class CanvasGestureMachine {
             }
         }
 
+        if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank() &&
+            ctx.activeTool == ToolId.SELECT && !ctx.isPlaying
+        ) {
+            val chrome = liveBlockChromeHit(
+                singleSel, p.x, p.y, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+            )
+            if (chrome == LiveBlockChrome.MOVE_GRIP || chrome == LiveBlockChrome.MOVE_BAND) {
+                interaction = Interaction(
+                    mode = CanvasGestureMode.MOVE,
+                    startScreen = p,
+                    startWorld = wp,
+                    startViewport = ctx.viewport,
+                    initialNodes = ctx.nodes,
+                    selection = listOf(singleSel.id)
+                )
+                return actions
+            }
+        }
+
         if (ctx.activeTool == ToolId.EYEDROPPER) {
             hitTestNode(ctx, wp)?.let { actions += CanvasGestureAction.SampleNode(it.id) }
             actions += CanvasGestureAction.ReturnToSelect
             interaction = Interaction()
             return actions
         }
+
+        longPressHold = if (pointers.size == 1 && ctx.activeTool == ToolId.SELECT && !ctx.isPlaying) {
+            LongPressHold(pointerId, timeMs, x, y)
+        } else null
 
         if (ctx.activeTool == ToolId.HAND || middleButton) {
             interaction = Interaction(
@@ -553,8 +624,31 @@ class CanvasGestureMachine {
             val lp = worldToLocalUnrotated(singleSelected, wp)
 
             if (ctx.activeTool == ToolId.SELECT) {
+                val hitRadius = (SELECTION_HANDLE_HIT_DP / 2f) / zoom
                 val rotHandle = CanvasPoint(singleSelected.width / 2f, -24f / zoom)
-                if (hypot(lp.x - rotHandle.x, lp.y - rotHandle.y) < 22f / zoom) {
+                val corners = listOf(
+                    "nw" to CanvasPoint(0f, 0f),
+                    "ne" to CanvasPoint(singleSelected.width, 0f),
+                    "se" to CanvasPoint(singleSelected.width, singleSelected.height),
+                    "sw" to CanvasPoint(0f, singleSelected.height)
+                )
+                var bestMode: CanvasGestureMode? = null
+                var bestCorner: String? = null
+                var bestDist = Float.MAX_VALUE
+                val rotDist = hypot(lp.x - rotHandle.x, lp.y - rotHandle.y)
+                if (rotDist <= hitRadius) {
+                    bestMode = CanvasGestureMode.ROTATE
+                    bestDist = rotDist
+                }
+                for ((name, point) in corners) {
+                    val d = hypot(lp.x - point.x, lp.y - point.y)
+                    if (d <= hitRadius && d < bestDist) {
+                        bestMode = CanvasGestureMode.RESIZE
+                        bestCorner = name
+                        bestDist = d
+                    }
+                }
+                if (bestMode == CanvasGestureMode.ROTATE) {
                     interaction = Interaction(
                         mode = CanvasGestureMode.ROTATE,
                         startScreen = p,
@@ -566,17 +660,7 @@ class CanvasGestureMachine {
                     )
                     return actions
                 }
-
-                val corners = listOf(
-                    "nw" to CanvasPoint(0f, 0f),
-                    "ne" to CanvasPoint(singleSelected.width, 0f),
-                    "se" to CanvasPoint(singleSelected.width, singleSelected.height),
-                    "sw" to CanvasPoint(0f, singleSelected.height)
-                )
-                val corner = corners.firstOrNull {
-                    hypot(lp.x - it.second.x, lp.y - it.second.y) < 22f / zoom
-                }
-                if (corner != null) {
+                if (bestMode == CanvasGestureMode.RESIZE && bestCorner != null) {
                     interaction = Interaction(
                         mode = CanvasGestureMode.RESIZE,
                         startScreen = p,
@@ -584,7 +668,7 @@ class CanvasGestureMachine {
                         startViewport = ctx.viewport,
                         initialNodes = ctx.nodes,
                         selection = ctx.selectedIds,
-                        resizeCorner = corner.first,
+                        resizeCorner = bestCorner,
                         anchorNodeId = singleSelected.id
                     )
                     return actions
@@ -702,7 +786,7 @@ class CanvasGestureMachine {
 
         val hit = hitTestNode(ctx, wp)
         val now = timeMs
-        val withinDoubleTap = isWithinDoubleTapWindow(now, p, lastTap)
+        val withinDoubleTap = isWithinDoubleTapWindow(now, p, lastTap, 380L)
 
         if (hit != null) {
             val isHitDoubleTap = withinDoubleTap && lastTap.nodeId == hit.id
@@ -723,12 +807,6 @@ class CanvasGestureMachine {
                         return actions
                     }
                     else -> {
-                        if (!hit.htmlBlockId.isNullOrBlank()) {
-                            actions += CanvasGestureAction.Select(listOf(hit.id))
-                            actions += CanvasGestureAction.EnterAtomMode(hit.id)
-                            interaction = Interaction()
-                            return actions
-                        }
                         if (hit.id !in ctx.selectedIds) {
                             actions += CanvasGestureAction.Select(listOf(hit.id))
                         }
@@ -787,20 +865,13 @@ class CanvasGestureMachine {
             return actions
         }
 
-        if (withinDoubleTap && lastTap.nodeId == null) {
-            // One tap followed by a tap/drag in the same spot starts a selection box.
+        if (isWithinDoubleTapWindow(now, p, lastTap, 320L) && lastTap.nodeId == null &&
+            ctx.activeTool == ToolId.SELECT
+        ) {
+            // Double-tap empty canvas fits the board through the existing zoom-fit path.
             lastTap = TapRecord(time = 0L, x = p.x, y = p.y, nodeId = null)
-            val rect = CanvasRect.fromPoints(wp, wp)
-            marquee = rect
-            actions += CanvasGestureAction.SetMarquee(rect)
-            interaction = Interaction(
-                mode = CanvasGestureMode.MARQUEE,
-                startScreen = p,
-                startWorld = wp,
-                startViewport = ctx.viewport,
-                initialNodes = ctx.nodes,
-                selection = ctx.selectedIds
-            )
+            interaction = Interaction()
+            actions += CanvasGestureAction.ZoomToSelection
             return actions
         }
 
@@ -830,6 +901,14 @@ class CanvasGestureMachine {
         val p = CanvasPoint(x, y)
         if (!pointers.containsKey(pointerId)) return actions
         pointers[pointerId] = p
+
+        longPressHold?.let { hold ->
+            if (hold.pointerId == pointerId &&
+                hypot(p.x - hold.x, p.y - hold.y) > LONG_PRESS_SLOP_DP
+            ) {
+                longPressHold = null
+            }
+        }
 
         if (pointers.size == 2 && multiTouchStart != null) {
             val pts = pointers.values.toList()
@@ -919,7 +998,8 @@ class CanvasGestureMachine {
                             snapToGrid = ctx.snapToGrid,
                             snapToPixel = ctx.snapToPixel,
                             smartGuides = ctx.smartGuidesEnabled,
-                            gridSpacing = ctx.gridSpacing
+                            gridSpacing = ctx.gridSpacing,
+                            snapThreshold = ctx.snapThreshold
                         )
                         val finalDx = snap.x - primaryInit.x
                         val finalDy = snap.y - primaryInit.y
@@ -961,6 +1041,26 @@ class CanvasGestureMachine {
                             }
                             width = init.width * s
                             height = init.height * s
+                            if (!init.htmlBlockId.isNullOrBlank()) {
+                                val board = ctx.artboard
+                                val box = ctx.blockContentBox[init.id]
+                                val fit = ctx.blockFit[init.id]
+                                    ?: com.example.inkstudio.data.BlockFitClass.LAYOUT
+                                val cands = mutableListOf<Float>()
+                                if (fit == com.example.inkstudio.data.BlockFitClass.LAYOUT) {
+                                    cands += board.width
+                                    cands += board.width * 0.75f
+                                    cands += board.width * 0.5f
+                                } else {
+                                    box?.w?.let { cands += it }
+                                    cands += board.width
+                                }
+                                val snap = cands.filter { abs(it - width) <= 8f }.minByOrNull { abs(it - width) }
+                                if (snap != null) {
+                                    width = snap.coerceAtLeast(12f)
+                                    height = maxOf(8f, init.height * (width / max(1f, init.width)))
+                                }
+                            }
                             if ('w' in c) x = init.x + (init.width - width)
                             if ('n' in c) y = init.y + (init.height - height)
                         } else {
@@ -1143,6 +1243,8 @@ class CanvasGestureMachine {
         val actions = mutableListOf<CanvasGestureAction>()
         pointers.remove(pointerId)
         if (pointers.size < 2) multiTouchStart = null
+        val longPressFired = longPressHold?.fired == true
+        longPressHold = null
 
         val st = interaction
         val mode = st.mode
@@ -1163,7 +1265,7 @@ class CanvasGestureMachine {
             }
 
             CanvasGestureMode.PAN -> {
-                if (!st.moved && st.fromEmptySelect) {
+                if (!st.moved && st.fromEmptySelect && !longPressFired) {
                     actions += CanvasGestureAction.Select(emptyList())
                     lastTap = TapRecord(
                         time = timeMs,
@@ -1175,13 +1277,8 @@ class CanvasGestureMachine {
             }
 
             CanvasGestureMode.MOVE -> {
-                if (!st.moved && st.wasSelected && ctx.atomModeNodeId == null && ctx.activeTool == ToolId.SELECT) {
-                    val id = st.selection.singleOrNull() ?: ctx.selectedIds.singleOrNull()
-                    val n = id?.let { nid -> ctx.nodes.firstOrNull { it.id == nid } }
-                    if (n != null && !n.htmlBlockId.isNullOrBlank()) {
-                        actions += CanvasGestureAction.EnterAtomMode(n.id)
-                    }
-                }
+                // A tap on a live block no longer enters atoms mode: the body is
+                // the live page and atoms mode opens only from the ATOMS pill.
             }
 
             CanvasGestureMode.MARQUEE -> {
@@ -1205,6 +1302,52 @@ class CanvasGestureMachine {
             else -> Unit
         }
         return actions
+    }
+
+    /**
+     * Timer entry point for the one-finger long press. Returns a quick-menu action
+     * once after [LONG_PRESS_MS] while one Select-tool finger stays within the slop.
+     */
+    fun onTick(
+        ctx: CanvasGestureContext,
+        x: Float,
+        y: Float,
+        timeMs: Long
+    ): List<CanvasGestureAction> {
+        val hold = longPressHold ?: return emptyList()
+        if (hold.fired) return emptyList()
+        if (pointers.size != 1) {
+            longPressHold = null
+            return emptyList()
+        }
+        if (ctx.activeTool != ToolId.SELECT || ctx.isEditingText || ctx.isPlaying ||
+            ctx.atomModeNodeId != null
+        ) return emptyList()
+        if (timeMs - hold.timeMs < LONG_PRESS_MS) return emptyList()
+        if (hypot(x - hold.x, y - hold.y) > LONG_PRESS_SLOP_DP) {
+            longPressHold = null
+            return emptyList()
+        }
+        val wp = canvasScreenToWorld(
+            CanvasPoint(hold.x, hold.y),
+            ctx.viewport,
+            ctx.artboard,
+            ctx.canvasWidth,
+            ctx.canvasHeight
+        )
+        val hit = hitTestNode(ctx, wp)
+        val selectedHit = hit != null && hit.id in ctx.selectedIds
+        hold.fired = true
+        interaction = Interaction()
+        marquee = null
+        lastTap = TapRecord()
+        return listOf(
+            CanvasGestureAction.ShowQuickMenu(
+                kind = if (selectedHit) CanvasQuickMenuKind.SELECTION else CanvasQuickMenuKind.EMPTY,
+                x = hold.x,
+                y = hold.y
+            )
+        )
     }
 
     /** Desktop/trackpad wheel port from VectorCanvas.tsx handleWheel. */
@@ -1288,11 +1431,55 @@ class CanvasGestureMachine {
             snapToGrid = ctx.snapToGrid,
             snapToPixel = ctx.snapToPixel,
             smartGuides = ctx.smartGuidesEnabled,
-            gridSpacing = ctx.gridSpacing
+            gridSpacing = ctx.gridSpacing,
+            snapThreshold = ctx.snapThreshold
         )
 
-        private fun isWithinDoubleTapWindow(timeMs: Long, p: CanvasPoint, last: TapRecord): Boolean =
-        timeMs - last.time < 380L && hypot(p.x - last.x, p.y - last.y) < 32f
+        private fun isWithinDoubleTapWindow(
+            timeMs: Long,
+            p: CanvasPoint,
+            last: TapRecord,
+            windowMs: Long
+        ): Boolean =
+        timeMs - last.time < windowMs && hypot(p.x - last.x, p.y - last.y) < 32f
+}
+
+/** Rotates the selected nodes around the centre of their combined bounds by [deltaDeg]. */
+fun rotateNodesAroundCenter(
+    nodes: List<SceneNode>,
+    ids: Collection<String>,
+    deltaDeg: Float
+): List<SceneNode> {
+    if (ids.isEmpty() || deltaDeg == 0f) return nodes
+    val idSet = ids.toSet()
+    val selected = nodes.filter { it.id in idSet }
+    if (selected.isEmpty()) return nodes
+    val minX = selected.minOf { it.x }
+    val minY = selected.minOf { it.y }
+    val maxX = selected.maxOf { it.x + it.width }
+    val maxY = selected.maxOf { it.y + it.height }
+    val cx = (minX + maxX) / 2f
+    val cy = (minY + maxY) / 2f
+    val rad = VectorMath.degToRad(deltaDeg)
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    return nodes.map { n ->
+        if (n.id !in idSet) n
+        else {
+            val ncx = n.x + n.width / 2f
+            val ncy = n.y + n.height / 2f
+            val dx = ncx - cx
+            val dy = ncy - cy
+            val nx = cx + dx * c - dy * s
+            val ny = cy + dx * s + dy * c
+            val nextRot = ((n.rotation + deltaDeg + 180f) % 360f + 360f) % 360f - 180f
+            n.copy(
+                x = nx - n.width / 2f,
+                y = ny - n.height / 2f,
+                rotation = nextRot
+            )
+        }
+    }
 }
 
 private fun nodeLocalUnrotated(n: SceneNode, wp: CanvasPoint): CanvasPoint {
@@ -1310,11 +1497,10 @@ private fun nodeLocalUnrotated(n: SceneNode, wp: CanvasPoint): CanvasPoint {
 }
 
 /**
- * Returns the touch point as a 0..1 fraction of [node] when it lies inside a
- * selected live block's live body, or null when the canvas should own it
- * (outside the block, on the border grab strip, or on a corner resize handle).
- * This mirrors web LKLayer: a selected iframe takes pointer events while the
- * grab strips and resize handles still belong to the editor.
+ * Returns the touch point as a 0..1 fraction of [node] when it lies anywhere
+ * inside a selected live block's body. The whole block rectangle belongs to the
+ * live page; the editor owns the controls outside the block (see
+ * [liveBlockChromeHit]).
  */
 fun liveBlockTouchFraction(
     node: SceneNode,
@@ -1324,25 +1510,53 @@ fun liveBlockTouchFraction(
     artboard: Artboard,
     canvasWidth: Float,
     canvasHeight: Float,
-    borderDp: Float = 4f,
-    handleRadiusDp: Float = 22f
+    borderDp: Float = 0f,
+    handleRadiusDp: Float = SELECTION_HANDLE_HIT_DP / 2f
 ): Pair<Float, Float>? {
-    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
     val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
     val local = nodeLocalUnrotated(node, wp)
-    val border = borderDp / zoom
-    if (local.x < border || local.x > node.width - border ||
-        local.y < border || local.y > node.height - border
-    ) return null
-    val r = handleRadiusDp / zoom
+    if (local.x < 0f || local.x > node.width || local.y < 0f || local.y > node.height) return null
+    return (local.x / max(1f, node.width)) to (local.y / max(1f, node.height))
+}
+
+/** Editor-owned controls around a selected live block, all outside its body. */
+enum class LiveBlockChrome { NONE, RESIZE, ROTATE, MOVE_GRIP, MOVE_BAND }
+
+fun liveBlockChromeHit(
+    node: SceneNode,
+    screenX: Float,
+    screenY: Float,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float
+): LiveBlockChrome {
+    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
+    val lp = nodeLocalUnrotated(node, wp)
+    val hitR = (SELECTION_HANDLE_HIT_DP / 2f) / zoom
+    val w = node.width
+    val h = node.height
     val corners = listOf(
         CanvasPoint(0f, 0f),
-        CanvasPoint(node.width, 0f),
-        CanvasPoint(node.width, node.height),
-        CanvasPoint(0f, node.height)
+        CanvasPoint(w, 0f),
+        CanvasPoint(w, h),
+        CanvasPoint(0f, h)
     )
-    if (corners.any { hypot(local.x - it.x, local.y - it.y) < r }) return null
-    return (local.x / max(1f, node.width)) to (local.y / max(1f, node.height))
+    if (corners.any { hypot(lp.x - it.x, lp.y - it.y) <= hitR }) return LiveBlockChrome.RESIZE
+    // Move grip: 48 dp tall bar centred on the top edge, just outside the block.
+    // It takes priority over the rotate knob that sits in the same spot; live
+    // blocks rotate from the Inspector or the rotate HUD.
+    if (lp.x >= w / 2f - 36f / zoom && lp.x <= w / 2f + 36f / zoom &&
+        lp.y >= -48f / zoom && lp.y <= 0f
+    ) return LiveBlockChrome.MOVE_GRIP
+    if (hypot(lp.x - w / 2f, lp.y - (-24f / zoom)) <= hitR) return LiveBlockChrome.ROTATE
+    val band = 20f / zoom
+    val inBody = lp.x >= 0f && lp.x <= w && lp.y >= 0f && lp.y <= h
+    if (!inBody && lp.x >= -band && lp.x <= w + band && lp.y >= -band && lp.y <= h + band) {
+        return LiveBlockChrome.MOVE_BAND
+    }
+    return LiveBlockChrome.NONE
 }
 
 /** Same local fraction as [liveBlockTouchFraction], without edge guards, for move and up events. */

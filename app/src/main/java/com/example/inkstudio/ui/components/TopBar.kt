@@ -95,13 +95,17 @@ fun StudioTopBar(
     onDeleteSelected: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSheet: (SheetTab) -> Unit,
+    onOpenFrame: () -> Unit = {},
     onDuplicateSelected: () -> Unit,
     onZoomFit: () -> Unit,
+    onZoomOut: () -> Unit = {},
+    onZoomIn: () -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
     onOpenBoard: (String) -> Unit,
     onCreateBoard: () -> Unit,
+    onCreateBoardFromTemplate: (com.example.inkstudio.data.BoardTemplate) -> Unit = { onCreateBoard() },
     onRenameBoard: (String, String) -> Unit,
     onDuplicateBoard: (String) -> Unit,
     onDeleteBoard: (String) -> Unit,
@@ -111,9 +115,11 @@ fun StudioTopBar(
     onSaveAs: () -> Unit = {},
     onOpenBoardFile: () -> Unit = {},
     onExportBoardFile: () -> Unit = {},
+    onExportBoardById: (String) -> Unit = { onExportBoardFile() },
     onExportPoster: () -> Unit = {},
     onExportSvg: () -> Unit = {},
     onOpenWheelSettings: () -> Unit = {},
+    onToggleFocusMode: () -> Unit = {},
     showArtboards: Boolean = false,
     onShowArtboardsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -128,13 +134,17 @@ fun StudioTopBar(
             onDeleteSelected = onDeleteSelected,
             onToggleTheme = onToggleTheme,
             onToggleSheet = onToggleSheet,
+            onOpenFrame = onOpenFrame,
             onDuplicateSelected = onDuplicateSelected,
             onZoomFit = onZoomFit,
+            onZoomOut = onZoomOut,
+            onZoomIn = onZoomIn,
             onUndo = onUndo,
             onRedo = onRedo,
             onSave = onSave,
             onOpenBoard = onOpenBoard,
             onCreateBoard = onCreateBoard,
+            onCreateBoardFromTemplate = onCreateBoardFromTemplate,
             onRenameBoard = onRenameBoard,
             onDuplicateBoard = onDuplicateBoard,
             onDeleteBoard = onDeleteBoard,
@@ -144,9 +154,11 @@ fun StudioTopBar(
             onSaveAs = onSaveAs,
             onOpenBoardFile = onOpenBoardFile,
             onExportBoardFile = onExportBoardFile,
+            onExportBoardById = onExportBoardById,
             onExportPoster = onExportPoster,
             onExportSvg = onExportSvg,
             onOpenWheelSettings = onOpenWheelSettings,
+            onToggleFocusMode = onToggleFocusMode,
             showArtboards = showArtboards,
             onShowArtboardsChange = onShowArtboardsChange,
             modifier = modifier
@@ -381,10 +393,14 @@ fun StudioTopBar(
                 state = state,
                 onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
                 onCreateBoard = onCreateBoard,
+                onCreateBoardFromTemplate = { tpl -> showBoards = false; onCreateBoardFromTemplate(tpl) },
                 onRenameBoard = onRenameBoard,
                 onDuplicateBoard = onDuplicateBoard,
                 onDeleteBoard = onDeleteBoard,
                 onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onOpenBoardFile = { showBoards = false; onOpenBoardFile() },
+                onExportBoardFile = { showBoards = false; onExportBoardFile() },
+                onExportBoardById = { id -> showBoards = false; onExportBoardById(id) },
                 onToggleTheme = onToggleTheme
             )
         }
@@ -420,6 +436,7 @@ private fun MockupCanvasTopBar(
     onDeleteSelected: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSheet: (SheetTab) -> Unit,
+    onOpenFrame: () -> Unit = {},
     onDuplicateSelected: () -> Unit,
     onZoomFit: () -> Unit,
     onUndo: () -> Unit,
@@ -427,6 +444,7 @@ private fun MockupCanvasTopBar(
     onSave: () -> Unit,
     onOpenBoard: (String) -> Unit,
     onCreateBoard: () -> Unit,
+    onCreateBoardFromTemplate: (com.example.inkstudio.data.BoardTemplate) -> Unit = { onCreateBoard() },
     onRenameBoard: (String, String) -> Unit,
     onDuplicateBoard: (String) -> Unit,
     onDeleteBoard: (String) -> Unit,
@@ -436,6 +454,7 @@ private fun MockupCanvasTopBar(
     onSaveAs: () -> Unit = {},
     onOpenBoardFile: () -> Unit = {},
     onExportBoardFile: () -> Unit = {},
+    onExportBoardById: (String) -> Unit = { onExportBoardFile() },
     onExportPoster: () -> Unit = {},
     onExportSvg: () -> Unit = {},
     onOpenWheelSettings: () -> Unit = {},
@@ -579,7 +598,8 @@ private fun MockupCanvasTopBar(
                     HorizontalDivider()
                     Item("Undo", enabled = state.canUndo) { onUndo() }
                     Item("Redo", enabled = state.canRedo) { onRedo() }
-                    Item("Zoom to Fit") { onZoomFit() }
+                    // The action fits the selection when there is one, else the whole board.
+                    Item(if (state.selectedIds.isEmpty()) "Zoom to Fit" else "Zoom to Selection") { onZoomFit() }
                     Item("Save project") { onSave() }
                     Item("Save as…") { onSaveAs() }
                     Item("Save board file") { onExportBoardFile() }
@@ -612,10 +632,14 @@ private fun MockupCanvasTopBar(
                 state = state,
                 onOpenBoard = { id -> showBoards = false; onOpenBoard(id) },
                 onCreateBoard = onCreateBoard,
+                onCreateBoardFromTemplate = { tpl -> showBoards = false; onCreateBoardFromTemplate(tpl) },
                 onRenameBoard = onRenameBoard,
                 onDuplicateBoard = onDuplicateBoard,
                 onDeleteBoard = onDeleteBoard,
                 onOpenBoardLink = { link -> showBoards = false; onOpenBoardLink(link) },
+                onOpenBoardFile = { showBoards = false; onOpenBoardFile() },
+                onExportBoardFile = { showBoards = false; onExportBoardFile() },
+                onExportBoardById = { id -> showBoards = false; onExportBoardById(id) },
                 onToggleTheme = onToggleTheme
             )
         }

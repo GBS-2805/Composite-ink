@@ -13,6 +13,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,10 +23,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,20 +47,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,20 +77,27 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkstudio.data.ExportFiles
+import com.example.inkstudio.data.GuidePrefs
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.canvas.CanvasAtomsPill
+import com.example.inkstudio.ui.canvas.CanvasQuickMenuKind
+import com.example.inkstudio.ui.canvas.CanvasQuickMenuOverlay
+import com.example.inkstudio.ui.canvas.CanvasQuickMenuState
+import com.example.inkstudio.ui.canvas.CanvasRotateHud
 import com.example.inkstudio.ui.canvas.CanvasTextEditHud
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
+import com.example.inkstudio.ui.canvas.rotateNodesAroundCenter
 import com.example.inkstudio.ui.components.ArtboardTagRow
 import com.example.inkstudio.ui.components.AssetYardTab
 import com.example.inkstudio.ui.components.EditorBottomControls
-import com.example.inkstudio.ui.components.EditorLayersChip
+import com.example.inkstudio.ui.components.MobileGuide
 import com.example.inkstudio.ui.components.CornerThermalWheelsOverlay
+import com.example.inkstudio.ui.components.SelectionActionBar
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TesterOverlay
 import com.example.inkstudio.ui.components.TimelinePocketAndHistory
@@ -82,6 +108,8 @@ import com.example.inkstudio.ui.studio.BlockPreviewHost
 import com.example.inkstudio.ui.studio.CatalogueScreen
 import com.example.inkstudio.ui.theme.InkStudioTheme
 import com.example.inkstudio.ui.theme.WheelChrome
+import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.viewmodel.StudioViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,6 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun InkStudioApp(
     vm: StudioViewModel,
@@ -114,20 +143,99 @@ fun InkStudioApp(
         vm.refitForConfiguration(configuration.orientation, configuration.screenWidthDp)
     }
     val hostContext = androidx.compose.ui.platform.LocalContext.current
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+    var guideChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isExpanded, state.destination) {
+        if (!guideChecked && !isExpanded && state.destination == StudioDestination.CANVAS) {
+            guideChecked = true
+            if (!GuidePrefs.isDone(hostContext)) showGuide = true
+        }
+    }
     val exportScope = rememberCoroutineScope()
     val fontResolver = LocalFontFamilyResolver.current
     val exportTextMeasurer = remember(fontResolver) { TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr) }
     var showSaveAsDialog by rememberSaveable { mutableStateOf(false) }
     var saveAsName by remember { mutableStateOf("") }
+    var focusMode by rememberSaveable { mutableStateOf(false) }
+    var expandedSide by rememberSaveable { mutableStateOf<String?>(null) }
+    var canvasBusy by remember { mutableStateOf(false) }
+    var quickMenu by remember { mutableStateOf<CanvasQuickMenuState?>(null) }
+    var rotateDragLast by remember { mutableStateOf<Float?>(null) }
+    var rotateDragPushed by remember { mutableStateOf(false) }
+    var rotateStepLast by remember { mutableStateOf<Int?>(null) }
+    val hapticFeedback = LocalHapticFeedback.current
+    val wheelPaused = focusMode || state.activeSheet != null ||
+        state.activeTool != ToolId.SELECT || state.editingTextNodeId != null || canvasBusy
+    val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
+    val selOneGroup = selectedNodes.isNotEmpty() &&
+        selectedNodes.all { !it.groupId.isNullOrBlank() } &&
+        selectedNodes.map { it.groupId }.distinct().size == 1
+    val canGroup = selectedNodes.size >= 2 && !selOneGroup
+    val selBlockOne = selectedNodes.size == 1 &&
+        !selectedNodes[0].htmlBlockId.isNullOrBlank() &&
+        selectedNodes[0].benchoBlock == null &&
+        selectedNodes[0].pieceClip == null
+    val canUngroup = selOneGroup || selBlockOne
+    val thumbChromeVisible = !focusMode && state.activeSheet == null && expandedSide == null
+    val showSelectionBar = thumbChromeVisible && state.selectedIds.isNotEmpty() && state.editingTextNodeId == null
+    val showSnackbar = !focusMode && state.activeSheet == null && expandedSide == null && state.announcement.isNotBlank()
+    val zoomOut = {
+        vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom / 1.18f)))
+    }
+    val zoomIn = {
+        vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom * 1.18f)))
+    }
+    val singleSelectedNode = selectedNodes.singleOrNull()
+    val showRotateHud = singleSelectedNode != null &&
+        state.activeTool == ToolId.SELECT &&
+        thumbChromeVisible &&
+        state.editingTextNodeId == null &&
+        quickMenu == null &&
+        !focusMode &&
+        state.atomModeNodeId == null
+    val hudBottom = when {
+        showSnackbar -> 200.dp
+        showSelectionBar -> 132.dp
+        else -> 72.dp
+    }
+    LaunchedEffect(state.activeTool) { quickMenu = null }
+    LaunchedEffect(state.selectedIds) { quickMenu = null }
+    LaunchedEffect(singleSelectedNode?.id) {
+        rotateDragLast = null
+        rotateDragPushed = false
+        rotateStepLast = null
+    }
+    LaunchedEffect(state.activeSheet) {
+        if (state.activeSheet != null) {
+            focusMode = false
+            quickMenu = null
+        }
+    }
+    LaunchedEffect(wheelPaused) {
+        if (wheelPaused) expandedSide = null
+    }
     val openBoardFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             exportScope.launch {
                 val text = withContext(Dispatchers.IO) {
                     runCatching {
-                        hostContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        val maxBytes = 10 * 1024 * 1024
+                        hostContext.contentResolver.openInputStream(uri)?.use { stream ->
+                            val buf = java.io.ByteArrayOutputStream()
+                            val chunk = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val read = stream.read(chunk)
+                                if (read <= 0) break
+                                total += read
+                                if (total > maxBytes) return@use null
+                                buf.write(chunk, 0, read)
+                            }
+                            buf.toString(Charsets.UTF_8.name())
+                        }
                     }.getOrNull()
                 }
-                if (text != null) vm.openBoardFile(text) else vm.announce("Could not read that file")
+                if (text != null) vm.openBoardFile(text) else vm.announce("Could not read that file (max 10 MB)")
             }
         }
     }
@@ -183,6 +291,21 @@ fun InkStudioApp(
             vm.announce("Saved ${file.name}")
         }
     }
+    fun exportBoardByIdShortcut(id: String) {
+        exportScope.launch {
+            val pair = vm.boardFileForExport(id)
+            if (pair == null) {
+                vm.announce("Board file not found")
+                return@launch
+            }
+            val (fileName, text) = pair
+            val file = withContext(Dispatchers.IO) {
+                ExportFiles.write(hostContext, fileName, text.toByteArray(Charsets.UTF_8))
+            }
+            ExportFiles.share(hostContext, listOf(file), "application/json", "Export board JSON")
+            vm.announce("Exported ${file.name}")
+        }
+    }
     val hostIntent = (hostContext as? MainActivity)?.intent
     val initialBoardLink = hostIntent?.dataString
     // Debug-only proof clock: `--es wheel_clock_ms 150` freezes the wobble
@@ -209,19 +332,27 @@ fun InkStudioApp(
             vm.setDestination(StudioDestination.CANVAS)
         }
     }
+    if (focusMode) {
+        BackHandler { focusMode = false }
+    }
 
     InkStudioTheme(darkTheme = state.themeDark, wheelPalette = state.wheelPalette) {
         val view = LocalView.current
         if (!view.isInEditMode) {
-            SideEffect {
-                val window = (view.context as Activity).window
+            val hideStatusBars = isPhase2Sheet || state.destination == StudioDestination.CANVAS
+            LaunchedEffect(state.themeDark, hideStatusBars) {
+                var ctx: android.content.Context? = view.context
+                while (ctx is android.content.ContextWrapper && ctx !is Activity) {
+                    ctx = ctx.baseContext
+                }
+                val window = (ctx as? Activity)?.window ?: return@LaunchedEffect
                 val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
                 bars.isAppearanceLightStatusBars = !state.themeDark
                 bars.isAppearanceLightNavigationBars = !state.themeDark
                 // Web sheets and the board canvas start at the top of the
                 // 393x852 viewport with no Android status bar pushing the
                 // web-copied SiteChrome header down.
-                if (isPhase2Sheet || state.destination == StudioDestination.CANVAS) {
+                if (hideStatusBars) {
                     bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 } else {
                     bars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
@@ -232,6 +363,7 @@ fun InkStudioApp(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                .semantics { testTagsAsResourceId = true }
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -243,7 +375,9 @@ fun InkStudioApp(
                                     .background(if (state.themeDark) Color(0xFF0E0E10) else Color(0xFFF9F9F9))
                             ) {
                                 // SiteChrome row: 56dp + 1dp bottom border, matching web.
-                                Spacer(modifier = Modifier.fillMaxWidth().height(57.dp))
+                                if (!focusMode) {
+                                    Spacer(modifier = Modifier.fillMaxWidth().height(57.dp))
+                                }
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                             VectorCanvasView(
                                 state = state,
@@ -261,6 +395,14 @@ fun InkStudioApp(
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
                                 onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
                                 onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
+                                onLongPressEmpty = { x, y ->
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    quickMenu = CanvasQuickMenuState(CanvasQuickMenuKind.EMPTY, x, y)
+                                },
+                                onLongPressSelection = { x, y ->
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    quickMenu = CanvasQuickMenuState(CanvasQuickMenuKind.SELECTION, x, y)
+                                },
                                 onDuplicateSelected = vm::duplicateSelected,
                                 onDeleteSelected = vm::deleteSelected,
                                 onGroupSelected = vm::groupSelected,
@@ -270,7 +412,7 @@ fun InkStudioApp(
                                 onCycleVariant = vm::cycleVariant,
                                 onBlockContrast = vm::updateTesterContrast,
                                 onBlockEngineState = { nodeId, st ->
-                                    vm.updateBlockEngineState(nodeId, st.natH, st.atoms, st.pieceIds)
+                                    vm.updateBlockEngineState(nodeId, st.natH, st.atoms, st.pieceIds, st.contentBox)
                                 },
                                 onEnterAtomMode = vm::enterAtomMode,
                                 onPickAtom = vm::pickBlockAtom,
@@ -278,10 +420,18 @@ fun InkStudioApp(
                                 onClearAtomPick = vm::clearAtomPick,
                                 onExitAtomMode = vm::exitAtomMode,
                                 onCanvasSizeChange = vm::setCanvasSize,
+                                onMovePinnedGuide = vm::movePinnedGuide,
+                                onRemovePinnedGuide = vm::removePinnedGuide,
+                                onInteractionChange = { active ->
+                                    canvasBusy = active
+                                    if (active) expandedSide = null
+                                },
+                                focusMode = focusMode,
+                                legacySelectionPill = false,
                                 modifier = Modifier.fillMaxSize()
                             )
 
-                            if (state.showTimelinePocket) {
+                            if (state.showTimelinePocket && !focusMode) {
                                 TimelinePocketAndHistory(
                                     state = state,
                                     onUndo = vm::undo,
@@ -289,9 +439,30 @@ fun InkStudioApp(
                                     onTogglePlay = vm::togglePlayback,
                                     onScrubTime = vm::setTimelineScrub,
                                     onAddKeyframe = { vm.toggleKeyframeAtCurrentTime() },
+                                    onTogglePropertyKeyframe = { prop -> vm.toggleKeyframeAtCurrentTime(prop) },
                                     onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
                                     onOpenMotionSheet = { vm.openSheet(SheetTab.MOTION) },
                                     onSelectNode = { id -> vm.selectNodes(listOf(id)) },
+                                    onDuplicateSelected = vm::duplicateSelected,
+                                    onDeleteSelected = vm::deleteSelected,
+                                    onToggleLockSelected = {
+                                        val firstId = state.selectedIds.firstOrNull()
+                                        if (firstId != null) {
+                                            vm.toggleLayerLocked(com.example.inkstudio.model.LayerTarget(nodeId = firstId))
+                                        }
+                                    },
+                                    onBringForwardSelected = {
+                                        val firstId = state.selectedIds.firstOrNull()
+                                        if (firstId != null) vm.reorderLayer(firstId, moveUp = true)
+                                    },
+                                    onSendBackwardSelected = {
+                                        val firstId = state.selectedIds.firstOrNull()
+                                        if (firstId != null) vm.reorderLayer(firstId, moveUp = false)
+                                    },
+                                    onGroupSelected = vm::groupSelected,
+                                    onUngroupSelected = vm::ungroupSelected,
+                                    onAlignSelected = vm::alignSelection,
+                                    onDistributeSelected = vm::distributeSelection,
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
                             }
@@ -304,7 +475,12 @@ fun InkStudioApp(
                                 themeDark = state.themeDark,
                                 palette = state.wheelPalette,
                                 isDrawerOpen = state.activeSheet == state.activeLeftAsset.tab,
-                                paused = state.activeSheet != null,
+                                collapsed = !isExpanded && expandedSide == null,
+                                expandedSide = if (isExpanded) null else expandedSide,
+                                paused = wheelPaused,
+                                hideCompact = showSelectionBar && configuration.screenWidthDp < 360,
+                                onExpand = { side -> expandedSide = side },
+                                onCollapse = { expandedSide = null },
                                 magneticDock = state.magneticDock,
                                 flingInertia = state.flingInertia,
                                 fadeUnused = state.fadeUnused,
@@ -343,66 +519,138 @@ fun InkStudioApp(
                                         else -> Unit
                                     }
                                 },
+                                onRightToolSnap = { slotIdx ->
+                                    when (slotIdx) {
+                                        0 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.DIRECT_SELECT) ToolId.DIRECT_SELECT else ToolId.SELECT
+                                        )
+                                        1 -> vm.selectTool(
+                                            if (state.activeTool == ToolId.CURVATURE_PEN) ToolId.CURVATURE_PEN else state.lastPrimaryPenTool
+                                        )
+                                        2 -> vm.selectTool(ToolId.TEXT)
+                                        3 -> vm.selectTool(ToolId.EYEDROPPER)
+                                    }
+                                },
                                 wheelClockOverrideMs = wheelClockOverrideMs,
                                 modifier = Modifier.fillMaxSize()
                             )
 
-                            // editor.html: layers chip at the right edge, zoom pill and undo/redo at the bottom.
-                            EditorLayersChip(
-                                count = state.nodes.count {
-                                    it.artboardId == state.activeArtboardId || it.artboardId.isBlank()
-                                },
-                                themeDark = state.themeDark,
-                                badgeColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
-                                badgeInk = when (state.wheelPalette) {
-                                    WheelPalette.GOO -> if (state.themeDark) Color(0xFF24152E) else Color(0xFF2A1735)
-                                    WheelPalette.THERMAL -> if (state.themeDark) Color(0xFF1A1206) else Color.White
-                                },
-                                onClick = { vm.openSheet(SheetTab.LAYERS) },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (!focusMode) {
+                                // Web artboard tag row: MY accent chip + add chip above the board.
+                                ArtboardTagRow(
+                                    state = state,
+                                    onTagClick = { id ->
+                                        if (id != state.activeArtboardId) vm.selectArtboard(id)
+                                        vm.openFramePicker()
+                                    },
+                                    onAddArtboard = { vm.addArtboard(KitsRepository.ARTBOARD_PRESETS.first()) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
 
-                            EditorBottomControls(
-                                canUndo = state.canUndo,
-                                canRedo = state.canRedo,
-                                themeDark = state.themeDark,
-                                onUndo = vm::undo,
-                                onRedo = vm::redo,
-                                onZoomOut = {
-                                    vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom / 1.18f)))
-                                },
-                                onZoomFit = vm::zoomToFitOrSelection,
-                                onZoomIn = {
-                                    vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom * 1.18f)))
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                // Web right-edge asset yard tab (top 38%, 32x36), which
+                                // also sits over the right end of the Review resource line.
+                                AssetYardTab(
+                                    themeDark = state.themeDark,
+                                    onClick = { vm.openSheet(SheetTab.IMAGES) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
 
-                            // Web artboard tag row: MY accent chip + add chip above the board.
-                            ArtboardTagRow(
-                                state = state,
-                                onTagClick = { id ->
-                                    if (id != state.activeArtboardId) vm.selectArtboard(id)
-                                    vm.openFramePicker()
-                                },
-                                onAddArtboard = { vm.addArtboard(KitsRepository.ARTBOARD_PRESETS.first()) },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                // ATOMS pill sits above the canvas chrome and outside
+                                // the artboard clip; it places itself below the tag row.
+                                CanvasAtomsPill(
+                                    state = state,
+                                    modifier = Modifier.fillMaxSize()
+                                )
 
-                            // Web right-edge asset yard tab (top 38%, 32x36), which
-                            // also sits over the right end of the Review resource line.
-                            AssetYardTab(
-                                themeDark = state.themeDark,
-                                onClick = { vm.openSheet(SheetTab.IMAGES) },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                com.example.inkstudio.ui.components.ArtboardSwitcherStrip(
+                                    artboards = state.artboards,
+                                    activeArtboardId = state.activeArtboardId,
+                                    nodes = state.nodes,
+                                    themeDark = state.themeDark,
+                                    accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                    onSelectArtboard = { id ->
+                                        vm.selectArtboard(id)
+                                        vm.zoomToFitOrSelection()
+                                    },
+                                    onOpenBoardsManager = { vm.openFramePicker(focusName = true) },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 64.dp)
+                                )
 
-                            // ATOMS pill sits above the canvas chrome and outside
-                            // the artboard clip; it places itself below the tag row.
-                            CanvasAtomsPill(
-                                state = state,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                com.example.inkstudio.ui.components.SnapGridToolbar(
+                                    smartGuidesEnabled = state.smartGuidesEnabled,
+                                    snapToGrid = state.snapToGrid,
+                                    snapThreshold = state.snapThreshold,
+                                    gridMode = state.gridMode,
+                                    gridOpacity = state.gridOpacity,
+                                    themeDark = state.themeDark,
+                                    accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                    onToggleGuides = { vm.setSmartGuidesEnabled(!state.smartGuidesEnabled) },
+                                    onToggleSnapToGrid = { vm.setSnapToGrid(!state.snapToGrid) },
+                                    onCycleGridMode = {
+                                        val modes = com.example.inkstudio.model.GridMode.entries
+                                        val next = modes[(modes.indexOf(state.gridMode) + 1) % modes.size]
+                                        vm.setGridMode(next)
+                                    },
+                                    onSnapThresholdChange = vm::setSnapThreshold,
+                                    onGridOpacityChange = vm::setGridOpacity,
+                                    pinnedGuideCount = state.artboard.pinnedGuides.size,
+                                    onAddVerticalGuide = { vm.addPinnedGuide(isVertical = true) },
+                                    onAddHorizontalGuide = { vm.addPinnedGuide(isVertical = false) },
+                                    onClearPinnedGuides = vm::clearPinnedGuides,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            if (thumbChromeVisible) {
+                                EditorBottomControls(
+                                    canUndo = state.canUndo,
+                                    canRedo = state.canRedo,
+                                    themeDark = state.themeDark,
+                                    onUndo = vm::undo,
+                                    onRedo = vm::redo,
+                                    onZoomOut = zoomOut,
+                                    onZoomFit = vm::zoomToFitOrSelection,
+                                    onZoomIn = zoomIn,
+                                    onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
+                                    onOpenFrame = { vm.openSheet(SheetTab.FRAME) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            if (showSelectionBar) {
+                                key(state.selectedIds) {
+                                    val liveSelNode = selectedNodes.singleOrNull()?.takeIf { !it.htmlBlockId.isNullOrBlank() }
+                                    val liveSelClass = liveSelNode?.let { ln ->
+                                        val rec = state.htmlBlocks.firstOrNull { it.id == ln.htmlBlockId }
+                                        if (rec != null) com.example.inkstudio.data.BlockFitClasses.classFor(rec, state.blockContentBox[ln.id])
+                                        else com.example.inkstudio.data.BlockFitClass.LAYOUT
+                                    }
+                                    SelectionActionBar(
+                                        canGroup = canGroup,
+                                        canUngroup = canUngroup,
+                                        liveBlockFit = when (liveSelClass) {
+                                            com.example.inkstudio.data.BlockFitClass.COMPACT -> "compact"
+                                            com.example.inkstudio.data.BlockFitClass.LAYOUT -> "board"
+                                            null -> null
+                                        },
+                                        onFitBlock = liveSelNode?.let { ln -> { vm.fitBlockToBoard(ln.id, fill = liveSelClass == com.example.inkstudio.data.BlockFitClass.LAYOUT) } },
+                                        onFillBlock = liveSelNode?.let { ln -> { vm.fitBlockToBoard(ln.id, fill = true) } },
+                                        onEdit = { vm.openSheet(SheetTab.INSPECTOR) },
+                                        onDuplicate = vm::duplicateSelected,
+                                        onDelete = vm::deleteSelected,
+                                        onGroup = vm::groupSelected,
+                                        onUngroup = {
+                                            if (selOneGroup) vm.ungroupSelected()
+                                            else selectedNodes.firstOrNull()?.let { vm.separateBlock(it.id) }
+                                        },
+                                        onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
+                                        onOpenFrame = { vm.openSheet(SheetTab.FRAME) },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
 
                             // Text edit HUDs sit above every canvas chip and wheel.
                             // They place themselves below the artboard tag row.
@@ -415,6 +663,63 @@ fun InkStudioApp(
                                 onCancelAtomTextEdit = vm::cancelAtomTextEdit,
                                 modifier = Modifier.fillMaxSize()
                             )
+
+                            if (showRotateHud && singleSelectedNode != null) {
+                                val hudNode = singleSelectedNode
+                                CanvasRotateHud(
+                                    rotation = hudNode.rotation,
+                                    onRotateBy = { delta ->
+                                        vm.commitLiveNodeMutation(recordHistory = true) { nodes ->
+                                            rotateNodesAroundCenter(nodes, listOf(hudNode.id), delta)
+                                        }
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onRotationChange = { target ->
+                                        val prev = rotateDragLast ?: hudNode.rotation
+                                        val delta = target - prev
+                                        if (delta != 0f) {
+                                            val record = !rotateDragPushed
+                                            vm.commitLiveNodeMutation(recordHistory = record) { nodes ->
+                                                rotateNodesAroundCenter(nodes, listOf(hudNode.id), delta)
+                                            }
+                                            rotateDragPushed = true
+                                            rotateDragLast = target
+                                            val prevStep = rotateStepLast ?: Math.round(hudNode.rotation / 15f)
+                                            val nextStep = Math.round(target / 15f)
+                                            if (nextStep != prevStep) {
+                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            rotateStepLast = nextStep
+                                        }
+                                    },
+                                    onRotationChangeFinished = {
+                                        rotateDragLast = null
+                                        rotateDragPushed = false
+                                        rotateStepLast = null
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(bottom = hudBottom)
+                                )
+                            }
+
+                            quickMenu?.let { menu ->
+                                CanvasQuickMenuOverlay(
+                                    state = menu,
+                                    themeDark = state.themeDark,
+                                    onDismiss = { quickMenu = null },
+                                    onAddText = { quickMenu = null; vm.selectTool(ToolId.TEXT) },
+                                    onShapes = { quickMenu = null; vm.openSheet(SheetTab.SHAPES) },
+                                    onFrame = { quickMenu = null; vm.openSheet(SheetTab.FRAME) },
+                                    onFit = { quickMenu = null; vm.zoomToFitOrSelection() },
+                                    onDuplicate = { quickMenu = null; vm.duplicateSelected() },
+                                    onDelete = { quickMenu = null; vm.deleteSelected() },
+                                    onEdit = { quickMenu = null; vm.openSheet(SheetTab.INSPECTOR) },
+                                    onArrange = { quickMenu = null; vm.openSheet(SheetTab.LAYERS) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                                 }
                             }
                         }
@@ -435,7 +740,17 @@ fun InkStudioApp(
                                     vm.setDestination(StudioDestination.CANVAS)
                                     vm.openSheet(tab)
                                 },
-                                onCopied = vm::announce
+                                onCopied = vm::announce,
+                                onToggleFavorite = vm::toggleFavoriteBlock,
+                                onResetStyle = { blockId ->
+                                    val block = state.benchBlocks.find { it.id == blockId }
+                                    val item = state.catalogueItems.find { it.id == block?.itemId }
+                                    if (item != null) {
+                                        val defaults = com.example.inkstudio.data.CatalogueRepository.defaultStyleFor(item)
+                                        vm.patchBenchBlockStyle(blockId) { defaults }
+                                        vm.announce("Style reset to default")
+                                    }
+                                }
                             )
                         }
 
@@ -453,7 +768,9 @@ fun InkStudioApp(
                                 onOpenSheet = { tab ->
                                     vm.setDestination(StudioDestination.CANVAS)
                                     vm.openSheet(tab)
-                                }
+                                },
+                                onToggleFavorite = vm::toggleFavoriteBlock,
+                                onRecordRecent = vm::recordRecentBlock
                             )
                         }
                     }
@@ -469,7 +786,7 @@ fun InkStudioApp(
                 }
             }
 
-            if (state.destination == StudioDestination.CANVAS) {
+            if (state.destination == StudioDestination.CANVAS && !focusMode) {
                 StudioTopBar(
                     state = state,
                     onDestinationChange = { dest ->
@@ -487,13 +804,17 @@ fun InkStudioApp(
                     onDeleteSelected = vm::deleteSelected,
                     onToggleTheme = vm::toggleTheme,
                     onToggleSheet = vm::toggleSheet,
+                    onOpenFrame = { vm.openFramePicker(focusName = true) },
                     onDuplicateSelected = vm::duplicateSelected,
                     onZoomFit = vm::zoomToFitOrSelection,
+                    onZoomOut = zoomOut,
+                    onZoomIn = zoomIn,
                     onUndo = vm::undo,
                     onRedo = vm::redo,
                     onSave = vm::saveNow,
                     onOpenBoard = vm::openBoard,
                     onCreateBoard = vm::createBoard,
+                    onCreateBoardFromTemplate = vm::createBoardFromTemplate,
                     onRenameBoard = vm::renameBoard,
                     onDuplicateBoard = vm::duplicateBoard,
                     onDeleteBoard = vm::deleteBoard,
@@ -504,11 +825,13 @@ fun InkStudioApp(
                         saveAsName = "${state.artboard.name} copy"
                         showSaveAsDialog = true
                     },
-                    onOpenBoardFile = { openBoardFileLauncher.launch(arrayOf("*/*")) },
+                    onOpenBoardFile = { openBoardFileLauncher.launch(arrayOf("application/json", "*/*")) },
                     onExportBoardFile = { exportBoardFileShortcut() },
+                    onExportBoardById = { exportBoardByIdShortcut(it) },
                     onExportPoster = { exportPosterShortcut() },
                     onExportSvg = { exportSvgShortcut() },
                     onOpenWheelSettings = { vm.openSheet(SheetTab.SETTINGS) },
+                    onToggleFocusMode = { focusMode = !focusMode },
                     showArtboards = showArtboardsSheet,
                     onShowArtboardsChange = { showArtboardsSheet = it },
                     modifier = Modifier.align(Alignment.TopCenter)
@@ -521,26 +844,108 @@ fun InkStudioApp(
                 )
             }
 
+            if (focusMode && state.destination == StudioDestination.CANVAS) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 12.dp)
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
+                        .clickable { focusMode = false }
+                        .semantics { contentDescription = "Exit Focus mode" }
+                        .testTag("focus_exit_button")
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Exit Focus",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
             AnimatedVisibility(
-                visible = state.announcement.isNotBlank(),
+                visible = showSnackbar,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 112.dp)
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(
+                        start = 10.dp,
+                        end = 10.dp,
+                        bottom = if (showSelectionBar) 136.dp else 72.dp
+                    )
             ) {
+                val canUndoNow = state.announcementUndoable && state.canUndo
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 4.dp,
-                    modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                    modifier = Modifier
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+                        .testTag("announcement_snackbar")
                 ) {
-                    Text(
-                        text = state.announcement,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(
+                            start = 14.dp,
+                            end = if (canUndoNow) 4.dp else 14.dp,
+                            top = if (canUndoNow) 4.dp else 10.dp,
+                            bottom = if (canUndoNow) 4.dp else 10.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = state.announcement,
+                            fontFamily = Mono,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (canUndoNow) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .widthIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .clickable { vm.undo() }
+                                    .semantics { contentDescription = "Undo" }
+                                    .testTag("toast_undo")
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Undo",
+                                    fontFamily = Jakarta,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -585,6 +990,13 @@ fun InkStudioApp(
                     state = state,
                     onClose = vm::closeSourcePanel
                 )
+            }
+
+            if (showGuide && !isExpanded && state.destination == StudioDestination.CANVAS) {
+                MobileGuide(onDone = {
+                    GuidePrefs.markDone(hostContext)
+                    showGuide = false
+                })
             }
         }
     }

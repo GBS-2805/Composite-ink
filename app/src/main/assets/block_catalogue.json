@@ -5,7 +5,8 @@
   "slug": "action-swap",
   "name": "Action Swap",
   "category": "components",
-  "description": "CTA button and slot primitives for swapping text and icons with blur..."
+  "description": "CTA button and slot primitives for swapping text and icons with blur...",
+  "fit": "compact"
  },
  {
   "id": "beui-adaptive-stepper",
@@ -21,7 +22,8 @@
   "slug": "add-to-cart",
   "name": "Add to Cart",
   "category": "micro",
-  "description": "An add to cart button that morphs into a quantity stepper: the pill resizes, minus and..."
+  "description": "An add to cart button that morphs into a quantity stepper: the pill resizes, minus and...",
+  "fit": "compact"
  },
  {
   "id": "beui-agent-activity",
@@ -53,7 +55,8 @@
   "slug": "animated-badge",
   "name": "Animated Badge",
   "category": "components",
-  "description": "Status badge with animated state icons, pulse feedback and compact size..."
+  "description": "Status badge with animated state icons, pulse feedback and compact size...",
+  "fit": "compact"
  },
  {
   "id": "beui-animated-sidebar",
@@ -101,7 +104,8 @@
   "slug": "avatar-group",
   "name": "Animated Avatar Group",
   "category": "components",
-  "description": "Overlapping avatars that fan apart on hover, lift with a name tooltip, and expand from..."
+  "description": "Overlapping avatars that fan apart on hover, lift with a name tooltip, and expand from...",
+  "fit": "compact"
  },
  {
   "id": "beui-bar-chart",
@@ -133,7 +137,8 @@
   "slug": "bookmark-button",
   "name": "Bookmark Button",
   "category": "micro",
-  "description": "A save toggle that drops a filled ribbon into the bookmark from above, cuts a check..."
+  "description": "A save toggle that drops a filled ribbon into the bookmark from above, cuts a check...",
+  "fit": "compact"
  },
  {
   "id": "beui-bookshelf",
@@ -173,7 +178,8 @@
   "slug": "breadcrumb",
   "name": "Animated Breadcrumb",
   "category": "components",
-  "description": "Composable breadcrumb navigation with soft path transitions, a hoverable overflow..."
+  "description": "Composable breadcrumb navigation with soft path transitions, a hoverable overflow...",
+  "fit": "compact"
  },
  {
   "id": "beui-bump-chart",
@@ -237,7 +243,8 @@
   "slug": "checkbox",
   "name": "Checkbox",
   "category": "components",
-  "description": "Form choice control with a draw-on checkmark, spring press feedback and indeterminate..."
+  "description": "Form choice control with a draw-on checkmark, spring press feedback and indeterminate...",
+  "fit": "compact"
  },
  {
   "id": "beui-citations",
@@ -253,7 +260,8 @@
   "slug": "click-burst",
   "name": "Click Burst",
   "category": "micro",
-  "description": "Wrap any clickable element and each click throws a small burst of stars and dots from..."
+  "description": "Wrap any clickable element and each click throws a small burst of stars and dots from...",
+  "fit": "compact"
  },
  {
   "id": "beui-code-block",
@@ -317,7 +325,8 @@
   "slug": "confetti",
   "name": "Confetti",
   "category": "micro",
-  "description": "Confetti for success moments, called like a toast: confetti() from any handler throws a..."
+  "description": "Confetti for success moments, called like a toast: confetti() from any handler throws a...",
+  "fit": "compact"
  },
  {
   "id": "beui-context-menu",
@@ -341,7 +350,8 @@
   "slug": "copy-button",
   "name": "Copy Button",
   "category": "micro",
-  "description": "Copies text and confirms it: the pill tints, the icon blurs into a check that draws its..."
+  "description": "Copies text and confirms it: the pill tints, the icon blurs into a check that draws its...",
+  "fit": "compact"
  },
  {
   "id": "beui-cylinder-carousel",
@@ -365,7 +375,8 @@
   "slug": "delete-button",
   "name": "Delete Button",
   "category": "micro",
-  "description": "A bin button that opens into a cross and a tick to confirm, then a spinner while it..."
+  "description": "A bin button that opens into a cross and a tick to confirm, then a spinner while it...",
+  "fit": "compact"
  },
  {
   "id": "beui-dock",
@@ -389,7 +400,8 @@
   "slug": "download-button",
   "name": "Download Button",
   "category": "micro",
-  "description": "A download where the whole button is the progress bar: colour sweeps across with..."
+  "description": "A download where the whole button is the progress bar: colour sweeps across with...",
+  "fit": "compact"
  },
  {
   "id": "beui-drawer",
@@ -445,7 +457,8 @@
   "slug": "expanding-arrow-button",
   "name": "Animated CTA Buttons Expanding Arrow Button",
   "category": "components",
-  "description": "Expressive call-to-action buttons with expanding, hold, and slide..."
+  "description": "Expressive call-to-action buttons with expanding, hold, and slide...",
+  "fit": "compact"
  },
  {
   "id": "beui-feedback-widget",
@@ -493,7 +506,8 @@
   "slug": "follow-button",
   "name": "Follow Button",
   "category": "micro",
-  "description": "Follow in three beats: the pill closes into a circle with a spinner, a check draws..."
+  "description": "Follow in three beats: the pill closes into a circle with a spinner, a check draws...",
+  "fit": "compact"
  },
  {
   "id": "beui-funnel-chart",
@@ -549,7 +563,8 @@
   "slug": "like-button",
   "name": "Like Button",
   "category": "micro",
-  "description": "A heart toggle that pops, throws a ring of sparks and rolls its count up when liked,..."
+  "description": "A heart toggle that pops, throws a ring of sparks and rolls its count up when liked,...",
+  "fit": "compact"
  },
  {
   "id": "beui-line-chart",
@@ -573,7 +588,8 @@
   "slug": "loader",
   "name": "Loader",
   "category": "components",
-  "description": "Loading indicator with seventeen variants: spinner, dots, bars, dot-matrix, dither,..."
+  "description": "Loading indicator with seventeen variants: spinner, dots, bars, dot-matrix, dither,...",
+  "fit": "compact"
  },
  {
   "id": "beui-lock-toggle",
@@ -581,7 +597,8 @@
   "slug": "lock-toggle",
   "name": "Lock Toggle",
   "category": "micro",
-  "description": "A padlock whose shackle drops home with a knock as the body fills solid and the key..."
+  "description": "A padlock whose shackle drops home with a knock as the body fills solid and the key...",
+  "fit": "compact"
  },
  {
   "id": "beui-marquee",
@@ -589,7 +606,8 @@
   "slug": "marquee",
   "name": "Marquee",
   "category": "components",
-  "description": "Infinite horizontal or vertical scroll with..."
+  "description": "Infinite horizontal or vertical scroll with...",
+  "fit": "layout"
  },
  {
   "id": "beui-message",
@@ -621,7 +639,8 @@
   "slug": "message-status",
   "name": "Message Status",
   "category": "micro",
-  "description": "Delivery badges for chat: a progress ring closes into a check badge, a second badge..."
+  "description": "Delivery badges for chat: a progress ring closes into a check badge, a second badge...",
+  "fit": "compact"
  },
  {
   "id": "beui-morphing-modal",
@@ -661,7 +680,8 @@
   "slug": "mute-toggle",
   "name": "Mute Toggle",
   "category": "micro",
-  "description": "A speaker that recoils as its waves fold back in and a slash cuts through it, then..."
+  "description": "A speaker that recoils as its waves fold back in and a slash cuts through it, then...",
+  "fit": "compact"
  },
  {
   "id": "beui-notification-bell",
@@ -669,7 +689,8 @@
   "slug": "notification-bell",
   "name": "Notification Bell",
   "category": "micro",
-  "description": "A bell that swings from its top with ring waves and a lagging clapper; the badge pops..."
+  "description": "A bell that swings from its top with ring waves and a lagging clapper; the badge pops...",
+  "fit": "compact"
  },
  {
   "id": "beui-notification-stack",
@@ -685,7 +706,8 @@
   "slug": "number",
   "name": "Number Animation",
   "category": "components",
-  "description": "Animated number primitives for count-up values, rolling tickers, and fixed-slot digit..."
+  "description": "Animated number primitives for count-up values, rolling tickers, and fixed-slot digit...",
+  "fit": "compact"
  },
  {
   "id": "beui-order-book",
@@ -725,7 +747,8 @@
   "slug": "poll-vote",
   "name": "Poll Vote",
   "category": "micro",
-  "description": "A one-tap poll: your ring fills with a check, your bar leads a wave of bars to their..."
+  "description": "A one-tap poll: your ring fills with a check, your bar leads a wave of bars to their...",
+  "fit": "compact"
  },
  {
   "id": "beui-popover",
@@ -789,7 +812,8 @@
   "slug": "qr-code",
   "name": "QR Code",
   "category": "components",
-  "description": "A rounded-dot QR code on canvas that builds itself piece by piece. Dots and finder eyes..."
+  "description": "A rounded-dot QR code on canvas that builds itself piece by piece. Dots and finder eyes...",
+  "fit": "compact"
  },
  {
   "id": "beui-radio",
@@ -797,7 +821,8 @@
   "slug": "radio",
   "name": "Radio Group",
   "category": "components",
-  "description": "Single-select choice control with a gliding layoutId indicator dot and spring press..."
+  "description": "Single-select choice control with a gliding layoutId indicator dot and spring press...",
+  "fit": "compact"
  },
  {
   "id": "beui-range-slider",
@@ -805,7 +830,8 @@
   "slug": "range-slider",
   "name": "Range Slider Range Slider",
   "category": "components",
-  "description": "Slider with tick dots and a vertical-bar thumb that bounces as it lands on each step...."
+  "description": "Slider with tick dots and a vertical-bar thumb that bounces as it lands on each step....",
+  "fit": "compact"
  },
  {
   "id": "beui-reaction-picker",
@@ -813,7 +839,8 @@
   "slug": "reaction-picker",
   "name": "Reaction Picker",
   "category": "micro",
-  "description": "A reaction button whose tray grows out of it in colour; the one you pick arcs onto the..."
+  "description": "A reaction button whose tray grows out of it in colour; the one you pick arcs onto the...",
+  "fit": "compact"
  },
  {
   "id": "beui-refresh-button",
@@ -821,7 +848,8 @@
   "slug": "refresh-button",
   "name": "Refresh Button",
   "category": "micro",
-  "description": "Arrows that wind back, spin up into a breathing spinner arc, then coast to land upright..."
+  "description": "Arrows that wind back, spin up into a breathing spinner arc, then coast to land upright...",
+  "fit": "compact"
  },
  {
   "id": "beui-returns-calendar",
@@ -853,7 +881,8 @@
   "slug": "send-button",
   "name": "Send Button",
   "category": "micro",
-  "description": "A send you can watch go: the paper plane winds up and takes off with a contrail, dots..."
+  "description": "A send you can watch go: the paper plane winds up and takes off with a contrail, dots...",
+  "fit": "compact"
  },
  {
   "id": "beui-shader-background",
@@ -861,7 +890,8 @@
   "slug": "shader-background",
   "name": "Shader Background",
   "category": "components",
-  "description": "Canvas shader backgrounds (mesh gradient, grain, warp, waves, voronoi, dot orbit and..."
+  "description": "Canvas shader backgrounds (mesh gradient, grain, warp, waves, voronoi, dot orbit and...",
+  "fit": "layout"
  },
  {
   "id": "beui-share-button",
@@ -869,7 +899,8 @@
   "slug": "share-button",
   "name": "Share Button",
   "category": "micro",
-  "description": "A round share button that fans its actions out on an arc, names each on hover, and..."
+  "description": "A round share button that fans its actions out on an arc, names each on hover, and...",
+  "fit": "compact"
  },
  {
   "id": "beui-shared-layout-bg",
@@ -877,7 +908,8 @@
   "slug": "shared-layout-bg",
   "name": "Shared Layout Background",
   "category": "components",
-  "description": "A pill that glides between hovered items via motion\\'s shared layout, with blur..."
+  "description": "A pill that glides between hovered items via motion\\'s shared layout, with blur...",
+  "fit": "layout"
  },
  {
   "id": "beui-signup-form",
@@ -909,7 +941,8 @@
   "slug": "star-rating",
   "name": "Star Rating",
   "category": "micro",
-  "description": "A star rating where a new score waves down the row: stars hop and fill in turn, the..."
+  "description": "A star rating where a new score waves down the row: stars hop and fill in turn, the...",
+  "fit": "compact"
  },
  {
   "id": "beui-status-bar",
@@ -925,7 +958,8 @@
   "slug": "status-icon",
   "name": "Status Icon",
   "category": "micro",
-  "description": "One status icon that morphs instead of swapping: a breathing arc spins while syncing,..."
+  "description": "One status icon that morphs instead of swapping: a breathing arc spins while syncing,...",
+  "fit": "compact"
  },
  {
   "id": "beui-streaming-response",
@@ -965,7 +999,8 @@
   "slug": "switch",
   "name": "Switch",
   "category": "components",
-  "description": "Toggle with a spring-driven thumb and press..."
+  "description": "Toggle with a spring-driven thumb and press...",
+  "fit": "compact"
  },
  {
   "id": "beui-table",
@@ -989,7 +1024,8 @@
   "slug": "text-animation",
   "name": "Text Animation",
   "category": "components",
-  "description": "Animated text primitives for spring reveals, chromatic sweeps, shimmer loading states,..."
+  "description": "Animated text primitives for spring reveals, chromatic sweeps, shimmer loading states,...",
+  "fit": "compact"
  },
  {
   "id": "beui-text-morph",
@@ -997,7 +1033,8 @@
   "slug": "text-morph",
   "name": "Text Morph",
   "category": "micro",
-  "description": "Text that morphs between strings: shared letters glide into place while new ones spring..."
+  "description": "Text that morphs between strings: shared letters glide into place while new ones spring...",
+  "fit": "compact"
  },
  {
   "id": "beui-theme-toggle",
@@ -1005,7 +1042,8 @@
   "slug": "theme-toggle",
   "name": "Theme Toggle",
   "category": "components",
-  "description": "Theme toggle button that repaints the whole page through the View Transition API: a..."
+  "description": "Theme toggle button that repaints the whole page through the View Transition API: a...",
+  "fit": "compact"
  },
  {
   "id": "beui-tilt-card",
@@ -1045,7 +1083,8 @@
   "slug": "tooltip",
   "name": "Tooltip",
   "category": "components",
-  "description": "Composable hover, focus and tap tooltip with a subtle scale and fade, collision-aware..."
+  "description": "Composable hover, focus and tap tooltip with a subtle scale and fade, collision-aware...",
+  "fit": "compact"
  },
  {
   "id": "beui-treemap",
@@ -1061,7 +1100,8 @@
   "slug": "upvote-button",
   "name": "Upvote Button",
   "category": "micro",
-  "description": "A vote toggle that fills with colour from the bottom as the arrow shoots out the top, a..."
+  "description": "A vote toggle that fills with colour from the bottom as the arrow shoots out the top, a...",
+  "fit": "compact"
  },
  {
   "id": "beui-voice-note",
@@ -1101,7 +1141,8 @@
   "slug": "wave-reveal",
   "name": "Wave Reveal",
   "category": "components",
-  "description": "Carries one screen into the next with a colourful wave: the card pulls toward the..."
+  "description": "Carries one screen into the next with a colourful wave: the card pulls toward the...",
+  "fit": "layout"
  },
  {
   "id": "beui-wheel-picker",
@@ -1405,7 +1446,8 @@
   "slug": "grid-list-01",
   "name": "Grid List with Dropdown",
   "category": "grid-list",
-  "description": "A grid list with dropdown block."
+  "description": "A grid list with dropdown block.",
+  "fit": "layout"
  },
  {
   "id": "blocksso-grid-list-02",
@@ -1413,7 +1455,8 @@
   "slug": "grid-list-02",
   "name": "Grid List with Links",
   "category": "grid-list",
-  "description": "A grid list with links block."
+  "description": "A grid list with links block.",
+  "fit": "layout"
  },
  {
   "id": "blocksso-grid-list-03",
@@ -1421,7 +1464,8 @@
   "slug": "grid-list-03",
   "name": "Grid List with Icons",
   "category": "grid-list",
-  "description": "A grid list with icons block."
+  "description": "A grid list with icons block.",
+  "fit": "layout"
  },
  {
   "id": "blocksso-login-01",

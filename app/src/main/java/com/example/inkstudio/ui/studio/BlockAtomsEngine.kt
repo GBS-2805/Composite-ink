@@ -5,10 +5,18 @@ import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,13 +25,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.inkstudio.data.BenchoSettings
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.BlockAtom
+import com.example.inkstudio.model.BlockContentBox
 import com.example.inkstudio.model.HtmlBlockRecord
 import com.example.inkstudio.model.PieceClip
 import kotlinx.coroutines.delay
@@ -35,7 +49,8 @@ import kotlin.math.roundToInt
 data class BlockAtomsState(
     val natH: Float,
     val atoms: List<BlockAtom>,
-    val pieceIds: Map<String, String>
+    val pieceIds: Map<String, String>,
+    val contentBox: BlockContentBox? = null
 )
 
 /** Receives the engine JSON from the block page on the JS bridge thread. */
@@ -189,10 +204,19 @@ fun parseBlockAtomsState(raw: String?): BlockAtomsState? {
                 map[k] = m.optString(k)
             }
         }
+        val cb = o.optJSONObject("contentBox")?.let { c ->
+            BlockContentBox(
+                x = c.optDouble("x", 0.0).toFloat(),
+                y = c.optDouble("y", 0.0).toFloat(),
+                w = c.optDouble("w", 520.0).toFloat(),
+                h = c.optDouble("h", 1.0).toFloat()
+            ).takeIf { it.w >= 1f && it.h >= 1f }
+        }
         BlockAtomsState(
             natH = o.optDouble("natH", 1.0).toFloat(),
             atoms = atoms,
-            pieceIds = map
+            pieceIds = map,
+            contentBox = cb
         )
     }.getOrNull()
 }
@@ -609,7 +633,7 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
     var raw = M.collectBlockAtoms(window, root, document.baseURI || location.href, 520, h);
     /* Blocks with no atoms (canvas, media) still report their natural height
        so the card grows to fit the loaded content instead of the loader. */
-    if (!raw || !raw.length) return { natH: h, atoms: [], map: {} };
+    if (!raw || !raw.length) return { natH: h, atoms: [], map: {}, contentBox: { x: 0, y: 0, w: 520, h: h } };
     var assigned = M.assignPieceIds({ pieceIds: cfg.pieceIds || {}, atomEdits: cfg.atomEdits || {} }, raw, root);
     var atoms = assigned.atoms || raw;
     var map = assigned.map || {};
@@ -626,7 +650,43 @@ private const val BLOCK_ATOMS_ENGINE_JS = """
       Object.keys(remap.eff || {}).forEach(function(k){ if (!remap.skip || !remap.skip.has(k)) live[k] = remap.eff[k]; });
       M.applyDirectEdits(root, live, cfg.iconPaths || undefined);
     }
-    return { natH: h, atoms: atoms, map: map };
+    var contentBox = { x: 0, y: 0, w: 520, h: h };
+    try {
+      var painted = (atoms || []).filter(function(a){ return a && a.w > 0 && a.h > 0 && a.visible !== false; });
+      /* Scroll-stable boxes: getBoundingClientRect moves an atom inside an inner
+         scroller (a tab row, a carousel) when it scrolls. That changed the box,
+         which rescaled and shifted the whole page mid-gesture. Add back the
+         scroll offset of every scrollable ancestor so the box reflects layout,
+         not scroll position. */
+      var scrollStable = function(a){
+        var b = { x: a.x, y: a.y, w: a.w, h: a.h };
+        try {
+          var el = root.querySelector('[data-ink-atom="' + a.id + '"]');
+          var p = el ? el.parentElement : null;
+          while (p && p !== document.body && p !== document.documentElement) {
+            var pcs = window.getComputedStyle(p);
+            if (pcs) {
+              if (/(auto|scroll)/.test(pcs.overflowX)) b.x += p.scrollLeft || 0;
+              if (/(auto|scroll)/.test(pcs.overflowY)) b.y += p.scrollTop || 0;
+            }
+            p = p.parentElement;
+          }
+        } catch(e) {}
+        return b;
+      };
+      var boxes = painted.filter(function(a){ return a.id !== 'bg'; }).map(scrollStable);
+      if (!boxes.length) {
+        contentBox = { x: 0, y: 0, w: 520, h: h };
+      } else {
+        var bgSmall = painted.filter(function(a){ return a.id === 'bg' && !(a.x <= 1 && a.y <= 1 && a.w >= 519 && a.h >= h - 1); }).map(scrollStable);
+        boxes = boxes.concat(bgSmall);
+        var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        boxes.forEach(function(a){ x0 = Math.min(x0, a.x); y0 = Math.min(y0, a.y); x1 = Math.max(x1, a.x + a.w); y1 = Math.max(y1, a.y + a.h); });
+        x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(520, x1); y1 = Math.min(h, y1);
+        if (x1 > x0 && y1 > y0) contentBox = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      }
+    } catch(e) {}
+    return { natH: h, atoms: atoms, map: map, contentBox: contentBox };
   }
   function report(apply){
     fixIsolatedClips();
@@ -698,48 +758,78 @@ private class RenderOnlyWebView(context: Context) : WebView(context) {
 class LiveBlockTouchController {
     private var container: android.view.View? = null
     private var webView: WebView? = null
+    private var density = 1f
+    private var contentBox: BlockContentBox? = null
+    private var pageHeightCss = 325f
     private var downTime = 0L
+    private val pointers = LinkedHashMap<Int, Pair<Float, Float>>()
 
-    fun attach(view: android.view.View, web: WebView, interactive: Boolean) {
+    fun attach(
+        view: android.view.View,
+        web: WebView,
+        interactive: Boolean,
+        contentBox: BlockContentBox? = null,
+        pageHeightCss: Float = 325f
+    ) {
         container = view
         webView = web
+        density = view.resources.displayMetrics.density
+        this.contentBox = contentBox
+        this.pageHeightCss = pageHeightCss.coerceAtLeast(1f)
         web.isFocusable = interactive
         web.isFocusableInTouchMode = interactive
         view.isFocusable = interactive
         view.isFocusableInTouchMode = interactive
-        if (!interactive && web.isFocused) web.clearFocus()
+        if (!interactive && !pointers.isEmpty()) {
+            cancel(SystemClock.uptimeMillis())
+            if (web.isFocused) web.clearFocus()
+        }
     }
 
     fun detach() {
         container = null
         webView = null
+        pointers.clear()
     }
 
-    private fun send(action: Int, fx: Float, fy: Float, eventTime: Long) {
-        val view = container ?: return
-        val w = view.width
-        val h = view.height
-        if (w <= 0 || h <= 0) return
-        // A real finger touch: source TOUCHSCREEN and toolType FINGER, so the
-        // WebView reports pointerType "touch" and touch-only gestures such as
-        // the context menu long-press (or touch-only popover taps) work.
-        val props = arrayOf(MotionEvent.PointerProperties().apply {
-            id = 0
-            toolType = MotionEvent.TOOL_TYPE_FINGER
-        })
-        val coords = arrayOf(MotionEvent.PointerCoords().apply {
-            x = fx * w
-            y = fy * h
-            pressure = 1f
-            size = 1f
-        })
+    /** Maps a 0..1 fraction of the node box to the WebView's own pixel space. */
+    private fun toPagePx(fx: Float, fy: Float): Pair<Float, Float> {
+        val box = contentBox
+        return if (box != null && box.w >= 1f && box.h >= 1f) {
+            ((box.x + fx * box.w) * density) to ((box.y + fy * box.h) * density)
+        } else {
+            ((fx * 520f) * density) to ((fy * pageHeightCss) * density)
+        }
+    }
+
+    private fun dispatch(action: Int, eventTime: Long, actionIndex: Int = 0) {
+        val web = webView ?: return
+        if (pointers.isEmpty()) return
+        val count = pointers.size
+        val props = arrayOfNulls<MotionEvent.PointerProperties>(count)
+        val coords = arrayOfNulls<MotionEvent.PointerCoords>(count)
+        var i = 0
+        for ((id, pos) in pointers) {
+            props[i] = MotionEvent.PointerProperties().apply {
+                this.id = id
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+            coords[i] = MotionEvent.PointerCoords().apply {
+                x = pos.first
+                y = pos.second
+                pressure = 1f
+                size = 1f
+            }
+            i++
+        }
+        val down = if (action == MotionEvent.ACTION_DOWN) eventTime else downTime
         val event = MotionEvent.obtain(
-            if (action == MotionEvent.ACTION_DOWN) eventTime else downTime,
+            down,
             eventTime,
             action,
-            1,
-            props,
-            coords,
+            count,
+            props as Array<MotionEvent.PointerProperties>,
+            coords as Array<MotionEvent.PointerCoords>,
             0,
             0,
             1f,
@@ -750,31 +840,63 @@ class LiveBlockTouchController {
             0
         )
         try {
-            view.dispatchTouchEvent(event)
+            web.dispatchTouchEvent(event)
         } finally {
             event.recycle()
         }
     }
 
-    fun down(fx: Float, fy: Float, eventTime: Long) {
-        downTime = eventTime
-        webView?.requestFocus()
-        send(MotionEvent.ACTION_DOWN, fx, fy, eventTime)
+    fun down(pointerId: Int, fx: Float, fy: Float, eventTime: Long) {
+        if (pointers.isEmpty()) {
+            downTime = eventTime
+            webView?.requestFocus()
+        }
+        val page = toPagePx(fx, fy)
+        pointers[pointerId] = page
+        val action = if (pointers.size == 1) {
+            MotionEvent.ACTION_DOWN
+        } else {
+            MotionEvent.ACTION_POINTER_DOWN or ((pointers.size - 1) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        }
+        dispatch(action, eventTime, pointers.size - 1)
+        if (pointers.size == 1) {
+            // Store the page pixel position for the first pointer; map holds px now.
+        }
     }
 
-    fun move(fx: Float, fy: Float, eventTime: Long) = send(MotionEvent.ACTION_MOVE, fx, fy, eventTime)
+    fun move(pointerId: Int, fx: Float, fy: Float, eventTime: Long) {
+        if (!pointers.containsKey(pointerId)) return
+        pointers[pointerId] = toPagePx(fx, fy)
+        dispatch(MotionEvent.ACTION_MOVE, eventTime)
+    }
 
-    fun up(fx: Float, fy: Float, eventTime: Long) = send(MotionEvent.ACTION_UP, fx, fy, eventTime)
+    fun up(pointerId: Int, fx: Float, fy: Float, eventTime: Long) {
+        if (!pointers.containsKey(pointerId)) return
+        pointers[pointerId] = toPagePx(fx, fy)
+        if (pointers.size == 1) {
+            dispatch(MotionEvent.ACTION_UP, eventTime)
+            pointers.clear()
+        } else {
+            val ids = pointers.keys.toList()
+            val idx = ids.indexOf(pointerId)
+            dispatch(
+                MotionEvent.ACTION_POINTER_UP or (idx shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                eventTime,
+                idx
+            )
+            pointers.remove(pointerId)
+        }
+    }
 
-    fun cancel(eventTime: Long) = send(MotionEvent.ACTION_CANCEL, 0f, 0f, eventTime)
+    fun cancel(eventTime: Long) {
+        if (pointers.isEmpty()) return
+        dispatch(MotionEvent.ACTION_CANCEL, eventTime)
+        pointers.clear()
+    }
 
     fun clearFocus() {
         val web = webView ?: return
         try {
-            // Chromium keeps its editable element focused in the page even when
-            // the WebView is not the window's focused view. Blur the page field,
-            // drop the view focus and close the IME so the keyboard leaves with
-            // the selection (web: clicking the canvas blurs the iframe input).
             web.evaluateJavascript(
                 "(function(){var a=document.activeElement;if(a&&a!==document.body&&a.blur){a.blur();}return null;})()",
                 null
@@ -803,6 +925,7 @@ fun LiveBlockWebSurface(
     blockColors: Map<String, String> = emptyMap(),
     cvdMode: String? = null,
     contentHeightDp: Float? = null,
+    contentBox: BlockContentBox? = null,
     interactive: Boolean = false,
     atomMode: Boolean = false,
     touchController: LiveBlockTouchController? = null,
@@ -810,6 +933,16 @@ fun LiveBlockWebSurface(
     onEngineState: (BlockAtomsState) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var mountReady by remember(record.id, nodeId) { mutableStateOf(false) }
+    LaunchedEffect(record.id, nodeId) {
+        androidx.compose.runtime.withFrameNanos { }
+        delay(250L)
+        mountReady = true
+    }
+    if (!mountReady) {
+        androidx.compose.foundation.layout.Spacer(modifier = modifier)
+        return
+    }
     val context = LocalContext.current
     val appContext = context.applicationContext
     val latestOnEngineState by rememberUpdatedState(onEngineState)
@@ -819,59 +952,80 @@ fun LiveBlockWebSurface(
     val colorVars = remember(benchoSpec, blockColors) { BenchoSettings.cssVars(benchoSpec, blockColors) }
     val iconPaths = remember { WebIcons.iconPaths(appContext) }
     val configJson = remember(pieceIds, atomEdits, colorVars, iconPaths) { blockEngineConfigJson(nodeId, pieceIds, atomEdits, colorVars, iconPaths) }
-    val webView = remember(record.id, nodeId) {
+    val webView: WebView? = remember(record.id, nodeId) {
         // A normal WebView so LiveBlockTouchController can forward touches into
         // the block when it is selected. The full-screen Compose pointer layer
         // stays above it and consumes everything else. Keep the hardware
         // layer: a software layer renders blank on real devices.
-        WebView(context).apply {
-            configureBlockWebView(context, this, softwareLayer = false)
-            setBackgroundColor(AndroidColor.TRANSPARENT)
-            settings.textZoom = 100
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
-            if (pieceClip == null) {
-                addJavascriptInterface(
-                    BlockAtomsBridge(
-                        onJson = { json ->
-                            val parsed = parseBlockAtomsState(json)
-                            if (parsed != null) mainHandler.post { latestOnEngineState(parsed) }
-                        },
-                        onContrastJson = { json -> mainHandler.post { latestOnContrast(json) } }
-                    ),
-                    "InkAndroid"
-                )
+        try {
+            WebView(context).apply {
+                configureBlockWebView(context, this, softwareLayer = false)
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                settings.textZoom = 100
+                settings.useWideViewPort = false
+                settings.loadWithOverviewMode = false
+                if (pieceClip == null) {
+                    addJavascriptInterface(
+                        BlockAtomsBridge(
+                            onJson = { json ->
+                                val parsed = parseBlockAtomsState(json)
+                                if (parsed != null) mainHandler.post { latestOnEngineState(parsed) }
+                            },
+                            onContrastJson = { json -> mainHandler.post { latestOnContrast(json) } }
+                        ),
+                        "InkAndroid"
+                    )
+                }
             }
+        } catch (_: Throwable) {
+            null
         }
     }
+    if (webView == null) {
+        BlockWebUnavailableFallback(label = "Live preview unavailable", modifier = modifier)
+        return
+    }
     var ready by remember(record.id) { mutableStateOf(false) }
+    var rendererCrashed by remember(record.id, nodeId) { mutableStateOf(false) }
 
     DisposableEffect(record.id, nodeId) {
         val client = BlockAssetClient(appContext)
-        client.onFinished = { ready = true }
-        webView.webViewClient = client
-        webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        client.onFinished = { if (!rendererCrashed) ready = true }
+        client.onRenderGone = {
+            rendererCrashed = true
+            ready = false
+            touchController?.detach()
+        }
+        runCatching {
+            webView.webViewClient = client
+            webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        }
         onDispose {
             touchController?.detach()
-            runCatching {
-                webView.stopLoading()
-                webView.removeJavascriptInterface("InkAndroid")
-                webView.destroy()
+            if (!rendererCrashed) {
+                safeDestroyBlockWebView(webView)
             }
         }
+    }
+
+    if (rendererCrashed) {
+        BlockWebUnavailableFallback(label = "Live preview paused", modifier = modifier)
+        return
     }
 
     var engineReady by remember(record.id) { mutableStateOf(false) }
 
-    LaunchedEffect(ready, pieceClip) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(ready, pieceClip, rendererCrashed) {
+        if (!ready || rendererCrashed) return@LaunchedEffect
         if (pieceClip == null) {
-            webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null)
+            runCatching { webView.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null) }
             engineReady = true
             delay(3200)
-            webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+            if (rendererCrashed) return@LaunchedEffect
+            runCatching { webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null) }
             delay(1800)
-            webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+            if (rendererCrashed) return@LaunchedEffect
+            runCatching { webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null) }
         }
     }
 
@@ -879,12 +1033,14 @@ fun LiveBlockWebSurface(
     // page: no 180 ms debounce, so the edited text paints on the next frame.
     // evaluateJavascript calls run in order, so the config is queued after the
     // engine script above.
-    LaunchedEffect(ready, engineReady, configJson, pieceClip) {
-        if (!ready || !engineReady || pieceClip != null) return@LaunchedEffect
-        webView.evaluateJavascript(
-            "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
-            null
-        )
+    LaunchedEffect(ready, engineReady, configJson, pieceClip, rendererCrashed) {
+        if (!ready || !engineReady || pieceClip != null || rendererCrashed) return@LaunchedEffect
+        runCatching {
+            webView.evaluateJavascript(
+                "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(configJson)});",
+                null
+            )
+        }
     }
 
     // Web LKLayer collects the atoms when atom mode opens, so content that
@@ -893,35 +1049,79 @@ fun LiveBlockWebSurface(
     LaunchedEffect(ready, atomMode, pieceClip) {
         if (!ready || pieceClip != null || !atomMode) return@LaunchedEffect
         delay(60)
-        webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null)
+        runCatching { webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null) }
+        // Animated blocks move their atoms after mount (entrance slide/fade).
+        // Collect twice more so the dashed boxes and the tap targets sit on the
+        // settled atoms instead of the first animation frame.
+        delay(700)
+        runCatching { webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null) }
+        delay(600)
+        runCatching { webView.evaluateJavascript("window.__inkEngineCollect && window.__inkEngineCollect();", null) }
     }
 
     // Web TesterOverlay: CVD filter on the page root plus contrast readouts.
     LaunchedEffect(ready, cvdMode, pieceClip) {
         if (!ready || pieceClip != null) return@LaunchedEffect
-        webView.evaluateJavascript(TESTER_CVD_JS, null)
+        runCatching { webView.evaluateJavascript(TESTER_CVD_JS, null) }
         delay(60)
-        webView.evaluateJavascript(
-            "window.__inkTesterCvd && window.__inkTesterCvd(${JSONObject.quote(cvdMode ?: "none")});",
-            null
-        )
+        runCatching {
+            webView.evaluateJavascript(
+                "window.__inkTesterCvd && window.__inkTesterCvd(${JSONObject.quote(cvdMode ?: "none")});",
+                null
+            )
+        }
         delay(500)
-        webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null)
+        runCatching { webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null) }
         delay(1200)
-        webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null)
+        runCatching { webView.evaluateJavascript("window.__inkTesterContrast && window.__inkTesterContrast();", null) }
     }
 
     AndroidView(
         factory = { ctx ->
             if (pieceClip != null) ScaledPieceContainer(ctx, webView, pieceClip)
-            else ScaledBlockContainer(ctx, webView).also { it.setContentHeightDp(contentHeightDp) }
+            else ScaledBlockContainer(ctx, webView).also {
+                it.setContentHeightDp(contentHeightDp)
+                it.setContentBox(contentBox)
+            }
         },
         update = { view ->
-            (view as? ScaledBlockContainer)?.setContentHeightDp(contentHeightDp)
-            touchController?.attach(view, webView, interactive)
+            (view as? ScaledBlockContainer)?.let {
+                it.setContentHeightDp(contentHeightDp)
+                it.setContentBox(contentBox)
+            }
+            touchController?.attach(
+                view,
+                webView,
+                interactive,
+                contentBox,
+                pageHeightCss = contentHeightDp ?: 325f
+            )
         },
         modifier = modifier
     )
+}
+
+@Composable
+private fun BlockWebUnavailableFallback(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
+    }
 }
 
 /* Web BenchoLivePreview inside the Kits detail bench: light tokens, transparent
@@ -996,30 +1196,47 @@ fun BlockDetailPreview(
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    val webView = remember(record.id, benchoDetail) {
-        RenderOnlyWebView(context).apply {
-            configureBlockWebView(context, this, softwareLayer = false)
-            setBackgroundColor(if (benchoDetail) AndroidColor.TRANSPARENT else AndroidColor.WHITE)
-            settings.textZoom = 100
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
+    val webView: RenderOnlyWebView? = remember(record.id, benchoDetail) {
+        try {
+            RenderOnlyWebView(context).apply {
+                configureBlockWebView(context, this, softwareLayer = false)
+                setBackgroundColor(if (benchoDetail) AndroidColor.TRANSPARENT else AndroidColor.WHITE)
+                settings.textZoom = 100
+                settings.useWideViewPort = false
+                settings.loadWithOverviewMode = false
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
+    if (webView == null) {
+        BlockWebUnavailableFallback(label = "Preview unavailable", modifier = modifier)
+        return
+    }
+    var rendererCrashed by remember(record.id, benchoDetail) { mutableStateOf(false) }
     DisposableEffect(record.id, benchoDetail) {
         val client = BlockAssetClient(appContext)
         if (benchoDetail) {
             client.onFinished = {
-                webView.evaluateJavascript(BENCHO_DETAIL_PREVIEW_JS, null)
+                if (!rendererCrashed) {
+                    runCatching { webView.evaluateJavascript(BENCHO_DETAIL_PREVIEW_JS, null) }
+                }
             }
         }
-        webView.webViewClient = client
-        webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        client.onRenderGone = { rendererCrashed = true }
+        runCatching {
+            webView.webViewClient = client
+            webView.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        }
         onDispose {
-            runCatching {
-                webView.stopLoading()
-                webView.destroy()
+            if (!rendererCrashed) {
+                safeDestroyBlockWebView(webView)
             }
         }
+    }
+    if (rendererCrashed) {
+        BlockWebUnavailableFallback(label = "Preview unavailable", modifier = modifier)
+        return
     }
     AndroidView(
         factory = { ctx ->
@@ -1062,6 +1279,7 @@ private class ScaledBlockContainer(
     private val density = resources.displayMetrics.density
     private val targetW = (520f * density).roundToInt().coerceAtLeast(520)
     private var targetH = (LAYOUT_MIN_HEIGHT * density).roundToInt()
+    private var contentBox: BlockContentBox? = null
 
     init {
         clipChildren = true
@@ -1069,12 +1287,19 @@ private class ScaledBlockContainer(
         addView(child, LayoutParams(targetW, targetH))
     }
 
+    fun setContentBox(box: BlockContentBox?) {
+        if (!uniform) return
+        if (box == contentBox) return
+        contentBox = box
+        requestLayout()
+    }
+
     fun setContentHeightDp(cssHeight: Float?) {
         if (!uniform) return
         // Layout viewport: natH, but never below the 325 CSS baseline that
         // vh-sized block code (bottom sheets, snap panels) lays out against.
         // The node box clips this viewport to natH, so no extra space shows.
-        val css = maxOf(LAYOUT_MIN_HEIGHT, cssHeight ?: 1f).coerceIn(LAYOUT_MIN_HEIGHT, 4200f)
+        val css = maxOf(LAYOUT_MIN_HEIGHT, cssHeight ?: 1f).coerceIn(LAYOUT_MIN_HEIGHT, 2400f)
         val px = (css * density).roundToInt().coerceAtLeast(40)
         if (px == targetH) return
         targetH = px
@@ -1098,7 +1323,14 @@ private class ScaledBlockContainer(
         child.pivotY = 0f
         child.translationX = 0f
         child.translationY = 0f
-        if (uniform) {
+        val box = contentBox
+        if (uniform && box != null && box.w >= 1f && box.h >= 1f) {
+            val scale = w / (box.w * density)
+            child.scaleX = scale
+            child.scaleY = scale
+            child.translationX = -box.x * density * scale
+            child.translationY = -box.y * density * scale
+        } else if (uniform) {
             val scale = w / targetW.toFloat()
             child.scaleX = scale
             child.scaleY = scale

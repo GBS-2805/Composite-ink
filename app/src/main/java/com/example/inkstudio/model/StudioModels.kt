@@ -217,6 +217,11 @@ data class SceneNode(
     val fontWeight: Int = 600,
     val fontFamily: String = "Sans",
     val textColorHex: String? = null,
+    val lineHeightMultiplier: Float = 1.25f,
+    val letterSpacingEm: Float = 0f,
+    val textAlign: String = "left",
+    val textTransform: String = "none",
+    val textItalic: Boolean = false,
     val imageUri: String? = null,
     val cardEyebrow: String? = null,
     val cardTitle: String? = null,
@@ -361,7 +366,16 @@ data class Artboard(
     /** Device mockup frame id (see data/DeviceFrames.kt); empty for a plain board. */
     val device: String = "",
     /** Optional frame colour id (see DeviceFrames.FINISHES); empty uses the model's colour. */
-    val deviceFinish: String = ""
+    val deviceFinish: String = "",
+    /** User-pinned draggable ruler guides stored in artboard-local coordinates. */
+    val pinnedGuides: List<PinnedGuide> = emptyList()
+)
+
+@Serializable
+data class PinnedGuide(
+    val id: String,
+    val isVertical: Boolean,
+    val position: Float
 )
 
 @Serializable
@@ -496,7 +510,9 @@ data class HtmlBlockRecord(
     val category: String,
     val description: String,
     val assetPath: String? = null,
-    val previewAsset: String? = null
+    val previewAsset: String? = null,
+    /** Curated fit class from block_catalogue.json: "layout", "compact" or null. */
+    val fit: String? = null
 ) {
     val brandLabel: String get() = when (brand) {
         "blocksso" -> "blocks.so"
@@ -508,6 +524,14 @@ data class HtmlBlockRecord(
     }
     val pageFile: String get() = assetPath ?: "$brand/$slug.html"
 }
+
+/** Visible painted content box of a live block page, in 520-px page CSS coordinates. */
+data class BlockContentBox(
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float
+)
 
 /** Latest text and colour values read back from a live block page by the JS bridge. */
 data class BlockDomSnapshot(
