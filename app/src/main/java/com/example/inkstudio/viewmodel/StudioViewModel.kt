@@ -1018,6 +1018,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 atomModeNodeId = atomMode,
                 atomSelectedId = if (pick != null) s.atomSelectedId else null,
                 atomInlineEdit = s.atomInlineEdit?.takeIf { it.nodeId in nextIds },
+                // Stage 4: the nudge pad closes with the last selection.
+                nudgePadVisible = s.nudgePadVisible && nextIds.isNotEmpty(),
                 testerContrast = if (nextIds == s.selectedIds) s.testerContrast else emptyList()
             )
         }
