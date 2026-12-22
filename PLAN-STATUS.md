@@ -1,5 +1,14 @@
 # Plan status
 
+## Round-2 screens plan — stages 1-14 implemented on `feat/round2-screens` (2026-12-22)
+
+Branch `feat/round2-screens` cut from `origin/main` (`a938690`). Mockups and plan live on `design/ui-mockups` (commit `23f32c7`). 14 stages, one or more commits each: Stage 1 (`6ecd8b0`), Stage 3 (`822be3a`), Stages 5-6 (`cdfa91a`), Stage 8 (`2af343e`), Stages 13-14 + 1e (`dd67d5e`), Stages 2/4/11/12 + 1f (`a5ffd79`), Stages 9-10 (`295f32d`), Stage 7 (`6062c5b`).
+
+- **Checked:** `JAVA_HOME=/tmp/jdk21 ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon` — BUILD SUCCESSFUL after Stage 7; 244 unit tests, 0 failures; lint 0 errors; debug APK builds.
+- **Not checked:** no emulator or device run in this session, so no dark/light shots, no touch checks, no `wm size` width checks (320/343/430). No proof shots were taken for these stages. Items left by the agents: the coach ring and nudge pad use a computed pill rect, not a measured `onGloballyPositioned` rect; haptics pref is not yet consulted by haptic calls; the colour picker has no opacity slider and no eyedropper Pick; Haptics/Snap prefs are persisted only; scans on device are needed for AI/PSD/one-file exports.
+- **Risks/notes:** Stage 13 rows actually live in `ui/components/SceneStackSection.kt`; Stage 3 shape controls live in `WebVectorInspector` (shapes route there); Stage 1e `WHEELS_ENABLED` is in `WebPanelsB.kt`; `MobileGuide.kt` was deleted and `GuidePrefs` key is `mobile_guide_v2`.
+- **Not pushed:** the feature branch stays local until asked.
+
 ## Sheet sweep (dark + light) and color picker tests — DONE (2026-12-22)
 
 - Swept every top tab (Edit, Layers, Styles, Library + Kits/Shapes/Images/Icons/Plug-ins/Frame, Motion, Timeline, More -> Export/Share/Import/States/Settings) in dark and light on emulator-5554; shots in `proof/sheet-redesign/sweep/`.
