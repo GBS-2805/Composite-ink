@@ -47,9 +47,11 @@ mockups are copied under `public/` or opened from disk.
 
 ## Screens (in order)
 
-1. **Canvas — the calm studio.** One top bar (board name, theme, share, more), one dock
+1. **Canvas — the calm studio.** One top bar (Ink Studio, theme, share, more), one board
+   row with a `+ Board` add button and one active board switcher pill, one dock
    (Undo, Redo, Fit, Layers, Frame), one quick bar for the selected layer (named `CARD`,
-   Duplicate, Group, Lock, Delete).
+   Duplicate, Group, Lock, Delete). Round 1 first had a `MY` group chip next to the board
+   pill; it read as a second board name, so it is gone.
 2. **Pen mode — never hide the exit.** A mode bar shows `PEN · 2 pts` with Open, Close and
    one filled Done. The Tools pill stays visible in a lavender Pen state. Answers the
    "can't exit vector mode" bug: the code fix is in `StudioViewModel.kt` and
