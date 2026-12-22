@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.theme.Jakarta
@@ -53,8 +55,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Compact thumb-friendly floating D-pad for pixel-accurate layer nudging on phones.
- * Supports tap or press-and-hold repeat, step cycling (1/4/8/16px), and quick Center.
+ * Thumb-friendly floating D-pad for pixel-accurate nudging (Stage 4, mockup 09).
+ *
+ * Header: layer label + live X / Y and a 48 dp close. D-pad: 3 x 3 grid with the
+ * step chip in the middle (tap cycles 1 / 4 / 8 / 16). Footer: Center and Layers.
+ * Tap or press-and-hold repeat on the arrows.
  */
 @Composable
 fun OnCanvasNudgePad(
@@ -65,6 +70,7 @@ fun OnCanvasNudgePad(
     onCycleStep: () -> Unit,
     onCenter: () -> Unit,
     onClose: () -> Unit,
+    onOpenLayers: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -73,6 +79,7 @@ fun OnCanvasNudgePad(
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimary
     val haptic = LocalHapticFeedback.current
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -81,40 +88,38 @@ fun OnCanvasNudgePad(
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .padding(end = 12.dp, bottom = 132.dp)
+                .widthIn(min = 176.dp)
                 .shadow(14.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
-                .background(surface.copy(alpha = 0.96f))
+                .background(surface.copy(alpha = 0.97f))
                 .border(1.dp, line, RoundedCornerShape(22.dp))
                 .padding(8.dp)
                 .testTag("nudge_pad_overlay"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Header row: step pill + close button
+            // Header: layer label, live X / Y, close.
             Row(
+                modifier = Modifier.padding(start = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 72.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onCycleStep()
-                        }
-                        .semantics { contentDescription = "Nudge step ${stepPx.roundToInt()} pixels, tap to cycle" }
-                        .testTag("nudge_step_chip"),
-                    contentAlignment = Alignment.Center
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${stepPx.roundToInt()}px",
+                        text = selectionLabel,
                         fontFamily = Mono,
-                        fontSize = 11.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ink
+                        letterSpacing = 0.6.sp,
+                        color = accent,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = coordsLabel,
+                        fontFamily = Mono,
+                        fontSize = 10.sp,
+                        color = muted,
+                        maxLines = 1
                     )
                 }
                 IconButton(
@@ -140,7 +145,7 @@ fun OnCanvasNudgePad(
                 onTrigger = { onNudge(0f, -stepPx) }
             )
 
-            // Left · Center · Right row
+            // Left · step chip · Right row
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -154,24 +159,39 @@ fun OnCanvasNudgePad(
                     tint = ink,
                     onTrigger = { onNudge(-stepPx, 0f) }
                 )
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onCenter()
-                    },
+                Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .semantics { contentDescription = "Center $selectionLabel on artboard" }
-                        .testTag("nudge_center")
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.16f))
+                        .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCycleStep()
+                        }
+                        .semantics { contentDescription = "Nudge step ${stepPx.roundToInt()} pixels, tap to cycle" }
+                        .testTag("nudge_step_chip"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.FilterCenterFocus,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${stepPx.roundToInt()} px",
+                            fontFamily = Mono,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "STEP",
+                            fontFamily = Mono,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            color = accent.copy(alpha = 0.8f),
+                            maxLines = 1
+                        )
+                    }
                 }
                 NudgeArrowButton(
                     icon = Icons.Rounded.KeyboardArrowRight,
@@ -195,22 +215,71 @@ fun OnCanvasNudgePad(
                 onTrigger = { onNudge(0f, stepPx) }
             )
 
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = coordsLabel,
-                fontFamily = Mono,
-                fontSize = 9.5.sp,
-                color = muted,
-                maxLines = 1
-            )
-            Text(
-                text = selectionLabel,
-                fontFamily = Jakarta,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = muted,
-                maxLines = 1
-            )
+            // Footer: Center (accent) and Layers.
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCenter()
+                        }
+                        .semantics { contentDescription = "Center $selectionLabel on artboard" }
+                        .testTag("nudge_center")
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.FilterCenterFocus, contentDescription = null, tint = onAccent, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Center",
+                        fontFamily = Jakarta,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = onAccent,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(start = 5.dp)
+                    )
+                }
+                if (onOpenLayers != null) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(card)
+                            .border(1.dp, line, RoundedCornerShape(14.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenLayers()
+                            }
+                            .semantics { contentDescription = "Open Layers" }
+                            .testTag("nudge_layers")
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Layers, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "Layers",
+                            fontFamily = Jakarta,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ink,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 5.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
