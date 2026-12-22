@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ink Studio — Android UI mockups (round 1)</title>
+<title>Ink Studio — Android UI mockups (round 2)</title>
 <link rel="stylesheet" href="mockup.css" />
 </head>
 <body>
@@ -26,597 +26,520 @@
         <button type="button" data-w-btn="430">430</button>
       </div>
     </div>
-    <span class="tb-note">All <b>6</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
+    <span class="tb-note">All <b>12</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
   </div>
 
   <header class="hero">
     <div>
-      <div class="hero-kicker">Ink Studio · Android · UI mockups</div>
+      <div class="hero-kicker">Ink Studio · Android · UI mockups · Round 2</div>
       <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
-      <p>Six phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all six screens to 320, 343 or 430 px. Colours and type follow the real Ink Studio tokens (Plus Jakarta Sans, JetBrains Mono). These are design proposals in HTML — no app source is touched.</p>
+      <p>Twelve phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, and the 3 × 3 export grid. Design proposals in HTML only — no app source is touched.</p>
     </div>
     <div class="hero-meta">
       <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
       <span class="chip"><b>Dark + light</b></span>
       <span class="chip"><b>320 · 343 · 393 · 430</b> px</span>
-      <span class="chip"><b>6</b> screens</span>
+      <span class="chip"><b>12</b> screens</span>
       <span class="chip"><b>0</b> app files changed</span>
     </div>
   </header>
 
-  <div class="grid">
-
-    <!-- ============================== 01 CANVAS ============================== -->
-    <section class="concept">
-      <div class="phone" id="editor">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-
-        <div class="stage">
-          <div class="artboard">
-            <div class="over">INK STUDIO</div>
-            <h3>First board</h3>
-            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
-            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
-            <div class="card">
-              <div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">148 × 92 · Card</span></div>
-              <b>Weekly report</b>
-              <p>Your highlights, summarised every Monday morning.</p>
-              <div class="cta">VIEW REPORT →</div>
-            </div>
-            <div class="glow"></div>
-          </div>
-        </div>
-
-        <div class="ui-bottom">
-          <div class="quickbar">
-            <span class="qb-lead">CARD</span>
-            <span class="qb-sep"></span>
-            <button class="qb-btn" aria-label="Duplicate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/><path d="M5.5 15V7A2.5 2.5 0 0 1 8 4.5h8"/></svg></button>
-            <button class="qb-btn" aria-label="Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="2"/><rect x="12" y="12" width="8" height="8" rx="2"/><path d="M12 7.4h1.6a2.4 2.4 0 0 1 2.4 2.4V12"/></svg></button>
-            <button class="qb-btn" aria-label="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></button>
-            <button class="qb-btn danger" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12a1.8 1.8 0 0 0 1.8 1.6h5.8a1.8 1.8 0 0 0 1.8-1.6l.8-12"/></svg></button>
-          </div>
-
-          <div class="pills-row">
-            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
-            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3.4l12.4 7.2-5.6 1.6-2 5.5z"/></svg>Tools</button>
-          </div>
-
-          <nav class="dock" aria-label="Canvas dock">
-            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
-            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
-          </nav>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>01 · Canvas</div>
-        <h3>The calm studio</h3>
-        <p class="why">The editor is where the work happens. Today two stacked top bars and three floating clusters all ask for attention at once. This layout keeps the same pieces, in the same corners, with one clear order.</p>
-        <ul>
-          <li><b>One top bar.</b> Board name and size on the left; theme, share and more on the right. The second command bar is gone.</li>
-          <li><b>One dock.</b> Undo, Redo, Fit, Layers and Frame keep their jobs and place. Disabled states read clearly.</li>
-          <li><b>One quick bar per selection.</b> It names the layer (<span class="mono">CARD</span>) and offers Duplicate, Group, Lock and Delete, in place of five separate icons.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================== 02 PEN MODE ============================== -->
-    <section class="concept">
-      <div class="phone" id="pen">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-
-        <div class="mode-bar">
-          <span class="pen-badge"><i></i>PEN</span>
-          <span class="mode-count">2 pts</span>
-          <button class="mode-btn">Open</button>
-          <button class="mode-btn">Close</button>
-          <button class="mode-btn primary">Done</button>
-        </div>
-
-        <div class="stage" style="top: 206px">
-          <div class="artboard">
-            <div class="over">INK STUDIO</div>
-            <h3>First board</h3>
-            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
-            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
-            <div class="card">
-              <b>Weekly report</b>
-              <p>Your highlights, summarised every Monday morning.</p>
-              <div class="cta">VIEW REPORT →</div>
-            </div>
-            <svg class="path" viewBox="0 0 238 427" fill="none">
-              <path d="M38 372 C66 318 118 300 148 326 C170 344 178 372 176 392" stroke="#E2B6F6" stroke-width="2.4" stroke-linecap="round"/>
-              <path d="M176 392 C188 404 202 408 216 406" stroke="#E2B6F6" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/>
-              <circle cx="216" cy="406" r="3.4" fill="#E2B6F6"/>
-            </svg>
-            <span class="handle h1"></span>
-            <span class="handle h2"></span>
-            <span class="anchor a1"></span>
-            <span class="anchor a2"></span>
-            <span class="anchor a3"></span>
-          </div>
-        </div>
-
-        <div class="ui-bottom">
-          <div class="pills-row">
-            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
-            <button class="tool-pill hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.6 19.4l2.2-6.3L15 4.8a2.3 2.3 0 0 1 3.3 0l.9.9a2.3 2.3 0 0 1 0 3.3L11 17.2z"/><path d="M13.8 6l4.2 4.2"/></svg>Pen</button>
-          </div>
-          <nav class="dock" aria-label="Canvas dock">
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
-            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
-          </nav>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>02 · Pen mode</div>
-        <h3>Never hide the exit</h3>
-        <p class="why">This is the state that trapped you: press Pen, tap once, and the tools wheel is gone. The code fix now returns to Select from Cancel, Open, Close Path and Back. The mockup makes the mode visible in the first place.</p>
-        <ul>
-          <li><b>A mode bar stays on top.</b> <span class="mono">PEN · 2 pts</span> with Open, Close and one filled <b>Done</b> action (48 px targets).</li>
-          <li><b>Tools stays on screen.</b> The pill switches to a lavender <b>Pen</b> state, so you can always see where you are and how to leave.</li>
-          <li><b>One primary action.</b> Done is the only filled button. Open and Close stay quiet.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================== 03 INSPECTOR SHEET ============================== -->
-    <section class="concept">
-      <div class="phone" id="inspector">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-        <div class="stage" style="top: 96px; bottom: 250px">
-          <div class="artboard">
-            <div class="over">INK STUDIO</div>
-            <h3>First board</h3>
-            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
-            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
-            <div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p></div>
-            <div class="glow"></div>
-          </div>
-        </div>
-
-        <div class="scrim"></div>
-        <div class="sheet s-inspector">
-          <div class="grab"></div>
-          <div class="sheet-head">
-            <div class="text">
-              <div class="over">Inspector · Card</div>
-              <h2>Weekly report</h2>
-            </div>
-            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
-          <div class="tabs">
-            <span class="tab on">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab">Library</span><span class="tab">Motion</span><span class="tab">More</span>
-          </div>
-          <div class="tabs-rule"></div>
-
-          <div class="sec-label"><span>Layer</span><em>1 selected</em></div>
-          <div class="summary">
-            <div class="thumb paper"><i></i><i></i><i></i><i></i></div>
-            <div class="s-text"><b>Card</b><span>148 × 92 · inside board</span></div>
-            <button class="icon-btn sm" aria-label="Show layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg></button>
-          </div>
-
-          <div class="sec-label"><span>Position &amp; size</span><em>Frame 01</em></div>
-          <div class="fields">
-            <div class="field"><span>X</span><b>24</b></div>
-            <div class="field"><span>Y</span><b>214</b></div>
-            <div class="field"><span>Width</span><b>148</b></div>
-            <div class="field"><span>Height</span><b>92</b></div>
-          </div>
-
-          <div class="sec-label"><span>Fill &amp; stroke</span><em>Ink charcoal</em></div>
-          <div class="rows-card">
-            <div class="row">
-              <span class="swatch-sm ink"></span>
-              <div class="row-text"><b>Fill</b><span>#18181B · 100%</span></div>
-              <span class="edit-chip">Edit</span>
-            </div>
-            <div class="row">
-              <div class="slider"><i></i></div>
-              <span class="row-val">100%</span>
-            </div>
-            <div class="row">
-              <span class="swatch-sm stroke"></span>
-              <div class="row-text"><b>Stroke</b><span>Lavender · 1.5 px</span></div>
-              <span class="numbox">1.5</span>
-            </div>
-          </div>
-          <div class="sheet-foot" style="margin-top:14px"><span><b>Changes apply live</b></span><span>Card · 1 of 7 layers</span></div>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>03 · Inspector sheet</div>
-        <h3>Property cards</h3>
-        <p class="why">The sheet is the second most used screen after the canvas. The current header repeats context ("Board / INSPECTOR / BOARD") and small fields stack tightly. This version gives each job its own card.</p>
-        <ul>
-          <li><b>Header says one thing.</b> Title "Weekly report", context "Inspector · Card" in mono, one close button.</li>
-          <li><b>Layer row first.</b> A paper thumbnail, type "Card" and its size, before any numbers.</li>
-          <li><b>Numbers you can hit.</b> 56 px X / Y / Width / Height boxes, then one Fill &amp; Stroke card with swatch, opacity slider and stroke width.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================== 04 LIBRARY ============================== -->
-    <section class="concept">
-      <div class="phone" id="library">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-
-        <div class="scrim"></div>
-        <div class="sheet s-library">
-          <div class="grab"></div>
-          <div class="sheet-head">
-            <div class="text">
-              <div class="over">Library · 584 blocks</div>
-              <h2>Kits</h2>
-            </div>
-            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
-          <div class="tabs">
-            <span class="tab">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab on">Library</span><span class="tab">Motion</span><span class="tab">More</span>
-          </div>
-          <div class="tabs-rule"></div>
-
-          <div class="subchips">
-            <span class="subchip on">Kits</span><span class="subchip">Shapes</span><span class="subchip">Images</span><span class="subchip">Icons</span><span class="subchip">Plug-ins</span><span class="subchip">Frame</span>
-          </div>
-
-          <div class="search-row">
-            <span class="source">Ink Studio <span>7 sources</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></span>
-            <span class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>Search 584 blocks</span>
-          </div>
-
-          <div class="block-card on">
-            <div class="bthumb a"><i></i><i></i><i></i><i></i></div>
-            <div class="bc-text"><b>Weekly report</b><div class="meta"><em>Layout</em><em>Card</em><span>390 px</span></div></div>
-            <button class="plus-btn" aria-label="Insert Weekly report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div>
-          <div class="block-card">
-            <div class="bthumb b"><i></i><i></i><i></i></div>
-            <div class="bc-text"><b>AI chat hero</b><div class="meta"><em>Agent</em><em>Hero</em><span>390 px</span></div></div>
-            <button class="plus-btn" aria-label="Insert AI chat hero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div>
-          <div class="block-card">
-            <div class="bthumb c"><i></i><i></i><i></i><i></i></div>
-            <div class="bc-text"><b>Metric row</b><div class="meta"><em>Data</em><em>Stats</em><span>768 px</span></div></div>
-            <button class="plus-btn" aria-label="Insert Metric row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div>
-          <div class="block-card">
-            <div class="bthumb a"><i></i><i></i><i></i><i></i></div>
-            <div class="bc-text"><b>Checkout sheet</b><div class="meta"><em>Form</em><em>Payment</em><span>390 px</span></div></div>
-            <button class="plus-btn" aria-label="Insert Checkout sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div>
-          <div class="block-card">
-            <div class="bthumb b"><i></i><i></i><i></i></div>
-            <div class="bc-text"><b>Pricing split</b><div class="meta"><em>Form</em><em>Table</em><span>768 px</span></div></div>
-            <button class="plus-btn" aria-label="Insert Pricing split"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div>
-
-          <div class="sheet-foot"><span><b>7</b> sources · <b>584</b> blocks</span><span>Tap + to insert</span></div>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>04 · Library</div>
-        <h3>Blocks you can see</h3>
-        <p class="why">Picking a block is the main way a board gets started. A name list makes you guess. Real previews, a family chip and a size make the choice in one glance.</p>
-        <ul>
-          <li><b>Rows built for the thumb.</b> 54 px preview, name, family chips, then a 38 px <b>+</b> on the right.</li>
-          <li><b>One filter row.</b> Kits, Shapes, Images, Icons, Plug-ins, Frame. Kits stays the default.</li>
-          <li><b>Source and search in one row.</b> "Ink Studio · 7 sources" replaces the seven brand pills.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================== 05 FIRST RUN ============================== -->
-    <section class="concept">
-      <div class="phone dimmed" id="firstrun">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-
-        <div class="stage">
-          <div class="artboard">
-            <div class="over">INK STUDIO</div>
-            <h3>First board</h3>
-            <p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>
-            <div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>
-            <div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>
-            <div class="glow"></div>
-          </div>
-        </div>
-
-        <div class="ui-bottom">
-          <div class="pills-row">
-            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
-            <button class="tool-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3.4l12.4 7.2-5.6 1.6-2 5.5z"/></svg>Tools</button>
-          </div>
-          <nav class="dock" aria-label="Canvas dock">
-            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/></svg>Undo</span>
-            <span class="dock-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/></svg>Redo</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/></svg>Fit</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/></svg>Layers</span>
-            <span class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/></svg>Frame</span>
-          </nav>
-        </div>
-
-        <div class="spot-ring"></div>
-        <div class="coach">
-          <div class="coach-top">
-            <span class="coach-step"><i></i>01 / 03 · Corner wheels</span>
-            <button class="coach-close" aria-label="Dismiss tips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
-          <h3>Two pills run the studio</h3>
-          <p><b>Add</b> drops blocks, shapes and images. <b>Tools</b> holds Select, Pen, Text and the colour picker.</p>
-          <div class="coach-bottom">
-            <div class="dots"><i class="on"></i><i></i><i></i></div>
-            <span class="fill"></span>
-            <span class="coach-skip">Skip</span>
-            <span class="coach-next">Next tip<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>05 · First run</div>
-        <h3>Coach marks, not a text modal</h3>
-        <p class="why">AI Studio's new <span class="mono">FirstRunTipsOverlay</span> is a centred card with two paragraphs per step. People skip paragraphs. A tip that points at the control it names teaches faster.</p>
-        <ul>
-          <li><b>Anchored to the real control.</b> A lavender ring and "TOOLS" tag sit on the Tools pill; the card follows below it.</li>
-          <li><b>One idea per step.</b> Step 1 is the two pills. Steps 2 and 3 cover selection and motion, in the same place.</li>
-          <li><b>Small close targets.</b> 34 px dismiss, Skip and Next on one row, 1 / 3 dots in view.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================== 06 EXPORT ============================== -->
-    <section class="concept">
-      <div class="phone" id="export">
-        <div class="dotgrid"></div>
-        <div class="status">
-          <b>11:07</b>
-          <span class="sys">
-            <svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>
-            <svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>
-          </span>
-        </div>
-        <header class="appbar">
-          <div class="brand"></div>
-          <div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>
-          <button class="icon-btn" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg></button>
-          <button class="icon-btn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg></button>
-          <button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button>
-        </header>
-        <div class="board-row">
-          <button class="add-board" aria-label="Add board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Board</button>
-          <span class="spacer"></span>
-          <span class="board-pill">My first board <em>7</em></span>
-        </div>
-
-        <div class="scrim"></div>
-        <div class="sheet s-export">
-          <div class="grab"></div>
-          <div class="sheet-head">
-            <div class="text">
-              <div class="over">More · Export</div>
-              <h2 class="big">Take it with you.</h2>
-            </div>
-            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
-          <div class="tabs">
-            <span class="tab">Edit</span><span class="tab">Layers</span><span class="tab">Styles</span><span class="tab">Library</span><span class="tab">Motion</span><span class="tab on">Export</span>
-          </div>
-          <div class="tabs-rule"></div>
-
-          <div class="sec-label" style="margin-top:12px"><span>Board preview</span><em>390 × 700</em></div>
-          <div class="preview-strip">
-            <div class="pv-boards">
-              <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
-            </div>
-            <div class="pv-meta"><b>My first board</b> · 7 layers</div>
-          </div>
-
-          <div class="sec-label"><span>Format</span><em>1 selected</em></div>
-          <div class="formats">
-            <div class="format on">
-              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.8 17l4.6-4.4 3.2 3 2.6-2.4 4 3.8"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
-              <div><b>PNG</b><span>1× · 2× · 3× · transparent</span></div>
-            </div>
-            <div class="format">
-              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l3.4-9.6L18 5.4l-2.2 8.8z"/><circle cx="5" cy="18" r="1.5"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
-              <div><b>SVG</b><span>Editable vectors</span></div>
-            </div>
-            <div class="format">
-              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="M8 5.5v13M16 5.5v13M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
-              <div><b>MP4</b><span>1080p · 30 fps</span></div>
-            </div>
-            <div class="format">
-              <div class="f-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
-              <div><b>LOTTIE</b><span>animation.json</span></div>
-            </div>
-          </div>
-
-          <div class="pick-row">
-            <span class="pick on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>This board</span>
-            <span class="pick">All boards · 2</span>
-            <span class="pick">2× · 780 × 1400</span>
-          </div>
-
-          <div class="cta">
-            <button class="btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/></svg>Share PNG</button>
-            <button class="btn-ghost" aria-label="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/><path d="M5.5 15V7A2.5 2.5 0 0 1 8 4.5h8"/></svg></button>
-          </div>
-
-          <div class="sheet-foot" style="margin-top:12px"><span><b>PNG · SVG · MP4 · Lottie · ZIP</b></span><span>Ready to export</span></div>
-        </div>
-        <div class="homebar"></div>
-      </div>
-
-      <div class="notes">
-        <div class="num"><i></i>06 · Export</div>
-        <h3>One clear finish</h3>
-        <p class="why">Export is where a design leaves the app, so it should feel like a finish line, not a settings form. AI Studio plans GIF and 1080p MP4 next; the format tiles already give MP4 a home.</p>
-        <ul>
-          <li><b>Show the thing.</b> A board preview strip with layer count, then format tiles in one grid.</li>
-          <li><b>Real options inside each tile.</b> PNG shows 1× · 2× · 3× · transparent; MP4 shows 1080p · 30 fps.</li>
-          <li><b>One primary button.</b> "Share PNG" changes with the selected format. Scope chips pick this board or all boards.</li>
-        </ul>
-      </div>
-    </section>
-
-  </div>
+  <div class="grid" id="grid"></div>
 
   <section class="footnote">
     <div>
       <h4>How to use this</h4>
-      <p>Open <code>design/ui-mockups/index.html</code> in a browser at 393 px wide or more. It needs only <code>mockup.css</code> and the two fonts in <code>fonts/</code>. Nothing here imports app code, and no file under <code>app/</code> is changed. When a direction is agreed, each screen maps to Compose work in <code>MainActivity.kt</code>, <code>VectorCanvasView.kt</code>, <code>WebStudioSheet.kt</code> and <code>FirstRunTipsOverlay.kt</code>.</p>
+      <p>Open <code>design/ui-mockups/index.html</code> in a browser. It needs only <code>mockup.css</code> and the two fonts in <code>fonts/</code>. Nothing here imports app code, and no file under <code>app/</code> is changed. Each screen maps to Compose work in <code>MainActivity.kt</code>, <code>VectorCanvasView.kt</code>, <code>WebPanelsBAssets.kt</code>, <code>Pass6InspectorCards.kt</code>, <code>PhoneFlowComponents.kt</code>, <code>PrototypePreviewOverlay.kt</code>, <code>OnCanvasNudgePad.kt</code>, <code>ArtboardSwitcherStrip.kt</code> and <code>FirstRunTipsOverlay.kt</code>.</p>
     </div>
     <div>
       <h4>Checked and not checked</h4>
-      <p>Checked in Chromium: all six screens at 320, 343, 393 and 430 px in dark and light (48 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
+      <p>Checked in Chromium: all twelve screens at 320, 343, 393 and 430 px in dark and light (96 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
     </div>
   </section>
 
 </main>
+
 <script>
-  (function () {
-    var root = document.documentElement;
-    function setTheme(t) {
-      root.dataset.theme = t;
-      document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
-        b.classList.toggle('on', b.dataset.themeBtn === t);
-      });
-    }
-    function setWidth(w) {
-      root.dataset.w = String(w);
-      document.querySelectorAll('[data-w-btn]').forEach(function (b) {
-        b.classList.toggle('on', b.dataset.wBtn === String(w));
-      });
-    }
-    document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
-      b.addEventListener('click', function () { setTheme(b.dataset.themeBtn); });
-    });
-    document.querySelectorAll('[data-w-btn]').forEach(function (b) {
-      b.addEventListener('click', function () { setWidth(b.dataset.wBtn); });
-    });
-    var q = new URLSearchParams(location.search);
-    if (q.get('theme') === 'light' || q.get('theme') === 'dark') setTheme(q.get('theme'));
-    if (['320', '343', '393', '430'].indexOf(q.get('w')) >= 0) setWidth(q.get('w'));
-  })();
+(function () {
+  /* ---------- icons ---------- */
+  var S = function (d, extra) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"' + (extra ? ' ' + extra : '') + '>' + d + '</svg>';
+  };
+  var I = {
+    sun: S('<circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>'),
+    share: S('<path d="M12 15V3.8M8.2 7.2L12 3.4l3.8 3.8"/><path d="M5 12.6v6a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-6"/>'),
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
+    plus: S('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.1"'),
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg>',
+    close: S('<path d="M6 6l12 12M18 6L6 18"/>', 'stroke-width="2"'),
+    search: S('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/>'),
+    check: S('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'stroke-width="2.6"'),
+    layers: S('<path d="M12 3.6l8.4 4.5L12 12.6 3.6 8.1z"/><path d="M4 12.4l8 4.3 8-4.3"/><path d="M4 16.3l8 4.3 8-4.3"/>'),
+    copy: S('<rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/><path d="M5.5 15V7A2.5 2.5 0 0 1 8 4.5h8"/>'),
+    trash: S('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12a1.8 1.8 0 0 0 1.8 1.6h5.8a1.8 1.8 0 0 0 1.8-1.6l.8-12"/>'),
+    group: S('<rect x="4" y="4" width="8" height="8" rx="2"/><rect x="12" y="12" width="8" height="8" rx="2"/><path d="M12 7.4h1.6a2.4 2.4 0 0 1 2.4 2.4V12"/>'),
+    undo: S('<path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-2.5"/>'),
+    redo: S('<path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M19.5 10H10a5.5 5.5 0 0 0 0 11h2.5"/>'),
+    fit: S('<path d="M4 9V5.4A1.4 1.4 0 0 1 5.4 4H9M15 4h3.6A1.4 1.4 0 0 1 20 5.4V9M20 15v3.6a1.4 1.4 0 0 1-1.4 1.4H15M9 20H5.4A1.4 1.4 0 0 1 4 18.6V15"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1.2"/>'),
+    frame: S('<rect x="7.5" y="3" width="9" height="18" rx="2.4"/><path d="M10.6 18.2h2.8"/>'),
+    cursor: S('<path d="M6 3.4l12.4 7.2-5.6 1.6-2 5.5z"/>'),
+    pen: S('<path d="M4.6 19.4l2.2-6.3L15 4.8a2.3 2.3 0 0 1 3.3 0l.9.9a2.3 2.3 0 0 1 0 3.3L11 17.2z"/><path d="M13.8 6l4.2 4.2"/>'),
+    alignL: S('<path d="M4 4v16"/><rect x="7" y="7" width="12" height="4" rx="1.2"/><rect x="7" y="13" width="8" height="4" rx="1.2"/>'),
+    alignC: S('<path d="M12 3v18"/><rect x="5" y="7" width="14" height="4" rx="1.2"/><rect x="8" y="13" width="8" height="4" rx="1.2"/>'),
+    alignR: S('<path d="M20 4v16"/><rect x="5" y="7" width="12" height="4" rx="1.2"/><rect x="9" y="13" width="8" height="4" rx="1.2"/>'),
+    alignT: S('<path d="M4 4h16"/><rect x="7" y="7" width="4" height="12" rx="1.2"/><rect x="13" y="7" width="4" height="8" rx="1.2"/>'),
+    alignM: S('<path d="M3 12h18"/><rect x="7" y="5" width="4" height="14" rx="1.2"/><rect x="13" y="8" width="4" height="8" rx="1.2"/>'),
+    alignB: S('<path d="M4 20h16"/><rect x="7" y="5" width="4" height="12" rx="1.2"/><rect x="13" y="9" width="4" height="8" rx="1.2"/>'),
+    pin: S('<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/>'),
+    grid: S('<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>'),
+    radial: S('<circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="4.6" r="1.8"/><circle cx="12" cy="19.4" r="1.8"/><circle cx="4.6" cy="12" r="1.8"/><circle cx="19.4" cy="12" r="1.8"/>'),
+    sparkle: S('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+    eye: S('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+    onion: S('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
+    link: S('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'),
+    flow: S('<rect x="3" y="4" width="7" height="6" rx="1.6"/><rect x="14" y="14" width="7" height="6" rx="1.6"/><path d="M10 7h4a2 2 0 0 1 2 2v5"/>'),
+    up: S('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+    down: S('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+    left: S('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+    right: S('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    center: S('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v4M12 17.2v4M2.8 12h4M17.2 12h4"/>'),
+    restart: S('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
+    image: S('<rect x="4" y="5" width="16" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.8 17l4.6-4.4 3.2 3 2.6-2.4 4 3.8"/>'),
+    pdf: S('<path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14 3.5V8h4"/><path d="M9 13h6M9 16.5h4"/>'),
+    film: S('<rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="M8 5.5v13M16 5.5v13M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/>'),
+    gif: S('<rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M10.5 9.6H8.6a1.6 1.6 0 0 0-1.6 1.6v1.6a1.6 1.6 0 0 0 1.6 1.6h1.9v-2.4h-1.4"/><path d="M13.4 9.6v5.2M16 14.8v-5.2h3M16 12.2h2.4"/>'),
+    svg: S('<path d="M5 18l3.4-9.6L18 5.4l-2.2 8.8z"/><circle cx="5" cy="18" r="1.5"/>'),
+    code: S('<path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.4 5.5l-2.8 13"/>'),
+    board: S('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9.5h16M9.5 9.5V20"/>'),
+    poster: S('<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>'),
+    card: S('<rect x="4" y="5.5" width="16" height="13" rx="2.4"/>'),
+    button: S('<rect x="3.5" y="8" width="17" height="8" rx="4"/>'),
+    pill: S('<rect x="3.5" y="9" width="17" height="6" rx="3"/>'),
+    heading: S('<path d="M5 5v14M19 5v14M5 12h14"/>'),
+    badge: S('<circle cx="12" cy="12" r="6.5"/><path d="M9.5 12h5"/>'),
+    divider: S('<path d="M4 12h16"/>')
+  };
+
+  /* ---------- shared chrome ---------- */
+  var statusBar = function () {
+    return '<div class="status"><b>11:07</b><span class="sys">' +
+      '<svg viewBox="0 0 16 12" width="15" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx="1.2" opacity=".35"/></svg>' +
+      '<svg viewBox="0 0 16 12" width="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a9.4 9.4 0 0 1 13 0"/><path d="M4 7.3a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>' +
+      '<svg viewBox="0 0 27 13" width="26"><rect x=".7" y=".7" width="22.5" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.5" y="2.5" width="16.5" height="8" rx="2" fill="currentColor"/><path d="M24.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="currentColor" opacity=".55"/></svg>' +
+      '</span></div>';
+  };
+  var appBar = function () {
+    return '<header class="appbar"><div class="brand"></div><div class="bar-title"><b>Ink Studio</b><span>Studio · 390 × 700</span></div>' +
+      '<button class="icon-btn" aria-label="Theme">' + I.sun + '</button>' +
+      '<button class="icon-btn" aria-label="Share">' + I.share + '</button>' +
+      '<button class="icon-btn" aria-label="More">' + I.more + '</button></header>';
+  };
+  var boardStrip = function () {
+    return '<div class="board-row"><span class="spacer"></span><div class="board-strip" aria-label="Boards">' +
+      '<span class="bchip on"><span class="bname">My first board</span><em>7</em></span>' +
+      '<span class="bchip"><span class="bname">Launch flow</span><em>4</em></span>' +
+      '<button class="bsq" aria-label="Add board">' + I.plus + '</button>' +
+      '<button class="bsq play" aria-label="Play prototype">' + I.play + '</button>' +
+      '</div></div>';
+  };
+  var chrome = function () { return '<div class="dotgrid"></div>' + statusBar() + appBar() + boardStrip(); };
+  var TABS = ['Edit', 'Layers', 'Styles', 'Library', 'Motion', 'More'];
+  var tabs = function (active) {
+    return '<div class="tabs">' + TABS.map(function (t) { return '<span class="tab' + (t === active ? ' on' : '') + '">' + t + '</span>'; }).join('') + '</div><div class="tabs-rule"></div>';
+  };
+  var subTabs = function (active) {
+    return '<div class="subtabs">' + ['Layout', 'Style', 'Flow', 'Motion'].map(function (t) { return '<button class="subtab' + (t === active ? ' on' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+  };
+  var sheetHead = function (over, title, big) {
+    return '<div class="sheet-head"><div class="text"><div class="over">' + over + '</div><h2' + (big ? ' class="big"' : '') + '>' + title + '</h2></div><button class="icon-btn" aria-label="Close">' + I.close + '</button></div>';
+  };
+  var homebar = '<div class="homebar"></div>';
+  var dock = function (undoOff, redoOff) {
+    return '<nav class="dock" aria-label="Canvas dock">' +
+      '<span class="dock-item' + (undoOff ? ' off' : '') + '">' + I.undo + 'Undo</span>' +
+      '<span class="dock-item' + (redoOff ? ' off' : '') + '">' + I.redo + 'Redo</span>' +
+      '<span class="dock-item">' + I.fit + 'Fit</span>' +
+      '<span class="dock-item">' + I.layers + 'Layers</span>' +
+      '<span class="dock-item">' + I.frame + 'Frame</span></nav>';
+  };
+  var pills = function (toolsHot) {
+    return '<div class="pills-row"><button class="tool-pill">' + I.plus + 'Add</button>' +
+      '<button class="tool-pill' + (toolsHot ? ' hot' : '') + '">' + (toolsHot ? I.pen + 'Pen' : I.cursor + 'Tools') + '</button></div>';
+  };
+  var artboardBase = function (opts) {
+    opts = opts || {};
+    var card = opts.sel
+      ? '<div class="card"><div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">148 × 92 · Card</span></div><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>'
+      : '<div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>';
+    return '<div class="artboard"><div class="over">INK STUDIO</div><h3>First board</h3>' +
+      '<p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>' +
+      '<div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>' + card +
+      (opts.glow === false ? '' : '<div class="glow"></div>') + (opts.extra || '') + '</div>';
+  };
+  var scrub = function (label, val) {
+    return '<div class="scrub"><div class="s-lbl"><span>' + label + '</span><b>' + val + '</b></div><span class="s-step"><i>−</i><i>+</i></span></div>';
+  };
+  var inspectorChrome = function (sub, inner) {
+    return chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-inspector"><div class="grab"></div>' +
+      sheetHead('Inspector · Card', 'Weekly report') + tabs('Edit') + subTabs(sub) + inner +
+      '</div>' + homebar;
+  };
+
+  /* ---------- screens ---------- */
+  var screens = [];
+
+  /* 01 Canvas */
+  screens.push({
+    id: 'editor', num: '01', kicker: 'Canvas', title: 'The calm studio',
+    why: 'The editor is where the work happens. This keeps the same corners and jobs, and adds AI Studio\'s new board switcher strip with the prototype play button.',
+    bullets: [
+      '<b>Board strip.</b> Board pills with layer counts, a <b>+</b> to add a board, and a lavender <b>play</b> button for the prototype player. No duplicate <b>MY</b> chip.',
+      '<b>One quick bar per selection.</b> It names the layer (<span class="mono">CARD</span>) and offers Duplicate, Group, Nudge pad and Delete.',
+      '<b>One dock.</b> Undo, Redo, Fit, Layers and Frame keep their place. Disabled states read clearly.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ sel: true }) + '</div>' +
+      '<div class="ui-bottom">' +
+      '<div class="quickbar"><span class="qb-lead">CARD</span><span class="qb-sep"></span>' +
+      '<button class="qb-btn" aria-label="Duplicate">' + I.copy + '</button>' +
+      '<button class="qb-btn" aria-label="Group">' + I.group + '</button>' +
+      '<button class="qb-btn" aria-label="Nudge pad">' + I.center + '</button>' +
+      '<button class="qb-btn danger" aria-label="Delete">' + I.trash + '</button></div>' +
+      pills(false) + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 02 Pen mode */
+  screens.push({
+    id: 'pen', num: '02', kicker: 'Pen mode', title: 'Never hide the exit',
+    why: 'This is the state that trapped you: press Pen, tap once, and the tools wheel is gone. The code fix returns to Select from Cancel, Open, Close Path and Back. The mockup makes the mode visible in the first place.',
+    bullets: [
+      '<b>A mode bar stays on top.</b> <span class="mono">PEN · 2 pts</span> with Open, Close and one filled <b>Done</b> action.',
+      '<b>Tools stays on screen.</b> The pill switches to a lavender <b>Pen</b> state, so you can always see where you are and how to leave.',
+      '<b>One primary action.</b> Done is the only filled button. Open and Close stay quiet.'
+    ],
+    body: chrome() +
+      '<div class="mode-bar"><span class="pen-badge"><i></i>PEN</span><span class="mode-count">2 pts</span>' +
+      '<button class="mode-btn">Open</button><button class="mode-btn">Close</button><button class="mode-btn primary">Done</button></div>' +
+      '<div class="stage" style="top:206px">' + artboardBase({
+        glow: false,
+        extra: '<svg class="path" viewBox="0 0 238 427" fill="none"><path d="M38 372 C66 318 118 300 148 326 C170 344 178 372 176 392" stroke="#E2B6F6" stroke-width="2.4" stroke-linecap="round"/><path d="M176 392 C188 404 202 408 216 406" stroke="#E2B6F6" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/><circle cx="216" cy="406" r="3.4" fill="#E2B6F6"/></svg>' +
+          '<span class="handle h1"></span><span class="handle h2"></span><span class="anchor a1"></span><span class="anchor a2"></span><span class="anchor a3"></span>'
+      }) + '</div>' +
+      '<div class="ui-bottom">' + pills(true) + dock(false, true) + '</div>' + homebar
+  });
+
+  /* 03 Inspector — Layout */
+  screens.push({
+    id: 'inspector', num: '03', kicker: 'Inspector · Layout', title: 'Scrub, do not type',
+    why: 'AI Studio split the Inspector into Layout, Style, Flow and Motion, and replaced plain number boxes with scrub chips. This screen shows the Layout tab.',
+    bullets: [
+      '<b>Four sub-tabs.</b> Layout, Style, Flow and Motion sit under the sheet tabs, so the phone never scrolls through one long column.',
+      '<b>Scrub chips.</b> X, Y, Width and Height each have − / + buttons and a value you can drag to dial.',
+      '<b>Align card.</b> Six align actions in one row, with a clear split between horizontal and vertical.'
+    ],
+    body: inspectorChrome('Layout',
+      '<div class="sec-label"><span>Layer</span><em>1 selected</em></div>' +
+      '<div class="summary"><div class="thumb paper"><i></i><i></i><i></i><i></i></div><div class="s-text"><b>Card</b><span>148 × 92 · inside board</span></div><button class="icon-btn sm" aria-label="Show layer">' + I.layers + '</button></div>' +
+      '<div class="sec-label"><span>Position &amp; size</span><em>Drag to dial</em></div>' +
+      '<div class="scrub-grid">' + scrub('X', '24') + scrub('Y', '214') + scrub('Width', '148') + scrub('Height', '92') + '</div>' +
+      '<div class="sec-label"><span>Align</span><em>To board</em></div>' +
+      '<div class="align-card">' +
+      '<button class="align-btn" aria-label="Align left">' + I.alignL + '</button>' +
+      '<button class="align-btn" aria-label="Align centre">' + I.alignC + '</button>' +
+      '<button class="align-btn" aria-label="Align right">' + I.alignR + '</button>' +
+      '<span class="align-sep"></span>' +
+      '<button class="align-btn" aria-label="Align top">' + I.alignT + '</button>' +
+      '<button class="align-btn" aria-label="Align middle">' + I.alignM + '</button>' +
+      '<button class="align-btn" aria-label="Align bottom">' + I.alignB + '</button>' +
+      '</div>' +
+      '<div class="sheet-foot"><span><b>Changes apply live</b></span><span>Card · 1 of 7 layers</span></div>')
+  });
+
+  /* 04 Inspector — Style */
+  screens.push({
+    id: 'inspector-style', num: '04', kicker: 'Inspector · Style', title: 'Fill, gradient, repeat',
+    why: 'The Style tab holds the new gradient stop editor and the Style & Repeat card (copy and paste style, repeat grid and radial duplicates) next to the Fill & Stroke card.',
+    bullets: [
+      '<b>Fill &amp; Stroke card.</b> Swatch, hex, opacity slider and stroke width in one card.',
+      '<b>Gradient stops.</b> A live bar with three stops; the selected stop is ringed and listed below.',
+      '<b>Style &amp; Repeat.</b> Copy style, Paste style, Grid ×3 and Radial ×6 as four thumb-sized buttons.'
+    ],
+    body: inspectorChrome('Style',
+      '<div class="sec-label"><span>Fill &amp; stroke</span><em>Ink charcoal</em></div>' +
+      '<div class="rows-card">' +
+      '<div class="row"><span class="swatch-sm ink"></span><div class="row-text"><b>Fill</b><span>#18181B · 100%</span></div><span class="edit-chip">Edit</span></div>' +
+      '<div class="row"><div class="slider"><i></i></div><span class="row-val">100%</span></div>' +
+      '<div class="row"><span class="swatch-sm stroke"></span><div class="row-text"><b>Stroke</b><span>Lavender · 1.5 px</span></div><span class="numbox">1.5</span></div>' +
+      '</div>' +
+      '<div class="sec-label"><span>Gradient</span><em>3 stops</em></div>' +
+      '<div class="grad-card">' +
+      '<div class="grad-bar"><i style="left:0%"></i><i style="left:64%"></i><i style="left:100%"></i></div>' +
+      '<div class="grad-stops"><span class="stop-chip"><i style="background:#171614"></i>#171614 · 0%</span><span class="stop-chip on"><i style="background:#FF6A2B"></i>#FF6A2B · 64%</span><span class="stop-chip"><i style="background:#E2B6F6"></i>#E2B6F6 · 100%</span></div>' +
+      '</div>' +
+      '<div class="sec-label"><span>Style &amp; repeat</span><em>2 tools</em></div>' +
+      '<div class="mini-row"><button class="mini-btn accent">' + I.copy + 'Copy style</button><button class="mini-btn">' + I.check + 'Paste style</button></div>' +
+      '<div class="mini-row" style="margin-top:6px"><button class="mini-btn">' + I.grid + 'Grid ×3</button><button class="mini-btn">' + I.radial + 'Radial ×6</button></div>' +
+      '<div class="sheet-foot"><span><b>Changes apply live</b></span><span>Card · 1 of 7 layers</span></div>')
+  });
+
+  /* 05 Inspector — Flow */
+  screens.push({
+    id: 'inspector-flow', num: '05', kicker: 'Inspector · Flow', title: 'Link a layer to a board',
+    why: 'The Flow tab is new: it turns a layer into a prototype hotspot. Target, trigger, transition and delay live in one card, plus the start-board switch.',
+    bullets: [
+      '<b>Target tiles.</b> Pick a board or <b>Back</b>; the active target is ringed in lavender.',
+      '<b>Trigger and transition.</b> Tap, Swipe L, Swipe R or Auto; Instant, Fade or Slide.',
+      '<b>Start switch.</b> Marks this board as the first screen the prototype player opens.'
+    ],
+    body: inspectorChrome('Flow',
+      '<div class="sec-label"><span>Prototype link</span><em>Board 2</em></div>' +
+      '<div class="flow-targets">' +
+      '<button class="flow-tile on"><b>Launch flow</b><span>Board 2 · 4 layers</span></button>' +
+      '<button class="flow-tile"><b>← Back</b><span>Previous board</span></button>' +
+      '</div>' +
+      '<div class="sec-label"><span>When</span><em>Tap</em></div>' +
+      '<div class="chip-row"><button class="opt-chip on">Tap</button><button class="opt-chip">Swipe L</button><button class="opt-chip">Swipe R</button><button class="opt-chip">Auto</button></div>' +
+      '<div class="sec-label"><span>Transition</span><em>Slide</em></div>' +
+      '<div class="chip-row"><button class="opt-chip">Instant</button><button class="opt-chip">Fade</button><button class="opt-chip on">Slide</button></div>' +
+      '<div class="sec-label"><span>Auto delay</span><em>1.2 s</em></div>' +
+      '<div class="switch-row"><div class="sw-text"><b>Auto delay</b><span>Wait before the link fires</span></div><span class="stepper"><i class="mini-btn" style="flex:none;width:30px;height:30px;padding:0">−</i><b>1200 ms</b><i class="mini-btn" style="flex:none;width:30px;height:30px;padding:0">+</i></span></div>' +
+      '<div class="switch-row" style="margin-top:8px"><div class="sw-text"><b>Start prototype here</b><span>Player opens this board first</span></div><span class="switch on" role="switch" aria-checked="true" aria-label="Start prototype here"></span></div>' +
+      '<div class="sheet-foot"><span><b>Links play in the prototype player</b></span><span>1 link</span></div>')
+  });
+
+  /* 06 Library */
+  screens.push({
+    id: 'library', num: '06', kicker: 'Library', title: 'Quick start and symbols',
+    why: 'AI Studio added one-tap starter items and saved local symbols. They sit above the kit list, so a board can start in one tap before you browse 584 blocks.',
+    bullets: [
+      '<b>Quick start row.</b> Card, Button, Pill, Heading, Badge and Divider as six equal tiles, with a <b>Stay open</b> pin.',
+      '<b>Saved symbols.</b> Local components you can drop again on any board.',
+      '<b>Kit rows.</b> Preview, name, family chips, size and a lavender <b>+</b>. Four rows shown here.'
+    ],
+    body: chrome() +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-library"><div class="grab"></div>' +
+      sheetHead('Library · 584 blocks', 'Kits') + tabs('Library') +
+      '<div class="subchips"><span class="subchip on">Kits</span><span class="subchip">Shapes</span><span class="subchip">Images</span><span class="subchip">Icons</span><span class="subchip">Plug-ins</span><span class="subchip">Frame</span></div>' +
+      '<div class="qs-head"><span class="qlabel">Quick start</span><span class="pin">' + I.pin + 'Stay open</span></div>' +
+      '<div class="quick-grid">' +
+      '<button class="quick-tile">' + I.card + '<span>Card</span></button>' +
+      '<button class="quick-tile">' + I.button + '<span>Button</span></button>' +
+      '<button class="quick-tile">' + I.pill + '<span>Pill</span></button>' +
+      '<button class="quick-tile">' + I.heading + '<span>Heading</span></button>' +
+      '<button class="quick-tile">' + I.badge + '<span>Badge</span></button>' +
+      '<button class="quick-tile">' + I.divider + '<span>Divider</span></button>' +
+      '</div>' +
+      '<div class="saved-row"><span class="saved-label">Saved</span><span class="sym-chip"><i></i>Nav pill</span><span class="sym-chip"><i></i>Tag row</span></div>' +
+      '<div class="search-row" style="margin-top:10px"><span class="source">Ink Studio <span>7 sources</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></span><span class="search">' + I.search + 'Search 584 blocks</span></div>' +
+      '<div class="block-card on"><div class="bthumb a"><i></i><i></i><i></i><i></i></div><div class="bc-text"><b>Weekly report</b><div class="meta"><em>Layout</em><em>Card</em><span>390 px</span></div></div><button class="plus-btn" aria-label="Insert Weekly report">' + I.plus + '</button></div>' +
+      '<div class="block-card"><div class="bthumb b"><i></i><i></i><i></i></div><div class="bc-text"><b>AI chat hero</b><div class="meta"><em>Agent</em><em>Hero</em><span>390 px</span></div></div><button class="plus-btn" aria-label="Insert AI chat hero">' + I.plus + '</button></div>' +
+      '<div class="block-card"><div class="bthumb c"><i></i><i></i><i></i><i></i></div><div class="bc-text"><b>Metric row</b><div class="meta"><em>Data</em><em>Stats</em><span>768 px</span></div></div><button class="plus-btn" aria-label="Insert Metric row">' + I.plus + '</button></div>' +
+      '<div class="block-card"><div class="bthumb a"><i></i><i></i><i></i><i></i></div><div class="bc-text"><b>Checkout sheet</b><div class="meta"><em>Form</em><em>Payment</em><span>390 px</span></div></div><button class="plus-btn" aria-label="Insert Checkout sheet">' + I.plus + '</button></div>' +
+      '<div class="sheet-foot"><span><b>7</b> sources · <b>584</b> blocks</span><span>Tap + to insert</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 07 First run */
+  screens.push({
+    id: 'firstrun', num: '07', kicker: 'First run', title: 'Coach marks, not a text modal',
+    why: 'AI Studio\'s FirstRunTipsOverlay is a centred card with two paragraphs per step. A tip that points at the control it names teaches faster. The copy now covers the board strip, Inspector tabs and Flow.',
+    bullets: [
+      '<b>Anchored to the real control.</b> A lavender ring and "TOOLS" tag sit on the Tools pill; the card follows below it.',
+      '<b>Three short steps.</b> 1: the pills and the board strip. 2: select, quick bar, nudge pad and Inspector tabs. 3: Flow links, loop modes and export.',
+      '<b>Small close targets.</b> 34 px dismiss, Skip and Next on one row, 1 / 3 dots in view.'
+    ],
+    body: '<div class="phone-inner">' + '' + '</div>'
+  });
+  /* first run needs the dimmed phone class; set below */
+  screens[screens.length - 1].body = chrome() +
+    '<div class="stage">' + artboardBase({}) + '</div>' +
+    '<div class="ui-bottom">' + pills(false) + dock(true, true) + '</div>' +
+    '<div class="spot-ring"></div>' +
+    '<div class="coach"><div class="coach-top"><span class="coach-step"><i></i>01 / 03 · Corner wheels</span><button class="coach-close" aria-label="Dismiss tips">' + I.close + '</button></div>' +
+    '<h3>Two pills run the studio</h3>' +
+    '<p><b>Add</b> drops blocks, shapes and images. <b>Tools</b> holds Select, Pen, Text and the colour picker. Switch boards and play your prototype from the strip above.</p>' +
+    '<div class="coach-bottom"><div class="dots"><i class="on"></i><i></i><i></i></div><span class="fill"></span><span class="coach-skip">Skip</span><span class="coach-next">Next tip' + I.right + '</span></div></div>' + homebar;
+  screens[screens.length - 1].phoneClass = 'dimmed';
+
+  /* 08 Export */
+  screens.push({
+    id: 'export', num: '08', kicker: 'Export', title: 'Nine formats, one finish',
+    why: 'AI Studio now exports nine formats, including animated GIF, multi-page PDF and loop modes. The mockup gives each format one tile and shows the options for the selected one.',
+    bullets: [
+      '<b>3 × 3 format grid.</b> Poster, PDF, MP4, GIF, SVG, PNG, GSAP, Lottie and Board.',
+      '<b>Options follow the format.</b> PNG shows 1× / 2× / 3× and Transparent; MP4 and GIF use the playback chips.',
+      '<b>Playback.</b> Loop, Bounce or Once, shared with the preview and the animated exports.'
+    ],
+    body: chrome() +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-export"><div class="grab"></div>' +
+      sheetHead('More · Export', 'Take it with you.', true) + tabs('Export') +
+      '<div class="sec-label" style="margin-top:10px"><span>Board preview</span><em>390 × 700</em></div>' +
+      '<div class="preview-strip"><div class="pv-boards"><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div></div><div class="pv-meta"><b>My first board</b> · 7 layers</div></div>' +
+      '<div class="sec-label"><span>Format</span><em>PNG selected</em></div>' +
+      '<div class="fmt-grid">' +
+      '<button class="fmt"><span class="fmt-top">' + I.poster + '<span class="fmt-dot"></span></span><b>POSTER</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.pdf + '<span class="fmt-dot"></span></span><b>PDF</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.film + '<span class="fmt-dot"></span></span><b>MP4</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.gif + '<span class="fmt-dot"></span></span><b>GIF</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.svg + '<span class="fmt-dot"></span></span><b>SVG</b></button>' +
+      '<button class="fmt on"><span class="fmt-top">' + I.image + '<span class="fmt-dot"></span></span><b>PNG</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.code + '<span class="fmt-dot"></span></span><b>GSAP</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.sparkle + '<span class="fmt-dot"></span></span><b>LOTTIE</b></button>' +
+      '<button class="fmt"><span class="fmt-top">' + I.board + '<span class="fmt-dot"></span></span><b>BOARD</b></button>' +
+      '</div>' +
+      '<div class="opt-line"><span class="opt-label">PNG</span><span class="seg-mini"><i>1×</i><i class="on">2×</i><i>3×</i></span><button class="opt-chip on">' + I.check + 'Transparent</button></div>' +
+      '<div class="playback-row"><span class="opt-label">Playback</span><button class="opt-chip on">Loop</button><button class="opt-chip">Bounce</button><button class="opt-chip">Once</button></div>' +
+      '<div class="pick-row"><span class="pick on">' + I.check + 'This board</span><span class="pick">All boards · 2</span></div>' +
+      '<div class="cta"><button class="btn-primary">' + I.share + 'Share PNG</button><button class="btn-ghost" aria-label="Copy">' + I.copy + '</button></div>' +
+      '<div class="sheet-foot"><span><b>PNG · SVG · GIF · MP4 · PDF · Lottie</b></span><span>Ready to export</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 09 Nudge pad */
+  screens.push({
+    id: 'nudge', num: '09', kicker: 'Canvas · Nudge pad', title: 'Pixel steps for thumbs',
+    why: 'AI Studio added a floating D-pad for pixel-accurate nudging on a phone. It opens from the selection quick bar and replaces it while open.',
+    bullets: [
+      '<b>D-pad.</b> Up, down, left and right, each a 44 px target, with a step chip in the middle.',
+      '<b>Step and centre.</b> Tap the step chip to cycle 1 / 4 / 8 / 16 px; Center puts the layer in the middle of the board.',
+      '<b>Live label.</b> The header names the layer and shows X and Y as they change.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ sel: true }) + '</div>' +
+      '<div class="ui-bottom">' + pills(false) + dock(true, true) + '</div>' +
+      '<div class="nudge">' +
+      '<div class="nudge-head"><span class="n-label">Card</span><span class="n-coords">X 24 · Y 214</span><button class="nudge-close" aria-label="Close nudge pad">' + I.close + '</button></div>' +
+      '<div class="dpad"><span></span><button class="dpad-btn" aria-label="Nudge up">' + I.up + '</button><span></span>' +
+      '<button class="dpad-btn" aria-label="Nudge left">' + I.left + '</button><div class="dpad-center"><b>4 px</b><span>step</span></div><button class="dpad-btn" aria-label="Nudge right">' + I.right + '</button>' +
+      '<span></span><button class="dpad-btn" aria-label="Nudge down">' + I.down + '</button><span></span></div>' +
+      '<div class="nudge-foot"><button class="mini-btn">' + I.center + 'Center</button><button class="mini-btn accent">' + I.layers + 'Layers</button></div>' +
+      '</div>' + homebar
+  });
+
+  /* 10 Prototype player */
+  screens.push({
+    id: 'prototype', num: '10', kicker: 'Prototype player', title: 'Play the flow full screen',
+    why: 'The prototype player follows links between boards. It needs a clear way out, a progress cue, and one control bar for playback and the flow map.',
+    bullets: [
+      '<b>Top bar.</b> Close on the left, board name and "Prototype · 1 of 3" in the middle, Restart and hotspot hint on the right.',
+      '<b>Progress.</b> Three segments show where you are; the active one fills as the auto-delay runs.',
+      '<b>Hotspot ring.</b> A lavender ring marks the linked layer. The bottom bar holds play/pause, time, scrub and the Flow map chip.'
+    ],
+    body: '<div class="dotgrid"></div>' + statusBar() +
+      '<div class="player-top"><button class="icon-btn" aria-label="Close preview">' + I.close + '</button>' +
+      '<div class="player-title"><b>My first board</b><span>Prototype · 1 of 3</span></div>' +
+      '<button class="icon-btn" aria-label="Restart">' + I.restart + '</button>' +
+      '<button class="icon-btn" aria-label="Hotspots">' + I.eye + '</button></div>' +
+      '<div class="player-progress"><i class="done"></i><i class="active"></i><i></i></div>' +
+      '<div class="player-stage"><div class="screen">' +
+      '<div class="over">INK STUDIO</div><h3>First board</h3>' +
+      '<p class="copy">Tap the button to move to the next screen.</p>' +
+      '<div class="btn-cta">Get started ' + I.right + '</div>' +
+      '<div class="steps"><div class="step-row"><i>1</i>Pick a board<span>Tap</span></div><div class="step-row"><i>2</i>Edit the layout<span>Slide</span></div><div class="step-row"><i>3</i>Share the flow<span>Fade</span></div></div>' +
+      '<div class="hotspot"></div><div class="glow"></div>' +
+      '</div></div>' +
+      '<div class="player-hint"><b>Tap</b> hotspot · <b>Swipe</b> to move</div>' +
+      '<div class="player-bar"><button class="play-btn" aria-label="Pause">' + I.pause + '</button>' +
+      '<span class="player-time">0:00.6</span><div class="player-slider"><i></i></div><span class="player-time">0:02.0</span>' +
+      '<button class="flow-chip">' + I.flow + 'Flow map</button></div>' + homebar
+  });
+
+  /* 11 Flow map */
+  screens.push({
+    id: 'flowmap', num: '11', kicker: 'Flow map', title: 'See every link at once',
+    why: 'The Flow Map overlay lists the boards and the links between them, so a multi-screen prototype can be checked without playing it through.',
+    bullets: [
+      '<b>Boards in order.</b> Start board first with a START badge, then each linked board with its layer count.',
+      '<b>Links between them.</b> Each link names the trigger, the layer and the transition.',
+      '<b>One action.</b> "Test from start" opens the player on the start board.'
+    ],
+    body: '<div class="dotgrid"></div>' + statusBar() +
+      '<div class="flow-head"><button class="icon-btn" aria-label="Close flow map">' + I.close + '</button>' +
+      '<div class="text"><div class="over">Prototype · Flow map</div><h2>3 boards, 2 links</h2></div></div>' +
+      '<div class="flow-wrap">' +
+      '<div class="flow-board on"><div class="flow-thumb"><i></i><i></i><i></i><i></i></div><div class="flow-info"><b>My first board</b><span>7 layers · 390 × 700</span></div><span class="flow-badge">START</span></div>' +
+      '<div class="flow-link"><span class="arrow-dot"></span><span class="flow-cond"><em>Tap</em> on Card</span><span class="flow-cond"><em>Slide</em> →</span></div>' +
+      '<div class="flow-board"><div class="flow-thumb b"><i></i><i></i><i></i><i></i></div><div class="flow-info"><b>Launch flow</b><span>4 layers · 390 × 700</span></div><span class="flow-badge ghost">BOARD 2</span></div>' +
+      '<div class="flow-link"><span class="arrow-dot"></span><span class="flow-cond"><em>Swipe L</em> on Hero</span><span class="flow-cond"><em>Fade</em> →</span></div>' +
+      '<div class="flow-board"><div class="flow-thumb c"><i></i><i></i><i></i><i></i></div><div class="flow-info"><b>Pricing</b><span>3 layers · 390 × 700</span></div><span class="flow-badge ghost">BOARD 3</span></div>' +
+      '<div class="flow-link"><span class="arrow-dot"></span><span class="flow-cond"><em>← Back</em> returns to the last board</span></div>' +
+      '<div class="flow-note">' + I.eye + 'Hotspots show where a tap or swipe moves next. Turn them on in the player.</div>' +
+      '</div>' +
+      '<div class="flow-actions"><button class="btn-primary">' + I.play + 'Test from start</button><button class="btn-ghost" aria-label="Close">' + I.close + '</button></div>' + homebar
+  });
+
+  /* 12 Motion */
+  screens.push({
+    id: 'motion', num: '12', kicker: 'Motion', title: 'Loop, bounce, onion skin',
+    why: 'AI Studio added loop modes, onion-skin trails, motion paths, prototype links on canvas, and one-tap animation presets. The Motion sheet and the timeline pocket now carry these controls.',
+    bullets: [
+      '<b>Playback.</b> Loop, Bounce and Once as one row of chips, shared with the timeline and export.',
+      '<b>Canvas overlays.</b> Paths, Onion skin and Links as three toggles.',
+      '<b>Presets and timeline.</b> Four one-tap presets, then a compact timeline with the LOOP chip, onion button and keyframe lanes.'
+    ],
+    body: chrome() +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-motion"><div class="grab"></div>' +
+      sheetHead('Motion · 4 tracks', 'Motion') + tabs('Motion') +
+      '<div class="sec-label"><span>Playback</span><em>Loop · Bounce · Once</em></div>' +
+      '<div class="chip-row"><button class="opt-chip on">Loop</button><button class="opt-chip">Bounce</button><button class="opt-chip">Once</button></div>' +
+      '<div class="sec-label"><span>Canvas overlays</span><em>2 on</em></div>' +
+      '<div class="chip-row"><button class="opt-chip">' + I.eye + 'Paths</button><button class="opt-chip on">' + I.onion + 'Onion skin</button><button class="opt-chip on">' + I.link + 'Links</button></div>' +
+      '<div class="sec-label"><span>One-tap presets</span><em>4</em></div>' +
+      '<div class="preset-grid">' +
+      '<button class="preset on"><b>Rise &amp; fade</b><span>0.6s · ease-out</span></button>' +
+      '<button class="preset"><b>Pop in</b><span>0.45s · back</span></button>' +
+      '<button class="preset"><b>Slide left</b><span>0.5s · in-out</span></button>' +
+      '<button class="preset"><b>Pulse</b><span>1.2s · loop</span></button>' +
+      '</div>' +
+      '<div class="sec-label"><span>Timeline</span><em>0:00.6</em></div>' +
+      '<div class="track-card">' +
+      '<div class="tc-head"><span class="tc-title">Card · 3 keys</span><span class="tc-chip">LOOP</span><span class="tc-icon on" aria-label="Onion skin on">' + I.onion + '</span><span class="tc-icon" aria-label="Motion paths">' + I.eye + '</span></div>' +
+      '<div class="ruler"><span>0.0s</span><span>0.5s</span><span>1.0s</span><span>1.5s</span><span>2.0s</span></div>' +
+      '<div class="lane"><b>Card</b><i style="left:16%"></i><i style="left:34%"></i><i style="left:84%"></i><span class="playhead"></span></div>' +
+      '<div class="lane"><b>Glow</b><i class="mut" style="left:16%"></i><i class="mut" style="left:60%"></i><span class="playhead"></span></div>' +
+      '</div>' +
+      '<div class="sheet-foot"><span><b>Loop plays forward · Bounce plays back</b></span><span>4 tracks</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* ---------- render ---------- */
+  var grid = document.getElementById('grid');
+  grid.innerHTML = screens.map(function (s) {
+    return '<section class="concept">' +
+      '<div class="phone' + (s.phoneClass ? ' ' + s.phoneClass : '') + '" id="' + s.id + '">' + s.body + '</div>' +
+      '<div class="notes"><div class="num"><i></i>' + s.num + ' · ' + s.kicker + '</div>' +
+      '<h3>' + s.title + '</h3><p class="why">' + s.why + '</p>' +
+      '<ul>' + s.bullets.map(function (b) { return '<li>' + b + '</li>'; }).join('') + '</ul></div>' +
+      '</section>';
+  }).join('');
+
+  /* ---------- toolbar ---------- */
+  var root = document.documentElement;
+  function setTheme(t) {
+    root.dataset.theme = t;
+    document.querySelectorAll('[data-theme-btn]').forEach(function (b) { b.classList.toggle('on', b.dataset.themeBtn === t); });
+  }
+  function setWidth(w) {
+    root.dataset.w = String(w);
+    document.querySelectorAll('[data-w-btn]').forEach(function (b) { b.classList.toggle('on', b.dataset.wBtn === String(w)); });
+  }
+  document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.dataset.themeBtn); });
+  });
+  document.querySelectorAll('[data-w-btn]').forEach(function (b) {
+    b.addEventListener('click', function () { setWidth(b.dataset.wBtn); });
+  });
+  var q = new URLSearchParams(location.search);
+  if (q.get('theme') === 'light' || q.get('theme') === 'dark') setTheme(q.get('theme'));
+  if (['320', '343', '393', '430'].indexOf(q.get('w')) >= 0) setWidth(q.get('w'));
+})();
 </script>
 </body>
 </html>
