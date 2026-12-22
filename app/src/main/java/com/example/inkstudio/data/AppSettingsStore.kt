@@ -31,7 +31,9 @@ data class AppSettings(
     val recentColors: List<String> = emptyList(),
     val savedComponents: List<SavedComponent> = emptyList(),
     val liveTokenSyncEnabled: Boolean = true,
-    val stayOpenOnDrop: Boolean = false
+    val stayOpenOnDrop: Boolean = false,
+    /** Settings > Editing > Haptics. Short tick on pick and step. */
+    val hapticsEnabled: Boolean = true
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

@@ -22,9 +22,19 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.Hexagon
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.SmartButton
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Search
@@ -50,8 +60,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -98,6 +110,8 @@ fun SceneStackSection(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val rowStepPx = with(density) { 64.dp.toPx() }
+    // Mockup 22: the mono type tag hides at 320 px so the name keeps room.
+    val showTypeTag = LocalConfiguration.current.screenWidthDp > 320
 
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(LayerTree.LayerFilter.ALL) }
@@ -462,10 +476,10 @@ fun SceneStackSection(
                                 },
                                 shape = rowShape
                             )
-                            .padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
+                            .padding(start = 6.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
                             .testTag("layer_row_${node.id}"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (batchMode) {
                             IconButton(
@@ -534,6 +548,27 @@ fun SceneStackSection(
                             }
                         }
 
+                        // Type icon (30 dp): accent when the row is selected.
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (isSel || isDragging) accentColor.copy(alpha = 0.16f) else surface2Color)
+                                .border(
+                                    1.dp,
+                                    if (isSel || isDragging) accentColor.copy(alpha = 0.5f) else lineColor,
+                                    RoundedCornerShape(9.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = layerTypeIcon(node),
+                                contentDescription = null,
+                                tint = if (isSel || isDragging) accentColor else ink2Color,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -560,9 +595,12 @@ fun SceneStackSection(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val tag = typeLabelFor(node).uppercase(Locale.US)
                             val badges = buildString {
-                                append(typeLabelFor(node))
-                                append(" · ")
+                                if (showTypeTag) {
+                                    append(tag)
+                                    append(" · ")
+                                }
                                 append(Math.round(node.opacity * 100))
                                 append('%')
                                 if (!node.visible) append(" · HIDDEN")
@@ -574,40 +612,36 @@ fun SceneStackSection(
                                 fontSize = 10.sp,
                                 lineHeight = 15.sp,
                                 color = if (node.locked) Color(0xFFF59E0B) else mutedColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("layer_tag_${node.id}")
                             )
                         }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.toggleLayerVisibility(LayerTarget(nodeId = node.id))
-                                },
-                                modifier = Modifier.size(48.dp).testTag("layer_eye_${node.id}")
-                            ) {
-                                Icon(
-                                    if (node.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                    contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}",
-                                    tint = if (node.visible) ink2Color else mutedColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        LayerIconAction(
+                            icon = if (node.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}",
+                            tint = if (node.visible) ink2Color else mutedColor,
+                            bg = surface2Color,
+                            border = lineColor,
+                            tag = "layer_eye_${node.id}",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleLayerVisibility(LayerTarget(nodeId = node.id))
                             }
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.toggleLayerLocked(LayerTarget(nodeId = node.id))
-                                },
-                                modifier = Modifier.size(48.dp).testTag("layer_lock_${node.id}")
-                            ) {
-                                Icon(
-                                    if (node.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                    contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}",
-                                    tint = if (node.locked) accentColor else ink2Color,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        )
+                        LayerIconAction(
+                            icon = if (node.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}",
+                            tint = if (node.locked) accentColor else ink2Color,
+                            bg = surface2Color,
+                            border = lineColor,
+                            tag = "layer_lock_${node.id}",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleLayerLocked(LayerTarget(nodeId = node.id))
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -637,5 +671,55 @@ fun SceneStackSection(
                 }
             }
         )
+    }
+}
+
+/** Type glyph for a layer row (mockup 22): text, block, image or shape. */
+private fun layerTypeIcon(node: SceneNode): ImageVector = when {
+    node.benchoBlock != null || !node.htmlBlockId.isNullOrBlank() -> Icons.Rounded.SmartButton
+    else -> when (node.type) {
+        com.example.inkstudio.model.NodeType.TEXT -> Icons.Rounded.TextFields
+        com.example.inkstudio.model.NodeType.CARD -> Icons.Rounded.SmartButton
+        com.example.inkstudio.model.NodeType.COMPONENT -> Icons.Rounded.SmartButton
+        com.example.inkstudio.model.NodeType.IMAGE -> Icons.Rounded.Image
+        com.example.inkstudio.model.NodeType.ELLIPSE -> Icons.Rounded.Circle
+        com.example.inkstudio.model.NodeType.STAR -> Icons.Rounded.Star
+        com.example.inkstudio.model.NodeType.LINE -> Icons.Rounded.HorizontalRule
+        com.example.inkstudio.model.NodeType.POLYGON -> Icons.Rounded.Hexagon
+        com.example.inkstudio.model.NodeType.BLOB -> Icons.Rounded.BlurOn
+        com.example.inkstudio.model.NodeType.PATH -> Icons.Rounded.Gesture
+        else -> Icons.Rounded.CropSquare
+    }
+}
+
+/** 32 dp eye / lock button drawn inside a 48 dp touch target (mockup 22 + 48 dp rule). */
+@Composable
+private fun LayerIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    bg: Color,
+    border: Color,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(bg)
+                .border(1.dp, border, RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        }
     }
 }
