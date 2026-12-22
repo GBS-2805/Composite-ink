@@ -82,4 +82,14 @@ class StyleSetStoreTest {
         assertEquals(WheelPalette.GOO, fallback.wheelPalette)
         assertTrue(AppSettingsStore.encode(AppSettings()).contains("GOO"))
     }
+
+    @Test
+    fun hapticsPrefDefaultsOnAndRoundTrips() {
+        assertTrue(AppSettings().hapticsEnabled)
+        val off = AppSettingsStore.decode(AppSettingsStore.encode(AppSettings(hapticsEnabled = false)))
+        assertEquals(false, off?.hapticsEnabled)
+        // An older settings file without the key keeps the default (on).
+        val old = AppSettingsStore.decode("{\"wheelPalette\":\"GOO\"}")
+        assertEquals(true, old?.hapticsEnabled)
+    }
 }

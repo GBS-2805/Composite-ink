@@ -122,6 +122,16 @@ class LayerTreeTest {
     }
 
     @Test
+    fun typeTagNamesTheLayerKind() {
+        assertEquals("RECT", LayerTree.typeTag(node("a")))
+        assertEquals("TEXT", LayerTree.typeTag(node("t").copy(type = NodeType.TEXT)))
+        assertEquals("CARD", LayerTree.typeTag(node("c").copy(type = NodeType.CARD)))
+        assertEquals("CTA", LayerTree.typeTag(node("b").copy(type = NodeType.COMPONENT)))
+        assertEquals("IMAGE", LayerTree.typeTag(node("i").copy(type = NodeType.IMAGE)))
+        assertEquals("STAR", LayerTree.typeTag(node("s").copy(type = NodeType.STAR)))
+    }
+
+    @Test
     fun pruneGroupsDropsEmptyGroups() {
         val nodes = listOf(node("a"))
         val pruned = LayerTree.pruneGroups(listOf(group("empty"), group("g")), nodes)
