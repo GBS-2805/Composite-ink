@@ -9,13 +9,13 @@ No file under `app/` is changed.
 
 | File | What it is |
 |---|---|
-| `index.html` | The mockup board. A small inline script builds the twenty-five phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
+| `index.html` | The mockup board. A small inline script builds the thirty phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
 | `mockup.css` | Shared styles. Dark and light tokens follow `ui/theme/Theme.kt` (Plus Jakarta Sans, JetBrains Mono; dark bg `#0A0A0C`, ink `#F2EEE6`, lavender `#E2B6F6`; light bg `#EFECE4`, ink `#121211`, lavender `#B583CE`; orange `#FF6A2B` / `#E75911`; cobalt `#638BFF` / `#2457D6`). |
 | `fonts/` | Copies of `public/fonts/plus-jakarta-sans.ttf` and `jetbrains-mono.ttf` so the page works offline. |
 
 ## Variants
 
-Every screen is the same screen at every setting. The page switches all twenty-five at once.
+Every screen is the same screen at every setting. The page switches all thirty at once.
 
 | Setting | Values |
 |---|---|
@@ -49,6 +49,12 @@ Width rules that matter:
 - **Round-3 sheets:** Layers, Settings, the colour picker and the text Inspector start at
   148 px (128 px at 343 and 320). The text Inspector starts at 160 px (140 px) to fit the
   typography card.
+- **Round-4 sheets:** the boards manager starts at 148 px (128 px at 343 and 320); the
+  frame picker and Shapes use the Library sheet frame. Frame cards drop their mini phone
+  outline at 320 so the real frame name fits. Export (08) has no preview strip, so the
+  format pull-down fits at every width. The updated Export sheet (28) drops its preview
+  strip to 56 px at 343 and 320. Pull-down rows are 34 px, 32 px at 343 and 30 px at 320.
+  Shapes fits at 393 with a 52 px scrub card and an 8 px footer gap.
 
 ## Viewing it
 
@@ -87,9 +93,9 @@ mockups are copied under `public/` or opened from disk.
 7. **First run — coach marks, not a text modal.** A ring and "TOOLS" tag on the Tools
    pill, a card anchored below it, one idea per step, Skip / Next tip, 1 / 3 dots. The
    copy now covers the pills, the board strip and the Inspector tabs.
-8. **Export — nine formats, one finish.** 3 × 3 format grid (Poster, PDF, MP4, GIF, SVG,
-   PNG selected, GSAP, Lottie, Board), PNG options (1× / 2× / 3×, Transparent), Playback
-   chips (Loop, Bounce, Once), scope picks (This board / All boards · 2) and Share PNG.
+8. **Export — twelve formats in one pull-down.** Format field on PNG (`Still · 2×`), open
+   pull-down list with all twelve formats (Poster, PDF, MP4, GIF, SVG, PNG, ZIP, AI, PSD,
+   GSAP, Lottie, Board), each row with icon, name, kind and a check on PNG. No grid.
 9. **Canvas · Nudge pad.** The selection quick bar is replaced by a floating D-pad:
    header with layer name and live `X 24 · Y 214`, up/down/left/right 44 px buttons with a
    `4 px step` centre chip, and Center / Layers buttons.
@@ -145,13 +151,34 @@ mockups are copied under `public/` or opened from disk.
     palette row is hidden while the corner wheels are off.
 25. **Colour picker sheet.** Current colour with hex and `Pick`, a shade pad, a hue bar,
     an opacity slider, ten Ink preset swatches and `Apply fill`.
+26. **Boards manager.** `Boards` sheet with `Workspace · 2 boards`: one card per board
+    (thumbnail, name, size and layer count, `START` / `OPEN` badges, one `…` menu button),
+    five template chips (Blank, Starter, Mobile app, Social poster, Dashboard), one filled
+    `New board` and a ghost import button.
+27. **Frame picker.** `Library · Frame`: the board name field with `Rename`, a Recent row
+    (iPhone 15 Pro, iPhone 16), a Phone group (iPhone 15 Pro, iPhone 15 Pro Max, Google
+    Pixel 8, Samsung Galaxy S24) and a Tablet group (iPad Pro 11-inch (M4), Galaxy Tab S9),
+    each with its real size.
+28. **Export · All boards.** The updated Export sheet: board preview, closed format field
+    on PNG, PNG options (2× and Transparent), the scope row on `All boards · 2`, no
+    playback chips for PNG, a busy line (`Writing one PNG · board 2 of 2`) and a dimmed
+    `Exporting…` button. The footer names the scope. No format grid.
+29. **Library · Shapes.** Shapes active in the filter row, its own Quick start and Saved
+    rows, a `Basic shapes 12` source chip with `Search shapes`, the six real live shapes
+    (Rectangle, Polygon, Ellipse, Star, Line, Organic Blob, Star picked) and an
+    `Adjust · Star` card with scrub chips: Points 5, Inner 44%, Corner 8, Rotate 0°.
+30. **Inspector · Shape.** A selected Star in the Layout sub-tab: layer summary with a
+    star preview, the 2 × 2 X / Y / Width / Height scrub grid, then a `Shape · Live shape`
+    card with the same scrub chips as screen 29: Corner 8, Sides 6, Points 5, Inner 44%
+    and a full-width Rotate 0° chip. It is the Stage 3b target for shape layers.
 
 Screens 13 and 14 show the Add / Tools quick pop-ups from the combined plan (Stage 1);
 screens 15–17 show how the pop-up stacks with the Pen bar, the quick bar and the nudge
-pad; screens 18–25 cover the canvas and sheet states listed under round 3 below. They
-use `tray-add`, `tray-tools`, `pop-pen`, `pop-select`, `pop-nudge`, `blank`, `noselect`,
-`text-edit`, `inspector-text`, `layers`, `nudge-multi`, `settings` and `picker` as their
-phone ids.
+pad; screens 18–25 cover the canvas and sheet states listed under round 3; screens 26–30
+close the set (boards manager, frame picker, updated Export, Shapes, Inspector · Shape).
+They use `tray-add`, `tray-tools`, `pop-pen`, `pop-select`, `pop-nudge`, `blank`, `noselect`,
+`text-edit`, `inspector-text`, `layers`, `nudge-multi`, `settings`, `picker`, `boards`,
+`frames`, `export-all`, `shapes` and `inspector-shape` as their phone ids.
 
 ## Where each screen maps in Compose
 
@@ -167,11 +194,16 @@ phone ids.
 | 13 Add pop-up, 14 Tools pop-up | `MainActivity.kt`, `ui/components/EditorChrome.kt`, new `CanvasToolPop.kt` (anchored pop-up); asset picks open `WebStudioSheet.kt` (`SheetTab.SHAPES / KITS / IMAGES / ICONS / FIGMA`) |
 | 15–17 Pop-up states (Pen, selection, pad) | `MainActivity.kt`, `EditorChrome.kt`, `CanvasToolPop.kt`, `OnCanvasNudgePad.kt` (pad and pop-up close each other) |
 | 18 Blank board, 19 No selection, 20 Text editing | `MainActivity.kt`, `VectorCanvasView.kt`, `EditorChrome.kt` (text bar and keyboard insets) |
-| 21 Text layer Inspector | `ui/sheets/WebPanelsBAssets.kt`, `Pass6InspectorCards.kt` |
-| 22 Layers sheet | `ui/sheets/WebStudioSheet.kt`, `WebPanelTabs.kt` (Layers tab) |
+| 21 Text layer Inspector | `ui/sheets/WebPanelsBAssets.kt` (`WebLayerInspector`), `ui/components/TextTypographyCard.kt` |
+| 22 Layers sheet | `ui/sheets/WebPanelsB.kt` (`WebLayersTab`) |
 | 23 Multi-select nudge pad | `ui/components/OnCanvasNudgePad.kt` |
-| 24 Settings sheet | `ui/sheets/WebPanelsBAssets.kt` (`WebSettingsTab`, wheel palette row behind `WHEELS_ENABLED`) |
-| 25 Colour picker sheet | `ui/sheets/SheetColorPicker.kt` |
+| 24 Settings sheet | `ui/sheets/WebPanelsB.kt` (`WebSettingsTab`, wheel palette row behind `WHEELS_ENABLED`) |
+| 25 Colour picker sheet | `ui/sheets/SheetColorPicker.kt` (`SheetColorPickerDialog`) |
+| 26 Boards manager | `ui/sheets/BoardsSheet.kt` (`BoardsSheetContent`), `data/KitsRepository.kt` (templates) |
+| 27 Frame picker | `ui/sheets/WebPanelsB.kt` (`WebFrameTab`), `data/DeviceFrames.kt` |
+| 28 Export · All boards | `ui/sheets/WebPanelsBAssets.kt` (`WebExportTab`), `data/ExportFiles.kt`, `engine/SvgExporter.kt` |
+| 29 Shapes sheet | `ui/sheets/WebPanelTabs.kt`, `ui/sheets/HtmlBlockCatalogueTab.kt` |
+| 30 Inspector · Shape | `ui/sheets/WebPanelsBAssets.kt` (`WebLayerInspector` LAYOUT branch), `model/StudioModels.kt` (`SceneNode`: `cornerRadius`, `sides`, `pointsCount`, `innerRadius`, `rotation`) |
 
 ## Merge plan with AI Studio
 
@@ -182,7 +214,7 @@ feature branch, rebased on the latest `origin/main`, and only then pushed to `ma
 
 ## Checked / not checked
 
-Checked in Chromium from this page, 200 renders (25 screens × 2 themes × 4 widths):
+Checked in Chromium from this page, 240 renders (30 screens × 2 themes × 4 widths):
 
 - Each phone was scripted at desktop viewport (so the page's narrow-screen zoom does not
   skew rects) for: any control past the phone edge; any control past its sheet or pop-up
@@ -190,8 +222,12 @@ Checked in Chromium from this page, 200 renders (25 screens × 2 themes × 4 wid
   element with clipped vertical or horizontal text under hidden overflow; a `.tabs` row
   wider than its box; the Flow map note touching the action bar; and pairwise overlap of
   every control (buttons, tabs, chips, tiles, cards, switches, steppers, D-pad keys, flow
-  links, pop-up rows, pop-ups, pills, keyboard keys, layer rows and layer buttons).
-  Result: `[]` at all 8 theme × width settings, 25 screens, 524 controls per setting.
+  links, pop-up rows, pop-ups, pills, keyboard keys, layer rows and layer buttons, board
+  cards, frame cards, shape tiles and the busy line). Round 4 adds one more rule: any leaf
+  text element that reaches past the phone edge, or past its sheet, is a failure even when
+  nothing hides the overflow. After the pull-down and parametric Shapes change the control
+  list also covers `.select-field` and `.drop-row`. Result: `[]` at all 8 theme × width
+  settings, 30 screens, 649 controls per setting.
 - Overlaps kept on purpose: the first-run coach card over the dimmed artboard, the coach
   ring on the Tools pill, and the nudge pad over the artboard. These are excluded from the
   control overlap list; their own buttons are still checked for overlap.
@@ -204,18 +240,20 @@ Checked in Chromium from this page, 200 renders (25 screens × 2 themes × 4 wid
   the Flow map link dot sat under the first chip (link rows now indent 50 px);
   timeline keyframe diamonds covered the lane labels (first key moved 6% → 16%).
 - Looked at: dark 393 shots of Canvas, Inspector Layout, Library, Export, Nudge pad,
-  Prototype player, Flow map, Motion and all eleven round-3 screens (pop-up over Pen,
-  pop-up over the selection bar, pop-up after the pad, blank board, no selection, text
-  editing with keyboard, text Inspector, Layers, multi-select nudge pad, Settings,
-  colour picker); light 393 Canvas, Prototype player, Export, text editing, Layers and
-  first run; light 320 colour picker; light 430 Motion; light 343 Library; and the two
-  pop-up screens at dark 430 and 320 and light 320, 343, 393 and 430.
-  Proof images: 200 PNGs at
-  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion,tray-add,tray-tools,pop-pen,pop-select,pop-nudge,blank,noselect,text-edit,inspector-text,layers,nudge-multi,settings,picker}.png`
-  in the workspace root (gitignored there). All 200 shots were retaken for this addendum
-  and checked by PNG size (432–433 at 320, 463–464 at 343, 531 at 393, 581 at 430, all
-  1151 px tall): 200 ok, 0 bad. A capture call must set the 1700 px viewport first, or
-  the page's narrow-screen rule scales the phone and the shot is cropped.
+  Prototype player, Flow map, Motion, all eleven round-3 screens and all four round-4
+  screens (boards manager, frame picker, updated Export, Shapes); light 393 Canvas,
+  Prototype player, Export, text editing, Layers and first run; light 320 colour picker,
+  board manager, frame picker, updated Export and Shapes; light 430 Motion; light 343
+  Library; and the two pop-up screens at dark 430 and 320 and light 320, 343, 393 and
+  430. After the pull-down and parametric Shapes change: dark 393 and light 320 shots of
+  Export, Export · All boards and Shapes again. For screen 30: dark 393 and 320, light
+  320 and 430.
+  Proof images: 240 PNGs at
+  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion,tray-add,tray-tools,pop-pen,pop-select,pop-nudge,blank,noselect,text-edit,inspector-text,layers,nudge-multi,settings,picker,boards,frames,export-all,shapes,inspector-shape}.png`
+  in the workspace root (gitignored there). All 240 shots are checked by PNG size
+  (432–433 at 320, 463–464 at 343, 531 at 393, 581 at 430, all 1151 px tall): 240 ok,
+  0 bad. A capture call must set the 1700 px viewport first, or the page's
+  narrow-screen rule scales the phone and the shot is cropped.
 
 ### Round 2 addendum: Add / Tools quick pop-ups (2026-12-22)
 
@@ -264,6 +302,49 @@ Checked in Chromium from this page, 200 renders (25 screens × 2 themes × 4 wid
   `.hue-bar`, `.swatch-grid`). Result: `[]` at all 8 theme × width settings, 25 screens,
   524 controls each.
 - All 200 proof PNGs were retaken after the fixes.
+
+### Round 4 addendum: boards manager, frame picker, updated Export, Shapes (2026-12-22)
+
+- Added four screens that close the set: `26 boards` (boards manager: board cards with
+  thumbnail, size, layer count, START / OPEN badges and one menu; five template chips;
+  New board), `27 frames` (frame picker: board name field, Recent row, Phone and Tablet
+  groups with real device names and sizes), `28 export-all` (4 × 3 format grid with ZIP,
+  AI and PSD, scope row on All boards · 2, PNG options, busy line, dimmed Exporting…
+  button) and `29 shapes` (Shapes tab with its own Quick start and Saved rows, a source
+  chip, search and a 3 × 2 grid of basic shapes).
+- Names come from the app: templates from `KitsRepository` (Blank, Starter, Mobile app,
+  Social poster, Dashboard card); frames from `DeviceFrames` (iPhone 15 Pro, iPhone 16,
+  iPhone 15 Pro Max, Google Pixel 8, Samsung Galaxy S24, iPad Pro 11-inch (M4), Galaxy
+  Tab S9).
+- Fixed in this pass: the frame card name inherited uppercase and letter spacing from its
+  wrapper, so every name read in capitals and "iPad Pro 11-inch (M4)" was cut with an
+  ellipsis at 320 and 393 (rule scoped to the size line; real names now fit in full);
+  the updated Export footer ran past the phone edge at 320 (right side now reads
+  `PNG · 2 boards`).
+- Check extended with `.board-card`, `.f-chip`, `.f-field`, `.shape-tile`, `.busy-line`
+  and the new boxes, plus the leaf-text edge rule. Result: `[]` at all 8 theme × width
+  settings, 29 screens, 656 controls each.
+- All 232 proof PNGs were retaken after the fixes.
+- Follow-up on the same day: Export format is now one pull-down list instead of a grid.
+  `08 export` shows the field on PNG with the open list (12 rows: icon, name, kind, check);
+  `28 export-all` shows the closed field with preview, PNG options, scope row, busy line
+  and dimmed button. `29 shapes` now uses the six real shapes from `WebShapesTab`
+  (`WEB_SHAPES`) and adds an `Adjust · Star` scrub card for the picked shape: Points,
+  Inner radius, Corner, Rotate. Those map to the real `SceneNode` fields `pointsCount`,
+  `innerRadius`, `cornerRadius` and `rotation` (plus `sides` for Polygon).
+- Fixed in the follow-up: the Shapes sheet was 2 px taller than its frame at 393 and 430
+  (scrub card 52 px, footer gap 8 px); the AI row used the AI glyph as its icon next to
+  the name `AI`, so it now uses the pen icon.
+- Check after the follow-up: `[]` at all 8 settings, 29 screens, 621 controls each. The 24
+  proof shots for `export`, `export-all` and `shapes` were retaken (232 PNGs in total,
+  0 missing); the other 208 shots did not change.
+- Follow-up 2: added `30 inspector-shape` (Inspector · Shape). A selected Star in the
+  Layout sub-tab: summary with a star preview, the 2 × 2 scrub grid, then a `Shape · Live
+  shape` card with the same scrub chips as the Shapes sheet — Corner, Sides, Points,
+  Inner and a full-width Rotate. These are the five Stage 3b parameters. The screen uses
+  the tall Inspector sheet (top 160 px, 140 px at 343 and 320), like screen 21.
+- Check after screen 30: `[]` at all 8 settings, 30 screens, 649 controls each. The 8
+  proof shots for `inspector-shape` were added (240 PNGs in total, 0 missing).
 
 Not checked: font scale above 1, long or translated labels, RTL, a real Android device,
 and Android system bars. Those need a Compose pass on a device.

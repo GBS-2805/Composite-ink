@@ -26,20 +26,20 @@
         <button type="button" data-w-btn="430">430</button>
       </div>
     </div>
-    <span class="tb-note">All <b>25</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
+    <span class="tb-note">All <b>30</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
   </div>
 
   <header class="hero">
     <div>
       <div class="hero-kicker">Ink Studio · Android · UI mockups · Round 2</div>
       <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
-      <p>Twenty-five phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, the 3 × 3 export grid, and the Add / Tools pop-ups that replace the corner wheels. Round 3 adds the canvas states around the pop-ups, text editing, the Layers, Settings and colour picker sheets, and a multi-select nudge pad. Design proposals in HTML only — no app source is touched.</p>
+      <p>Thirty phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, the Export format menu, and the Add / Tools pop-ups that replace the corner wheels. Round 3 adds the canvas states around the pop-ups, text editing, the Layers, Settings and colour picker sheets, and a multi-select nudge pad. Round 4 closes the set: the boards manager, the frame picker, the updated Export sheet (12 formats in one pull-down, scope row, busy state), the parametric Shapes sheet and the Inspector screen for a selected shape that uses the same scrub chips. Design proposals in HTML only — no app source is touched.</p>
     </div>
     <div class="hero-meta">
       <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
       <span class="chip"><b>Dark + light</b></span>
       <span class="chip"><b>320 · 343 · 393 · 430</b> px</span>
-      <span class="chip"><b>25</b> screens</span>
+      <span class="chip"><b>30</b> screens</span>
       <span class="chip"><b>0</b> app files changed</span>
     </div>
   </header>
@@ -53,7 +53,7 @@
     </div>
     <div>
       <h4>Checked and not checked</h4>
-      <p>Checked in Chromium: all twenty-five screens at 320, 343, 393 and 430 px in dark and light (200 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
+      <p>Checked in Chromium: all thirty screens at 320, 343, 393 and 430 px in dark and light (240 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
     </div>
   </section>
 
@@ -127,7 +127,11 @@
     chevUp: S('<path d="M6 14.5l6-6 6 6"/>', 'stroke-width="2.2"'),
     drag: S('<path d="M5 9h14M5 15h14"/>', 'stroke-width="2"'),
     lock: S('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
-    backspace: S('<path d="M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/>')
+    backspace: S('<path d="M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/>'),
+    zip: S('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/><path d="M11 10.6v1.6M11 14.2v2.2"/>'),
+    ai: S('<path d="M4.5 18L10 5.4h1.2L16.8 18"/><path d="M7 13.4h8"/><path d="M19.5 6.5v11"/>'),
+    psd: S('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 16V8h3a2.4 2.4 0 0 1 0 4.8h-3M16.4 16v-8h1.8a2.6 2.6 0 0 1 0 5.2h-1.8"/>'),
+    chevDown: S('<path d="M6 9.5l6 6 6-6"/>', 'stroke-width="2.2"')
   };
 
   /* ---------- shared chrome ---------- */
@@ -235,6 +239,15 @@
       '<button class="l-act' + (hidden ? ' off' : '') + '" aria-label="Hide ' + name + '">' + I.eye + '</button>' +
       '<button class="l-act" aria-label="Lock ' + name + '">' + I.lock + '</button>' +
       '</div>';
+  };
+  var fChip = function (name, size, on, wide) {
+    return '<button class="f-chip' + (on ? ' on' : '') + '"><span class="f-mini' + (wide ? ' wide' : '') + '"></span><span class="fc-text"><b>' + name + '</b><span>' + size + '</span></span></button>';
+  };
+  var shapeTile = function (cls, name, on) {
+    return '<button class="shape-tile' + (on ? ' on' : '') + '"><span class="sh-prev sh ' + cls + '"><i></i></span><span>' + name + '</span></button>';
+  };
+  var dropRow = function (icon, name, meta, on) {
+    return '<button class="drop-row' + (on ? ' on' : '') + '" role="menuitem"><span class="dr-ico">' + icon + '</span><span class="dr-name">' + name + '</span><span class="dr-meta">' + meta + '</span><span class="dr-check">' + (on ? I.check : '') + '</span></button>';
   };
   var keyboard = function () {
     var letters = function (s) { return s.split('').map(function (c) { return { t: c }; }); };
@@ -442,36 +455,34 @@
 
   /* 08 Export */
   screens.push({
-    id: 'export', num: '08', kicker: 'Export', title: 'Nine formats, one finish',
-    why: 'AI Studio now exports nine formats, including animated GIF, multi-page PDF and loop modes. The mockup gives each format one tile and shows the options for the selected one.',
+    id: 'export', num: '08', kicker: 'Export · Format menu', title: 'Twelve formats in one pull-down',
+    why: 'One pull-down replaces the format grid. The field names the picked format; tapping it drops down the twelve picks with an icon, a short kind and a check on the current one.',
     bullets: [
-      '<b>3 × 3 format grid.</b> Poster, PDF, MP4, GIF, SVG, PNG, GSAP, Lottie and Board.',
-      '<b>Options follow the format.</b> PNG shows 1× / 2× / 3× and Transparent; MP4 and GIF use the playback chips.',
-      '<b>Playback.</b> Loop, Bounce or Once, shared with the preview and the animated exports.'
+      '<b>One field, one list.</b> PNG is picked, so the field shows its icon, name and "Still · 2×". The pull-down holds all twelve formats in short rows, not a 3 × 4 grid.',
+      '<b>Kinds, not tiles.</b> Print, Pages, Video, Loop, Vector, Still, Archive, Layers, Code, Motion and App. The picked row has the accent and a check.',
+      '<b>Options follow the pick.</b> After a pick the list closes and the sheet shows only that format\'s options, scope and the share button (screen 28).'
     ],
     body: chrome() +
       '<div class="scrim"></div>' +
       '<div class="sheet s-export"><div class="grab"></div>' +
       sheetHead('More · Export', 'Take it with you.', true) + tabs('Export') +
-      '<div class="sec-label" style="margin-top:10px"><span>Board preview</span><em>390 × 700</em></div>' +
-      '<div class="preview-strip"><div class="pv-boards"><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div></div><div class="pv-meta"><b>My first board</b> · 7 layers</div></div>' +
-      '<div class="sec-label"><span>Format</span><em>PNG selected</em></div>' +
-      '<div class="fmt-grid">' +
-      '<button class="fmt"><span class="fmt-top">' + I.poster + '<span class="fmt-dot"></span></span><b>POSTER</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.pdf + '<span class="fmt-dot"></span></span><b>PDF</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.film + '<span class="fmt-dot"></span></span><b>MP4</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.gif + '<span class="fmt-dot"></span></span><b>GIF</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.svg + '<span class="fmt-dot"></span></span><b>SVG</b></button>' +
-      '<button class="fmt on"><span class="fmt-top">' + I.image + '<span class="fmt-dot"></span></span><b>PNG</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.code + '<span class="fmt-dot"></span></span><b>GSAP</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.sparkle + '<span class="fmt-dot"></span></span><b>LOTTIE</b></button>' +
-      '<button class="fmt"><span class="fmt-top">' + I.board + '<span class="fmt-dot"></span></span><b>BOARD</b></button>' +
+      '<div class="sec-label" style="margin-top:10px"><span>Format</span><em>PNG selected</em></div>' +
+      '<button class="select-field open"><span class="sf-ico">' + I.image + '</span><span class="sf-text"><b>PNG</b><span>Still · 2×</span></span><span class="sf-chev">' + I.chevDown + '</span></button>' +
+      '<div class="drop" role="menu" aria-label="Formats">' +
+      dropRow(I.poster, 'Poster', 'Print', false) +
+      dropRow(I.pdf, 'PDF', 'Pages', false) +
+      dropRow(I.film, 'MP4', 'Video', false) +
+      dropRow(I.gif, 'GIF', 'Loop', false) +
+      dropRow(I.svg, 'SVG', 'Vector', false) +
+      dropRow(I.image, 'PNG', 'Still', true) +
+      dropRow(I.zip, 'ZIP', 'Archive', false) +
+      dropRow(I.pen, 'AI', 'Vector', false) +
+      dropRow(I.psd, 'PSD', 'Layers', false) +
+      dropRow(I.code, 'GSAP', 'Code', false) +
+      dropRow(I.sparkle, 'Lottie', 'Motion', false) +
+      dropRow(I.board, 'Board', 'App', false) +
       '</div>' +
-      '<div class="opt-line"><span class="opt-label">PNG</span><span class="seg-mini"><i>1×</i><i class="on">2×</i><i>3×</i></span><button class="opt-chip on">' + I.check + 'Transparent</button></div>' +
-      '<div class="playback-row"><span class="opt-label">Playback</span><button class="opt-chip on">Loop</button><button class="opt-chip">Bounce</button><button class="opt-chip">Once</button></div>' +
-      '<div class="pick-row"><span class="pick on">' + I.check + 'This board</span><span class="pick">All boards · 2</span></div>' +
-      '<div class="cta"><button class="btn-primary">' + I.share + 'Share PNG</button><button class="btn-ghost" aria-label="Copy">' + I.copy + '</button></div>' +
-      '<div class="sheet-foot"><span><b>PNG · SVG · GIF · MP4 · PDF · Lottie</b></span><span>Ready to export</span></div>' +
+      '<div class="sheet-foot"><span><b>Pick a format</b></span><span>12 formats</span></div>' +
       '</div>' + homebar
   });
 
@@ -903,6 +914,144 @@
       '<span class="sw" style="background:#8E8A93"></span>' +
       '</div>' +
       '<div class="cta"><button class="btn-primary">' + I.check + 'Apply fill</button><button class="btn-ghost" aria-label="Close">' + I.close + '</button></div>' +
+      '</div>' + homebar
+  });
+
+  /* 26 Boards manager */
+  screens.push({
+    id: 'boards', num: '26', kicker: 'Boards manager', title: 'Every board in one sheet',
+    why: 'The + in the board strip opens the boards manager. Each board has a thumbnail, its size and layer count, a start badge and a menu; templates start a new board in one tap.',
+    bullets: [
+      '<b>One card per board.</b> Thumbnail, name, size and layer count. The open board has the accent border and a START badge; other boards follow in saved order.',
+      '<b>Menu, not buttons.</b> One <b>…</b> button per row holds Rename, Duplicate, Export, Link and Delete, so the row stays calm.',
+      '<b>Templates and a new board.</b> Five real templates (Blank, Starter, Mobile app, Social poster, Dashboard), then one filled New board.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-boards"><div class="grab"></div>' +
+      '<div class="sheet-head"><div class="text"><div class="over">Workspace · 2 boards</div><h2>Boards</h2></div><button class="icon-btn" aria-label="Close">' + I.close + '</button></div>' +
+      '<div class="board-card on"><div class="bd-thumb"><i></i><i></i><i></i><i></i></div><div class="bd-info"><b>My first board</b><span class="bd-meta">390 × 700 · 7 layers</span><div class="bd-tags"><span class="flow-badge">START</span><span class="flow-badge ghost">OPEN</span></div></div><button class="icon-btn sm" aria-label="Board actions">' + I.more + '</button></div>' +
+      '<div class="board-card"><div class="bd-thumb b"><i></i><i></i><i></i><i></i></div><div class="bd-info"><b>Launch flow</b><span class="bd-meta">390 × 700 · 4 layers</span><div class="bd-tags"><span class="flow-badge ghost">BOARD 2</span></div></div><button class="icon-btn sm" aria-label="Board actions">' + I.more + '</button></div>' +
+      '<div class="sec-label"><span>Start from a template</span><em>5</em></div>' +
+      '<div class="chip-row"><button class="opt-chip on">Blank</button><button class="opt-chip">Starter</button><button class="opt-chip">Mobile app</button><button class="opt-chip">Social poster</button><button class="opt-chip">Dashboard</button></div>' +
+      '<div class="cta"><button class="btn-primary">' + I.plus + 'New board</button><button class="btn-ghost" aria-label="Import a board file">' + I.share + '</button></div>' +
+      '<div class="sheet-foot"><span><b>Tap a row to open it</b></span><span>2 boards</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 27 Frame picker */
+  screens.push({
+    id: 'frames', num: '27', kicker: 'Frame picker', title: 'Name the board, pick its frame',
+    why: 'The active board pill and the dock Frame button open the same sheet. The board name sits on top, then recent frames, then the phone and tablet frames by name and size.',
+    bullets: [
+      '<b>Board name first.</b> The name field edits this board; Rename uses the same save and cancel rule as today.',
+      '<b>Recent, then groups.</b> Two recent frames, then four phone frames and two tablet frames with real names and sizes.',
+      '<b>One tap applies.</b> The current frame has the accent border; tapping another frame fits the board to it.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-library"><div class="grab"></div>' +
+      sheetHead('Library · Frame', 'Frame') + tabs('Library') +
+      '<div class="subchips"><span class="subchip">Kits</span><span class="subchip">Shapes</span><span class="subchip">Images</span><span class="subchip">Icons</span><span class="subchip">Plug-ins</span><span class="subchip on">Frame</span></div>' +
+      '<div class="sec-label"><span>Board name</span><em>Editable</em></div>' +
+      '<div class="f-field"><b>My first board</b><span class="edit-chip">Rename</span></div>' +
+      '<div class="sec-label"><span>Recent</span><em>2 frames</em></div>' +
+      '<div class="f-grid">' + fChip('iPhone 15 Pro', '393 × 852', true, false) + fChip('iPhone 16', '393 × 852', false, false) + '</div>' +
+      '<div class="sec-label"><span>Phone</span><em>4 shown</em></div>' +
+      '<div class="f-grid">' + fChip('iPhone 15 Pro', '393 × 852', true, false) + fChip('iPhone 15 Pro Max', '430 × 932', false, false) + fChip('Google Pixel 8', '412 × 915', false, false) + fChip('Samsung Galaxy S24', '360 × 780', false, false) + '</div>' +
+      '<div class="sec-label"><span>Tablet</span><em>2 shown</em></div>' +
+      '<div class="f-grid">' + fChip('iPad Pro 11-inch (M4)', '834 × 1210', false, true) + fChip('Galaxy Tab S9', '800 × 1280', false, true) + '</div>' +
+      '<div class="sheet-foot"><span><b>Tap a frame to apply it</b></span><span>Frame · 1 board</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 28 Updated Export */
+  screens.push({
+    id: 'export-all', num: '28', kicker: 'Export · All boards', title: 'One file for all boards, scope and busy state',
+    why: 'After a format pick the list closes and the sheet shows only that format. Stages 9 and 10 add one-file all-boards export: the scope row, the busy line and a dimmed primary button while the file writes.',
+    bullets: [
+      '<b>Closed pull-down.</b> The format field shows PNG with its kind; tapping it drops the list from screen 08. No grid of tiles.',
+      '<b>Scope row.</b> This board or All boards · 2. It shows for PDF, SVG, PNG, ZIP, AI and PSD and hides for the single-board formats.',
+      '<b>Busy state.</b> With All boards picked, the primary button dims to Exporting… and a thin line names the board in progress. Playback chips stay off for PNG.'
+    ],
+    body: chrome() +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-export s-export2"><div class="grab"></div>' +
+      sheetHead('More · Export', 'Take it with you.', true) + tabs('Export') +
+      '<div class="sec-label"><span>Board preview</span><em>390 × 700 · 2</em></div>' +
+      '<div class="preview-strip"><div class="pv-boards"><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div><div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div></div><div class="pv-meta"><b>2 boards</b> · one file</div></div>' +
+      '<div class="sec-label"><span>Format</span><em>PNG selected</em></div>' +
+      '<button class="select-field"><span class="sf-ico">' + I.image + '</span><span class="sf-text"><b>PNG</b><span>Still · 2×</span></span><span class="sf-chev">' + I.chevDown + '</span></button>' +
+      '<div class="opt-line"><span class="opt-label">PNG</span><span class="seg-mini"><i>1×</i><i class="on">2×</i><i>3×</i></span><button class="opt-chip on">' + I.check + 'Transparent</button></div>' +
+      '<div class="pick-row"><span class="pick">This board</span><span class="pick on">' + I.check + 'All boards · 2</span></div>' +
+      '<div class="busy-line"><span class="spin"></span><span>Writing one PNG · <b>board 2 of 2</b></span></div>' +
+      '<div class="cta"><button class="btn-primary busy" disabled>' + I.image + 'Exporting…</button><button class="btn-ghost" aria-label="Cancel export">' + I.close + '</button></div>' +
+      '<div class="sheet-foot"><span><b>One file · every artboard</b></span><span>PNG · 2 boards</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 29 Shapes source sheet */
+  screens.push({
+    id: 'shapes', num: '29', kicker: 'Library · Shapes', title: 'Shapes: pick, then dial the parameters',
+    why: 'Shapes is the first pick in the Add pop-up. It keeps its own Quick start and Saved rows, offers the six real live shapes, and edits the picked shape with scrub chips: points, inner radius, corner and rotation.',
+    bullets: [
+      '<b>The real shape set.</b> Rectangle, Polygon, Ellipse, Star, Line and Organic Blob, each a live shape. Star is picked, so its tile and preview carry the accent.',
+      '<b>Parametric, not fixed.</b> The Adjust card edits the picked shape: Points 5, Inner 44%, Corner 8 and Rotate 0°. Rectangle shows Corner, Polygon shows Sides.',
+      '<b>Same controls after insert.</b> The shape stays live: the Inspector shows the same four parameters. Quick start and Saved stay above the grid as in Kits.'
+    ],
+    body: chrome() +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-library s-shapes"><div class="grab"></div>' +
+      sheetHead('Library · 12 shapes', 'Shapes') + tabs('Library') +
+      '<div class="subchips"><span class="subchip">Kits</span><span class="subchip on">Shapes</span><span class="subchip">Images</span><span class="subchip">Icons</span><span class="subchip">Plug-ins</span><span class="subchip">Frame</span></div>' +
+      '<div class="qs-head"><span class="qlabel">Quick start</span><span class="pin">' + I.pin + 'Stay open</span></div>' +
+      '<div class="quick-grid">' +
+      '<button class="quick-tile">' + I.card + '<span>Card</span></button>' +
+      '<button class="quick-tile">' + I.button + '<span>Button</span></button>' +
+      '<button class="quick-tile">' + I.pill + '<span>Pill</span></button>' +
+      '<button class="quick-tile">' + I.heading + '<span>Heading</span></button>' +
+      '<button class="quick-tile">' + I.badge + '<span>Badge</span></button>' +
+      '<button class="quick-tile">' + I.divider + '<span>Divider</span></button>' +
+      '</div>' +
+      '<div class="saved-row"><span class="saved-label">Saved</span><span class="sym-chip"><i></i>Nav pill</span><span class="sym-chip"><i></i>Tag row</span></div>' +
+      '<div class="search-row" style="margin-top:10px"><span class="source">Basic shapes <span>12</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></span><span class="search">' + I.search + 'Search shapes</span></div>' +
+      '<div class="sh-grid">' +
+      shapeTile('rect', 'Rectangle', false) +
+      shapeTile('poly', 'Polygon', false) +
+      shapeTile('ellipse', 'Ellipse', false) +
+      shapeTile('star', 'Star', true) +
+      shapeTile('line', 'Line', false) +
+      shapeTile('blob', 'Organic Blob', false) +
+      '</div>' +
+      '<div class="sec-label"><span>Adjust · Star</span><em>Live shape</em></div>' +
+      '<div class="scrub-grid">' + scrub('Points', '5') + scrub('Inner', '44%') + scrub('Corner', '8') + scrub('Rotate', '0°') + '</div>' +
+      '<div class="sheet-foot"><span><b>Same controls in the Inspector</b></span><span>12 shapes · 1 source</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 30 Inspector — Shape layer */
+  screens.push({
+    id: 'inspector-shape', num: '30', kicker: 'Inspector · Shape layer', title: 'Shapes dial in from the Inspector',
+    why: 'A selected shape keeps the pinned Layout sub-tabs and gets its own parametric card (Stage 3b). The same scrub chips as the Shapes sheet change the live shape: corner radius, sides, points, inner radius and rotation.',
+    bullets: [
+      '<b>Same frame, same scrub grid.</b> Layout / Style / Flow / Motion stay pinned; layer summary and the 2 × 2 X / Y / Width / Height chips come first.',
+      '<b>Five shape chips.</b> Corner, Sides, Points, Inner and Rotate use the Shapes sheet scrubs. They bind to the real <span class="mono">SceneNode</span> fields: <span class="mono">cornerRadius</span>, <span class="mono">sides</span>, <span class="mono">pointsCount</span>, <span class="mono">innerRadius</span> and <span class="mono">rotation</span>.',
+      '<b>Live, no apply.</b> Each scrub changes the shape at once. Sides is used by Polygon; Points and Inner are used by Star. The star in the layer summary follows the values.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-inspector tall"><div class="grab"></div>' +
+      sheetHead('Inspector · Shape', 'Weekly report') + tabs('Edit') + subTabs('Layout') +
+      '<div class="sec-label"><span>Layer</span><em>1 selected</em></div>' +
+      '<div class="summary"><div class="thumb shape-on"><span class="sh-prev sh star"><i></i></span></div><div class="s-text"><b>Star</b><span>Shape · 3 of 7 layers</span></div><button class="icon-btn sm" aria-label="Show layer">' + I.layers + '</button></div>' +
+      '<div class="sec-label"><span>Position &amp; size</span><em>Drag to dial</em></div>' +
+      '<div class="scrub-grid">' + scrub('X', '64') + scrub('Y', '214') + scrub('Width', '120') + scrub('Height', '120') + '</div>' +
+      '<div class="sec-label"><span>Shape</span><em>Live shape</em></div>' +
+      '<div class="scrub-grid">' + scrub('Corner', '8') + scrub('Sides', '6') + scrub('Points', '5') + scrub('Inner', '44%') + '<div class="scrub-wide">' + scrub('Rotate', '0°') + '</div></div>' +
+      '<div class="sheet-foot"><span><b>Changes apply live</b></span><span>Shape · 3 of 7</span></div>' +
       '</div>' + homebar
   });
 

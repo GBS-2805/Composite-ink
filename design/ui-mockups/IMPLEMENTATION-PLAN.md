@@ -1,13 +1,13 @@
-# Round-2 mockups → app: combined staged implementation plan (all 25 screens)
+# Round-2 mockups → app: combined staged implementation plan (all 30 screens)
 
-Status: **decisions recorded, not started.** No file under `app/` is changed.
-Base: `origin/main` at `a938690` ("feat: add animation loop modes, PDF export, and gradient controls").
-Mockup source: `design/ui-mockups/index.html` (25 screens: 01–12 round 2, 13–14 pop-ups, 15–25 canvas and sheet states added 2026-12-22), proof shots in `proof/ui-mockups/variants/`.
+Status: **started.** Stages run on `feat/round2-screens`; each stage adds a DONE block to `PLAN-STATUS.md`. Design branch: `design/ui-mockups`.
+Base: `origin/main` at `a938690` ("feat: add animation loop modes, PDF export, and gradient controls"). Re-fetched 2026-12-22: still `a938690`.
+Mockup source: `design/ui-mockups/index.html` (30 screens: 01–12 round 2, 13–14 pop-ups, 15–25 canvas and sheet states, 26–29 boards manager, frame picker, updated Export and Shapes, and 30 Inspector · Shape, all added 2026-12-22), proof shots in `proof/ui-mockups/variants/`.
 This file replaces the two earlier drafts (`IMPLEMENTATION-PLAN.md` and `IMPLEMENTATION-PLAN-2.md`).
 
-Line numbers are from `a938690` and will move as code changes.
+Line numbers are from `a938690` and will move as code changes. File names and key symbols were checked on `a938690` on 2026-12-22. Corrections found: `WebSettingsTab` is in `WebPanelsB.kt` (`:2063`), `WebLayersTab` is in `WebPanelsB.kt` (`:1275`), board management is `BoardsSheetContent` in `BoardsSheet.kt`, the text layer typography card already renders at `WebPanelsBAssets.kt:1057` (`TextTypographyCard.kt`), the text edit HUD is `CanvasTextEditHud` at `VectorCanvasView.kt:1617`, and the colour picker is `SheetColorPickerDialog` at `SheetColorPicker.kt:233`.
 
-## 1. Coverage: 25 mockup screens (12 round-2 + 2 pop-ups + 11 states), 11 stages
+## 1. Coverage: 30 mockup screens (12 round-2 + 2 pop-ups + 11 states + 4 round-4 + 1 Inspector shape), 14 stages
 
 | # | Mockup screen | Stage | What already exists on `a938690` | Main gap |
 |---|---|---|---|---|
@@ -18,13 +18,13 @@ Line numbers are from `a938690` and will move as code changes.
 | 05 | Inspector · Flow | Stage 3 | `PrototypeLinkCard` (`WebPanelsBAssets.kt:1627`) | Flow also carries Style & Repeat and saved symbols |
 | 06 | Library | Stage 8 | Library filter row (`WebStudioSheet.kt:173–213`); Kits with 7-source menu and real preview cards (`HtmlBlockCatalogueTab.kt:145`); search only in Motion Lab section (`:438`); `QuickItemsStrip` and `SavedSymbolsStrip` live in Shapes (`WebPanelTabs.kt:225, 234`) | No quick start / saved rows in Kits; no working source search |
 | 07 | First run | Stage 11 | Live guide is `MobileGuide.kt:51` (centre card, show once, `GuidePrefs`); `FirstRunTipsOverlay.kt:77` is dead code | Anchored coach with spotlight is not built or called |
-| 08 | Export | Stages 9–10 | 3 × 3 format grid (`WebPanelsBAssets.kt:2099–2108`); poster preview; MP4/GIF/Poster options; multi-page PDF, per-board SVG/PNG, ZIP exist in `ExportFiles.kt`; no all-boards single file; PNG scale fixed at 2; no AI or PSD export | PNG options, scope row, all-boards single file, ZIP/AI/PSD tiles |
+| 08 | Export | Stages 9–10 | 3 × 3 format grid (`WebPanelsBAssets.kt:2099–2108`); poster preview; MP4/GIF/Poster options; multi-page PDF, per-board SVG/PNG, ZIP exist in `ExportFiles.kt`; no all-boards single file; PNG scale fixed at 2; no AI or PSD export | One pull-down with all 12 formats; PNG options, scope row, all-boards single file, ZIP/AI/PSD |
 | 09 | Canvas · Nudge pad | Stage 4 | `OnCanvasNudgePad.kt:60`, wired `MainActivity.kt:670–685` | Step chip in header; Center in the middle; no Layers button; quick bar stays on |
 | 10 | Prototype player | Stage 5 | `PrototypePreviewOverlay.kt:107`: 5 top buttons, hotspots, swipe, auto-delay bar, hint pill, flow-map sheet | Crowded top row; no progress segments; no play/pause, time or scrub |
 | 11 | Flow map | Stage 6 | Flow map sheet inside the player (`PrototypePreviewOverlay.kt:540–630`); `PrototypeMath.computeFlowSummary` | Lists boards only, no per-link rows, no "Test from start" |
 | 12 | Motion sheet | Stage 7 | `WebMotionTab` (`WebPanelsBAssets.kt:2478`): loop chips, overlay toggles, presets, beat track, easing, keyframes, export; `WebTimelineTab` (`:3069`); `TimelinePocket.kt` | Controls are scattered and styled differently; no section order or compact timeline card; preset has no picked highlight |
 
-### Extra mockup screens 13–25 (2026-12-22)
+### Extra mockup screens 13–30 (2026-12-22)
 
 | Screen | Mockup id | What it settles | Stage |
 |---|---|---|---|
@@ -32,14 +32,19 @@ Line numbers are from `a938690` and will move as code changes.
 | 15 Tools pop-up, Pen on | `pop-pen` | Pop-up sits above the pills while the Pen bar stays at the top; picking a tool swaps the bar | Stage 1b, 2 |
 | 16 Add pop-up, layer selected | `pop-select` | Pop-up, quick bar, pills, dock stack in one column; selection stays live | Stage 1b |
 | 17 Tools pop-up, pad was open | `pop-nudge` | **Pop-up and nudge pad never stack.** Opening one closes the other; they do not fit side by side at 320 | Stage 1b, 4 |
-| 18 Blank board | `blank` | Empty board: no quick bar, dimmed Undo / Redo / Layers, off play button, one board pill with 0 | Stage 1a (not staged yet) |
-| 19 No selection | `noselect` | Quick bar hides; a small hint pill sits in its slot; dock and pills stay | Stage 1 (not staged yet) |
-| 20 Text editing | `text-edit` | `TEXT` top bar with one filled Done; **keyboard replaces pills and dock**; board shrinks to 74% | New stage (not staged yet) |
-| 21 Text layer Inspector | `inspector-text` | Same Layout sub-tabs; Typography card (font, size, line, three-way align); sheet starts 72 px higher | Stage 3 (extension) |
-| 22 Layers sheet | `layers` | Rows with drag handle, type icon, name, type tag, eye and lock; selected row marked | New stage (not staged yet) |
+| 18 Blank board | `blank` | Empty board: no quick bar, dimmed Undo / Redo / Layers, off play button, one board pill with 0 | Stage 1f |
+| 19 No selection | `noselect` | Quick bar hides; a small hint pill sits in its slot; dock and pills stay | Stage 1f |
+| 20 Text editing | `text-edit` | `TEXT` top bar with one filled Done; **keyboard replaces pills and dock**; board shrinks to 74% | Stage 12 |
+| 21 Text layer Inspector | `inspector-text` | Same Layout sub-tabs; Typography card (font, size, line, three-way align); sheet starts 72 px higher | Stage 3b |
+| 22 Layers sheet | `layers` | Rows with drag handle, type icon, name, type tag, eye and lock; selected row marked | Stage 13 |
 | 23 Multi-select nudge pad | `nudge-multi` | Header reads `N LAYERS` with shared X / Y; every arrow and Center moves all selected layers | Stage 4 |
-| 24 Settings sheet | `settings` | Theme, dot grid, snap, haptics, replay guide; wheel palette row hidden behind the flag with a note | Stage 1e (extension) |
-| 25 Colour picker sheet | `picker` | Current colour + Pick, shade pad, hue bar, opacity, ten presets, Apply fill | New stage (not staged yet) |
+| 24 Settings sheet | `settings` | Theme, dot grid, snap, haptics, replay guide; wheel palette row hidden behind the flag with a note | Stage 1e, Stage 14 |
+| 25 Colour picker sheet | `picker` | Current colour + Pick, shade pad, hue bar, opacity, ten presets, Apply fill | Stage 14 |
+| 26 Boards manager | `boards` | Board cards with thumbnail, size, layer count, START / OPEN badges and one menu; five real templates; New board | Stage 1a |
+| 27 Frame picker | `frames` | Board name field, Recent row, Phone and Tablet frames with real names and sizes; tapped frame gets the accent | Stage 1a |
+| 28 Export · All boards | `export-all` | Closed format field; scope row on All boards · 2; PNG options only; busy line and dimmed Exporting… | Stages 9–10 |
+| 29 Shapes sheet | `shapes` | Shapes filter active; its own Quick start + Saved copies; source chip + search; six real live shapes; Adjust scrub card (Points, Inner, Corner, Rotate) | Stage 8 |
+| 30 Inspector · Shape | `inspector-shape` | Selected Star in Layout: summary with star preview; 2 × 2 scrub grid; Shape card with Corner, Sides, Points, Inner and full-width Rotate scrub chips | Stage 3b |
 
 ## 2. Approved decisions
 
@@ -73,11 +78,11 @@ Line numbers are from `a938690` and will move as code changes.
 
 ### Stage 1 — Canvas: Add / Tools pills and quick pop-ups (mockup 01, 13, 14)
 
-Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoardChrome.kt`, new `ui/components/CanvasToolPop.kt`, and the Settings wheel palette row in `WebPanelsBAssets.kt` (see 1e).
+Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoardChrome.kt`, new `ui/components/CanvasToolPop.kt`, and the Settings wheel palette row in `ui/sheets/WebPanelsB.kt` (`WebSettingsTab`, see 1e).
 
 **1a. Remove the corner wheels from the canvas**
 - Remove the `CornerThermalWheelsOverlay(...)` call at `MainActivity.kt:476` and its imports and callbacks (`onLeftAssetSnap`, `onRightToolSnap`, `wheelClockOverrideMs`). Keep `GooeyToolWheel.kt` and `WheelChrome` in the repo (unused by the canvas) so `ChromeContrastTest` and the colour helpers keep compiling and the wheels can return.
-- Remove the old "MY" board tag row: drop the `ArtboardTagRow` call at `MainActivity.kt:544` (confirm no other caller). The board strip at `:569` becomes the only board control: pills with layer counts, `+` opens the boards manager, play opens the player. A tap on the active pill opens the frame picker; tapping another pill switches board.
+- Remove the old "MY" board tag row: drop the `ArtboardTagRow` call at `MainActivity.kt:544` (confirm no other caller). The board strip at `:569` becomes the only board control: pills with layer counts, `+` opens the boards manager, play opens the player. A tap on the active pill opens the frame picker; tapping another pill switches board. `+` and board management already live in `BoardsSheetContent` (`ui/sheets/BoardsSheet.kt`), called from `WebBoardChrome.kt:651` and `TopBar.kt:392, 631`; keep those entry points. Mockup 26 shows the board cards (thumbnail, size, layer count, START / OPEN badges, one menu) and the five real templates; match it only where it is cheap, do not rewrite the sheet. Tapping the active pill opens the frame picker (`WebFrameTab`, `WebPanelsB.kt:898`); mockup 27 shows the board name field, the Recent row and the Phone / Tablet groups with real names and sizes.
 - Check the canvas overlays that depended on wheel clearance: `SnapGridToolbar` placement, `CanvasAtomsPill`, text-edit HUD, pen draft bar, and the bottom dock. Adjust bottom paddings so the pills row and dock sit above the navigation bar without overlap.
 
 **1b. Two pills and two quick pop-ups**
@@ -86,7 +91,8 @@ Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoa
 - Tapping `Tools` opens a **quick pop-up above the right pill**: the tool options the right wheel used to hold — `Select` and `Direct Select`, `Pen` and `Curvature Pen`, `Text`, `Picker` — as the same floating list of rows, with the current tool marked by the accent row and a check. One tap on a row picks it at once: it calls the same `vm.selectTool(...)` the wheel used (Select/Direct Select toggle, Pen/Curvature Pen toggle keeping `lastPrimaryPenTool`, Text, Eyedropper) and closes the pop-up (quick selection on opening, no second confirm). `Pen` and `Curvature Pen` are two rows so the old double-tap sub-mode stays reachable in one tap.
 - Both pop-ups: a small floating menu card (about 178 dp wide, 18 dp corners, hairline border, shadow), anchored just above the pill it came from. It holds the rows only. It rises from the pill and fades in with `AnimatedVisibility` (`slideInVertically` + `fadeIn`), and goes back down on close. No scrim: the canvas stays at full brightness so the pop-up stays quick. Tapping an option, the pill again, the canvas outside the card, or `Back` closes it. Opening the Inspector or another sheet closes it. `BackHandler` closes the pop-up first.
 - The pills stay visible below the open pop-up; the open pill shows the accent state with an up chevron. They hide while a full sheet is open and while focus mode is on, same as the other canvas chrome. (Mockup screens 13 and 14 show both pop-ups; 15–17 show the states with Pen mode, a selected layer and the nudge pad; 18–19 show the blank board and the no-selection canvas.)
-- A pop-up and the nudge pad are exclusive (decision 14): tapping a pill while the pad is open closes the pad first. Nothing else moves; the quick bar returns when the pop-up closes.
+- A pop-up and the nudge pad are exclusive (decision 13): tapping a pill while the pad is open closes the pad first. Nothing else moves; the quick bar returns when the pop-up closes.
+- While Pen or Curvature Pen is active, the Tools pop-up still opens above the pills and the Pen bar stays at the top (mockup 15); picking another tool swaps or closes the bar at once.
 - New file `CanvasToolPop.kt` holds one composable used by both pop-ups (side, items, selected id, close and pick callbacks). Tag `canvas_tool_pop`, rows `pop_asset_<id>` and `pop_tool_<id>`.
 - Canvas edge states (mockups 18–19): a board with zero layers shows the dashed empty placeholder, no quick bar, dimmed Undo / Redo / Layers and an off play button; with layers but nothing selected, the quick bar is replaced by a short hint pill in the same slot so the layout does not jump.
 
@@ -97,10 +103,15 @@ Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoa
 - Pure helper for the pop-up model: given the active tool and selection, return the row list with the active row id (e.g. `CanvasPopModel.items(tool)`), and a helper for the selection lead label (`leadLabel(nodes)` → `CARD` / `TEXT` / `PATH` / `N LAYERS`). Add tests in a new `CanvasToolPopTest.kt` (or `Pass6FeaturesTest.kt`): each tool maps to the right checked row; empty, single, and multi selection labels.
 
 **1e. Wheel palette setting**
-- The Settings sheet has a Wheel palette row (Goo · Thermal) that only styled the wheels. Hide that row while the wheels are off-screen (keep the stored value so it returns with the wheels). Do not delete the pref. Find the row in `WebPanelsBAssets.kt` (`WebSettingsTab`, search for `wheelPalette`) and guard it with a constant `WHEELS_ENABLED = false` next to the pop-up code, so one flag brings the wheels back later.
+- The Settings sheet has a Wheel palette row (Goo · Thermal) that only styled the wheels. Hide that row while the wheels are off-screen (keep the stored value so it returns with the wheels). Do not delete the pref. Find the row in `WebPanelsB.kt` (`WebSettingsTab` at `:2063`; the `WHEELS` section and `wheelPalette` row are around `:2106–2175`) and guard it with a constant `WHEELS_ENABLED = false` next to the pop-up code, so one flag brings the wheels back later. The full Settings layout is Stage 14.
+
+**1f. Blank board and no-selection canvas** (mockups 18, 19)
+- A board with zero layers shows the dashed empty placeholder on the artboard ("Nothing here yet · Tap Add to place a block, or Tools to draw a shape"), no quick bar, dimmed Undo / Redo / Layers in the dock, and the strip play button off (no layers or links).
+- With layers but an empty selection, `SelectionActionBar` hides and a small hint pill (`Tap a layer to select`) sits in its slot above the pills, so the bottom layout does not jump. Any selection or tool change clears the hint.
+- Tests: pure helper `canvasBottomState(state)` → `EMPTY_BOARD` / `NO_SELECTION` / `SELECTION`, used to pick the bar that shows.
 
 **Acceptance for Stage 1**
-- No wheels on the canvas. `Add` opens the left pop-up; each row opens the right sheet tab. `Tools` opens the right pop-up; each row selects the real tool, the pill label and highlight update, and drawing works. Back closes the pop-up first. One board row only (the strip). Selection bar shows the type label and all previous actions still work on single and multi selection. Dark and light shots.
+- No wheels on the canvas. `Add` opens the left pop-up; each row opens the right sheet tab. `Tools` opens the right pop-up; each row selects the real tool, the pill label and highlight update, and drawing works. Back closes the pop-up first. A pop-up and the nudge pad close each other. One board row only (the strip). Selection bar shows the type label and all previous actions still work on single and multi selection. A blank board shows the empty placeholder with the dimmed dock and off play; no selection shows the hint pill. Dark and light shots.
 
 ### Stage 2 — Pen mode bar (mockup 02)
 
@@ -109,6 +120,7 @@ Files: `ui/canvas/VectorCanvasView.kt`, `MainActivity.kt`, tests in `CanvasToolP
 **2a. Always-on pen bar**
 - Show a compact bar whenever `state.activeTool == ToolId.PEN || ToolId.CURVATURE_PEN`, not only when `penDraftAnchors` is non-empty. Replace the existing draft-only pill.
 - Content: `PEN` badge with a dot, `N pts`, `Open`, `Close Path`, and a filled `Done`. `Open` is enabled at ≥ 2 points; `Close Path` at ≥ 3; both look dimmed when disabled. The Tools pill shows `Pen` and the hot state (from Stage 1b).
+- The Tools pop-up still opens while Pen is active (mockup 15): it sits above the pills and this bar stays at the top; picking another tool calls `vm.selectTool` and swaps or closes the bar at once.
 - Placement: same top rule as the old pill (avoid the board strip and header) so it does not cover the artboard title or the first anchors. 48 dp height. At 320 px it must fit: drop to `N` beside the badge or reduce button padding if needed.
 - Back keeps the same behaviour as Done.
 
@@ -122,7 +134,7 @@ Files: `ui/canvas/VectorCanvasView.kt`, `MainActivity.kt`, tests in `CanvasToolP
 **Acceptance for Stage 2**
 - With Pen on and 0 points the bar is visible, Open and Close dimmed, Done exits to Select. Points update the count and enable the buttons at 2 and 3. Done with 2 points creates an open path and switches to Select. Back behaves like Done. Bar does not overlap the strip or title. Dark and light shots.
 
-### Stage 3 — Inspector: pinned sub-tabs, Layout, Style, Flow (mockups 03–05)
+### Stage 3 — Inspector: pinned sub-tabs, Layout, Style, Flow (mockups 03–05, 21, 30)
 
 Files: `ui/sheets/WebPanelsBAssets.kt`, `ui/components/PhoneFlowComponents.kt`, tests in `Pass7FlowTest.kt`.
 
@@ -130,7 +142,9 @@ Files: `ui/sheets/WebPanelsBAssets.kt`, `ui/components/PhoneFlowComponents.kt`, 
 - Put `InspectorSubTabBar` in a non-scrolling `Column` at the top of the body (directly under the sheet tabs, above the layer title), with the rest in the existing vertical scroll. Keep `TrueSourceCard` and `BlockPieceCard` in the scroll area. Show the bar only for a single selection, as today. Keep tags `inspector_subtab_bar`, `inspector_subtab_<name>`.
 
 **3b. Layout pane** — `WebLayerInspector` LAYOUT branch (`:1053`)
-- First after the title: a 2 × 2 scrub grid — X, Y, Width, Height. Rotation and Radius follow as the next row. Keep all existing controls (typography card, image fit, constraints, Center / Full W, live-block fit buttons).
+- First after the title: a 2 × 2 scrub grid — X, Y, Width, Height. For other layers Rotation and Radius follow as the next row; for a shape layer the Shape card below replaces that row. Keep all existing controls (typography card, image fit, constraints, Center / Full W, live-block fit buttons).
+- Shape layers: below the scrub grid show the parametric controls for the shape and bind them to the real `SceneNode` fields (no new model fields needed): `Corner radius` (`cornerRadius`, Rectangle and all shapes), `Sides` (`sides`, Polygon), `Points` (`pointsCount`, Star), `Inner radius` (`innerRadius`, Star and Organic Blob), plus `Rotate` (`rotation`). Use the same scrub chip look as mockup 29's Adjust card. Mockup 30 is the layout target: layer summary with a star preview, the 2 × 2 scrub grid, then a Shape card with Corner / Sides / Points / Inner in two columns and Rotate full width. Show all five chips for a shape layer, as the mockup does.
+- Text layers: `TextTypographyCard` already renders in the LAYOUT branch for `NodeType.TEXT` (`WebPanelsBAssets.kt:1057`). Keep it, use the mockup 21 order (summary → scrub grid → typography → align) and the taller sheet start (72 px more at 393, 40 px at 343 / 320) so the card fits without scrolling.
 - Add a six-button align card (Left, Center X, Right · Top, Center Y, Bottom) calling the existing `vm.alignSelection(AlignMode)`. Extract the align row from `MultiSelectBatchCard` (`PhoneFlowComponents.kt`, around `:430–470`) into a shared `AlignCard(colors, onAlign)` and use it in both places.
 - No "Changes apply live" line inside the scroll body; the sheet already has a footer row.
 
@@ -142,7 +156,7 @@ Files: `ui/sheets/WebPanelsBAssets.kt`, `ui/components/PhoneFlowComponents.kt`, 
 - Only if a helper is added (for example an ordered `AlignMode` list); add a one-line test in `Pass7FlowTest.kt`. Existing `InspectorSubTab.entries` test must pass.
 
 **Acceptance for Stage 3**
-- Inspector for a card block, a text layer, a vector path, a multi-selection and nothing selected: the sub-tab row stays pinned, the 2 × 2 scrub grid fits at 393, all six align buttons move a real layer, Style shows Copy style / Paste style / Grid ×3 / Radial ×6 once, Flow shows only the link card and saved symbols. Dark and light shots.
+- Inspector for a card block, a text layer, a vector path, a multi-selection and nothing selected: the sub-tab row stays pinned, the 2 × 2 scrub grid fits at 393, all six align buttons move a real layer, Style shows Copy style / Paste style / Grid ×3 / Radial ×6 once, Flow shows only the link card and saved symbols. Shape layers show the parametric controls and each one changes the live shape. Dark and light shots.
 
 ### Stage 4 — Nudge pad (mockup 09)
 
@@ -229,6 +243,7 @@ Files: `ui/sheets/HtmlBlockCatalogueTab.kt`, `ui/sheets/WebStudioSheet.kt` (only
 - Add a search field under the source row for Kits (tag `kits_search`), filtering the cards of the **active source** by name (reuse the pattern from `MotionLabSection`'s `SearchField`, `:438`). The count shown is the real number of cards in the active source; never hard-code 584 for other sources.
 - Switching source clears the query. Empty result shows a one-line "No blocks match" message.
 - Keep the 2-column preview cards (decision 5).
+- Shapes (mockup 29): the Shapes source keeps its own Quick start and Saved rows (decision 6), a source chip that names the shape set, the same search rule as Kits, and a 3-column grid of the six real `WEB_SHAPES` (Rectangle, Polygon, Ellipse, Star, Line, Organic Blob) with live previews. Shapes are parametric: a picked shape shows an Adjust card with scrub chips bound to the real `SceneNode` fields — Points (`pointsCount`), Inner radius (`innerRadius`), Corner (`cornerRadius`) and Rotate (`rotation`), with Sides (`sides`) for Polygon. Tapping a shape inserts it with its current parameters; the Inspector keeps the same controls after insert (Stage 3b).
 
 **Acceptance for Stage 8**
 - Library → Kits: quick tiles insert a real node and follow Stay open; saved symbols insert; search filters the active source, clears on source change and on clear; empty state message shows; removing the query restores the list. Other sources show no quick/saved rows. Dark and light shots.
@@ -249,11 +264,11 @@ Files: `ui/sheets/WebPanelsBAssets.kt` (`WebExportTab`), `data/ExportFiles.kt`, 
 - **PDF:** already multi-page, one file (`ExportFiles.pdfFile`); wire the `All boards` scope to it (today it always uses all boards; keep start-first order). No new exporter.
 - **SVG:** new `SvgExporter.buildAll(artboards, nodes, options)` — one `<svg>` using the layout rule, each board in a `<g id="board-<slug>" transform="translate(x y)">` with its real content. Tests: one root, right canvas size, board groups present, text/images intact in one board.
 - **PNG:** new all-boards path in `ExportFiles.pngFiles` (or a sibling `pngAllFile`) — one bitmap at the layout canvas size, each board rendered with `ScenePngExporter` at the chosen scale, background on or transparent, saved as one `*-all-boards@<scale>x.png`.
-- **ZIP:** one archive (existing `zipFiles`) holding one PNG + one SVG per board, with a real name list; make sure it is reachable from the new scope row for the ZIP tile. ZIP tile is added to the format grid (9d).
+- **ZIP:** one archive (existing `zipFiles`) holding one PNG + one SVG per board, with a real name list; make sure it is reachable from the new scope row for the ZIP. ZIP is added to the format pull-down (9d).
 
-**9d. Format grid**
-- The grid grows from 3 × 3 to 4 rows of 3: Poster, PDF, MP4, GIF, SVG, PNG, ZIP, AI, PSD, GSAP, Lottie, Board. Keep existing tags `export_fmt_<id>`; new `export_fmt_zip`, `export_fmt_ai`, `export_fmt_psd`. ZIP uses the archive path. AI and PSD are implemented in Stage 10; in this stage they appear only if Stage 10 lands in the same release (see Stage 10 note).
-- Keep the poster preview card; do not replace it with mini-board thumbnails.
+**9d. Format pull-down**
+- Replace the 3 × 3 format grid with one pull-down field plus its option list. The field shows the picked format's icon, name and a short kind (for example `PNG` / `Still · 2×`). The list holds all 12 formats in short rows with icon, name, kind and a check on the picked row (mockup 08): Poster, PDF, MP4, GIF, SVG, PNG, ZIP, AI, PSD, GSAP, Lottie, Board. Keep existing tags `export_fmt_<id>` on the rows; new `export_fmt_zip`, `export_fmt_ai`, `export_fmt_psd`, plus `export_format_field` for the field and `export_format_list` for the drop list. ZIP uses the archive path. AI and PSD are implemented in Stage 10; in this stage they appear only if Stage 10 lands in the same release (see Stage 10 note).
+- After a pick the list closes and the sheet shows only that format's options. Mockup 28 is the closed-state layout target: format field, PNG options only (no playback chips for PNG), scope row with All boards on, then the busy line and a dimmed `Exporting…` button; the footer names the picked scope. It has no format grid.
 - Footer/filename rule: `{board-slug}` for This board, `{board-slug}-all-boards` for All boards; add a small pure filename helper and test it.
 
 **Acceptance for Stage 9**
@@ -276,18 +291,18 @@ Files: new `engine/AiExporter.kt` (small) and `engine/psd/PsdWriter.kt` (new), `
 - Limits stated in UI copy and notes: raster layers only, 8-bit RGB, no smart objects or editable type; text stays pixels.
 
 **10c. Wiring**
-- In `WebExportTab`, the AI and PSD tiles use the same scope row and primary button as the other formats; progress and errors reuse the existing `encodingMp4`-style busy state and announce pattern.
-- If Stage 10 slips, hide the AI and PSD tiles behind a flag rather than showing dead buttons.
+- In `WebExportTab`, the AI and PSD rows in the format pull-down use the same scope row and primary button as the other formats; progress and errors reuse the existing `encodingMp4`-style busy state and announce pattern.
+- If Stage 10 slips, hide the AI and PSD rows behind a flag rather than showing dead options.
 
 **Acceptance for Stage 10**
-- Export → AI → All boards: one `.ai` file opens as a multi-page PDF (verify header and page count in a test and with the app's viewer). Export → PSD → All boards: one `.psd` file shows every board as a named layer at the right position; round-trip parser test passes; This board gives a one-layer PSD. Dark and light shots of the updated grid and options.
+- Export → AI → All boards: one `.ai` file opens as a multi-page PDF (verify header and page count in a test and with the app's viewer). Export → PSD → All boards: one `.psd` file shows every board as a named layer at the right position; round-trip parser test passes; This board gives a one-layer PSD. Dark and light shots of the updated pull-down and options.
 
 ### Stage 11 — First run: anchored coach on the Tools pill (mockup 07)
 
 Files: `ui/components/FirstRunTipsOverlay.kt`, `ui/components/MobileGuide.kt`, `data/GuidePrefs.kt`, `MainActivity.kt`, tests in `GuidePrefsTest.kt` (exists).
 
 **11a. One guide**
-- Make `FirstRunTipsOverlay` the only guide, rebuilt as the anchored coach, and call it from `MainActivity` where `MobileGuide` is called (`:1031`). Remove the `MobileGuide` call; delete `MobileGuide.kt` if nothing else references it (or keep it unused only if a test needs it — check first). Bump the stored key (`GuidePrefs`: `mobile_guide_v1` → `mobile_guide_v2`, or a new key name) so the new guide shows once to existing users. Skip, Done and Back mark it done.
+- Make `FirstRunTipsOverlay` the only guide, rebuilt as the anchored coach, and call it from `MainActivity` where `MobileGuide` is called (`:1032`). Remove the `MobileGuide` call; delete `MobileGuide.kt` if nothing else references it (or keep it unused only if a test needs it — check first). Bump the stored key (`GuidePrefs`: `mobile_guide_v1` → `mobile_guide_v2`, or a new key name) so the new guide shows once to existing users. Skip, Done and Back mark it done.
 - `BackHandler` closes the guide.
 
 **11b. Spotlight on the Tools pill**
@@ -304,13 +319,61 @@ Files: `ui/components/FirstRunTipsOverlay.kt`, `ui/components/MobileGuide.kt`, `
 **Acceptance for Stage 11**
 - Fresh data: guide shows on first canvas open, ring sits on the Tools pill at 393 × 852, three steps advance, Skip and Done close it, reopening does not show it again, clearing data shows it again. Dark and light shots.
 
+### Stage 12 — Text editing top bar and keyboard (mockup 20)
+
+Files: `ui/canvas/VectorCanvasView.kt` (`CanvasTextEditHud`, around `:1617`), `MainActivity.kt`, `ui/components/EditorChrome.kt`, tests in a new `CanvasTextEditTest.kt`.
+
+**12a. Top bar**
+- Replace the small HUD card with a full-width top bar under the board strip (the `mode-bar` look): `TEXT` badge, the edited layer name (`Editing title`), and one filled `Done`. No Cancel. Keep the `text_edit_hud` tag on the bar and the existing `BackHandler` (Back = Done).
+- Keep the commit and cancel callbacks (`onCommitTextEdit`, `onCommitAtomTextEdit`, `onCancelAtomTextEdit`) and the focus behaviour unchanged.
+
+**12b. Chrome while typing**
+- While `editingTextNodeId != null` (or an atom inline edit is active): hide the pills, the dock, the selection bar and the quick bar, so the keyboard replaces the bottom chrome. Done or Back closes the keyboard and brings them back.
+- Keep `imePadding` on the bar and the canvas; shrink or pan the board so the edited line stays above the keyboard, as in the mockup. Block atom inline edits follow the same rule.
+
+**12c. Tests**
+- Pure helper `textBarLabel(node)` → `Editing title` / `Editing text`, and `showsBottomChrome(state)`; test editing on and off.
+
+**Acceptance for Stage 12**
+- Tap a text layer to edit: the top `TEXT` bar shows the layer name and one filled Done; pills, dock and quick bar are hidden; the edited line stays above the keyboard. Done and Back close the keyboard and restore the chrome. Atom inline edit does the same. Dark and light shots.
+
+### Stage 13 — Layers sheet (mockup 22)
+
+Files: `ui/sheets/WebPanelsB.kt` (`WebLayersTab`, around `:1275`), `ui/sheets/WebStudioSheet.kt`, `data/LayerTree.kt`, `LayerTreeTest.kt`.
+
+**13a. Rows**
+- Each row: drag handle (20 dp), type icon (30 dp), name, mono type tag (`CARD`, `TEXT`, `CTA`, `TABS`, `GLOW`, `GRID`), eye and lock buttons (32 dp). The selected row gets the accent border and icon. Tag rows `layer_row_<id>`; keep existing tags and actions.
+- Reorder by dragging the handle (reuse the existing reorder path; if rows already reorder another way, add the handle to that path).
+- Type tag hidden at 320 px, as in the mockup.
+
+**13b. Tests**
+- If the drag needs a pure ordering helper, add it to `LayerTree` and cover it in `LayerTreeTest.kt` (move up/down, hidden row keeps order).
+
+**Acceptance for Stage 13**
+- Layers opens from the dock and from the nudge pad. Every layer shows one row with handle, icon, name, tag, eye and lock; the selected row is marked. Dragging the handle reorders; eye hides and lock locks; a long list scrolls. Dark and light shots, plus 320 for the hidden tags.
+
+### Stage 14 — Settings sheet and colour picker (mockups 24, 25)
+
+Files: `ui/sheets/WebPanelsB.kt` (`WebSettingsTab` at `:2063`), `ui/sheets/SheetColorPicker.kt` (`SheetColorPickerDialog` at `:233`), `data/AppSettingsStore.kt`, `data/GuidePrefs.kt`, `SheetColorPickerTest.kt`, `GuidePrefsTest.kt`.
+
+**14a. Settings layout**
+- Group rows as in the mockup: **Appearance** (Theme segmented Dark / Light — exists; Dot grid switch — maps to `gridMode`), **Editing** (Snap to guides, Haptics — new small prefs in `AppSettingsStore.kt`), **Help** (Replay first-run guide — resets the show-once key from Stage 11). The `WHEELS` section stays hidden by `WHEELS_ENABLED` (Stage 1e) and a dashed note explains why.
+- Keep the existing grid size / opacity controls below, or fold them under Dot grid; do not delete them.
+
+**14b. Colour picker as a bottom sheet**
+- Move `SheetColorPickerDialog` from the centred dialog to the bottom-sheet layout of the mockup: header `Fill colour` + target label, current swatch + hex + `Pick` (reuse the canvas eyedropper if it can sample a layer; otherwise leave that row out), shade pad (saturation × brightness), hue bar, opacity slider, ten Ink preset swatches, `Apply fill` + close. Close or Back cancels.
+- Keep the colour maths and `SheetColorPickerTest.kt`; keep tags `color_picker_dialog`, `color_picker_live_hex`, `color_picker_close`. Keep the HEX input at the top and keep the RGB / CMYK inputs below the presets (for example behind a small "More values" row) so no input is lost.
+
+**Acceptance for Stage 14**
+- Settings: sections match the mockup; theme, dot grid, snap, haptics and replay guide work and persist; the wheel palette row is hidden with the note. Picker: opens as a bottom sheet on a fill or stroke swatch; shade pad, hue bar, opacity, presets and hex all change the colour; Apply sets it, Close and Back cancel; RGB / CMYK still reachable; tests pass. Dark and light shots.
+
 ## 5. Order, commits and dependencies
 
-Run the stages in number order. Stage 2 and Stage 11 rely on Stage 1 (Tools pill). Stage 6 relies on Stage 5 (same file, bottom Flow map chip). Stage 10 relies on Stage 9 (`AllBoardsLayout`, grid tiles).
+Run the stages in number order. Stage 2 and Stage 11 rely on Stage 1 (Tools pill). Stage 6 relies on Stage 5 (same file, bottom Flow map chip). Stage 10 relies on Stage 9 (`AllBoardsLayout`, format pull-down rows). Stage 12 relies on Stage 1 (pills, dock) and Stage 2 (mode bar look). Stage 13 relies on Stage 1 (dock Layers button) and Stage 4 (Layers button on the pad). Stage 14 relies on Stage 1e (wheel flag) and Stage 11 (guide key).
 
 | Stage | Commit message (suggested) | Main files |
 |---|---|---|
-| 1 | `feat(canvas): replace corner wheels with Add/Tools pills and quick pop-ups` | `MainActivity.kt`, `EditorChrome.kt`, `WebBoardChrome.kt`, `CanvasToolPop.kt` (new), `WebPanelsBAssets.kt` (settings row) |
+| 1 | `feat(canvas): replace corner wheels with Add/Tools pills and quick pop-ups` | `MainActivity.kt`, `EditorChrome.kt`, `WebBoardChrome.kt`, `CanvasToolPop.kt` (new), `WebPanelsB.kt` (settings row) |
 | 2 | `feat(pen): always-on pen mode bar with Done and point-aware Open/Close` | `VectorCanvasView.kt`, tests |
 | 3 | `feat(inspector): pin sub-tabs, 2x2 scrub grid, align card, one place per card` | `WebPanelsBAssets.kt`, `PhoneFlowComponents.kt` |
 | 4 | `feat(nudge): pad header, centre step, Center/Layers foot, hide quick bar` | `OnCanvasNudgePad.kt`, `MainActivity.kt`, `StudioViewModel.kt` |
@@ -321,6 +384,9 @@ Run the stages in number order. Stage 2 and Stage 11 rely on Stage 1 (Tools pill
 | 9 | `feat(export): PNG options, This board/All boards scope, one-file PDF/SVG/PNG/ZIP` | `WebPanelsBAssets.kt`, `ExportFiles.kt`, `ExportLayout.kt` (new), `SvgExporter.kt`, tests |
 | 10 | `feat(export): PDF-compatible AI and layered PSD export` | `AiExporter.kt` (new), `psd/PsdWriter.kt` (new), `ExportFiles.kt`, `WebPanelsBAssets.kt`, tests |
 | 11 | `feat(onboarding): anchored first-run coach on Tools pill, show once` | `FirstRunTipsOverlay.kt`, `MobileGuide.kt`, `GuidePrefs.kt`, `MainActivity.kt` |
+| 12 | `feat(text): top TEXT bar while editing, keyboard replaces bottom chrome` | `VectorCanvasView.kt`, `MainActivity.kt`, `EditorChrome.kt`, tests |
+| 13 | `feat(layers): layer rows with handle, type tag, eye and lock` | `WebPanelsB.kt` (`WebLayersTab`), `LayerTree.kt`, `LayerTreeTest.kt` |
+| 14 | `feat(settings): sectioned Settings sheet and bottom-sheet colour picker` | `WebPanelsB.kt` (`WebSettingsTab`), `SheetColorPicker.kt`, `AppSettingsStore.kt`, `GuidePrefs.kt`, tests |
 
 After each commit: add a `DONE` block to `PLAN-STATUS.md` with the check result, shots looked at and the not-checked list. Push the branch only when asked.
 
@@ -338,12 +404,13 @@ After each commit: add a `DONE` block to `PLAN-STATUS.md` with the check result,
 ## 7. Not in this plan
 
 - Bringing back the corner wheels (kept behind a flag, no canvas call).
-- Compose work for the states that have mockups but no stage yet: blank board and no-selection canvas (18–19), text editing bar and keyboard (20), Layers sheet (22), Settings sheet (24), colour picker sheet (25). The Layers, Settings and picker sheets are drawn; they are not in Stages 1–11. Text layer Inspector (21) extends Stage 3; multi-select pad (23) is part of Stage 4.
+- Nothing in Stages 1–14 is left without a mockup; no screen is dropped: 01–12 in Stages 1–11, 13–17 in Stage 1 with Stages 2 and 4, 18–19 in Stage 1f, 20 in Stage 12, 21 in Stage 3b, 22 in Stage 13, 23 in Stage 4, 24–25 in Stage 14 (with Stage 1e), 26–27 in Stage 1a, 28 in Stages 9–10, 29 in Stage 8, 30 in Stage 3b (with 21).
 - New export codecs beyond AI (PDF-compatible) and PSD (raster layers).
 - Timeline zoom, new easing curves, new prototype triggers or transitions.
 - A separate full-screen flow-map screen; a hosted share link; cloud sync.
-- Redesigning `TimelinePocket`, `WebTimelineTab`, Shapes, Images, Icons, Plug-ins or Frame. The Layers tab now has a mockup (screen 22) but no stage yet.
+- Redesigning `TimelinePocket`, `WebTimelineTab`, Images, Icons, Plug-ins or Frame. (Shapes is in Stage 8.)
+- Rewriting `BoardsSheetContent` or `WebFrameTab`: mockups 26 and 27 exist, but Stage 1a only names the entry points; the sheets keep their current logic.
 
 ## 8. Not checked yet
 
-Nothing in this plan has been built or run. Emulator availability, real per-source card counts, and PSD/AI viewer behaviour are unknown until the stages start.
+Nothing in this plan has been built or run. Checked on 2026-12-22: `git fetch origin main` is still `a938690`; the files and symbols named above exist at the stated lines. Not checked: emulator availability, real per-source card counts, PSD/AI viewer behaviour, and whether every control named in Stages 12–14 has an existing callback (the stages say "check first" where that is unknown).
