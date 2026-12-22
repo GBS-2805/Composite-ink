@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,6 +72,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -130,7 +133,7 @@ internal fun webSheetPalette(dark: Boolean): WebSheetPalette =
     ) else WebSheetPalette(
         bg = Color(0xFFEFECE4),
         ink = Color(0xFF121211),
-        muted = Color(0xFF726E67),
+        muted = Color(0xFF6B675F),
         line = Color(0x24121211),
         card = Color(0x80FFFFFF),
         lav = Color(0xFFB583CE),
@@ -164,31 +167,51 @@ internal val HEX_PRESETS = listOf(
 
 internal data class WebSheetMeta(val title: String, val sub: String, val footL: String, val footR: String)
 
-private fun webSheetTabs(state: StudioUiState, hasBenchoColors: Boolean = false): List<Pair<SheetTab, String>> {
-    val existingSelected = state.nodes.count { it.id in state.selectedIds }
-    val inspectorLabel = when {
-        existingSelected == 1 -> "Edit Item"
-        existingSelected >= 2 -> "$existingSelected Selected"
-        else -> "Board"
-    }
-    val list = mutableListOf<Pair<SheetTab, String>>()
-    list += SheetTab.IMPORT to "Import"
-    list += SheetTab.INSPECTOR to inspectorLabel
-    if (hasBenchoColors) list += SheetTab.COLORS to "Colors"
-    list += SheetTab.SHAPES to "Shapes"
-    list += SheetTab.STYLES to "Styles"
-    list += SheetTab.KITS to "Kits"
-    list += SheetTab.IMAGES to "Images"
-    list += SheetTab.EXPORT to "Export"
-    list += SheetTab.ICONS to "Icons"
-    list += SheetTab.FIGMA to "Plug-ins"
-    list += SheetTab.MOTION to "Motion"
-    list += SheetTab.FRAME to "Frame"
-    list += SheetTab.LAYERS to "Layers"
-    list += SheetTab.SHARE to "Share"
-    list += SheetTab.STATES to "States"
-    list += SheetTab.SETTINGS to "Settings"
-    return list
+/* One top tab row owns the sheet. Library pages share one tab and switch with a
+   filter row inside the page; the rare pages live under More. */
+private enum class SheetTopTab(val label: String) {
+    EDIT("Edit"), LAYERS("Layers"), STYLES("Styles"), LIBRARY("Library"), MOTION("Motion"), MORE("More")
+}
+
+private val SHEET_TOP_TABS = listOf(
+    SheetTopTab.EDIT, SheetTopTab.LAYERS, SheetTopTab.STYLES,
+    SheetTopTab.LIBRARY, SheetTopTab.MOTION, SheetTopTab.MORE
+)
+
+private fun topTabFor(tab: SheetTab): SheetTopTab = when (tab) {
+    SheetTab.INSPECTOR, SheetTab.COLORS -> SheetTopTab.EDIT
+    SheetTab.LAYERS -> SheetTopTab.LAYERS
+    SheetTab.STYLES -> SheetTopTab.STYLES
+    SheetTab.SHAPES, SheetTab.KITS, SheetTab.BLOCKS, SheetTab.IMAGES, SheetTab.ICONS,
+    SheetTab.FIGMA, SheetTab.FRAME, SheetTab.ASSETS, SheetTab.BLOCK_DETAIL -> SheetTopTab.LIBRARY
+    SheetTab.MOTION, SheetTab.TIMELINE -> SheetTopTab.MOTION
+    else -> SheetTopTab.MORE
+}
+
+private fun libraryTabs(): List<Pair<SheetTab, String>> = listOf(
+    SheetTab.KITS to "Kits",
+    SheetTab.SHAPES to "Shapes",
+    SheetTab.IMAGES to "Images",
+    SheetTab.ICONS to "Icons",
+    SheetTab.FIGMA to "Plug-ins",
+    SheetTab.FRAME to "Frame"
+)
+
+private fun moreTabs(): List<Pair<SheetTab, String>> = listOf(
+    SheetTab.EXPORT to "Export",
+    SheetTab.SHARE to "Share",
+    SheetTab.IMPORT to "Import",
+    SheetTab.STATES to "States",
+    SheetTab.SETTINGS to "Settings"
+)
+
+private fun defaultTabFor(top: SheetTopTab, lastLibrary: SheetTab): SheetTab? = when (top) {
+    SheetTopTab.EDIT -> SheetTab.INSPECTOR
+    SheetTopTab.LAYERS -> SheetTab.LAYERS
+    SheetTopTab.STYLES -> SheetTab.STYLES
+    SheetTopTab.LIBRARY -> lastLibrary
+    SheetTopTab.MOTION -> SheetTab.MOTION
+    SheetTopTab.MORE -> null
 }
 
 internal fun isVectorType(type: NodeType): Boolean = when (type) {
@@ -209,7 +232,12 @@ internal fun webSheetMeta(
         SheetTab.INSPECTOR -> {
             if (single && selectedNode != null && isVectorType(selectedNode.type)) {
                 val count = nodeAnchorCount(selectedNode)
-                WebSheetMeta("Vector", "BOARD / DIRECT SELECT", "$count NODES · 1 PATH", "DIRECT SELECT")
+                val mode = when (state.activeTool) {
+                    ToolId.SELECT -> "NODE"
+                    ToolId.PEN, ToolId.CURVATURE_PEN -> "PEN"
+                    else -> "DIRECT SELECT"
+                }
+                WebSheetMeta("Vector", "BOARD / $mode", "$count NODES · 1 PATH", mode)
             } else {
                 WebSheetMeta(
                     if (single) "Layer inspector" else "Board",
@@ -221,7 +249,11 @@ internal fun webSheetMeta(
                 )
             }
         }
-        SheetTab.COLORS -> WebSheetMeta("Colors", "STYLES / COLOR", "STYLE TOKENS", "MYDESIGN SYSTEM")
+        SheetTab.COLORS -> if (single && selectedNode?.benchoBlock != null) {
+            WebSheetMeta("Colors", "INSPECTOR / COLORS", "BLOCK COLORS", "BENCHO")
+        } else {
+            WebSheetMeta("Colors", "STYLES / COLOR", "STYLE TOKENS", state.tokens.name.uppercase(Locale.US))
+        }
         SheetTab.SHARE -> WebSheetMeta("Share", "BOARD / LINK & ACCESS", "LINK LIVE · VIEW ONLY", "1 OWNER · 1 VIEWER")
         SheetTab.STATES -> WebSheetMeta("States", "SYSTEM / EMPTY TO ERROR", "4 STATES · ONE SYSTEM", "EMPTY · LOAD · OFF · ERR")
         SheetTab.SETTINGS -> WebSheetMeta(
@@ -335,7 +367,12 @@ fun WebStudioPhoneSheet(
     val hasBenchoColors = remember(selectedNode?.id, selectedNode?.benchoBlock) {
         BenchoSettings.hasColorPanel(BenchoSettings.spec(sheetContext, selectedNode?.benchoBlock))
     }
-    val tabs = webSheetTabs(state, hasBenchoColors)
+    val topTab = remember(activeTab) { topTabFor(activeTab) }
+    var lastLibraryTab by remember { mutableStateOf(SheetTab.KITS) }
+    LaunchedEffect(activeTab) {
+        if (topTabFor(activeTab) == SheetTopTab.LIBRARY) lastLibraryTab = activeTab
+    }
+    val moreTabName = moreTabs().firstOrNull { it.first == activeTab }?.second
     val detailCard = kitDetail
     val meta = if (detailCard != null) {
         val brand = detailCard.brandLabel.uppercase(Locale.US)
@@ -354,39 +391,23 @@ fun WebStudioPhoneSheet(
         else -> pal.lav
     }
     val accentInk = if (state.wheelPalette == WheelPalette.THERMAL) Color(0xFF18181B) else pal.lavInk
-    val tabListState = rememberLazyListState()
-    // Web tabRefs scrollIntoView({block:'nearest', inline:'nearest'}) scrolls the
-    // inner strip only when the active tab is clipped by the scrollport (x 16..377.6);
-    // otherwise it leaves the scroll offset alone. No extra padding is subtracted.
-    LaunchedEffect(activeTab, tabs.size) {
-        val index = tabs.indexOfFirst { it.first == activeTab }
+    val topTabListState = rememberLazyListState()
+    val showSeparate = selectedNode?.htmlBlockId != null &&
+        selectedNode.benchoBlock == null && selectedNode.pieceClip == null
+    // Keep the active chip fully inside the row. The More chip changes width when a
+    // More page is active, so re-check after the label (or the Separate button) changes.
+    LaunchedEffect(topTab, moreTabName, showSeparate) {
+        val index = SHEET_TOP_TABS.indexOf(topTab)
         if (index < 0) return@LaunchedEffect
-        kotlinx.coroutines.delay(40)
-        val info = tabListState.layoutInfo
-        val viewportStart = info.viewportStartOffset
-        val viewportEnd = info.viewportEndOffset
-        var item = info.visibleItemsInfo.firstOrNull { it.index == index }
-        if (item == null) {
-            // Off-screen active tab: bring it to the nearest edge like scrollIntoView.
-            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val fromRight = index > lastVisible
-            tabListState.scrollToItem(index)
-            if (fromRight) {
-                // scrollToItem left the tab at the leading edge; web aligns a tab that
-                // was off the right edge flush with the scrollport's trailing edge.
-                val info2 = tabListState.layoutInfo
-                val it2 = info2.visibleItemsInfo.firstOrNull { it.index == index }
-                if (it2 != null) {
-                    val targetOffset = info2.viewportEndOffset - it2.size
-                    if (it2.offset < targetOffset) {
-                        tabListState.animateScrollBy(-(targetOffset - it2.offset).toFloat())
-                    }
-                }
+        repeat(2) { pass ->
+            kotlinx.coroutines.delay(if (pass == 0) 40 else 140)
+            val info = topTabListState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
+            if (item.offset < info.viewportStartOffset) {
+                topTabListState.animateScrollBy((item.offset - info.viewportStartOffset).toFloat())
+            } else if (item.offset + item.size > info.viewportEndOffset) {
+                topTabListState.animateScrollBy((item.offset + item.size - info.viewportEndOffset).toFloat())
             }
-        } else if (item.offset < viewportStart) {
-            tabListState.animateScrollBy((item.offset - viewportStart).toFloat())
-        } else if (item.offset + item.size > viewportEnd) {
-            tabListState.animateScrollBy((item.offset + item.size - viewportEnd).toFloat())
         }
     }
 
@@ -410,46 +431,53 @@ fun WebStudioPhoneSheet(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .border(1.dp, pal.line, CircleShape)
                         .clickable {
                             if (kitDetail != null) kitDetail = null
                             else if (activeTab == SheetTab.MOTION && timelineOpen) timelineOpen = false
                             else vm.openSheet(null)
                         }
+                        .semantics { contentDescription = "Back" }
                         .testTag("sheet_back"),
                     contentAlignment = Alignment.Center
                 ) {
-                    androidx.compose.foundation.Canvas(modifier = Modifier.size(18.dp)) {
-                        // Lucide 2.15 stroke inside an 18 dp (24 unit) box.
-                        val stroke = (2.15f * 18f / 24f).dp.toPx()
-                        val w = size.width
-                        val h = size.height
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(w * 0.62f, h * 0.20f)
-                            lineTo(w * 0.33f, h * 0.50f)
-                            lineTo(w * 0.62f, h * 0.80f)
-                        }
-                        drawPath(
-                            path,
-                            color = pal.ink,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = stroke,
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, pal.line, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(18.dp)) {
+                            val stroke = (2.15f * 18f / 24f).dp.toPx()
+                            val w = size.width
+                            val h = size.height
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(w * 0.62f, h * 0.20f)
+                                lineTo(w * 0.33f, h * 0.50f)
+                                lineTo(w * 0.62f, h * 0.80f)
+                            }
+                            drawPath(
+                                path,
+                                color = pal.ink,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = stroke,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                    join = androidx.compose.ui.graphics.StrokeJoin.Round
+                                )
                             )
-                        )
+                        }
                     }
                 }
                 Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
                     Text(
                         text = meta.title,
                         fontFamily = Jakarta,
-                        fontSize = 15.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 15.sp,
-                        letterSpacing = (-0.3).sp,
+                        lineHeight = 22.sp,
+                        letterSpacing = (-0.4).sp,
                         color = pal.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -459,110 +487,156 @@ fun WebStudioPhoneSheet(
                     Text(
                         text = meta.sub,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 6.4.sp,
-                        letterSpacing = 0.96.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        letterSpacing = 0.7.sp,
                         color = pal.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, pal.line, CircleShape)
-                        .clickable { vm.openSheet(null) }
-                        .testTag("sheet_close"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp).offset(x = 0.75.dp)) {
-                        // Lucide X: stroke 2 in a 24 unit box, path 6..18 → 0.25..0.75.
-                        // +0.75 dp lands the glyph on web's measured centre (360.5 px).
-                        val stroke = (2f * 14f / 24f).dp.toPx()
-                        val a = size.width * 0.25f
-                        val b = size.width * 0.75f
-                        drawLine(pal.muted, androidx.compose.ui.geometry.Offset(a, a), androidx.compose.ui.geometry.Offset(b, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawLine(pal.muted, androidx.compose.ui.geometry.Offset(b, a), androidx.compose.ui.geometry.Offset(a, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                    }
-                }
-            }
-
-            // .ns-tabs: 38px, padding 0 16px, border-bottom 1px line.
-            // Web keeps Separate pinned at the right of the tab row, above
-            // every tab. It sits after a divider and before the close button.
-            // Web StudioSheet shows Separate only for LandingKit / blocks.so / beUI cards
-            // (selOneBlock); a dropped Bencho wake-slider card does not show it.
-            val showSeparate = selectedNode?.htmlBlockId != null &&
-                selectedNode.benchoBlock == null && selectedNode.pieceClip == null
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LazyRow(
-                    state = tabListState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("sheet_tab_row"),
-                    contentPadding = PaddingValues(0.dp),
-                    // Web's inner strip uses gap-1 (4 CSS px between buttons). At 420 dpi
-                    // 4.dp rounds to 11 px (4.19 dp) and tabs drift ~2.4 px by Export;
-                    // 3.9.dp rounds to 10 px, keeping tab boxes within ~0.5 px of web.
-                    horizontalArrangement = Arrangement.spacedBy(3.9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    itemsIndexed(tabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
-                        val selected = tab == activeTab
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) accent else Color.Transparent)
-                                .clickable { vm.openSheet(tab) }
-                                .padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = Jakarta,
-                                fontSize = 8.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (selected) accentInk else pal.muted,
-                                maxLines = 1,
-                                modifier = Modifier.testTag("sheet_tab_${tab.name.lowercase()}")
-                            )
-                        }
-                    }
-                }
                 if (showSeparate) {
-                    Spacer(Modifier.width(2.dp))
-                    Box(modifier = Modifier.size(1.dp, 18.dp).background(pal.line))
+                    Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .padding(start = 6.dp, end = 8.dp)
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accent)
+                            .height(48.dp)
                             .clickable {
                                 vm.clearAtomPick()
                                 vm.exitAtomMode()
                                 selectedNode?.id?.let { vm.separateBlock(it) }
                             }
-                            .padding(horizontal = 10.dp)
                             .testTag("sheet_separate"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Separate",
-                            fontFamily = Jakarta,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentInk,
-                            maxLines = 1
-                        )
+                        Box(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(accent)
+                                .padding(horizontal = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Separate",
+                                fontFamily = Jakarta,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentInk,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { vm.openSheet(null) }
+                        .semantics { contentDescription = "Close sheet" }
+                        .testTag("sheet_close"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, pal.line, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
+                            val stroke = (2f * 14f / 24f).dp.toPx()
+                            val a = size.width * 0.25f
+                            val b = size.width * 0.75f
+                            drawLine(pal.muted, androidx.compose.ui.geometry.Offset(a, a), androidx.compose.ui.geometry.Offset(b, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(pal.muted, androidx.compose.ui.geometry.Offset(b, a), androidx.compose.ui.geometry.Offset(a, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                    }
+                }
+            }
+
+            // One top tab row: Edit, Layers, Styles, Library, Motion, More.
+            // The old Design/Assets/Motion/File group row is gone.
+            var moreMenu by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LazyRow(
+                    state = topTabListState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .testTag("sheet_tab_row"),
+                    contentPadding = PaddingValues(start = 2.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    itemsIndexed(SHEET_TOP_TABS, key = { _, item -> item.name }) { _, top ->
+                        val selected = top == topTab
+                        val label = if (top == SheetTopTab.MORE && moreTabName != null) moreTabName else top.label
+                        Box(
+                            modifier = Modifier
+                                .height(56.dp)
+                                .clickable {
+                                    if (top == SheetTopTab.MORE) {
+                                        moreMenu = true
+                                    } else {
+                                        val target = defaultTabFor(top, lastLibraryTab)
+                                        if (target != null) vm.openSheet(target)
+                                    }
+                                }
+                                .testTag("sheet_tab_${top.name.lowercase(Locale.US)}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(if (selected) accent else Color.Transparent)
+                                    .padding(horizontal = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = Jakarta,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (selected) accentInk else pal.ink,
+                                    maxLines = 1
+                                )
+                            }
+                            if (top == SheetTopTab.MORE) {
+                                DropdownMenu(
+                                    expanded = moreMenu,
+                                    onDismissRequest = { moreMenu = false },
+                                    modifier = Modifier.background(pal.surface)
+                                ) {
+                                    moreTabs().forEach { (tab, name) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = name,
+                                                    fontFamily = Jakarta,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = if (tab == activeTab) FontWeight.Bold else FontWeight.Medium,
+                                                    color = pal.ink
+                                                )
+                                            },
+                                            onClick = {
+                                                moreMenu = false
+                                                vm.openSheet(tab)
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -573,7 +647,7 @@ fun WebStudioPhoneSheet(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(bottom = 95.dp)
+                    .padding(bottom = 80.dp)
             ) {
                 if (kitDetail != null) {
                     KitsBlockDetailScreen(
@@ -589,43 +663,107 @@ fun WebStudioPhoneSheet(
                         embedded = true,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else when (activeTab) {
-                    SheetTab.KITS -> Box(Modifier.fillMaxSize().padding(top = 15.dp)) {
-                        HtmlBlockCatalogueTab(
-                            state = state,
-                            initialBrand = "motionlab",
-                            onDrop = vm::dropHtmlBlock,
-                            modifier = Modifier.fillMaxSize(),
-                            onOpenDetail = { kitDetail = it },
-                            onAnnounce = vm::announce
-                        )
+                } else {
+                    val subTabs: List<Pair<SheetTab, String>> = when (topTab) {
+                        SheetTopTab.LIBRARY -> libraryTabs()
+                        SheetTopTab.EDIT -> if (hasBenchoColors) {
+                            listOf(SheetTab.INSPECTOR to "Inspector", SheetTab.COLORS to "Colors")
+                        } else emptyList()
+                        else -> emptyList()
                     }
-                    SheetTab.BLOCKS -> Box(Modifier.fillMaxSize().padding(top = 15.dp)) {
-                        HtmlBlockCatalogueTab(
-                            state = state,
-                            initialBrand = "blocksso",
-                            onDrop = vm::dropHtmlBlock,
-                            modifier = Modifier.fillMaxSize(),
-                            onOpenDetail = { kitDetail = it },
-                            onAnnounce = vm::announce
-                        )
-                    }
-                    else -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 16.dp, end = 16.dp, top = 15.dp)
-                    ) {
-                        WebSheetTabBody(
-                            activeTab = activeTab,
-                            state = state,
-                            vm = vm,
-                            pal = pal,
-                            selectedNode = selectedNode,
-                            timelineOpen = timelineOpen,
-                            selectedEasing = selectedEasing,
-                            onEasingChange = { selectedEasing = it },
-                            onOpenTimeline = { timelineOpen = true }
-                        )
+                    Column(Modifier.fillMaxSize()) {
+                        if (subTabs.isNotEmpty()) {
+                            val subState = rememberLazyListState()
+                            LazyRow(
+                                state = subState,
+                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp).testTag("sheet_subtabs"),
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                itemsIndexed(subTabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
+                                    val on = tab == activeTab || (tab == SheetTab.KITS && activeTab == SheetTab.BLOCKS)
+                                    Box(
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .clickable { vm.openSheet(tab) }
+                                            .testTag("sheet_subtab_${tab.name.lowercase(Locale.US)}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(36.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(if (on) pal.surface else pal.card)
+                                                .border(1.dp, if (on) accent else pal.line, RoundedCornerShape(999.dp))
+                                                .padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontFamily = Jakarta,
+                                                fontSize = 13.sp,
+                                                lineHeight = 17.sp,
+                                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (on) pal.ink else pal.muted,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (activeTab) {
+                                SheetTab.KITS -> Box(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                                    HtmlBlockCatalogueTab(
+                                        state = state,
+                                        initialBrand = "motionlab",
+                                        onDrop = vm::dropHtmlBlock,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenDetail = { card ->
+                                            vm.recordRecentBlock(card.id)
+                                            kitDetail = card
+                                        },
+                                        onToggleFavorite = vm::toggleFavoriteBlock,
+                                        onRecordRecent = vm::recordRecentBlock,
+                                        onAnnounce = vm::announce
+                                    )
+                                }
+                                SheetTab.BLOCKS -> Box(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                                    HtmlBlockCatalogueTab(
+                                        state = state,
+                                        initialBrand = "blocksso",
+                                        onDrop = vm::dropHtmlBlock,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenDetail = { card ->
+                                            vm.recordRecentBlock(card.id)
+                                            kitDetail = card
+                                        },
+                                        onToggleFavorite = vm::toggleFavoriteBlock,
+                                        onRecordRecent = vm::recordRecentBlock,
+                                        onAnnounce = vm::announce
+                                    )
+                                }
+                                else -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(start = 16.dp, end = 16.dp, top = 15.dp)
+                                ) {
+                                    WebSheetTabBody(
+                                        activeTab = activeTab,
+                                        state = state,
+                                        vm = vm,
+                                        pal = pal,
+                                        selectedNode = selectedNode,
+                                        timelineOpen = timelineOpen,
+                                        selectedEasing = selectedEasing,
+                                        onEasingChange = { selectedEasing = it },
+                                        onOpenTimeline = { timelineOpen = true }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -637,7 +775,7 @@ fun WebStudioPhoneSheet(
                 .align(Alignment.BottomStart)
                 // Web .ns-foot sits at bottom 24px (block top y 818.7 on 393x852);
                 // 26dp bottom lands the native glyphs at y 820.
-                .padding(start = 16.dp, end = 16.dp, bottom = 26.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 22.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -648,7 +786,7 @@ fun WebStudioPhoneSheet(
                 Text(
                     text = meta.footL,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 6.2.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 0.62.sp,
                     color = pal.muted,
                     maxLines = 1
@@ -657,7 +795,7 @@ fun WebStudioPhoneSheet(
             Text(
                 text = meta.footR,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 6.2.sp,
+                fontSize = 11.sp,
                 letterSpacing = 0.62.sp,
                 color = pal.muted,
                 maxLines = 1
@@ -714,12 +852,12 @@ internal fun cleanLabel(t: String): String {
 }
 
 @Composable
-internal fun PieceLabel(text: String, pal: WebSheetPalette, modifier: Modifier = Modifier, width: Dp? = 64.dp) {
+internal fun PieceLabel(text: String, pal: WebSheetPalette, modifier: Modifier = Modifier, width: Dp? = 96.dp) {
     Text(
         text = text.uppercase(Locale.US),
         fontFamily = FontFamily.Monospace,
-        fontSize = 10.sp,
-        lineHeight = 15.sp,
+        fontSize = 13.5.sp,
+        lineHeight = 20.2.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.5.sp,
         color = pal.muted,
@@ -747,7 +885,7 @@ internal fun PieceTextField(
     val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
-            .height(26.dp)
+            .height(42.dp)
             .clip(shape)
             .background(pal.surface)
             .border(1.dp, pal.line, shape)
@@ -756,13 +894,13 @@ internal fun PieceTextField(
         contentAlignment = Alignment.CenterStart
     ) {
         if (value.isEmpty() && placeholder.isNotEmpty()) {
-            Text(placeholder, fontSize = 12.sp, lineHeight = 16.sp, color = pal.muted.copy(alpha = 0.7f), fontFamily = Jakarta)
+            Text(placeholder, fontSize = 14.sp, lineHeight = 18.7.sp, color = pal.muted.copy(alpha = 0.7f), fontFamily = Jakarta)
         }
         BasicTextField(
             value = value,
             onValueChange = { value = it },
             singleLine = true,
-            textStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = pal.ink, fontFamily = Jakarta),
+            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.7.sp, color = pal.ink, fontFamily = Jakarta),
             cursorBrush = SolidColor(pal.lav),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
@@ -803,10 +941,10 @@ internal fun PieceHexRow(
         Box {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(colorFromHex(cur, Color(0xFF888888)))
-                    .border(1.dp, Color.Black.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color.Black.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
                     .clickable { menu = true }
             )
             DropdownMenu(
@@ -816,7 +954,7 @@ internal fun PieceHexRow(
             ) {
                 HEX_PRESETS.forEach { hex ->
                     DropdownMenuItem(
-                        text = { Text(hex, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.ink) },
+                        text = { Text(hex, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = pal.ink) },
                         onClick = {
                             menu = false
                             if (hex.lowercase(Locale.US) != cur.lowercase(Locale.US)) onHex(hex)
@@ -870,7 +1008,7 @@ internal fun PieceRangeRow(
         Text(
             text = "${Math.round(clamped)}$suffix",
             fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
+            fontSize = 13.5.sp,
             color = pal.muted,
             maxLines = 1,
             modifier = Modifier.width(valueWidth)
@@ -947,7 +1085,7 @@ internal fun PieceSelect(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
+                .height(42.dp)
                 .clip(shape)
                 .background(pal.surface)
                 .border(1.dp, pal.line, shape)
@@ -957,15 +1095,15 @@ internal fun PieceSelect(
         ) {
             Text(
                 text = options.firstOrNull { it.first == selected }?.second ?: options.first().second,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                fontSize = 14.sp,
+                lineHeight = 18.7.sp,
                 color = pal.ink,
                 fontFamily = Jakarta,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text("▾", fontSize = 9.sp, color = pal.muted)
+            Text("▾", fontSize = 14.sp, color = pal.muted)
         }
         DropdownMenu(
             expanded = expanded,
@@ -974,7 +1112,7 @@ internal fun PieceSelect(
         ) {
             options.forEach { (id, label) ->
                 DropdownMenuItem(
-                    text = { Text(label, fontSize = 12.sp, color = pal.ink) },
+                    text = { Text(label, fontSize = 14.sp, color = pal.ink) },
                     onClick = {
                         expanded = false
                         onSelect(id)
@@ -1014,8 +1152,8 @@ internal fun PieceMotionControls(
                 Text(
                     "CLEAR",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.2.sp,
                     letterSpacing = 0.5.sp,
                     color = pal.muted,
                     modifier = Modifier.clickable { setMotion(null) }.testTag("piece_motion_clear")
@@ -1076,10 +1214,10 @@ internal fun PieceMotionControls(
                     contentAlignment = Alignment.Center
                 ) {
                     if (motion.loop) {
-                        Text("✓", fontSize = 9.sp, color = Color(0xFF18181B), fontWeight = FontWeight.Bold)
+                        Text("✓", fontSize = 12.5.sp, color = Color(0xFF18181B), fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Loop", fontSize = 11.sp, lineHeight = 16.5.sp, color = pal.ink, fontFamily = Jakarta)
+                Text("Loop", fontSize = 14.sp, lineHeight = 21.sp, color = pal.ink, fontFamily = Jakarta)
             }
         }
     }
@@ -1133,11 +1271,11 @@ internal fun BlockPieceCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Block piece", fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
+            Text("Block piece", fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 18.7.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .then(if (state.canUndo) Modifier.clickable { vm.undo() } else Modifier)
                         .padding(horizontal = 6.dp)
@@ -1145,13 +1283,13 @@ internal fun BlockPieceCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "UNDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp,
+                        "UNDO", fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, letterSpacing = 0.5.sp,
                         color = tw.muted.copy(alpha = if (state.canUndo) 1f else 0.35f)
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .then(if (state.canRedo) Modifier.clickable { vm.redo() } else Modifier)
                         .padding(horizontal = 6.dp)
@@ -1159,27 +1297,28 @@ internal fun BlockPieceCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "REDO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp,
+                        "REDO", fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, letterSpacing = 0.5.sp,
                         color = tw.muted.copy(alpha = if (state.canRedo) 1f else 0.35f)
                     )
                 }
                 Box(
                     modifier = Modifier
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { vm.clearAtomPick() }
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp)
                         .testTag("piece_done"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("DONE", fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.5.sp, color = tw.muted)
+                    Text("DONE", fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, letterSpacing = 0.5.sp, color = tw.muted)
                 }
             }
         }
         Text(
             text = "${atom.tag} · ${atom.text.ifEmpty { atom.kind }}",
             fontFamily = Jakarta,
-            fontSize = 11.sp,
-            lineHeight = 16.5.sp,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
             color = tw.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1204,26 +1343,33 @@ internal fun BlockPieceCard(
             PieceRangeRow("font size", fontSize, 8f, 72f, "px", bpal, { v ->
                 vm.setAtomCss(pick.nodeId, pick.atomId, "font-size", "${Math.round(v)}px")
             }, valueWidth = 40.dp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PieceLabel("weight", bpal)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.height(36.dp), contentAlignment = Alignment.CenterStart) {
+                    PieceLabel("weight", bpal)
+                }
                 val currentWeight = css["font-weight"] ?: atom.fontWeight
                 listOf("300", "400", "500", "600", "700").forEach { w ->
                     val on = currentWeight == w
                     Box(
                         modifier = Modifier
+                            .heightIn(min = 36.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (on) accent else tw.surface2)
                             .clickable {
                                 vm.setAtomCss(pick.nodeId, pick.atomId, "font-weight", if (on) null else w)
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 9.dp)
                             .testTag("piece_weight_$w"),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = w,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 20.4.sp,
                             fontFamily = Jakarta,
                             color = if (on) Color(0xFF18181B) else tw.ink2,
                             maxLines = 1
@@ -1266,11 +1412,11 @@ internal fun BlockPieceCard(
                             val rounded = Math.round(v * 100f) / 100f
                             vm.setAtomCss(pick.nodeId, pick.atomId, "letter-spacing", if (rounded == 0f) null else "${rounded}px")
                         },
-                        modifier = Modifier.width(64.dp),
+                        modifier = Modifier.width(110.dp),
                         tag = "piece_tracking"
                     )
                 }
-                Text("px", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = tw.muted)
+                Text("px", fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, color = tw.muted)
             }
         }
 
@@ -1329,8 +1475,8 @@ internal fun BlockPieceCard(
                             Text(
                                 text = "All libraries",
                                 fontFamily = Jakarta,
-                                fontSize = 10.sp,
-                                lineHeight = 15.sp,
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.2.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tw.ink2,
                                 maxLines = 1
@@ -1363,7 +1509,7 @@ internal fun BlockPieceCard(
                             } else {
                                 Text(
                                     text = name.take(2),
-                                    fontSize = 9.sp,
+                                    fontSize = 12.5.sp,
                                     color = if (active) Color(0xFF18181B) else tw.ink2,
                                     fontFamily = Jakarta
                                 )
@@ -1429,7 +1575,7 @@ internal fun SwapIconCard(
             Text(
                 text = "All libraries",
                 fontFamily = Jakarta,
-                fontSize = 9.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = pal.ink,
                 maxLines = 1
@@ -1466,7 +1612,7 @@ internal fun SwapIconCard(
                             } else {
                                 Text(
                                     text = name.take(2),
-                                    fontSize = 9.sp,
+                                    fontSize = 12.5.sp,
                                     color = if (active) Color(0xFF18181B) else pal.ink,
                                     fontFamily = Jakarta
                                 )
@@ -1506,7 +1652,7 @@ internal fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioVie
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("True source", fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
+            Text("True source", fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 18.7.sp, fontWeight = FontWeight.SemiBold, color = tw.ink2)
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -1516,8 +1662,8 @@ internal fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioVie
                 Text(
                     text = brand,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.2.sp,
                     letterSpacing = 0.5.sp,
                     color = tw.muted
                 )
@@ -1526,8 +1672,8 @@ internal fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioVie
         Text(
             "This is the block's own public code. Editing it re-renders the block from it.",
             fontFamily = Jakarta,
-            fontSize = 11.sp,
-            lineHeight = 16.5.sp,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
             color = tw.muted
         )
         Box(
@@ -1543,8 +1689,8 @@ internal fun TrueSourceCard(node: SceneNode, pal: WebSheetPalette, vm: StudioVie
             Text(
                 text = "OPEN SOURCE",
                 fontFamily = Jakarta,
-                fontSize = 11.sp,
-                lineHeight = 16.5.sp,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.55.sp,
                 color = Color(0xFF18181B)
@@ -1609,14 +1755,14 @@ private fun NativeInspectorEmpty(state: StudioUiState, pal: WebSheetPalette) {
                 contentAlignment = Alignment.Center
             ) { Text("▦", fontSize = 14.sp, color = pal.ink) }
             Column(Modifier.weight(1f)) {
-                Text("No layer selected", fontFamily = Jakarta, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                Text("No layer selected", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "BOARD · ${Math.round(artboard.width)} × ${Math.round(artboard.height)}",
-                    fontFamily = FontFamily.Monospace, fontSize = 5.7.sp, letterSpacing = 0.57.sp, color = pal.muted
+                    fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, letterSpacing = 0.57.sp, color = pal.muted
                 )
             }
-            Text("100%", fontFamily = FontFamily.Monospace, fontSize = 6.4.sp, color = pal.muted)
+            Text("100%", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.muted)
         }
         InspectorSectionRow("POSITION & SIZE", "FRAME 01", pal)
         val fields = listOf(
@@ -1645,11 +1791,11 @@ private fun NativeInspectorMulti(count: Int, pal: WebSheetPalette, vm: StudioVie
                 contentAlignment = Alignment.Center
             ) { Text("▣", fontSize = 14.sp, color = pal.ink) }
             Column(Modifier.weight(1f)) {
-                Text("$count layers", fontFamily = Jakarta, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                Text("$count layers", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
                 Spacer(Modifier.height(2.dp))
-                Text("MULTI-SELECTION", fontFamily = FontFamily.Monospace, fontSize = 5.7.sp, letterSpacing = 0.57.sp, color = pal.muted)
+                Text("MULTI-SELECTION", fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, letterSpacing = 0.57.sp, color = pal.muted)
             }
-            Text("100%", fontFamily = FontFamily.Monospace, fontSize = 6.4.sp, color = pal.muted)
+            Text("100%", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.muted)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1674,7 +1820,7 @@ private fun InspectorAction(label: String, pal: WebSheetPalette, danger: Boolean
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = if (danger) Color(0xFFF28B8B) else pal.ink)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (danger) Color(0xFFF28B8B) else pal.ink)
     }
 }
 
@@ -1688,8 +1834,8 @@ private fun InspectorSectionRow(title: String, chip: String, pal: WebSheetPalett
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.4.sp,
-            lineHeight = 7.7.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.2.sp,
             letterSpacing = 1.09.sp,
             fontWeight = FontWeight.Normal,
             color = pal.muted
@@ -1697,7 +1843,7 @@ private fun InspectorSectionRow(title: String, chip: String, pal: WebSheetPalett
         Text(
             text = chip.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 6.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.6.sp,
             color = pal.muted.copy(alpha = 0.8f)
         )
@@ -1708,8 +1854,8 @@ private fun InspectorSectionRow(title: String, chip: String, pal: WebSheetPalett
 private fun InspectorNote(text: String, pal: WebSheetPalette) {
     Text(
         text = text,
-        fontSize = 7.6.sp,
-        lineHeight = 11.sp,
+        fontSize = 12.sp,
+        lineHeight = 17.4.sp,
         color = pal.muted,
         fontFamily = Jakarta,
         modifier = Modifier
@@ -1750,7 +1896,7 @@ private fun InspectorFieldBox(label: String, value: String, pal: WebSheetPalette
         Text(
             text = label.uppercase(Locale.US),
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.4.sp,
+            fontSize = 10.5.sp,
             letterSpacing = 0.54.sp,
             color = pal.muted,
             maxLines = 1
@@ -1767,7 +1913,7 @@ private fun InspectorFieldBox(label: String, value: String, pal: WebSheetPalette
                 singleLine = true,
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 7.6.sp,
+                    fontSize = 12.sp,
                     color = pal.ink,
                     fontWeight = FontWeight.Medium
                 ),
@@ -1779,7 +1925,7 @@ private fun InspectorFieldBox(label: String, value: String, pal: WebSheetPalette
             Text(
                 text = value,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 7.6.sp,
+                fontSize = 12.sp,
                 color = pal.ink,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
@@ -1829,7 +1975,7 @@ private fun NativeInspectorSummary(
                 Text(
                     text = node.name,
                     fontFamily = Jakarta,
-                    fontSize = 10.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.15).sp,
                     color = pal.ink,
@@ -1840,7 +1986,7 @@ private fun NativeInspectorSummary(
                 Text(
                     text = "${if (node.type == NodeType.COMPONENT) "CARD" else node.type.name} · 1 ITEM",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.7.sp,
+                    fontSize = 10.5.sp,
                     letterSpacing = 0.57.sp,
                     color = pal.muted,
                     maxLines = 1
@@ -1849,7 +1995,7 @@ private fun NativeInspectorSummary(
             Text(
                 text = "${Math.round(node.opacity * 100)}%",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 6.4.sp,
+                fontSize = 11.sp,
                 color = pal.muted,
                 modifier = Modifier.testTag("inspector_opacity")
             )
@@ -1938,7 +2084,7 @@ private fun NativeInspectorDetails(
                 Text(
                     "No effects on this layer.",
                     fontFamily = Jakarta,
-                    fontSize = 7.6.sp,
+                    fontSize = 12.sp,
                     color = pal.muted,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1964,14 +2110,14 @@ private fun NativeInspectorDetails(
                             Text(
                                 eff.title,
                                 fontFamily = Jakarta,
-                                fontSize = 10.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = pal.ink
                             )
                             Text(
                                 "MOTION EFFECT",
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 5.7.sp,
+                                fontSize = 10.5.sp,
                                 letterSpacing = 0.57.sp,
                                 color = pal.muted
                             )
@@ -2030,7 +2176,7 @@ private fun NativeInspectorDetails(
                             modifier = Modifier.width(44.dp)
                         )
                     }
-                    Text("%", fontFamily = FontFamily.Monospace, fontSize = 6.6.sp, color = pal.ink)
+                    Text("%", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.ink)
                 }
             }
             Row(
@@ -2041,7 +2187,7 @@ private fun NativeInspectorDetails(
                 Text(
                     if (node.strokeWidth > 0f) "STROKE" else "NO STROKE",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.4.sp,
+                    fontSize = 10.5.sp,
                     letterSpacing = 0.54.sp,
                     color = pal.muted
                 )
@@ -2068,7 +2214,7 @@ private fun NativeInspectorDetails(
                             modifier = Modifier.width(44.dp)
                         )
                     }
-                    Text("PX", fontFamily = FontFamily.Monospace, fontSize = 6.6.sp, color = pal.ink)
+                    Text("PX", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.ink)
                 }
             }
         }
@@ -2093,7 +2239,7 @@ private fun InspectorCardRow(
         Text(
             text = keyLabel,
             fontFamily = FontFamily.Monospace,
-            fontSize = 5.4.sp,
+            fontSize = 10.5.sp,
             letterSpacing = 0.54.sp,
             color = pal.muted
         )
@@ -2111,7 +2257,7 @@ private fun InspectorCardRow(
                 Text(
                     text = value,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 5.8.sp,
+                    fontSize = 10.5.sp,
                     color = if (value == "On") pal.bg else pal.muted
                 )
             }
@@ -2119,7 +2265,7 @@ private fun InspectorCardRow(
             Text(
                 text = value,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 6.6.sp,
+                fontSize = 11.sp,
                 color = pal.ink,
                 maxLines = 1
             )

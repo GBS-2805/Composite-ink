@@ -4,13 +4,13 @@ import kotlin.math.abs
 
 /**
  * Sheet height rules copied from the web StudioSheet.tsx:
- * default 38, live clamp 24..92, release snaps to the nearest of 30, 60 and 92.
+ * default 50, live clamp 24..92, release snaps to the nearest of 30, 50 and 92.
  */
 object SheetMetrics {
-    const val DEFAULT_PERCENT = 38f
+    const val DEFAULT_PERCENT = 50f
     const val MIN_PERCENT = 24f
     const val MAX_PERCENT = 92f
-    val SNAP_PERCENTS = listOf(30f, 60f, 92f)
+    val SNAP_PERCENTS = listOf(30f, 50f, 92f)
 
     fun snapPercent(percent: Float): Float {
         val clamped = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)

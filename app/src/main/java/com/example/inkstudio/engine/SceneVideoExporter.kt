@@ -1,0 +1,218 @@
+package com.example.inkstudio.engine
+
+import android.graphics.Bitmap
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import androidx.compose.ui.text.TextMeasurer
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.SceneNode
+import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Encodes the active artboard timeline to an H.264 MP4 file using Android's
+ * built-in MediaCodec + MediaMuxer with zero extra dependencies.
+ */
+object SceneVideoExporter {
+
+    private const val MIME_TYPE = MediaFormat.MIMETYPE_VIDEO_AVC
+    private const val FPS = 24
+    private const val MAX_DIM = 720
+    private const val I_FRAME_INTERVAL_SEC = 1
+    private const val TIMEOUT_US = 10_000L
+
+    data class VideoSpec(val width: Int, val height: Int, val fps: Int, val totalFrames: Int)
+
+    fun computeSpec(artboard: Artboard, durationMs: Long): VideoSpec {
+        val rawW = artboard.width.coerceAtLeast(1f)
+        val rawH = artboard.height.coerceAtLeast(1f)
+        val scale = min(1f, MAX_DIM / max(rawW, rawH))
+        val w = evenFloor((rawW * scale).roundToInt().coerceAtLeast(128))
+        val h = evenFloor((rawH * scale).roundToInt().coerceAtLeast(128))
+        val clampedDuration = durationMs.coerceIn(500L, 12_000L)
+        val totalFrames = ((clampedDuration / 1000f) * FPS).roundToInt().coerceAtLeast(FPS / 2)
+        return VideoSpec(w, h, FPS, totalFrames)
+    }
+
+    fun fileName(artboard: Artboard): String {
+        val slug = artboard.name.lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+            .ifBlank { "motion" }
+        return "$slug-motion.mp4"
+    }
+
+    fun renderMp4(
+        outputFile: File,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        durationMs: Long,
+        themeDark: Boolean,
+        textMeasurer: TextMeasurer,
+        images: Map<String, Bitmap>,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = runCatching {
+        if (outputFile.exists()) outputFile.delete()
+        outputFile.parentFile?.mkdirs()
+
+        val spec = computeSpec(artboard, durationMs)
+        val clampedDuration = durationMs.coerceIn(500L, 12_000L)
+        val bitRate = (spec.width * spec.height * 4).coerceIn(1_200_000, 4_500_000)
+
+        val format = MediaFormat.createVideoFormat(MIME_TYPE, spec.width, spec.height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, spec.fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL_SEC)
+        }
+
+        val codec = MediaCodec.createEncoderByType(MIME_TYPE)
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var trackIndex = -1
+        val bufferInfo = MediaCodec.BufferInfo()
+        val argb = IntArray(spec.width * spec.height)
+        val yuv = ByteArray(spec.width * spec.height * 3 / 2)
+        var isSemiPlanar = true
+
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val chosenColor = runCatching {
+                codec.inputFormat.getInteger(MediaFormat.KEY_COLOR_FORMAT)
+            }.getOrDefault(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+            isSemiPlanar = chosenColor != MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+            codec.start()
+
+            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+
+            val frameDurationUs = 1_000_000L / spec.fps
+
+            fun drain(endOfStream: Boolean) {
+                while (true) {
+                    val outIdx = codec.dequeueOutputBuffer(bufferInfo, TIMEOUT_US)
+                    when {
+                        outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            if (!endOfStream) break
+                        }
+                        outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            if (muxerStarted) error("Encoder output format changed twice")
+                            trackIndex = muxer!!.addTrack(codec.outputFormat)
+                            muxer!!.start()
+                            muxerStarted = true
+                        }
+                        outIdx >= 0 -> {
+                            val encoded = codec.getOutputBuffer(outIdx)
+                            if (encoded != null && bufferInfo.size > 0 && (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerStarted) {
+                                encoded.position(bufferInfo.offset)
+                                encoded.limit(bufferInfo.offset + bufferInfo.size)
+                                muxer!!.writeSampleData(trackIndex, encoded, bufferInfo)
+                            }
+                            codec.releaseOutputBuffer(outIdx, false)
+                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                        }
+                    }
+                }
+            }
+
+            for (frameIdx in 0 until spec.totalFrames) {
+                val timeMs = if (spec.totalFrames <= 1) 0L else {
+                    ((frameIdx.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
+                }
+                val bmp = ScenePngExporter.renderFrameBitmap(
+                    artboard = artboard,
+                    nodes = nodes,
+                    outWidth = spec.width,
+                    outHeight = spec.height,
+                    themeDark = themeDark,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = images
+                )
+                bmp.getPixels(argb, 0, spec.width, 0, 0, spec.width, spec.height)
+                bmp.recycle()
+                argbToYuv420(argb, spec.width, spec.height, yuv, semiPlanar = isSemiPlanar)
+
+                val inIdx = codec.dequeueInputBuffer(TIMEOUT_US)
+                if (inIdx >= 0) {
+                    val inBuf = codec.getInputBuffer(inIdx)
+                    if (inBuf != null) {
+                        inBuf.clear()
+                        val copyLen = min(inBuf.remaining(), yuv.size)
+                        inBuf.put(yuv, 0, copyLen)
+                        val ptsUs = frameIdx * frameDurationUs
+                        codec.queueInputBuffer(inIdx, 0, copyLen, ptsUs, 0)
+                    }
+                }
+                drain(endOfStream = false)
+                onProgress((frameIdx + 1).toFloat() / spec.totalFrames.toFloat())
+            }
+
+            val eosIdx = codec.dequeueInputBuffer(TIMEOUT_US)
+            if (eosIdx >= 0) {
+                codec.queueInputBuffer(
+                    eosIdx,
+                    0,
+                    0,
+                    spec.totalFrames * frameDurationUs,
+                    MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                )
+            }
+            drain(endOfStream = true)
+            outputFile
+        } finally {
+            runCatching { codec.stop() }
+            runCatching { codec.release() }
+            if (muxerStarted) runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+        }
+    }.onFailure {
+        if (outputFile.exists()) runCatching { outputFile.delete() }
+    }
+
+    private fun evenFloor(v: Int): Int = if (v % 2 == 0) v else v - 1
+
+    private fun argbToYuv420(
+        argb: IntArray,
+        width: Int,
+        height: Int,
+        out: ByteArray,
+        semiPlanar: Boolean
+    ) {
+        val frameSize = width * height
+        var yIndex = 0
+        var uvIndex = frameSize
+        val qSize = frameSize / 4
+        var vIndex = frameSize + qSize
+
+        var i = 0
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val pixel = argb[i++]
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+
+                val luma = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
+                out[yIndex++] = luma.coerceIn(0, 255).toByte()
+
+                if ((y and 1) == 0 && (x and 1) == 0) {
+                    val u = ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
+                    val v = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
+                    val ub = u.coerceIn(0, 255).toByte()
+                    val vb = v.coerceIn(0, 255).toByte()
+                    if (semiPlanar) {
+                        out[uvIndex++] = ub
+                        out[uvIndex++] = vb
+                    } else {
+                        out[uvIndex++] = ub
+                        out[vIndex++] = vb
+                    }
+                }
+            }
+        }
+    }
+}

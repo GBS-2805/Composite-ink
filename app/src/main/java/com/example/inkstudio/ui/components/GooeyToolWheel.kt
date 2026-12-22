@@ -1,17 +1,35 @@
 package com.example.inkstudio.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +44,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -40,19 +60,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.R
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -88,6 +115,10 @@ internal const val WHEEL_HEIGHT_DP = 210f
 // Native GL renders into the same backing grid, so the goo edge, thermal edge
 // and riso grain have the same sampling density and aspect as the web canvas.
 internal const val WHEEL_BUFFER_SCALE = 2f
+
+/** Readable wheel caption on the canvas corner background (>= 4.5:1 both themes). */
+internal fun wheelCaptionColor(dark: Boolean): Color = if (dark) Color(0xFFE3B4F5) else Color(0xFF3B1F4A)
+internal fun wheelCaptionBg(dark: Boolean): Color = if (dark) Color(0xFF17181B) else Color(0xFFF7F7F8)
 private const val CORNER_DISTANCE_DP = 4f
 private const val BASE_ORBIT_DP = 92f
 private const val DOCK_ORBIT_DP = 58f
@@ -240,6 +271,7 @@ private class WheelMotion {
     var lastTimeMs = 0L
     var lastLockedItemId: String? = null
     var heatLevel = 1f
+    var needsFrameEmit = true
 }
 
 private data class WheelGeometry(
@@ -637,7 +669,11 @@ private fun computeFrame(
 }
 
 /** Pack the frame exactly as the web uploads uniforms (34 slots, zero padded). */
-private fun WheelFrame.toGlState(palette: WheelPalette, exclusions: List<WheelExclusion>): WheelGlState {
+private fun WheelFrame.toGlState(
+    palette: WheelPalette,
+    exclusions: List<WheelExclusion>,
+    interactive: Boolean
+): WheelGlState {
     val blobData = FloatArray(MAX_BLOBS * 4)
     val coolData = FloatArray(MAX_BLOBS)
     val count = min(blobs.size, MAX_BLOBS)
@@ -672,7 +708,8 @@ private fun WheelFrame.toGlState(palette: WheelPalette, exclusions: List<WheelEx
         heatOn = heatOn,
         time = time,
         heat = palette == WheelPalette.THERMAL,
-        excl = excl
+        excl = excl,
+        interactive = interactive
     )
 }
 
@@ -689,7 +726,12 @@ fun CornerThermalWheelsOverlay(
     themeDark: Boolean,
     palette: WheelPalette = WheelPalette.GOO,
     isDrawerOpen: Boolean,
+    collapsed: Boolean = true,
+    expandedSide: String? = null,
     paused: Boolean = false,
+    hideCompact: Boolean = false,
+    onExpand: (String) -> Unit = {},
+    onCollapse: () -> Unit = {},
     magneticDock: Boolean = true,
     flingInertia: Boolean = true,
     fadeUnused: Boolean = true,
@@ -699,9 +741,11 @@ fun CornerThermalWheelsOverlay(
     onLeftAssetTap: (LeftWheelAsset, Boolean) -> Unit,
     onRightToolTap: (Int) -> Unit,
     onRightToolDoubleTap: (Int) -> Unit,
+    onRightToolSnap: (Int) -> Unit = onRightToolTap,
     wheelClockOverrideMs: Long? = null,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val leftItems = remember {
         listOf(
             WheelItemUi("shapes", "Shapes", IconShapes, asset = LeftWheelAsset.SHAPES),
@@ -749,54 +793,213 @@ fun CornerThermalWheelsOverlay(
         )
         val rightOrigin = screenW - WHEEL_WIDTH_DP
         val rightExclusions = leftExclusions.map { it.copy(cx = it.cx - rightOrigin) }
+        val showCompact = !paused && collapsed && !hideCompact
+        val wantsLeft = expandedSide == null || expandedSide == "left"
+        val wantsRight = expandedSide == null || expandedSide == "right"
 
-        WebCornerWheel(
-            isLeft = true,
-            caption = "ASSETS",
-            items = leftItems,
-            activeIndex = leftActiveIndex,
+        AnimatedVisibility(
+            visible = showCompact,
+            enter = fadeIn(tween(160)) + scaleIn(
+                animationSpec = tween(160),
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(
+                animationSpec = tween(120),
+                targetScale = 0.94f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, bottom = 72.dp)
+        ) {
+            CompactCornerButton(
+                side = "left",
+                label = "Add",
+                description = "Open assets",
+                themeDark = themeDark
+            ) { onExpand("left") }
+        }
+
+        AnimatedVisibility(
+            visible = showCompact,
+            enter = fadeIn(tween(160)) + scaleIn(
+                animationSpec = tween(160),
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(1f, 1f)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(
+                animationSpec = tween(120),
+                targetScale = 0.94f,
+                transformOrigin = TransformOrigin(1f, 1f)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 12.dp, bottom = 72.dp)
+        ) {
+            CompactCornerButton(
+                side = "right",
+                label = "Tools",
+                description = "Open tools",
+                themeDark = themeDark
+            ) { onExpand("right") }
+        }
+
+        AnimatedVisibility(
+            visible = !paused && !collapsed && wantsLeft,
+            enter = fadeIn(tween(160)) + scaleIn(
+                animationSpec = tween(160),
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(
+                animationSpec = tween(120),
+                targetScale = 0.94f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (cornerDistance - 4f).dp)
+        ) {
+            WebCornerWheel(
+                isLeft = true,
+                caption = "ASSETS",
+                items = leftItems,
+                activeIndex = leftActiveIndex,
+                themeDark = themeDark,
+                palette = palette,
+                enableDoubleTap = false,
+                testTagPrefix = "left_wheel",
+                exclusions = leftExclusions,
+                paused = paused,
+                magneticDock = magneticDock,
+                flingInertia = flingInertia,
+                fadeUnused = fadeUnused,
+                showIcons = showIcons,
+                wheelSize = wheelSize,
+                clockOverrideMs = wheelClockOverrideMs,
+                onSelect = { idx, _ ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    leftItems[idx].asset?.let { onLeftAssetTap(it, true) }
+                    onCollapse()
+                },
+                onDoubleTap = { onCollapse() },
+                onSnap = { idx ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    leftItems[idx].asset?.let { onLeftAssetTap(it, false) }
+                },
+                modifier = Modifier.semantics { stateDescription = "Expanded" }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !paused && !collapsed && wantsRight,
+            enter = fadeIn(tween(160)) + scaleIn(
+                animationSpec = tween(160),
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(1f, 1f)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(
+                animationSpec = tween(120),
+                targetScale = 0.94f,
+                transformOrigin = TransformOrigin(1f, 1f)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = -(cornerDistance - 4f).dp)
+        ) {
+            WebCornerWheel(
+                isLeft = false,
+                caption = "TOOLS",
+                items = rightItems,
+                activeIndex = rightActiveIndex,
+                themeDark = themeDark,
+                palette = palette,
+                enableDoubleTap = true,
+                testTagPrefix = "right_wheel",
+                exclusions = rightExclusions,
+                paused = paused,
+                magneticDock = magneticDock,
+                flingInertia = flingInertia,
+                fadeUnused = fadeUnused,
+                showIcons = showIcons,
+                wheelSize = wheelSize,
+                clockOverrideMs = wheelClockOverrideMs,
+                onSelect = { idx, _ ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onRightToolTap(idx)
+                    onCollapse()
+                },
+                onDoubleTap = { idx ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onRightToolDoubleTap(idx)
+                    onCollapse()
+                },
+                onSnap = { idx ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onRightToolSnap(idx)
+                },
+                modifier = Modifier.semantics { stateDescription = "Expanded" }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactCornerButton(
+    side: String,
+    label: String,
+    description: String,
+    themeDark: Boolean,
+    onClick: () -> Unit
+) {
+    val isLeft = side == "left"
+    val bg = if (themeDark) Color(0xE6212125) else Color(0xE6FFFFFF)
+    val line = if (themeDark) Color(0x33FFFFFF) else Color(0x1F000000)
+    val ink = if (themeDark) Color(0xFFF1F1F2) else Color(0xFF141414)
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .widthIn(min = 76.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .border(1.dp, line, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = description
+                stateDescription = "Collapsed"
+            }
+            .testTag(if (isLeft) "corner_add_button" else "corner_tools_button")
+            .padding(start = 10.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isLeft) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(15.dp)
+            )
+        } else {
+            Icon(
+                imageVector = IconMousePointer2.normal,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        ToolWordCanvas(
+            word = label,
             themeDark = themeDark,
-            palette = palette,
-            enableDoubleTap = false,
-            testTagPrefix = "left_wheel",
-            exclusions = leftExclusions,
-            paused = paused,
-            magneticDock = magneticDock,
-            flingInertia = flingInertia,
-            fadeUnused = fadeUnused,
-            showIcons = showIcons,
-            wheelSize = wheelSize,
-            clockOverrideMs = wheelClockOverrideMs,
-            onSelect = { idx, _ ->
-                leftItems[idx].asset?.let { onLeftAssetTap(it, true) }
-            },
-            onDoubleTap = {},
-            onSnap = { idx ->
-                leftItems[idx].asset?.let { onLeftAssetTap(it, false) }
-            },
-            modifier = Modifier.align(Alignment.BottomStart).offset(x = (cornerDistance - 4f).dp)
-        )
-        WebCornerWheel(
-            isLeft = false,
-            caption = "TOOLS",
-            items = rightItems,
-            activeIndex = rightActiveIndex,
-            themeDark = themeDark,
-            palette = palette,
-            enableDoubleTap = true,
-            testTagPrefix = "right_wheel",
-            exclusions = rightExclusions,
-            paused = paused,
-            magneticDock = magneticDock,
-            flingInertia = flingInertia,
-            fadeUnused = fadeUnused,
-            showIcons = showIcons,
-            wheelSize = wheelSize,
-            clockOverrideMs = wheelClockOverrideMs,
-            onSelect = { idx, _ -> onRightToolTap(idx) },
-            onDoubleTap = { idx -> onRightToolDoubleTap(idx) },
-            onSnap = { idx -> onRightToolTap(idx) },
-            modifier = Modifier.align(Alignment.BottomEnd).offset(x = -(cornerDistance - 4f).dp)
+            width = if (isLeft) 30.dp else 44.dp,
+            height = 22.dp,
+            fontSize = 13.sp,
+            fontWeight = 700,
+            radius = 22.dp,
+            testTagValue = if (isLeft) "corner_add_word" else "corner_tools_word"
         )
     }
 }
@@ -853,8 +1056,11 @@ private fun WebCornerWheel(
     val currentOnSnap by rememberUpdatedState(onSnap)
     val currentMagneticDock by rememberUpdatedState(magneticDock)
     val currentFlingInertia by rememberUpdatedState(flingInertia)
+    var isSoftwareGl by remember { mutableStateOf(false) }
+    var isInteractive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeId, slots) {
+    LaunchedEffect(activeId, slots, palette, exclusions) {
+        motion.needsFrameEmit = true
         val idx = nearestMatchingSlotIndex(slots, activeId, motion.angle, isLeft)
         if (idx >= 0) {
             motion.lastLockedItemId = slots[idx].id
@@ -890,6 +1096,7 @@ private fun WebCornerWheel(
         val stepMs = 1000f / 60f
         var startNanos: Long? = null
         var lastNanos = 0L
+        var lastEmitNanos = 0L
         var accumMs = 0f
         while (isActive) {
             val frameNanos = withFrameNanos { it }
@@ -954,6 +1161,22 @@ private fun WebCornerWheel(
                     }
                 }
             }
+            val interactive = motion.dragging || motion.snapTarget != null || abs(motion.velocity) > 0.08f
+            if (isInteractive != interactive) isInteractive = interactive
+            val needsEmit = motion.needsFrameEmit
+            val minEmitNs = when {
+                interactive -> 0L
+                isSoftwareGl -> 1_000_000_000L
+                else -> 66_000_000L
+            }
+            if (!interactive && !needsEmit && lastEmitNanos != 0L && (frameNanos - lastEmitNanos) < minEmitNs) {
+                continue
+            }
+            if (!interactive && !needsEmit && isSoftwareGl && lastEmitNanos != 0L) {
+                continue
+            }
+            motion.needsFrameEmit = false
+            lastEmitNanos = frameNanos
             // N applications of the web's 0.24 heat easing = 1 - 0.76^N.
             val heatFactor = if (steps > 0) 1f - 0.76f.pow(steps) else 0f
             val f = computeFrame(
@@ -966,6 +1189,8 @@ private fun WebCornerWheel(
         }
     }
 
+    var glUnavailable by remember { mutableStateOf(false) }
+
     Box(
         modifier = modifier
             .width(WHEEL_WIDTH_DP.dp)
@@ -975,73 +1200,191 @@ private fun WebCornerWheel(
                 scaleY = wheelSize
                 transformOrigin = if (isLeft) TransformOrigin(0f, 1f) else TransformOrigin(1f, 1f)
             }
-    ) {
-        val shownFrame = frame
-        AndroidView(
-            factory = { ctx -> WheelGlTextureView(ctx) },
-            update = { view -> view.submit(shownFrame.toGlState(palette, currentExclusions)) },
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Drag layer: the web wheel's corner hit region. Icons sit above it and
-        // keep their own taps; empty goo area spins the wheel. Pointer physics
-        // match web: 12 px travel threshold, dt floor 8 ms, velocity
-        // (delta / dt) * 16 deg/frame, wrapped +-180 deg deltas, and no snap on
-        // release (the frame loop applies inertia, then the magnetic pull).
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(isLeft) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial
-                        )
-                        down.consume()
-                        val d = density.density
-                        val downDp = Offset(down.position.x / d, down.position.y / d)
-                        motion.dragging = true
-                        motion.moved = false
-                        motion.wasDragged = false
-                        motion.snapTarget = null
-                        motion.lastLockedItemId = null
-                        motion.velocity = 0f
-                        motion.lastAngle = pointerAngle(downDp, isLeft)
-                        motion.lastTimeMs = System.nanoTime() / 1_000_000L
-                        try {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                val up = change.changedToUpIgnoreConsumed()
-                                if (up) break
-                                val posDp = Offset(change.position.x / d, change.position.y / d)
-                                if (!motion.moved) {
-                                    if ((posDp - downDp).getDistance() < 12f) continue
-                                    motion.moved = true
-                                    motion.wasDragged = true
-                                    motion.lastAngle = pointerAngle(posDp, isLeft)
-                                    motion.lastTimeMs = System.nanoTime() / 1_000_000L
+            // Spin-drag handler lives on the parent container in PointerEventPass.Initial
+            // so dragging directly on an orb icon rotates the wheel smoothly, while taps
+            // below the 8dp slop pass straight through to each orb's tap/double-tap handler.
+            .pointerInput(isLeft) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    val d = density.density
+                    val downDp = Offset(down.position.x / d, down.position.y / d)
+                    motion.dragging = true
+                    motion.moved = false
+                    motion.wasDragged = false
+                    motion.snapTarget = null
+                    motion.velocity = 0f
+                    motion.lastAngle = pointerAngle(downDp, isLeft)
+                    motion.lastTimeMs = System.nanoTime() / 1_000_000L
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val up = change.changedToUpIgnoreConsumed()
+                            if (up) {
+                                if (motion.moved) {
                                     change.consume()
-                                    continue
                                 }
-                                change.consume()
-                                val next = pointerAngle(posDp, isLeft)
-                                var delta = next - motion.lastAngle
-                                if (delta > 180f) delta -= 360f
-                                if (delta < -180f) delta += 360f
-                                val now = System.nanoTime() / 1_000_000L
-                                val dt = max(8L, now - motion.lastTimeMs)
-                                motion.velocity = (delta / dt) * 16f
-                                motion.lastAngle = next
-                                motion.lastTimeMs = now
-                                motion.angle += delta
+                                break
                             }
-                        } finally {
-                            motion.dragging = false
+                            val posDp = Offset(change.position.x / d, change.position.y / d)
+                            if (!motion.moved) {
+                                if ((posDp - downDp).getDistance() < 8f) continue
+                                motion.moved = true
+                                motion.wasDragged = true
+                                motion.lastLockedItemId = null
+                                motion.needsFrameEmit = true
+                                motion.lastAngle = pointerAngle(posDp, isLeft)
+                                motion.lastTimeMs = System.nanoTime() / 1_000_000L
+                                change.consume()
+                                continue
+                            }
+                            change.consume()
+                            val next = pointerAngle(posDp, isLeft)
+                            var delta = next - motion.lastAngle
+                            if (delta > 180f) delta -= 360f
+                            if (delta < -180f) delta += 360f
+                            val now = System.nanoTime() / 1_000_000L
+                            val dt = max(8L, now - motion.lastTimeMs)
+                            motion.velocity = (delta / dt) * 16f
+                            motion.lastAngle = next
+                            motion.lastTimeMs = now
+                            motion.angle += delta
+                            motion.needsFrameEmit = true
                         }
+                    } finally {
+                        motion.dragging = false
+                        motion.needsFrameEmit = true
                     }
                 }
-        )
+            }
+    ) {
+        val shownFrame = frame
+        if (glUnavailable) {
+            if (palette == WheelPalette.GOO) {
+                val resId = when {
+                    isLeft && themeDark -> R.drawable.wheel_left_goo_dark
+                    isLeft -> R.drawable.wheel_left_goo_light
+                    themeDark -> R.drawable.wheel_right_goo_dark
+                    else -> R.drawable.wheel_right_goo_light
+                }
+                Image(
+                    painter = painterResource(resId),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val corner = if (isLeft) Offset(0f, size.height) else Offset(size.width, size.height)
+                val baseRadius = (size.maxDimension * 0.72f).coerceAtLeast(1f)
+                val gooCore = if (themeDark) Color(0xFFB388EB) else Color(0xFFCFA8F0)
+                val gooMid = if (themeDark) Color(0xFF7B5EA7) else Color(0xFFE7CCF7)
+                val gooEdge = if (themeDark) Color(0xFF3E2A5E) else Color(0xFFF3E6FC)
+
+                if (palette == WheelPalette.THERMAL) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xAA273473),
+                                Color(0x553DBCAA),
+                                Color.Transparent
+                            ),
+                            center = corner,
+                            radius = baseRadius * 1.18f
+                        ),
+                        radius = baseRadius * 1.18f,
+                        center = corner
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFF5A4F),
+                                Color(0xFFFB934E),
+                                Color(0xFF3DBCAA),
+                                Color(0xFF273473),
+                                Color.Transparent
+                            ),
+                            center = corner,
+                            radius = baseRadius * 0.98f
+                        ),
+                        radius = baseRadius * 0.98f,
+                        center = corner
+                    )
+                } else {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                gooCore.copy(alpha = if (themeDark) 0.34f else 0.28f),
+                                gooMid.copy(alpha = if (themeDark) 0.16f else 0.14f),
+                                Color.Transparent
+                            ),
+                            center = corner,
+                            radius = baseRadius * 1.05f
+                        ),
+                        radius = baseRadius * 1.05f,
+                        center = corner
+                    )
+                }
+
+                val scaleX = if (WHEEL_WIDTH_DP > 0f) size.width / WHEEL_WIDTH_DP else 1f
+                val scaleY = if (WHEEL_HEIGHT_DP > 0f) size.height / WHEEL_HEIGHT_DP else 1f
+                shownFrame.spots.forEachIndexed { idx, spot ->
+                    if (!spot.visible) return@forEachIndexed
+                    val isSpotActive = slots.getOrNull(idx)?.id == activeId
+                    val lobeCenter = Offset(spot.x * scaleX, spot.y * scaleY)
+                    val lobeRadius = (if (isSpotActive) 34f else 24f) * ((scaleX + scaleY) * 0.5f)
+                    if (lobeRadius <= 1f) return@forEachIndexed
+                    val lobeColors = if (palette == WheelPalette.THERMAL) {
+                        if (isSpotActive) {
+                            listOf(Color(0x99FFE0B2), Color(0x55FF6B57), Color.Transparent)
+                        } else {
+                            listOf(Color(0x553DBCAA), Color(0x22273473), Color.Transparent)
+                        }
+                    } else {
+                        if (isSpotActive) {
+                            listOf(
+                                (if (themeDark) Color(0xAAFFFFFF) else Color(0xAAFFF5FF)),
+                                gooCore.copy(alpha = if (themeDark) 0.42f else 0.30f),
+                                Color.Transparent
+                            )
+                        } else {
+                            listOf(
+                                gooEdge.copy(alpha = if (themeDark) 0.28f else 0.24f),
+                                gooMid.copy(alpha = 0.08f),
+                                Color.Transparent
+                            )
+                        }
+                    }
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = lobeColors,
+                            center = lobeCenter,
+                            radius = lobeRadius
+                        ),
+                        radius = lobeRadius,
+                        center = lobeCenter
+                    )
+                }
+            }
+        } else {
+            val glState = remember(shownFrame, palette, currentExclusions, isInteractive) {
+                shownFrame.toGlState(palette, currentExclusions, isInteractive)
+            }
+            AndroidView(
+                factory = { ctx ->
+                    WheelGlTextureView(
+                        context = ctx,
+                        onGlFailure = { glUnavailable = true },
+                        onRendererDetected = { software -> isSoftwareGl = software }
+                    )
+                },
+                update = { view -> view.submit(glState) },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         Text(
             text = caption,
@@ -1049,7 +1392,7 @@ private fun WebCornerWheel(
             fontSize = 9.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.4.sp,
-            color = (if (themeDark) Color(0xFFE3B4F5) else Color(0xFF3B1F4A)).copy(alpha = 0.85f),
+            color = wheelCaptionColor(themeDark),
             modifier = Modifier
                 .align(if (isLeft) Alignment.BottomStart else Alignment.BottomEnd)
                 .padding(

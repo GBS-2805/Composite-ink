@@ -82,7 +82,10 @@ object HtmlBlockCatalogue {
         }
     }
 
-    /** Preview cache file on disk, so previews survive a cold start. */
+    /**
+     * Preview cache file on disk, so previews survive a cold start. v3 drops v2 captures
+     * that were taken while a block page still showed its "Loading…" fallback.
+     */
     fun previewFile(context: Context, id: String): java.io.File =
-        java.io.File(context.applicationContext.filesDir, "block_previews_v2/$id.png")
+        java.io.File(context.applicationContext.filesDir, "block_previews_v3/$id.png")
 }

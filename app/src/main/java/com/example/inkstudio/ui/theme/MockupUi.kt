@@ -68,7 +68,7 @@ fun MockupSheetHandle(
 fun MockupMono(
     text: String,
     modifier: Modifier = Modifier,
-    size: TextUnit = 6.5.sp,
+    size: TextUnit = 11.5.sp,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     tracking: TextUnit = 0.9.sp,
     weight: FontWeight = FontWeight.Medium,
@@ -106,12 +106,12 @@ fun MockupSection(
         MockupMono(
             text = title.uppercase(),
             color = MaterialTheme.colorScheme.onSurface,
-            size = 7.sp,
+            size = 11.5.sp,
             weight = FontWeight.Bold,
             tracking = 1.1.sp
         )
         if (detail.isNotEmpty()) {
-            MockupMono(text = detail.uppercase(), size = 6.sp, tracking = 0.6.sp)
+            MockupMono(text = detail.uppercase(), size = 11.sp, tracking = 0.6.sp)
         }
     }
 }
@@ -123,8 +123,8 @@ fun MockupPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 28.dp,
-    fontSize: TextUnit = 7.sp,
+    height: Dp = 40.dp,
+    fontSize: TextUnit = 12.sp,
     mono: Boolean = true,
     inkSelected: Boolean = false,
     cobaltSelected: Boolean = false,
@@ -151,7 +151,7 @@ fun MockupPill(
             .clickable(onClick = onClick)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = if (height >= 30.dp) 12.dp else 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -190,7 +190,7 @@ fun MockupCard(
     }
 }
 
-/** Mockup .row inside a flush card: 29 dp minimum, hairline above. */
+/** Card row: 46 dp tall, hairline above. */
 @Composable
 fun MockupMetaRow(
     label: String,
@@ -211,22 +211,22 @@ fun MockupMetaRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(29.dp)
-                .padding(horizontal = 2.dp),
+                .heightIn(min = 46.dp)
+                .padding(horizontal = 2.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 fontFamily = Jakarta,
-                fontSize = 8.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
             Text(
                 text = value,
                 fontFamily = if (valueMono) Mono else Jakarta,
-                fontSize = if (valueMono) 6.4.sp else 8.sp,
+                fontSize = if (valueMono) 12.5.sp else 13.sp,
                 letterSpacing = if (valueMono) 0.4.sp else 0.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -244,7 +244,7 @@ fun MockupActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    height: Dp = 38.dp,
+    height: Dp = 46.dp,
     enabled: Boolean = true,
     testTag: String? = null,
     outlined: Boolean = false,
@@ -277,7 +277,7 @@ fun MockupActionButton(
             Text(
                 text = text,
                 fontFamily = Jakarta,
-                fontSize = 8.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.1.sp,
                 color = if (outlined) MaterialTheme.colorScheme.onSurface else onCobalt,
@@ -288,7 +288,7 @@ fun MockupActionButton(
     }
 }
 
-/** Mockup .field: 33 dp tall label/value box. */
+/** Field box: label over value, 54 dp minimum. */
 @Composable
 fun MockupField(
     label: String,
@@ -297,17 +297,17 @@ fun MockupField(
 ) {
     Column(
         modifier = modifier
-            .heightIn(min = 34.dp)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(9.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .heightIn(min = 54.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label.uppercase(),
             fontFamily = Mono,
-            fontSize = 5.3.sp,
-            lineHeight = 6.5.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             letterSpacing = 0.7.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
@@ -315,21 +315,21 @@ fun MockupField(
         Text(
             text = value,
             fontFamily = Mono,
-            fontSize = 7.8.sp,
-            lineHeight = 9.5.sp,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
     }
 }
 
-/** Mockup .switch: 31 x 18. */
+/** Switch: 46 x 28, 20 dp knob. */
 @Composable
 fun MockupSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Box(
         modifier = Modifier
-            .width(31.dp)
-            .height(18.dp)
+            .width(46.dp)
+            .height(28.dp)
             .background(
                 if (checked) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
                 RoundedCornerShape(99.dp)
@@ -338,9 +338,9 @@ fun MockupSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .offset(x = if (checked) 15.dp else 2.dp, y = 2.dp)
-                .width(14.dp)
-                .height(14.dp)
+                .offset(x = if (checked) 22.dp else 4.dp, y = 4.dp)
+                .width(20.dp)
+                .height(20.dp)
                 .background(Color.White, RoundedCornerShape(99.dp))
         )
     }

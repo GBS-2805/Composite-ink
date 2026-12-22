@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -34,9 +36,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,12 +67,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.CatalogueRepository
@@ -83,7 +94,9 @@ import java.util.Locale
 import kotlin.math.min
 
 private val KIT_BRANDS = listOf(
-    "motionlab" to "Motion Lab",
+    "motionlab" to "Ink Studio",
+    "saved" to "Saved",
+    "recent" to "Recent",
     "bencho" to "Bencho",
     "reactbits" to "Reactbits",
     "blocksso" to "Blocks.so",
@@ -136,6 +149,8 @@ fun HtmlBlockCatalogueTab(
     onDrop: (HtmlBlockRecord) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDetail: ((KitsCard) -> Unit)? = null,
+    onToggleFavorite: (String) -> Unit = {},
+    onRecordRecent: (String) -> Unit = {},
     onAnnounce: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -143,6 +158,7 @@ fun HtmlBlockCatalogueTab(
     val pal = kitsPalette(state.themeDark)
     var detail by remember { mutableStateOf<KitsCard?>(null) }
     val openCard: (KitsCard) -> Unit = { card ->
+        onRecordRecent(card.id)
         if (onOpenDetail != null) onOpenDetail(card) else detail = card
     }
 
@@ -151,6 +167,20 @@ fun HtmlBlockCatalogueTab(
     val blocksso = remember { KitsCatalogue.curatedSource(context, "blocksso") }
     val reactbits = remember { KitsCatalogue.curatedSource(context, "reactbits") }
     val bencho = remember { KitsCatalogue.benchoShelf(context) }
+    val allById = remember(motionLab, beui, blocksso, reactbits, bencho) {
+        buildMap {
+            (motionLab + beui + blocksso + reactbits + bencho).forEach { card ->
+                putIfAbsent(card.id, card)
+            }
+        }
+    }
+    val favoriteSet = remember(state.favoriteBlockIds) { state.favoriteBlockIds.toSet() }
+    val savedCards = remember(state.favoriteBlockIds, allById) {
+        state.favoriteBlockIds.mapNotNull { allById[it] }
+    }
+    val recentCards = remember(state.recentBlockIds, allById) {
+        state.recentBlockIds.mapNotNull { allById[it] }
+    }
 
     if (detail != null) {
         KitsBlockDetailScreen(
@@ -164,27 +194,119 @@ fun HtmlBlockCatalogueTab(
         return
     }
     Column(modifier = modifier.fillMaxSize()) {
-        // Brand row: .k-brand pills. Web has five labels, in this order.
-        LazyRow(
+        // One source menu replaces the full row of seven brand pills.
+        var brandMenu by remember { mutableStateOf(false) }
+        val brandLabel = when (source) {
+            "saved" -> "Saved ${savedCards.size}"
+            "recent" -> "Recent ${recentCards.size}"
+            else -> KIT_BRANDS.firstOrNull { it.first == source }?.second ?: "Ink Studio"
+        }
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp)
                 .testTag("catalogue_brand_row"),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            items(KIT_BRANDS, key = { it.first }) { (bid, label) ->
-                BrandPill(
-                    label = label,
-                    selected = source == bid,
-                    pal = pal,
-                    tag = "catalogue_source_$bid"
-                ) { source = bid }
+            Box {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clickable { brandMenu = true }
+                        .testTag("catalogue_source_menu"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = brandLabel,
+                        fontFamily = Jakarta,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pal.ink,
+                        maxLines = 1
+                    )
+                    Text("▾", fontFamily = Jakarta, fontSize = 15.sp, color = pal.inkMuted)
+                }
+                DropdownMenu(
+                    expanded = brandMenu,
+                    onDismissRequest = { brandMenu = false },
+                    modifier = Modifier.background(pal.surface)
+                ) {
+                    KIT_BRANDS.forEach { (bid, label) ->
+                        val itemLabel = when (bid) {
+                            "saved" -> "Saved ${savedCards.size}"
+                            "recent" -> "Recent ${recentCards.size}"
+                            else -> label
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = itemLabel,
+                                    fontFamily = Jakarta,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (source == bid) FontWeight.Bold else FontWeight.Medium,
+                                    color = pal.ink
+                                )
+                            },
+                            onClick = {
+                                brandMenu = false
+                                source = bid
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("catalogue_source_$bid")
+                        )
+                    }
+                }
             }
+            Text(
+                text = "${KIT_BRANDS.size} SOURCES",
+                fontFamily = Mono,
+                fontSize = 10.5.sp,
+                lineHeight = 15.sp,
+                letterSpacing = 0.7.sp,
+                color = pal.inkMuted
+            )
         }
 
         when (source) {
-            "motionlab" -> MotionLabSection(motionLab, pal) { card -> onDrop(card.record) }
+            "saved" -> CollectionSection(
+                cards = savedCards,
+                headline = "Saved blocks",
+                site = "${savedCards.size} FAVORITE${if (savedCards.size == 1) "" else "S"}",
+                emptyMessage = "Tap the star on any block to save it here for quick access.",
+                tagPrefix = "saved",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
+                pal = pal,
+                onCard = { card ->
+                    onRecordRecent(card.id)
+                    onDrop(card.record)
+                }
+            )
+            "recent" -> CollectionSection(
+                cards = recentCards,
+                headline = "Recently used",
+                site = "${recentCards.size} RECENT",
+                emptyMessage = "Blocks you open or drop onto a board appear here.",
+                tagPrefix = "recent",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
+                pal = pal,
+                onCard = { card ->
+                    onRecordRecent(card.id)
+                    onDrop(card.record)
+                }
+            )
+            "motionlab" -> MotionLabSection(
+                all = motionLab,
+                pal = pal,
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite
+            ) { card ->
+                onRecordRecent(card.id)
+                onDrop(card.record)
+            }
             "bencho" -> ShelfSection(
                 cards = bencho,
                 headline = "Block Kit // bencho",
@@ -192,6 +314,8 @@ fun HtmlBlockCatalogueTab(
                 tagline = "260 bencho · 30 sounds · MIT · props are the knobs",
                 initialShelf = "inputs",
                 tagPrefix = "bencho",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = openCard
             )
@@ -202,6 +326,8 @@ fun HtmlBlockCatalogueTab(
                 tagline = "16 reactbits · MIT · Commons Clause · props are the knobs",
                 initialShelf = "textfx",
                 tagPrefix = "reactbits",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = openCard
             )
@@ -212,6 +338,8 @@ fun HtmlBlockCatalogueTab(
                 site = "blocks.so",
                 tagline = "81 blocks · MIT · full sections, live on the board, atoms editable",
                 tagPrefix = "blocksso",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = openCard
             )
@@ -222,6 +350,8 @@ fun HtmlBlockCatalogueTab(
                 site = "beui.dev",
                 tagline = "136 components · MIT · animated React, live on the board, atoms editable",
                 tagPrefix = "beui",
+                favoriteIds = favoriteSet,
+                onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = openCard
             )
@@ -230,9 +360,55 @@ fun HtmlBlockCatalogueTab(
 }
 
 @Composable
+private fun CollectionSection(
+    cards: List<KitsCard>,
+    headline: String,
+    site: String,
+    emptyMessage: String,
+    tagPrefix: String,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    pal: KitsPalette,
+    onCard: (KitsCard) -> Unit
+) {
+    if (cards.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
+            SectionHead(headline, site, pal)
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = emptyMessage,
+                    fontFamily = Jakarta,
+                    fontSize = 14.sp,
+                    color = pal.inkMuted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+    } else {
+        CatalogueGrid(tag = "${tagPrefix}_grid") {
+            header { SectionHead(headline, site, pal) }
+            items(cards, key = { it.id }) { card ->
+                KitsCardView(
+                    card = card,
+                    pal = pal,
+                    isFavorite = card.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(card.id) },
+                    onCard = onCard
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MotionLabSection(
     all: List<KitsCard>,
     pal: KitsPalette,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     onDrop: (KitsCard) -> Unit
 ) {
     var brand by remember { mutableStateOf("all") }
@@ -257,41 +433,27 @@ private fun MotionLabSection(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 14.5.dp)) {
-        SectionHead("Block Kit // motion lab", "${visible.size} / ${all.size}", pal)
-        SearchField(query, { query = it }, "${all.size}", pal, Modifier.padding(top = 10.dp))
-        PillRow(Modifier.padding(top = 10.dp), tag = "motionlab_brand_row", gap = 5.dp) {
-            item { KitsPill("All", brand == "all", small = false, pal = pal, tag = "motionlab_brand_all") { brand = "all" } }
-            items(listOf("beui" to "beUI", "reactbits" to "React Bits", "blocksso" to "blocks.so", "bencho" to "Bencho")) { (bid, label) ->
-                KitsPill(label, brand == bid, small = false, pal = pal, tag = "motionlab_brand_$bid") { brand = bid }
-            }
-        }
-        PillRow(Modifier.padding(top = 10.dp), tag = "motionlab_family_row", gap = 5.dp) {
-            item { KitsPill("All", family == "all", small = true, pal = pal, tag = "motionlab_family_all") { family = "all" } }
-            items(families, key = { it.key }) { entry ->
-                KitsPill("${entry.key} ${entry.value}", family == entry.key, small = true, pal = pal, tag = "motionlab_family_${entry.key}") {
-                    family = entry.key
+    CatalogueGrid(tag = "motionlab_grid", topPadding = 14.5.dp, gap = 9.dp) {
+        header { SectionHead("Block Kit // motion lab", "${visible.size} / ${all.size}", pal) }
+        header { SearchField(query, { query = it }, "${all.size}", pal, Modifier) }
+        header {
+            PillRow(tag = "motionlab_family_row", gap = 5.dp) {
+                item { KitsPill("All", family == "all", small = true, pal = pal, tag = "motionlab_family_all") { family = "all" } }
+                items(families, key = { it.key }) { entry ->
+                    KitsPill("${entry.key} ${entry.value}", family == entry.key, small = true, pal = pal, tag = "motionlab_family_${entry.key}") {
+                        family = entry.key
+                    }
                 }
             }
         }
-        // Web's scrolled pill row keeps a 4.8 px horizontal scrollbar track.
-        Spacer(Modifier.height(5.dp))
-        CountLine(blocks = all.size, pal = pal)
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = (-5).dp)
-                    .testTag("motionlab_grid"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                items(visible, key = { it.id }) { card ->
-                    MotionLabCardView(card, pal) { onDrop(card) }
-                }
-            }
+        header { CountLine(blocks = all.size, pal = pal) }
+        items(visible, key = { it.id }) { card ->
+            MotionLabCardView(
+                card = card,
+                pal = pal,
+                isFavorite = card.id in favoriteIds,
+                onToggleFavorite = { onToggleFavorite(card.id) }
+            ) { onDrop(card) }
         }
     }
 }
@@ -304,6 +466,8 @@ private fun ShelfSection(
     tagline: String,
     initialShelf: String,
     tagPrefix: String,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     pal: KitsPalette,
     onCard: (KitsCard) -> Unit
 ) {
@@ -318,20 +482,32 @@ private fun ShelfSection(
             card.purpose == shelf && (screen == "all" || card.screens.contains(screen))
         }
     }
-    Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
-        SectionHead(headline, site, pal)
-        PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_purpose_row") {
-            items(shelves, key = { it.first }) { (pid, label, count) ->
-                SmallPill("$label $count", shelf == pid, pal, "${tagPrefix}_purpose_$pid") { shelf = pid }
+    CatalogueGrid(tag = "${tagPrefix}_grid") {
+        header { SectionHead(headline, site, pal) }
+        header {
+            PillRow(tag = "${tagPrefix}_purpose_row") {
+                items(shelves, key = { it.first }) { (pid, label, count) ->
+                    SmallPill("$label $count", shelf == pid, pal, "${tagPrefix}_purpose_$pid") { shelf = pid }
+                }
             }
         }
-        PillRow(Modifier.padding(top = 6.dp), tag = "${tagPrefix}_screen_row") {
-            items(listOf("all" to "All", "touch" to "touch", "hover" to "hover-only", "self" to "self-running")) { (sid, label) ->
-                ScreenPill(label, screen == sid, pal, "${tagPrefix}_screen_$sid") { screen = sid }
+        header {
+            PillRow(tag = "${tagPrefix}_screen_row") {
+                items(listOf("all" to "All", "touch" to "touch", "hover" to "hover-only", "self" to "self-running")) { (sid, label) ->
+                    ScreenPill(label, screen == sid, pal, "${tagPrefix}_screen_$sid") { screen = sid }
+                }
             }
         }
-        Tagline(tagline, pal)
-        CardGrid(visible, pal, "${tagPrefix}_grid", onCard)
+        header { Tagline(tagline, pal) }
+        items(visible, key = { it.id }) { card ->
+            KitsCardView(
+                card = card,
+                pal = pal,
+                isFavorite = card.id in favoriteIds,
+                onToggleFavorite = { onToggleFavorite(card.id) },
+                onCard = onCard
+            )
+        }
     }
 }
 
@@ -343,6 +519,8 @@ private fun FamilySection(
     site: String,
     tagline: String,
     tagPrefix: String,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     pal: KitsPalette,
     onCard: (KitsCard) -> Unit
 ) {
@@ -356,32 +534,40 @@ private fun FamilySection(
     val visible = remember(cards, family) {
         if (family == "all") cards else cards.filter { it.category == family }
     }
-    Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
-        SectionHead(headline, site, pal)
-        PillRow(Modifier.padding(top = 8.dp), tag = "${tagPrefix}_family_row") {
-            items(pills, key = { it.first }) { (fid, label, count) ->
-                SmallPill("$label $count", family == fid, pal, "${tagPrefix}_family_$fid") { family = fid }
+    CatalogueGrid(tag = "${tagPrefix}_grid") {
+        header { SectionHead(headline, site, pal) }
+        header {
+            PillRow(tag = "${tagPrefix}_family_row") {
+                items(pills, key = { it.first }) { (fid, label, count) ->
+                    SmallPill("$label $count", family == fid, pal, "${tagPrefix}_family_$fid") { family = fid }
+                }
             }
         }
-        Tagline(tagline, pal)
-        CardGrid(visible, pal, "${tagPrefix}_grid", onCard)
+        header { Tagline(tagline, pal) }
+        items(visible, key = { it.id }) { card ->
+            KitsCardView(
+                card = card,
+                pal = pal,
+                isFavorite = card.id in favoriteIds,
+                onToggleFavorite = { onToggleFavorite(card.id) },
+                onCard = onCard
+            )
+        }
     }
 }
 
 @Composable
 private fun SectionHead(title: String, right: String, pal: KitsPalette) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 0.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             // Web .k-head has the CSS `uppercase` class.
             text = title.uppercase(java.util.Locale.US),
             fontFamily = Mono,
-            fontSize = 6.8.sp,
-            lineHeight = 9.3.sp,
+            fontSize = 11.5.sp,
+            lineHeight = 15.7.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 1.088.sp,
             color = pal.ink.copy(alpha = 0.8f),
@@ -391,8 +577,8 @@ private fun SectionHead(title: String, right: String, pal: KitsPalette) {
         Text(
             text = right,
             fontFamily = Mono,
-            fontSize = 6.2.sp,
-            lineHeight = 9.sp,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
             letterSpacing = 0.62.sp,
             color = pal.inkMuted,
             maxLines = 1
@@ -412,8 +598,7 @@ private fun SearchField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp)
-            .height(40.dp)
+            .height(48.dp)
     ) {
         Box(
             modifier = Modifier
@@ -440,13 +625,13 @@ private fun SearchField(
             contentAlignment = Alignment.CenterStart
         ) {
             if (value.isEmpty()) {
-                Text("Search blocks", fontFamily = Jakarta, fontSize = 9.sp, lineHeight = 12.sp, color = pal.inkMuted)
+                Text("Search blocks", fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 16.7.sp, color = pal.inkMuted)
             }
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 9.sp, lineHeight = 12.sp, color = pal.ink),
+                textStyle = TextStyle(fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 16.7.sp, color = pal.ink),
                 modifier = Modifier.fillMaxWidth().testTag("motionlab_search")
             )
         }
@@ -462,8 +647,8 @@ private fun SearchField(
             Text(
                 "⌘K",
                 fontFamily = Mono,
-                fontSize = 5.8.sp,
-                lineHeight = 8.7.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 15.7.sp,
                 letterSpacing = 0.232.sp,
                 color = pal.inkMuted
             )
@@ -480,7 +665,6 @@ private fun PillRow(
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth().testTag(tag),
-        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
         content = content
@@ -497,13 +681,13 @@ private fun CountLine(blocks: Int, pal: KitsPalette) {
             append(" · four ecosystems · tap a card to drop it")
         },
         fontFamily = Mono,
-        fontSize = 6.1.sp,
-        lineHeight = 9.15.sp,
+        fontSize = 11.sp,
+        lineHeight = 16.5.sp,
         letterSpacing = 0.244.sp,
         color = pal.inkMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)
+        modifier = Modifier.fillMaxWidth()
     )
 }
 
@@ -512,36 +696,40 @@ private fun Tagline(text: String, pal: KitsPalette) {
     Text(
         text = text,
         fontFamily = Mono,
-        fontSize = 6.3.sp,
-        lineHeight = 9.2.sp,
+        fontSize = 11.sp,
+        lineHeight = 16.1.sp,
         color = pal.inkMuted,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+        modifier = Modifier.fillMaxWidth()
     )
 }
 
+/**
+ * One scroll container for a Kits section: the head, pills and tagline are
+ * full-width rows inside the grid, so they scroll away and the cards always
+ * get the rest of the sheet height. The sheet body is short (the header and
+ * tab rows take most of it), so fixed headers would leave no room for cards.
+ */
 @Composable
-private fun CardGrid(
-    cards: List<KitsCard>,
-    pal: KitsPalette,
+private fun CatalogueGrid(
     tag: String,
-    onCard: (KitsCard) -> Unit
+    topPadding: Dp = 15.dp,
+    gap: Dp = 8.dp,
+    content: LazyGridScope.() -> Unit
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 9.dp)
-            .testTag(tag),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(cards, key = { it.id }) { card ->
-            KitsCardView(card, pal, onCard)
-        }
-    }
+        modifier = Modifier.fillMaxSize().testTag(tag),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        content = content
+    )
+}
+
+private fun LazyGridScope.header(content: @Composable () -> Unit) {
+    item(span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
 private data class KitsPalette(
@@ -596,24 +784,31 @@ private fun BrandPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(if (selected) pal.cobalt else pal.card)
-            .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontFamily = Jakarta,
-            fontSize = 9.sp,
-            lineHeight = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) pal.cobaltInk else pal.inkMuted,
-            maxLines = 1
-        )
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(shape)
+                .background(if (selected) pal.cobalt else pal.card)
+                .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
+                .padding(horizontal = 13.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontFamily = Jakarta,
+                fontSize = 13.sp,
+                lineHeight = 15.1.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) pal.cobaltInk else pal.inkMuted,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -630,25 +825,32 @@ private fun KitsPill(
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
-            .height(if (small) 25.dp else 28.dp)
-            .clip(shape)
-            .background(if (selected) pal.ink else pal.card)
-            .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (small) 8.dp else 9.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontFamily = Mono,
-            fontSize = if (small) 6.2.sp else 6.6.sp,
-            lineHeight = if (small) 9.3.sp else 9.9.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = if (small) 0.248.sp else 0.264.sp,
-            color = if (selected) pal.bg else pal.inkMuted,
-            maxLines = 1
-        )
+        Box(
+            modifier = Modifier
+                .height(if (small) 25.dp else 28.dp)
+                .clip(shape)
+                .background(if (selected) pal.ink else pal.card)
+                .border(1.dp, if (selected) Color.Transparent else pal.line, shape)
+                .padding(horizontal = if (small) 8.dp else 9.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontFamily = Mono,
+                fontSize = if (small) 6.6.sp else 7.sp,
+                lineHeight = if (small) 9.3.sp else 9.9.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = if (small) 0.248.sp else 0.264.sp,
+                color = if (selected) pal.bg else pal.inkMuted,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -657,24 +859,31 @@ private fun SmallPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
-            .height(27.dp)
-            .clip(shape)
-            .background(if (selected) pal.lav else pal.surface)
-            .border(1.dp, if (selected) pal.lav else pal.line, shape)
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontFamily = Mono,
-            fontSize = 6.9.sp,
-            lineHeight = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) Color(0xFF18181B) else pal.ink2,
-            maxLines = 1
-        )
+        Box(
+            modifier = Modifier
+                .height(27.dp)
+                .clip(shape)
+                .background(if (selected) pal.lav else pal.surface)
+                .border(1.dp, if (selected) pal.lav else pal.line, shape)
+                .padding(horizontal = 11.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontFamily = Mono,
+                fontSize = 11.5.sp,
+                lineHeight = 14.8.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) Color(0xFF18181B) else pal.ink2,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -683,24 +892,31 @@ private fun ScreenPill(label: String, selected: Boolean, pal: KitsPalette, tag: 
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
-            .height(25.dp)
-            .clip(shape)
-            .background(if (selected) pal.ink else pal.surface)
-            .border(1.dp, if (selected) pal.ink else pal.line, shape)
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontFamily = Mono,
-            fontSize = 6.6.sp,
-            lineHeight = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) pal.surface else pal.ink2,
-            maxLines = 1
-        )
+        Box(
+            modifier = Modifier
+                .height(25.dp)
+                .clip(shape)
+                .background(if (selected) pal.ink else pal.surface)
+                .border(1.dp, if (selected) pal.ink else pal.line, shape)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontFamily = Mono,
+                fontSize = 11.5.sp,
+                lineHeight = 15.2.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) pal.surface else pal.ink2,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -852,7 +1068,7 @@ internal fun KitsBlockDetailScreen(
                     fontFamily = Jakarta,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 15.sp,
+                    lineHeight = 20.sp,
                     letterSpacing = (-0.3).sp,
                     color = pal.ink,
                     maxLines = 1,
@@ -862,7 +1078,7 @@ internal fun KitsBlockDetailScreen(
                 Text(
                     text = "${brandText.uppercase(Locale.US)} / BLOCK DETAIL",
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 6.4.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 0.96.sp,
                     color = pal.inkMuted,
                     maxLines = 1,
@@ -924,7 +1140,7 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = site,
                             fontFamily = Mono,
-                            fontSize = 5.4.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.43.sp,
                             color = Color(0xFF3B3833),
                             maxLines = 1
@@ -943,7 +1159,7 @@ internal fun KitsBlockDetailScreen(
                             text = displayName,
                             fontFamily = Jakarta,
                             fontSize = 15.sp,
-                            lineHeight = 15.sp,
+                            lineHeight = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.45).sp,
                             color = pal.ink,
@@ -953,8 +1169,8 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = description,
                             fontFamily = Jakarta,
-                            fontSize = 7.6.sp,
-                            lineHeight = 10.6.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 16.7.sp,
                             color = pal.inkMuted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -970,7 +1186,7 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = "MIT",
                             fontFamily = Mono,
-                            fontSize = 5.4.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.43.sp,
                             color = pal.inkMuted,
                             maxLines = 1
@@ -1020,7 +1236,7 @@ internal fun KitsBlockDetailScreen(
                                     Text(
                                         text = knob.label,
                                         fontFamily = Mono,
-                                        fontSize = 5.3.sp,
+                                        fontSize = 10.5.sp,
                                         letterSpacing = 0.53.sp,
                                         color = pal.inkMuted,
                                         maxLines = 1
@@ -1037,7 +1253,7 @@ internal fun KitsBlockDetailScreen(
                                         Text(
                                             text = knob.value,
                                             fontFamily = Mono,
-                                            fontSize = 7.6.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = pal.ink,
                                             maxLines = 1
@@ -1067,8 +1283,8 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = line,
                             fontFamily = Mono,
-                            fontSize = 5.8.sp,
-                            lineHeight = 9.86.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 17.8.sp,
                             fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
                             color = if (idx == 0) pal.ink else pal.inkMuted
                         )
@@ -1083,7 +1299,7 @@ internal fun KitsBlockDetailScreen(
                     Box(
                         modifier = Modifier
                             .weight(1.35f)
-                            .height(35.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (dark) Color(0xFF638BFF) else Color(0xFF2457D6))
                             .clickable { onDrop(card.record) }
@@ -1093,7 +1309,7 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = "Drop on board",
                             fontFamily = Jakarta,
-                            fontSize = 7.8.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight(750),
                             color = Color(0xFF08102A),
                             maxLines = 1
@@ -1102,7 +1318,7 @@ internal fun KitsBlockDetailScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(35.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.card)
                             .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1116,7 +1332,7 @@ internal fun KitsBlockDetailScreen(
                         Text(
                             text = "Copy code",
                             fontFamily = Jakarta,
-                            fontSize = 7.8.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight(750),
                             color = pal.ink,
                             maxLines = 1
@@ -1138,8 +1354,8 @@ private fun KitDetailSectionHeader(title: String, chip: String, pal: KitsPalette
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.5.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.5.sp,
             letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
             color = pal.ink.copy(alpha = 0.82f),
@@ -1148,8 +1364,8 @@ private fun KitDetailSectionHeader(title: String, chip: String, pal: KitsPalette
         Text(
             text = chip.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.7.sp,
             letterSpacing = 0.6.sp,
             color = pal.inkMuted,
             maxLines = 1
@@ -1173,19 +1389,22 @@ private fun KitDetailInfoRow(
         Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 7.8.sp,
-            color = pal.inkMuted,
-            modifier = Modifier.weight(1f)
+            fontSize = 12.sp,
+            color = pal.inkMuted
         )
+        // Weighted value: a long Source path wraps into an ellipsis at the card edge
+        // instead of running past it, and short values still sit on the right.
         Text(
             text = value,
             fontFamily = Mono,
-            fontSize = 6.2.sp,
+            fontSize = 11.sp,
             letterSpacing = 0.372.sp,
             fontWeight = FontWeight.Medium,
             color = if (code) pal.inkMuted else pal.ink,
+            textAlign = TextAlign.End,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -1248,7 +1467,7 @@ private fun KitsDetailPanel(
                     Text(
                         text = "${card.brandLabel.uppercase()} / BLOCK DETAIL",
                         fontFamily = Mono,
-                        fontSize = 6.6.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 0.6.sp,
                         color = pal.inkMuted,
                         maxLines = 1
@@ -1282,7 +1501,7 @@ private fun KitsDetailPanel(
                         .border(1.dp, pal.lineStrong, RoundedCornerShape(999.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
-                    Text(site, fontFamily = Mono, fontSize = 6.4.sp, color = pal.ink, maxLines = 1)
+                    Text(site, fontFamily = Mono, fontSize = 11.sp, color = pal.ink, maxLines = 1)
                 }
             }
             Row(
@@ -1303,8 +1522,8 @@ private fun KitsDetailPanel(
                     Text(
                         text = card.description.ifBlank { card.category.replace('-', ' ') },
                         fontFamily = Jakarta,
-                        fontSize = 8.6.sp,
-                        lineHeight = 11.5.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.7.sp,
                         color = pal.inkMuted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1317,7 +1536,7 @@ private fun KitsDetailPanel(
                         .border(1.dp, pal.line, RoundedCornerShape(999.dp))
                         .padding(horizontal = 6.dp, vertical = 3.dp)
                 ) {
-                    Text("MIT", fontFamily = Mono, fontSize = 6.2.sp, color = pal.inkMuted, maxLines = 1)
+                    Text("MIT", fontFamily = Mono, fontSize = 11.sp, color = pal.inkMuted, maxLines = 1)
                 }
             }
             Column(
@@ -1351,7 +1570,7 @@ private fun KitsDetailPanel(
             Text(
                 text = "Drop on board",
                 fontFamily = Jakarta,
-                fontSize = 10.5.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = pal.cobaltInk,
                 maxLines = 1
@@ -1366,11 +1585,11 @@ private fun KitInfoRow(label: String, value: String, pal: KitsPalette) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontFamily = Jakarta, fontSize = 8.sp, color = pal.inkMuted, modifier = Modifier.weight(1f))
+        Text(label, fontFamily = Jakarta, fontSize = 12.sp, color = pal.inkMuted, modifier = Modifier.weight(1f))
         Text(
             text = value,
             fontFamily = Mono,
-            fontSize = 7.4.sp,
+            fontSize = 11.5.sp,
             color = pal.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1383,7 +1602,50 @@ private fun KitInfoRow(label: String, value: String, pal: KitsPalette) {
  * and category + brand name. Tapping drops the real block on the board.
  */
 @Composable
-private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> Unit) {
+private fun FavoriteStarButton(
+    isFavorite: Boolean,
+    name: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = if (isFavorite) "Remove $name from favorites" else "Save $name to favorites"
+            }
+            .testTag(tag),
+        contentAlignment = Alignment.TopStart
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(4.dp)
+                .size(24.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0xB818181B))
+                .border(0.8.dp, Color(0x44FFFFFF), androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = null,
+                tint = if (isFavorite) Color(0xFFF59E0B) else Color(0xFFF4F4F5),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MotionLabCardView(
+    card: KitsCard,
+    pal: KitsPalette,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onClick: () -> Unit
+) {
     val context = LocalContext.current
     val previewAsset = card.benchFrame ?: card.previewAsset
     val preview by produceState<ImageBitmap?>(initialValue = null, previewAsset) {
@@ -1415,9 +1677,6 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
         ) {
             if (preview != null) {
                 val bmp = preview!!
-                // Web bench frames (480 x 258, cropped 1 px inside the bench border)
-                // already hold the live component at card scale; fit them whole.
-                // Older tall page captures still crop from their top edge.
                 val isBenchFrame = card.benchFrame != null
                 val tall = !isBenchFrame && bmp.height.toFloat() / bmp.width.toFloat() >= 0.54f
                 Image(
@@ -1428,6 +1687,13 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
                     modifier = Modifier.fillMaxSize().testTag("block_preview_${card.id}")
                 )
             }
+            FavoriteStarButton(
+                isFavorite = isFavorite,
+                name = card.name,
+                tag = "favorite_block_${card.id}",
+                onClick = onToggleFavorite,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
         }
         Column(modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 5.dp, bottom = 6.dp)) {
             Row(
@@ -1438,8 +1704,8 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
                 Text(
                     text = card.name,
                     fontFamily = Jakarta,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.7.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 17.4.sp,
                     fontWeight = FontWeight(750),
                     letterSpacing = (-0.19).sp,
                     color = Color(0xFFF1F1F2),
@@ -1450,8 +1716,8 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
                 Text(
                     text = card.kind.uppercase(),
                     fontFamily = Mono,
-                    fontSize = 5.2.sp,
-                    lineHeight = 7.8.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 15.7.sp,
                     letterSpacing = 0.468.sp,
                     color = pal.inkMuted,
                     maxLines = 1
@@ -1465,8 +1731,8 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
                 Text(
                     text = card.category,
                     fontFamily = Jakarta,
-                    fontSize = 7.2.sp,
-                    lineHeight = 10.8.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 17.2.sp,
                     color = pal.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1475,8 +1741,8 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
                 Text(
                     text = card.brandKey.uppercase(),
                     fontFamily = Mono,
-                    fontSize = 5.2.sp,
-                    lineHeight = 7.8.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 15.7.sp,
                     letterSpacing = 0.416.sp,
                     color = pal.inkMuted.copy(alpha = 0.85f),
                     maxLines = 1
@@ -1487,7 +1753,13 @@ private fun MotionLabCardView(card: KitsCard, pal: KitsPalette, onClick: () -> U
 }
 
 @Composable
-private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) -> Unit) {
+private fun KitsCardView(
+    card: KitsCard,
+    pal: KitsPalette,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onCard: (KitsCard) -> Unit
+) {
     val context = LocalContext.current
     val preview by produceState<ImageBitmap?>(initialValue = null, card.previewAsset) {
         value = withContext(Dispatchers.IO) {
@@ -1526,6 +1798,13 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) ->
                         .testTag("block_preview_${card.id}")
                 )
             }
+            FavoriteStarButton(
+                isFavorite = isFavorite,
+                name = card.name,
+                tag = "favorite_block_${card.id}",
+                onClick = onToggleFavorite,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
             val badgeShape = RoundedCornerShape(999.dp)
             Box(
                 modifier = Modifier
@@ -1539,8 +1818,8 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) ->
                 Text(
                     text = card.brandLabel,
                     fontFamily = Mono,
-                    fontSize = 5.6.sp,
-                    lineHeight = 7.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.1.sp,
                     color = pal.ink,
                     maxLines = 1
                 )
@@ -1551,8 +1830,8 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) ->
                 Text(
                     text = card.name,
                     fontFamily = Jakarta,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 16.4.sp,
                     fontWeight = FontWeight.Bold,
                     color = pal.ink,
                     maxLines = 1,
@@ -1563,8 +1842,8 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) ->
                 Text(
                     text = card.category.replace('-', ' ').uppercase(),
                     fontFamily = Mono,
-                    fontSize = 6.sp,
-                    lineHeight = 8.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 14.7.sp,
                     color = pal.ink,
                     maxLines = 1
                 )
@@ -1573,8 +1852,8 @@ private fun KitsCardView(card: KitsCard, pal: KitsPalette, onCard: (KitsCard) ->
             Text(
                 text = card.description.ifBlank { card.category.replace('-', ' ') },
                 fontFamily = Jakarta,
-                fontSize = 7.4.sp,
-                lineHeight = 9.5.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 14.8.sp,
                 color = pal.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

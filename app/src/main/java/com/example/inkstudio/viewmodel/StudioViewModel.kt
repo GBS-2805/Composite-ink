@@ -108,7 +108,6 @@ data class StudioUiState(
     val tokens: DesignTokens = KitsRepository.STARTER_TOKENS,
     val artboards: List<Artboard> = listOf(KitsRepository.ARTBOARD_PRESETS.first()),
     val activeArtboardId: String = KitsRepository.ARTBOARD_PRESETS.first().id,
-    val recentDeviceIds: List<String> = emptyList(),
     val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
         .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
     val groups: List<LayerGroup> = emptyList(),
@@ -120,14 +119,19 @@ data class StudioUiState(
     val lastPrimaryPenTool: ToolId = ToolId.PEN,
     val activeLeftAsset: LeftWheelAsset = LeftWheelAsset.SHAPES,
     val activeSheet: SheetTab? = null,
-    val sheetHeightPercent: Float = 38f,
+    val sheetHeightPercent: Float = 50f,
+    val recentDeviceIds: List<String> = emptyList(),
+    val focusArtboardName: Boolean = false,
     val activeColorHex: String = KitsRepository.STARTER_TOKENS.primaryHex,
     val polygonSides: Int = 6,
     val gridMode: GridMode = GridMode.DOTS,
     val gridSize: Float = 8f,
+    val gridOpacity: Float = 1f,
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = true,
     val smartGuidesEnabled: Boolean = true,
+    val snapThreshold: Float = 6f,
+    val recentColors: List<String> = emptyList(),
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
     val motion: MotionState = MotionState(),
@@ -137,6 +141,7 @@ data class StudioUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val announcement: String = "",
+    val announcementUndoable: Boolean = false,
     // Catalogue & Studio Bench state
     val brands: List<BrandInfo> = emptyList(),
     val catalogueItems: List<CatalogueItem> = emptyList(),
@@ -161,6 +166,10 @@ data class StudioUiState(
     val showIcons: Boolean = true,
     val wheelSize: Float = 1f,
     val cornerDistance: Float = 4f,
+    val favoriteBlockIds: List<String> = emptyList(),
+    val recentBlockIds: List<String> = emptyList(),
+    // Stay hidden until persisted settings load so returning users never see a flash.
+    val onboardingDismissed: Boolean = true,
     val styleSets: List<SavedStyleSet> = emptyList(),
     // Real HTML block catalogue, runtime bridge state and source panel
     val htmlBlocks: List<HtmlBlockRecord> = emptyList(),
@@ -174,6 +183,8 @@ data class StudioUiState(
     // Web atom picking: live block pieces, atom mode node and the picked piece.
     val blockAtoms: Map<String, List<BlockAtom>> = emptyMap(),
     val blockAtomNatH: Map<String, Float> = emptyMap(),
+    val blockContentBox: Map<String, com.example.inkstudio.model.BlockContentBox> = emptyMap(),
+    val pendingNaturalFit: Set<String> = emptySet(),
     val atomModeNodeId: String? = null,
     val atomSelectedId: String? = null,
     val atomPick: AtomPick? = null,
@@ -238,6 +249,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     showIcons = appSettings.showIcons,
                     wheelSize = appSettings.wheelSize.coerceIn(0.7f, 1.3f),
                     cornerDistance = appSettings.cornerDistance.coerceIn(2f, 24f),
+                    favoriteBlockIds = appSettings.favoriteBlockIds,
+                    recentBlockIds = appSettings.recentBlockIds,
+                    onboardingDismissed = appSettings.onboardingDismissed,
+                    snapThreshold = appSettings.snapThreshold.coerceIn(1f, 32f),
+                    gridOpacity = appSettings.gridOpacity.coerceIn(0f, 1f),
+                    recentColors = appSettings.recentColors.take(12),
                     styleSets = styleSets
                 )
             }
@@ -326,12 +343,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(themeDark = !it.themeDark) }
     }
 
-    fun announce(msg: String) {
-        _uiState.update { it.copy(announcement = msg) }
+    fun announce(msg: String, undoable: Boolean = false) {
+        _uiState.update { it.copy(announcement = msg, announcementUndoable = undoable) }
         announcementJob?.cancel()
         announcementJob = viewModelScope.launch {
-            delay(2400L)
-            _uiState.update { if (it.announcement == msg) it.copy(announcement = "") else it }
+            delay(if (undoable) 5000L else 2400L)
+            _uiState.update {
+                if (it.announcement == msg) it.copy(announcement = "", announcementUndoable = false) else it
+            }
         }
     }
 
@@ -413,7 +432,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeTool = tool,
                 lastPrimarySelectTool = if (tool == ToolId.SELECT || tool == ToolId.DIRECT_SELECT) tool else it.lastPrimarySelectTool,
                 lastPrimaryPenTool = if (tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) tool else it.lastPrimaryPenTool,
-                editingTextNodeId = if (tool != ToolId.SELECT && tool != ToolId.TEXT) null else it.editingTextNodeId
+                editingTextNodeId = if (tool != ToolId.SELECT && tool != ToolId.TEXT) null else it.editingTextNodeId,
+                // A tool change drops an unfinished pen path so the draft bar
+                // cannot outlive Pen mode.
+                penDraftAnchors = if (tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) it.penDraftAnchors else emptyList()
             )
         }
     }
@@ -436,13 +458,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openSheet(tab: SheetTab?) {
         _uiState.update {
-            it.copy(activeSheet = tab, atomInlineEdit = if (tab != null) null else it.atomInlineEdit)
+            it.copy(
+                activeSheet = tab,
+                focusArtboardName = false,
+                sheetHeightPercent = if (tab != null && it.activeSheet == null) 50f else it.sheetHeightPercent,
+                atomInlineEdit = if (tab != null) null else it.atomInlineEdit
+            )
         }
     }
 
     /** Opens the Frame tab from the phone title, tag chip, or bottom bar. */
-    fun openFramePicker() {
-        openSheet(SheetTab.FRAME)
+    fun openFramePicker(focusName: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                activeSheet = SheetTab.FRAME,
+                focusArtboardName = focusName,
+                sheetHeightPercent = if (it.activeSheet == null) 50f else it.sheetHeightPercent,
+                atomInlineEdit = null
+            )
+        }
+    }
+
+    fun clearFrameNameFocus() {
+        _uiState.update { it.copy(focusArtboardName = false) }
+    }
+
+    /** Renames the active board only; pushes one undo snapshot for a valid change. */
+    fun renameArtboard(rawName: String) {
+        val name = rawName.trim().take(60)
+        val current = _uiState.value.artboard
+        if (name.isEmpty() || name == current.name) return
+        pushSnapshot()
+        updateActiveArtboard(recordHistory = false) { it.copy(name = name) }
+        announce("Renamed board to $name", undoable = true)
     }
 
     /** Keeps the last four picked device frames, newest first and without repeats. */
@@ -473,7 +521,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleSheet(tab: SheetTab) {
-        _uiState.update { it.copy(activeSheet = if (it.activeSheet == tab) null else tab) }
+        _uiState.update {
+            val next = if (it.activeSheet == tab) null else tab
+            it.copy(
+                activeSheet = next,
+                sheetHeightPercent = if (next != null && it.activeSheet == null) 50f else it.sheetHeightPercent
+            )
+        }
     }
 
     // --- Canvas & Nodes ---
@@ -535,6 +589,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setSmartGuidesEnabled(v: Boolean) {
         _uiState.update { it.copy(smartGuidesEnabled = v) }
     }
+    fun setSnapThreshold(v: Float) {
+        _uiState.update { it.copy(snapThreshold = v.coerceIn(1f, 32f)) }
+        persistSettings()
+    }
+    fun setGridOpacity(v: Float) {
+        val next = v.coerceIn(0f, 1f)
+        _uiState.update { s ->
+            val mode = if (next > 0.02f && s.gridMode == GridMode.NONE) GridMode.DOTS else s.gridMode
+            s.copy(gridOpacity = next, gridMode = mode)
+        }
+        persistSettings()
+    }
 
     fun updateActiveArtboard(recordHistory: Boolean = true, updater: (Artboard) -> Artboard) {
         val cur = _uiState.value
@@ -546,6 +612,57 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun setPolygonSides(sides: Int) = _uiState.update { it.copy(polygonSides = sides.coerceIn(3, 24)) }
     fun setLiveGuides(guides: List<SmartGuide>) = _uiState.update { it.copy(liveGuides = guides) }
+
+    fun addPinnedGuide(isVertical: Boolean) {
+        val board = _uiState.value.artboard
+        val pos = if (isVertical) (board.width / 2f) else (board.height / 2f)
+        val guide = com.example.inkstudio.model.PinnedGuide(
+            id = VectorMath.uid("gd"),
+            isVertical = isVertical,
+            position = pos.coerceAtLeast(0f)
+        )
+        updateActiveArtboard(recordHistory = true) { it.copy(pinnedGuides = it.pinnedGuides + guide) }
+        announce(if (isVertical) "Added vertical guide — drag handle to move" else "Added horizontal guide — drag handle to move")
+    }
+
+    fun movePinnedGuide(guideId: String, localPosition: Float, recordHistory: Boolean = false) {
+        val board = _uiState.value.artboard
+        val maxPos = board.let { g ->
+            val target = g.pinnedGuides.firstOrNull { it.id == guideId } ?: return
+            if (target.isVertical) g.width else g.height
+        }
+        val clamped = localPosition.coerceIn(0f, maxPos.coerceAtLeast(1f))
+        updateActiveArtboard(recordHistory = recordHistory) { ab ->
+            ab.copy(
+                pinnedGuides = ab.pinnedGuides.map { pg ->
+                    if (pg.id == guideId) pg.copy(position = clamped) else pg
+                }
+            )
+        }
+    }
+
+    fun removePinnedGuide(guideId: String) {
+        updateActiveArtboard(recordHistory = true) { ab ->
+            ab.copy(pinnedGuides = ab.pinnedGuides.filterNot { it.id == guideId })
+        }
+        announce("Removed guide")
+    }
+
+    fun clearPinnedGuides() {
+        val board = _uiState.value.artboard
+        if (board.pinnedGuides.isEmpty()) return
+        updateActiveArtboard(recordHistory = true) { it.copy(pinnedGuides = emptyList()) }
+        announce("Cleared all guides")
+    }
+
+    fun recordRecentColor(hex: String) {
+        val norm = com.example.inkstudio.engine.LayoutMath.normalizeHex6(hex) ?: return
+        _uiState.update { s ->
+            val next = (listOf(norm) + s.recentColors.filterNot { it.equals(norm, ignoreCase = true) }).take(12)
+            s.copy(recentColors = next)
+        }
+        persistSettings()
+    }
 
     /** Applies a preset size/name/tags to the active artboard. It does not add a board. */
     fun setArtboard(preset: Artboard) {
@@ -571,7 +688,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         // A device preset changes the board size and adds a frame around it;
         // refit so the whole mockup stays visible right away.
         fitBoard(announce = false)
-        announce("${preset.name} · ${preset.group}")
+        announce("${preset.name} · ${preset.group}", undoable = true)
     }
 
     /** Puts a device frame around the active artboard, or removes it when the id is blank. */
@@ -597,7 +714,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (frame != null) rememberDevice(frame.id)
         fitBoard(announce = false)
-        announce(if (frame != null) "Frame: ${frame.name}" else "Frame removed")
+        announce(if (frame != null) "Frame: ${frame.name}" else "Frame removed", undoable = true)
     }
 
     /** Changes the metal colour of the active device frame; blank returns to the model colour. */
@@ -606,7 +723,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         updateActiveArtboard { ab ->
             ab.copy(deviceFinish = if (ab.device.isBlank()) "" else finish?.id ?: "")
         }
-        announce(if (finish != null) "Frame colour: ${finish.name}" else "Frame colour: model default")
+        announce(if (finish != null) "Frame colour: ${finish.name}" else "Frame colour: model default", undoable = true)
     }
 
     /** Adds a preset board to the right of the last board and makes it active. */
@@ -672,6 +789,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Applied ${tokens.name} tokens")
     }
 
+    /** Edits one colour of the board token set and re-applies it to token-bound layers. */
+    fun updateTokenColor(key: String, hex: String) {
+        val s = _uiState.value
+        val t = s.tokens
+        val next = when (key) {
+            "primary" -> t.copy(primaryHex = hex)
+            "accent" -> t.copy(accentHex = hex)
+            "surface" -> t.copy(surfaceHex = hex)
+            "ink" -> t.copy(inkHex = hex)
+            "muted" -> t.copy(mutedHex = hex)
+            else -> return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                tokens = next,
+                activeColorHex = if (key == "primary") hex else cur.activeColorHex,
+                nodes = KitsRepository.applyTokensToScene(cur.nodes, next)
+            )
+        }
+        recordRecentColor(hex)
+        announce("${key.replaceFirstChar { it.uppercase() }} token set to $hex")
+    }
+
     fun setWheelPalette(palette: WheelPalette) {
         _uiState.update { it.copy(wheelPalette = palette) }
         persistSettings()
@@ -709,12 +850,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             fadeUnused = s.fadeUnused,
             showIcons = s.showIcons,
             wheelSize = s.wheelSize,
-            cornerDistance = s.cornerDistance
+            cornerDistance = s.cornerDistance,
+            favoriteBlockIds = s.favoriteBlockIds,
+            recentBlockIds = s.recentBlockIds,
+            onboardingDismissed = s.onboardingDismissed,
+            snapThreshold = s.snapThreshold,
+            gridOpacity = s.gridOpacity,
+            recentColors = s.recentColors
         )
         viewModelScope.launch {
             val context = getApplication<Application>()
             withContext(Dispatchers.IO) { AppSettingsStore.save(context, settings) }
         }
+    }
+
+    fun dismissOnboardingTips() {
+        _uiState.update { it.copy(onboardingDismissed = true) }
+        persistSettings()
+    }
+
+    fun showOnboardingTips() {
+        _uiState.update { it.copy(onboardingDismissed = false, activeSheet = null) }
+        persistSettings()
+    }
+
+    fun toggleFavoriteBlock(blockId: String) {
+        val added = blockId !in _uiState.value.favoriteBlockIds
+        _uiState.update { s ->
+            val next = if (added) listOf(blockId) + s.favoriteBlockIds.filterNot { it == blockId }
+            else s.favoriteBlockIds.filterNot { it == blockId }
+            s.copy(favoriteBlockIds = next)
+        }
+        persistSettings()
+        announce(if (added) "Saved to favorites" else "Removed from favorites")
+    }
+
+    fun recordRecentBlock(blockId: String) {
+        _uiState.update { s ->
+            val next = (listOf(blockId) + s.recentBlockIds.filterNot { it == blockId }).take(20)
+            s.copy(recentBlockIds = next)
+        }
+        persistSettings()
     }
 
     /** Saves the selected component block style and the current board tokens. */
@@ -918,6 +1094,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(nodes = next) }
     }
 
+    fun setBatchVisibility(ids: Collection<String>, visible: Boolean) {
+        val idSet = ids.toSet()
+        if (idSet.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id in idSet) it.copy(visible = visible) else it })
+        }
+        announce(if (visible) "Shown ${idSet.size} layers" else "Hidden ${idSet.size} layers")
+    }
+
+    fun setBatchLocked(ids: Collection<String>, locked: Boolean) {
+        val idSet = ids.toSet()
+        if (idSet.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { if (it.id in idSet) it.copy(locked = locked) else it })
+        }
+        announce(if (locked) "Locked ${idSet.size} layers" else "Unlocked ${idSet.size} layers")
+    }
+
+    fun deleteLayersByIds(ids: Collection<String>) {
+        val idSet = ids.toSet()
+        if (idSet.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val nextNodes = s.nodes.filterNot { it.id in idSet }
+            s.copy(
+                nodes = nextNodes,
+                groups = LayerTree.pruneGroups(s.groups, nextNodes),
+                selectedIds = s.selectedIds.filterNot { it in idSet },
+                editingTextNodeId = s.editingTextNodeId?.takeUnless { it in idSet }
+            )
+        }
+        announce("Deleted ${idSet.size} layers")
+    }
+
     fun setEditingTextNode(nodeId: String?) {
         _uiState.update { it.copy(editingTextNodeId = nodeId) }
     }
@@ -963,9 +1175,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val benchoSlug = if (record.brand == "bencho" || record.id.startsWith("bencho-")) {
             record.id.removePrefix("bencho-")
         } else null
-        val node = HtmlBlockRules.buildHtmlBlockNode(record.id, record.name, s.activeArtboardId, zone, existing, benchoBlock = benchoSlug)
+        val fitClass = com.example.inkstudio.data.BlockFitClasses.classFor(record, null)
+        val node = HtmlBlockRules.buildHtmlBlockNode(
+            recordId = record.id,
+            recordName = record.name,
+            artboardId = s.activeArtboardId,
+            zone = zone,
+            existing = existing,
+            benchoBlock = benchoSlug,
+            artboard = s.artboard,
+            fitClass = fitClass
+        )
         pushSnapshot()
         val dropZoom = minOf(s.viewport.zoom, HtmlBlockRules.DROP_ZOOM).coerceAtLeast(0.25f)
+        recordRecentBlock(record.id)
         _uiState.update { it.copy(
             nodes = it.nodes + node,
             viewport = it.viewport.copy(zoom = dropZoom, panX = 0f, panY = 0f),
@@ -973,6 +1196,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             destination = StudioDestination.CANVAS,
             activeSheet = null,
             blockDomSnapshots = it.blockDomSnapshots - node.id,
+            pendingNaturalFit = if (fitClass == com.example.inkstudio.data.BlockFitClass.COMPACT) it.pendingNaturalFit + node.id else it.pendingNaturalFit,
             atomPick = null,
             atomModeNodeId = null,
             atomSelectedId = null,
@@ -981,13 +1205,71 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Added ${record.name} block")
     }
 
+    /** Fit action for live blocks: LAYOUT fills the board; COMPACT Fit centres at natural size, Fill fills the board. */
+    fun fitBlockToBoard(nodeId: String, fill: Boolean) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.htmlBlockId.isNullOrBlank()) return
+        val board = s.artboards.firstOrNull { it.id == (node.artboardId.ifBlank { s.activeArtboardId }) } ?: s.artboard
+        val box = s.blockContentBox[nodeId]
+        val record = s.htmlBlocks.firstOrNull { it.id == node.htmlBlockId }
+        val fitClass = if (record != null) {
+            com.example.inkstudio.data.BlockFitClasses.classFor(record, box)
+        } else com.example.inkstudio.data.BlockFitClass.LAYOUT
+        val natural = box?.w ?: (com.example.inkstudio.engine.HtmlBlockRules.DEFAULT_WIDTH)
+        val bw = when {
+            fitClass == com.example.inkstudio.data.BlockFitClass.LAYOUT -> board.width
+            fill -> board.width
+            else -> natural.coerceAtMost(board.width)
+        }.coerceAtLeast(12f)
+        val bh = if (box != null && box.w >= 1f && box.h >= 1f) {
+            (box.h * bw / box.w).coerceAtLeast(8f)
+        } else node.height * (bw / node.width.coerceAtLeast(1f))
+        val bx = if (fitClass == com.example.inkstudio.data.BlockFitClass.LAYOUT || fill) {
+            board.x
+        } else board.x + (board.width - bw) / 2f
+        val by = node.y.coerceIn(board.y, maxOf(board.y, board.y + board.height - bh))
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == nodeId) it.copy(x = bx, y = by, width = bw, height = bh) else it },
+                pendingNaturalFit = cur.pendingNaturalFit - nodeId,
+                selectedIds = listOf(nodeId)
+            )
+        }
+        val label = when {
+            fitClass == com.example.inkstudio.data.BlockFitClass.LAYOUT -> "Fit to board"
+            fill -> "Filled board width"
+            else -> "Fit content"
+        }
+        announce(label)
+    }
+
+    /** Inspector width edit for a live block: width and derived height change in one update. */
+    fun setBlockWidth(nodeId: String, width: Float) {
+        val w = width.coerceIn(12f, 4000f)
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        val box = s.blockContentBox[nodeId]
+        val h = if (box != null && box.w >= 1f && box.h >= 1f) {
+            maxOf(8f, box.h * w / box.w)
+        } else node.height * (w / node.width.coerceAtLeast(1f))
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == nodeId) it.copy(width = w, height = h) else it },
+                pendingNaturalFit = cur.pendingNaturalFit - nodeId
+            )
+        }
+    }
+
     // --- Web blockAtoms engine results, atom picking and atom edits ---
 
     fun updateBlockEngineState(
         nodeId: String,
         natH: Float,
         atoms: List<BlockAtom>,
-        pieceIds: Map<String, String>
+        pieceIds: Map<String, String>,
+        contentBox: com.example.inkstudio.model.BlockContentBox? = null
     ) {
         val s = _uiState.value
         val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
@@ -998,21 +1280,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(pieceIds = pieceIds) else it }
             changedNodes = true
         }
-        // Fit the node height to the page content. There is no 325 px layout
-        // floor: a short block keeps its own height. The WebView viewport
-        // follows natH, so a tight tolerance keeps the node, the live page and
-        // the atom overlay on the same box when the block grows or shrinks.
         val target = nextNodes.firstOrNull { it.id == nodeId } ?: node
-        if (natH >= 1f && natH < 4200f) {
-            val h = maxOf(8f, Math.round(natH * (target.width / 520f)).toFloat())
-            if (abs(h - target.height) > 1f) {
+        val box = contentBox?.takeIf { it.w >= 1f && it.h >= 1f }
+        // Settle a freshly dropped COMPACT block at natural size once measured.
+        if (box != null && nodeId in s.pendingNaturalFit) {
+            val board = s.artboards.firstOrNull { it.id == (target.artboardId.ifBlank { s.activeArtboardId }) } ?: s.artboard
+            val naturalW = box.w.coerceAtMost(board.width).coerceAtLeast(12f)
+            val naturalH = maxOf(8f, box.h * naturalW / box.w)
+            val nx = board.x + (board.width - naturalW) / 2f
+            val ny = target.y.coerceIn(board.y, maxOf(board.y, board.y + board.height - naturalH))
+            nextNodes = nextNodes.map {
+                if (it.id == nodeId) it.copy(x = nx, y = ny, width = naturalW, height = naturalH) else it
+            }
+            changedNodes = true
+        } else {
+            val currentBox = box ?: s.blockContentBox[nodeId]
+            val h = if (currentBox != null && currentBox.w >= 1f && currentBox.h >= 1f) {
+                maxOf(8f, currentBox.h * target.width / currentBox.w)
+            } else if (natH >= 1f && natH < 4200f) {
+                maxOf(8f, natH * (target.width / 520f))
+            } else null
+            if (h != null && abs(h - target.height) > 1f) {
                 nextNodes = nextNodes.map { if (it.id == nodeId) it.copy(height = h) else it }
                 changedNodes = true
             }
         }
         val atomsChanged = s.blockAtoms[nodeId] != atoms
         val natChanged = s.blockAtomNatH[nodeId] != natH
-        if (!changedNodes && !atomsChanged && !natChanged) return
+        val boxChanged = contentBox != null && s.blockContentBox[nodeId] != contentBox
+        if (!changedNodes && !atomsChanged && !natChanged && !boxChanged) return
         _uiState.update { cur ->
             val pick = cur.atomPick
             val freshPick = if (pick != null && pick.nodeId == nodeId) {
@@ -1022,6 +1318,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 nodes = if (changedNodes) nextNodes else cur.nodes,
                 blockAtoms = if (atomsChanged) cur.blockAtoms + (nodeId to atoms) else cur.blockAtoms,
                 blockAtomNatH = if (natChanged) cur.blockAtomNatH + (nodeId to natH) else cur.blockAtomNatH,
+                blockContentBox = if (boxChanged) cur.blockContentBox + (nodeId to contentBox!!) else cur.blockContentBox,
+                pendingNaturalFit = cur.pendingNaturalFit - nodeId,
                 atomPick = freshPick
             )
         }
@@ -1468,6 +1766,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s ->
             s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(blockColors = colors) else it })
         }
+        val changed = colors.entries.firstOrNull { node.blockColors[it.key] != it.value }?.value
+        if (changed != null) recordRecentColor(changed)
         if (label != null) announce(label)
     }
 
@@ -1576,11 +1876,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun createBoard() {
+        createBoardFromTemplate(com.example.inkstudio.data.BoardTemplate.BLANK)
+    }
+
+    fun createBoardFromTemplate(template: com.example.inkstudio.data.BoardTemplate) {
         val state = _uiState.value
         viewModelScope.launch {
             val context = getApplication<Application>()
-            val name = uniqueBoardName("Untitled board", state.boards)
-            val project = blankProject(state, name)
+            val baseName = if (template == com.example.inkstudio.data.BoardTemplate.BLANK) "Untitled board" else template.title
+            val name = uniqueBoardName(baseName, state.boards)
+            val artboard = Artboard(
+                id = VectorMath.uid("ab"),
+                name = name,
+                width = template.width,
+                height = template.height,
+                backgroundHex = "transparent",
+                group = template.group,
+                tags = template.tags
+            )
+            val nodes = KitsRepository.createTemplateScene(template, state.tokens, artboard.id)
+            val project = ProjectSnapshot(
+                nodes = nodes,
+                artboards = listOf(artboard),
+                activeArtboardId = artboard.id,
+                tokens = state.tokens,
+                groups = emptyList(),
+                motion = MotionSnapshot(
+                    durationMs = state.motion.durationMs,
+                    bpm = state.motion.bpm,
+                    beatSnap = state.motion.beatSnap,
+                    cutOnMotion = state.motion.cutOnMotion,
+                    loop = state.motion.loop
+                )
+            )
             val now = System.currentTimeMillis()
             val file = BoardFile(
                 id = VectorMath.uid("board"),
@@ -1602,7 +1930,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             deletedBoardIds.remove(file.id)
-            applyBoard(file, boards, "New board started")
+            applyBoard(file, boards, if (template == com.example.inkstudio.data.BoardTemplate.BLANK) "New board started" else "Created ${template.title}")
         }
     }
 
@@ -1788,7 +2116,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun openBoardFile(rawText: String) {
         val parsed = com.example.inkstudio.data.BoardLink.decodeBoardFile(rawText)
         if (parsed == null) {
-            announce("That is not a Motion Lab board file")
+            announce("That is not an Ink Studio board file")
             return
         }
         val (rawName, project) = parsed
@@ -1824,6 +2152,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val name = boardNameOf(s)
         return com.example.inkstudio.data.BoardLink.boardFileName(name) to
             com.example.inkstudio.data.BoardLink.encodeBoardFile(snapshotOf(s), name)
+    }
+
+    suspend fun boardFileForExport(id: String): Pair<String, String>? {
+        val s = _uiState.value
+        if (id == s.activeBoardId) return currentBoardFile()
+        val context = getApplication<Application>()
+        return withContext(Dispatchers.IO) {
+            val loaded = BoardStore.loadBoard(context, id) ?: return@withContext null
+            com.example.inkstudio.data.BoardLink.boardFileName(loaded.name) to
+                com.example.inkstudio.data.BoardLink.encodeBoardFile(loaded.project, loaded.name)
+        }
     }
 
     fun openBoardLink(raw: String?) {
@@ -1880,17 +2219,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
             val ab = _uiState.value.artboard
+            // Real pixel size: keep the image's own aspect ratio so the whole
+            // picture shows on the board instead of a 220 x 170 fill crop.
+            val bounds = withContext(Dispatchers.IO) {
+                runCatching {
+                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    val uri = android.net.Uri.parse(localUri)
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        android.graphics.BitmapFactory.decodeStream(stream, null, opts)
+                    }
+                    opts.outWidth to opts.outHeight
+                }.getOrNull()
+            }
+            val imgW = (bounds?.first ?: 0).takeIf { it > 0 } ?: 4
+            val imgH = (bounds?.second ?: 0).takeIf { it > 0 } ?: 3
+            val maxW = minOf(ab.width * 0.82f, 360f).coerceAtLeast(40f)
+            val maxH = (ab.height * 0.62f).coerceAtLeast(40f)
+            val scale = minOf(maxW / imgW, maxH / imgH, 2f)
+            val w = (imgW * scale).coerceAtLeast(24f)
+            val h = (imgH * scale).coerceAtLeast(24f)
             val node = SceneNode(
                 id = VectorMath.uid("img"),
                 name = "Photo Layer",
                 type = NodeType.IMAGE,
-                x = ab.x + ab.width / 2f - 110f,
-                y = ab.y + ab.height / 2f - 85f,
-                width = 220f,
-                height = 170f,
+                x = ab.x + (ab.width - w) / 2f,
+                y = ab.y + (ab.height - h) / 2f,
+                width = w,
+                height = h,
                 fill = FillValue("#27272A"),
                 cornerRadius = _uiState.value.tokens.radius,
-                imageUri = localUri
+                imageUri = localUri,
+                imageFit = "fit"
             )
             addNode(node)
             openSheet(null)
@@ -2348,12 +2707,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         )
         val normalized = VectorMath.normalizeNodeFromAnchors(raw)
         addNode(normalized)
-        _uiState.update { it.copy(penDraftAnchors = emptyList()) }
-        announce(if (closed) "Closed path created" else "Open path committed")
+        // Match web commitPenPath: the new path is selected and the editor
+        // returns to Select. The corner Tools wheel is hidden while a drawing
+        // tool is active, so staying in Pen would leave no way back.
+        _uiState.update { it.copy(penDraftAnchors = emptyList(), activeTool = ToolId.SELECT) }
+        announce((if (closed) "Closed path created" else "Open path committed") + " · Switched to Select")
     }
 
+    /** Phone escape hatch: Cancel drops the draft and returns to Select. The corner
+     *  Tools wheel is paused while a pen tool is active, so Pen has no other exit
+     *  when the draft has fewer than 3 points (no Close Path ring to tap). */
     fun cancelPenDraft() {
-        _uiState.update { it.copy(penDraftAnchors = emptyList()) }
+        _uiState.update { it.copy(penDraftAnchors = emptyList(), activeTool = ToolId.SELECT) }
     }
 
     fun sampleColorFromNode(node: SceneNode) {
@@ -2361,6 +2726,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.selectedIds.isNotEmpty()) {
             updateSelectedNode { it.copy(fill = FillValue(sampledHex)) }
         }
+        recordRecentColor(sampledHex)
         _uiState.update { it.copy(activeColorHex = sampledHex, activeTool = ToolId.SELECT) }
         announce("Sampled $sampledHex")
     }

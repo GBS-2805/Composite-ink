@@ -94,14 +94,14 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /* Web panel colours: dark tokens plus the mockup's light tokens. */
-private object PC {
+internal object PC {
     @Volatile var dark: Boolean = true
     val bg: Color get() = if (dark) Color(0xFF0A0A0C) else Color(0xFFEFECE4)
     val ink: Color get() = if (dark) Color(0xFFF2EEE6) else Color(0xFF121211)       // --ns-ink
     val textInk: Color get() = if (dark) Color(0xFFF1F1F2) else Color(0xFF121211)   // text-ink
     val ink2: Color get() = if (dark) Color(0xFFD3D3D6) else Color(0xFF3F3B36)
     val textMuted: Color get() = if (dark) Color(0xFFA4A4A8) else Color(0xFF726E67)
-    val muted: Color get() = if (dark) Color(0xFF8E8A93) else Color(0xFF726E67)     // --ns-muted
+    val muted: Color get() = if (dark) Color(0xFF8E8A93) else Color(0xFF6B675F)     // --ns-muted (>= 4.5:1)
     val line: Color get() = if (dark) Color(0x21F2EEE6) else Color(0x24121211)      // --ns-line
     val lineStrong: Color get() = if (dark) Color(0x2EFFFFFF) else Color(0x3D121211)
     val tailLine: Color get() = if (dark) Color(0x1AFFFFFF) else Color(0x24121211)
@@ -164,8 +164,8 @@ internal fun WebShapesTab(
             Text(
                 text = "REAL PATH NODES",
                 fontFamily = Mono,
-                fontSize = 10.sp,
-                lineHeight = 15.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 20.2.sp,
                 color = PC.textInk,
                 maxLines = 1
             )
@@ -189,16 +189,16 @@ internal fun WebShapesTab(
                 Text(
                     text = "Polygon Default Sides",
                     fontFamily = Jakarta,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.7.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PC.ink2
                 )
                 Text(
                     text = "${state.polygonSides} pts",
                     fontFamily = Mono,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.7.sp,
                     fontWeight = FontWeight.Bold,
                     color = PC.textInk
                 )
@@ -270,8 +270,8 @@ internal fun WebShapesTab(
                                     Text(
                                         text = item.label,
                                         fontFamily = Jakarta,
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.7.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = PC.textInk,
                                         maxLines = 1,
@@ -280,8 +280,8 @@ internal fun WebShapesTab(
                                     Text(
                                         text = meta,
                                         fontFamily = Mono,
-                                        fontSize = 10.sp,
-                                        lineHeight = 15.sp,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 20.2.sp,
                                         color = PC.textMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -305,8 +305,8 @@ internal fun WebShapesTab(
                                     Text(
                                         text = "Drop",
                                         fontFamily = Jakarta,
-                                        fontSize = 11.sp,
-                                        lineHeight = 16.5.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 21.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF18181B)
                                     )
@@ -336,8 +336,8 @@ internal fun WebShapesTab(
                                     Text(
                                         text = "Draw",
                                         fontFamily = Jakarta,
-                                        fontSize = 11.sp,
-                                        lineHeight = 16.5.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 21.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = PC.textInk
                                     )
@@ -371,8 +371,8 @@ internal fun WebShapesTab(
             Text(
                 text = "Start Freehand Pen Path",
                 fontFamily = Jakarta,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                fontSize = 14.sp,
+                lineHeight = 18.7.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = PC.textInk
             )
@@ -386,8 +386,8 @@ internal fun WebShapesTab(
                 append(" on the right wheel to switch to Direct Select and pull any vertex or handle.")
             },
             fontFamily = Jakarta,
-            fontSize = 11.sp,
-            lineHeight = 17.875.sp,
+            fontSize = 14.sp,
+            lineHeight = 22.8.sp,
             // Android rounds 11 sp glyph advances ~4 % tighter than Chromium; +0.2 sp
             // restores web line widths so the copy breaks into the same 3 lines.
             letterSpacing = 0.2.sp,
@@ -612,7 +612,7 @@ internal fun WebImagesTab(
                     Text(
                         text = label,
                         fontFamily = Jakarta,
-                        fontSize = 7.2.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight(650),
                         color = if (on) PC.bg else PC.muted
                     )
@@ -644,7 +644,7 @@ internal fun WebImagesTab(
                     Text(
                         text = "Search icons and media",
                         fontFamily = Jakarta,
-                        fontSize = 7.6.sp,
+                        fontSize = 12.sp,
                         color = PC.muted
                     )
                 }
@@ -652,7 +652,7 @@ internal fun WebImagesTab(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontFamily = Jakarta, fontSize = 7.6.sp, color = PC.ink),
+                    textStyle = TextStyle(fontFamily = Jakarta, fontSize = 12.sp, color = PC.ink),
                     cursorBrush = SolidColor(PC.ink),
                     modifier = Modifier.fillMaxWidth().testTag("asset_search")
                 )
@@ -699,8 +699,8 @@ internal fun WebImagesTab(
                                 Text(
                                     text = "SVG",
                                     fontFamily = Mono,
-                                    fontSize = 4.8.sp,
-                                    lineHeight = 7.2.sp,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 15.8.sp,
                                     letterSpacing = 0.288.sp,
                                     color = PC.ink
                                 )
@@ -709,8 +709,8 @@ internal fun WebImagesTab(
                         Text(
                             text = plate.title,
                             fontFamily = Jakarta,
-                            fontSize = 6.4.sp,
-                            lineHeight = 9.6.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 16.5.sp,
                             color = PC.muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -748,7 +748,7 @@ internal fun WebImagesTab(
                         drawLine(tint, Offset(size.width * 0.85f, size.height * 0.62f), Offset(size.width * 0.85f, size.height * 0.86f), sw, StrokeCap.Round)
                         drawLine(tint, Offset(size.width * 0.15f, size.height * 0.86f), Offset(size.width * 0.85f, size.height * 0.86f), sw, StrokeCap.Round)
                     }
-                    Text("Upload", fontFamily = Jakarta, fontSize = 7.sp, lineHeight = 10.5.sp, fontWeight = FontWeight.SemiBold, color = PC.ink)
+                    Text("Upload", fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 17.2.sp, fontWeight = FontWeight.SemiBold, color = PC.ink)
                 }
                 Box(
                     modifier = Modifier
@@ -761,13 +761,13 @@ internal fun WebImagesTab(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (url.isEmpty()) {
-                        Text("Paste image URL", fontFamily = Jakarta, fontSize = 7.sp, color = PC.muted)
+                        Text("Paste image URL", fontFamily = Jakarta, fontSize = 11.5.sp, color = PC.muted)
                     }
                     BasicTextField(
                         value = url,
                         onValueChange = { url = it },
                         singleLine = true,
-                        textStyle = TextStyle(fontFamily = Jakarta, fontSize = 7.sp, color = PC.ink),
+                        textStyle = TextStyle(fontFamily = Jakarta, fontSize = 11.5.sp, color = PC.ink),
                         cursorBrush = SolidColor(PC.ink),
                         modifier = Modifier.fillMaxWidth().testTag("asset_url")
                     )
@@ -791,7 +791,7 @@ internal fun WebImagesTab(
                         .testTag("asset_insert"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Insert", fontFamily = Jakarta, fontSize = 7.sp, lineHeight = 10.5.sp, fontWeight = FontWeight.SemiBold, color = PC.ink)
+                    Text("Insert", fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 17.2.sp, fontWeight = FontWeight.SemiBold, color = PC.ink)
                 }
             }
         }
@@ -829,7 +829,7 @@ internal fun WebImagesTab(
                     }
                 }
                 if (icons.isEmpty()) {
-                    Text("No icons match this search.", fontFamily = Jakarta, fontSize = 7.6.sp, color = PC.muted)
+                    Text("No icons match this search.", fontFamily = Jakarta, fontSize = 12.sp, color = PC.muted)
                 }
             }
         }
@@ -847,8 +847,8 @@ private fun AssetSec(title: String, right: String) {
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.5.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.5.sp,
             letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
             color = PC.ink.copy(alpha = 0.82f),
@@ -857,8 +857,8 @@ private fun AssetSec(title: String, right: String) {
         Text(
             text = right.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.7.sp,
             letterSpacing = 0.6.sp,
             color = PC.muted,
             maxLines = 1
@@ -938,8 +938,8 @@ internal fun WebIconsTab(
         Text(
             text = "Monoline marks on a 24 grid. Tap one to drop it at the board center as a real vector path, then pull its vertices in direct select.",
             fontFamily = Jakarta,
-            fontSize = 8.6.sp,
-            lineHeight = 12.9.sp,
+            fontSize = 12.5.sp,
+            lineHeight = 18.8.sp,
             letterSpacing = 0.043.sp,
             color = PC.muted,
             modifier = Modifier.widthIn(max = 344.dp)
@@ -956,8 +956,8 @@ internal fun WebIconsTab(
                 Text(
                     text = label,
                     fontFamily = Mono,
-                    fontSize = 6.6.sp,
-                    lineHeight = 9.9.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 16.5.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 1.122.sp,
                     color = PC.ink.copy(alpha = 0.82f)
@@ -965,8 +965,8 @@ internal fun WebIconsTab(
                 Text(
                     text = list.size.toString(),
                     fontFamily = Mono,
-                    fontSize = 6.sp,
-                    lineHeight = 9.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 16.5.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.6.sp,
                     color = PC.muted.copy(alpha = 0.9f)
@@ -1009,8 +1009,8 @@ internal fun WebIconsTab(
                                 Text(
                                     text = icon.name,
                                     fontFamily = Jakarta,
-                                    fontSize = 7.4.sp,
-                                    lineHeight = 7.4.sp,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 13.3.sp,
                                     color = PC.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1036,8 +1036,44 @@ internal fun WebColorsTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val node = selectedNode ?: return
-    val spec = remember(node.benchoBlock) { BenchoSettings.spec(context, node.benchoBlock) } ?: return
+    val node = selectedNode
+    val spec = remember(node?.benchoBlock) { BenchoSettings.spec(context, node?.benchoBlock) }
+    if (node == null || spec == null) {
+        // No Bencho block selected: show the board palette so shapes, icons and
+        // tokens can still be recoloured from this tab.
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .testTag("web_colors_tab")
+        ) {
+            Text(
+                text = if (node == null) "Board colors" else "Colors for ${node.name}",
+                fontFamily = Jakarta,
+                fontSize = 15.sp,
+                lineHeight = 19.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.075).sp,
+                color = PC.textMuted
+            )
+            Spacer(Modifier.height(8.dp))
+            TokenPaletteSection(state = state, vm = vm)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = if (node == null) {
+                    "Select a shape, icon or block on the board, then open Inspector to change its fill and stroke color."
+                } else {
+                    "This layer's own colors are in Inspector → COLOR. Select a Bencho block to edit its extra color props here."
+                },
+                fontFamily = Jakarta,
+                fontSize = 13.5.sp,
+                lineHeight = 20.2.sp,
+                color = PC.textMuted
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+        return
+    }
     val overrides = node.blockColors
     var picker by remember { mutableStateOf<ColorPickTarget?>(null) }
 
@@ -1064,8 +1100,8 @@ internal fun WebColorsTab(
             Text(
                 text = spec.cat.uppercase(Locale.US),
                 fontFamily = Mono,
-                fontSize = 10.sp,
-                lineHeight = 15.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 20.2.sp,
                 letterSpacing = 0.5.sp,
                 color = PC.textMuted
             )
@@ -1122,11 +1158,11 @@ internal fun WebColorsTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(prop.label, fontFamily = Jakarta, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PC.textMuted)
+                Text(prop.label, fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PC.textMuted)
                 Text(
                     "Add",
                     fontFamily = Jakarta,
-                    fontSize = 10.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PC.textInk,
                     modifier = Modifier.clickable {
@@ -1140,7 +1176,7 @@ internal fun WebColorsTab(
                 Text(
                     "Built-in palette. Add colors to override.",
                     fontFamily = Jakarta,
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     color = PC.textMuted,
                     modifier = Modifier.padding(top = 6.dp)
                 )
@@ -1157,12 +1193,12 @@ internal fun WebColorsTab(
                                 .background(hexArgb(hx)).border(0.8.dp, PC.lineStrong, RoundedCornerShape(8.dp))
                                 .clickable { picker = ColorPickTarget(prop.name, prop.label, hx, true) }
                         )
-                        Text(hx.uppercase(Locale.US), fontFamily = Mono, fontSize = 10.sp, color = PC.textMuted)
+                        Text(hx.uppercase(Locale.US), fontFamily = Mono, fontSize = 13.5.sp, color = PC.textMuted)
                     }
                     Text(
                         "Remove",
                         fontFamily = Jakarta,
-                        fontSize = 10.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PC.textMuted,
                         modifier = Modifier.clickable {
@@ -1193,7 +1229,7 @@ internal fun WebColorsTab(
     }
 }
 
-private data class ColorPickTarget(val key: String, val label: String, val current: String, val isProp: Boolean)
+internal data class ColorPickTarget(val key: String, val label: String, val current: String, val isProp: Boolean)
 
 private fun isHex6Local(value: String): Boolean = Regex("^#[0-9a-fA-F]{6}$").matches(value)
 
@@ -1208,7 +1244,7 @@ private fun ColorRow(
     tag: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(32.dp).testTag("color_row_$tag"),
+        modifier = Modifier.fillMaxWidth().height(44.dp).testTag("color_row_$tag"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1217,125 +1253,228 @@ private fun ColorRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val shape = RoundedCornerShape(8.dp)
+            // 44 dp tap target around the 32 dp swatch.
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(shape)
-                    .border(0.8.dp, PC.lineStrong, shape)
+                    .size(44.dp)
                     .clickable(onClick = onClick)
                     .testTag(tag),
                 contentAlignment = Alignment.Center
             ) {
-                // Web uses <input type="color">: 32 px rounded box with a transparent
-                // 2–3 px gutter, then Chromium's 26.4 x 22.4 px swatch with a grey ring.
-                if (filled && hex != null) {
-                    val chip = RoundedCornerShape(1.dp)
-                    Box(
-                        modifier = Modifier
-                            .width(26.4.dp)
-                            .height(22.4.dp)
-                            .clip(chip)
-                            .background(hexArgb(hex))
-                            .border(0.8.dp, Color(0xFF777777), chip)
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(shape)
+                        .border(0.8.dp, PC.lineStrong, shape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Web uses <input type="color">: 32 px rounded box with a transparent
+                    // 2–3 px gutter, then Chromium's 26.4 x 22.4 px swatch with a grey ring.
+                    if (filled && hex != null) {
+                        val chip = RoundedCornerShape(1.dp)
+                        Box(
+                            modifier = Modifier
+                                .width(26.4.dp)
+                                .height(22.4.dp)
+                                .clip(chip)
+                                .background(hexArgb(hex))
+                                .border(0.8.dp, Color(0xFF777777), chip)
+                        )
+                    }
                 }
             }
             Text(
                 text = label,
                 fontFamily = Jakarta,
-                fontSize = 11.sp,
-                lineHeight = 16.5.sp,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = PC.textMuted
             )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (hex != null) {
                 Text(
                     text = hex,
                     fontFamily = Mono,
-                    fontSize = 10.sp,
+                    fontSize = 13.5.sp,
                     color = PC.textMuted
                 )
             }
             if (overridden) {
-                Text(
-                    text = "Reset",
-                    fontFamily = Jakarta,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PC.textInk,
-                    modifier = Modifier.clickable(onClick = onReset).testTag("${tag}_reset")
-                )
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clickable(onClick = onReset)
+                        .padding(horizontal = 6.dp)
+                        .testTag("${tag}_reset"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Reset",
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PC.textInk
+                    )
+                }
             }
         }
     }
 }
 
+/**
+ * Editable board palette: the five design tokens, each opened in the full
+ * colour picker, plus the built-in colour systems as one-tap palettes.
+ * Used by the Styles tab and by the Colors tab when the selection is not a
+ * Bencho block (which has its own props).
+ */
 @Composable
-private fun ColorPickerDialog(
+internal fun TokenPaletteSection(
+    state: StudioUiState,
+    vm: StudioViewModel,
+    heading: String = "COLOR",
+    modifier: Modifier = Modifier
+) {
+    val tokens = state.tokens
+    val rows = listOf(
+        Triple("primary", "Primary", tokens.primaryHex),
+        Triple("accent", "Accent", tokens.accentHex),
+        Triple("surface", "Surface", tokens.surfaceHex),
+        Triple("ink", "Ink", tokens.inkHex),
+        Triple("muted", "Muted", tokens.mutedHex)
+    )
+    var pickerKey by remember { mutableStateOf<String?>(null) }
+    val pickerRow = pickerKey?.let { k -> rows.firstOrNull { it.first == k } }
+    Column(modifier = modifier.fillMaxWidth().testTag("token_palette_section")) {
+        PanelSectionHead(heading, "${rows.size} TOKENS · TAP TO EDIT")
+        Spacer(Modifier.height(7.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(PC.card)
+                .border(0.8.dp, PC.line, RoundedCornerShape(10.dp))
+        ) {
+            rows.forEachIndexed { i, (key, label, hex) ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(PC.line))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clickable { pickerKey = key }
+                        .padding(horizontal = 9.dp)
+                        .testTag("token_row_$key"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(hexArgb(hex))
+                            .border(1.dp, PC.lineStrong, RoundedCornerShape(8.dp))
+                    )
+                    Text(
+                        text = label,
+                        fontFamily = Jakarta,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PC.textMuted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = hex.uppercase(Locale.US),
+                        fontFamily = Mono,
+                        fontSize = 12.5.sp,
+                        color = PC.textMuted
+                    )
+                    Text(
+                        text = "Edit",
+                        fontFamily = Jakarta,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PC.textInk
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(11.dp))
+        val systems = com.example.inkstudio.data.KitsRepository.COLOR_SYSTEMS
+        PanelSectionHead("COLOR SYSTEMS", "${systems.size} PALETTES")
+        Spacer(Modifier.height(7.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            systems.forEach { sys ->
+                val hexes = listOf(sys.primaryHex, sys.accentHex, sys.surfaceHex, sys.inkHex, sys.mutedHex)
+                val on = state.tokens.name == sys.name
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PC.card)
+                        .border(if (on) 1.6.dp else 0.8.dp, if (on) PC.accent else PC.line, RoundedCornerShape(10.dp))
+                        .clickable {
+                            vm.applyTokens(sys)
+                            vm.announce("Applied ${sys.name} palette")
+                        }
+                        .padding(horizontal = 5.dp, vertical = 6.dp)
+                        .testTag("color_system_${sys.name.lowercase(Locale.US).replace(' ', '_')}"),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)),
+                    ) {
+                        hexes.forEach { hx ->
+                            Box(Modifier.weight(1f).fillMaxHeight().background(hexArgb(hx)))
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = sys.name.split(' ').first().uppercase(Locale.US),
+                        fontFamily = Mono,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.4.sp,
+                        color = if (on) PC.textInk else PC.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Tap a token to pick any colour. Changes apply to token-bound layers; tap a palette to apply it to the board.",
+            fontFamily = Jakarta,
+            fontSize = 12.5.sp,
+            lineHeight = 18.2.sp,
+            color = PC.muted
+        )
+    }
+    pickerRow?.let { (key, label, hex) ->
+        ColorPickerDialog(
+            target = ColorPickTarget(key = key, label = label, current = hex, isProp = false),
+            onDismiss = { pickerKey = null },
+            onPick = { picked ->
+                vm.updateTokenColor(key, picked)
+                pickerKey = null
+            }
+        )
+    }
+}
+
+@Composable
+internal fun ColorPickerDialog(
     target: ColorPickTarget,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit
 ) {
-    val presets = listOf(
-        "#17181A", "#FFFFFF", "#EB631B", "#C9A6E8", "#638BFF",
-        "#F59E0B", "#F43F5E", "#10B981"
-    )
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(PC.surface)
-                .border(1.dp, PC.line, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "Choose ${target.label} color",
-                fontFamily = Jakarta,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = PC.textInk
-            )
-            Spacer(Modifier.height(12.dp))
-            presets.chunked(4).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    row.forEach { hex ->
-                        val selected = target.current.equals(hex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(hexArgb(hex))
-                                .border(
-                                    if (selected) 2.dp else 1.dp,
-                                    if (selected) PC.accent else PC.lineStrong,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onPick(hex) }
-                                .testTag("color_pick_${hex.removePrefix("#")}")
-                        )
-                    }
-                }
-            }
-            Text(
-                text = "Cancel",
-                fontFamily = Jakarta,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PC.textMuted,
-                modifier = Modifier.align(Alignment.End).clickable(onClick = onDismiss).padding(6.dp)
-            )
-        }
-    }
+    SheetColorPickerDialog(target = target, onDismiss = onDismiss, onPick = onPick)
 }
 
 /* ============================================================== STYLES */
@@ -1405,21 +1544,21 @@ internal fun WebStylesTab(
             text = tokens.name.uppercase(Locale.US),
             fontFamily = Jakarta,
             fontSize = 20.sp,
-            lineHeight = 20.8.sp,
+            lineHeight = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.9).sp,
             color = PC.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.height(20.8.dp)
+            modifier = Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
         )
         Spacer(Modifier.height(5.dp))
         Text(
             text = "${colors.size} colors, 1 gradient, ${typeStyles.size} type ${if (typeStyles.size == 1) "step" else "steps"}. Applied from this board's real values.",
             fontFamily = Jakarta,
-            fontSize = 8.4.sp,
-            lineHeight = 12.18.sp,
+            fontSize = 12.5.sp,
+            lineHeight = 18.1.sp,
             color = PC.muted
         )
         Spacer(Modifier.height(13.dp))
@@ -1451,13 +1590,13 @@ internal fun WebStylesTab(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (styleName.isEmpty()) {
-                        Text(tokens.name, fontFamily = Jakarta, fontSize = 7.sp, color = PC.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tokens.name, fontFamily = Jakarta, fontSize = 11.5.sp, color = PC.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     BasicTextField(
                         value = styleName,
                         onValueChange = { styleName = it.take(48) },
                         singleLine = true,
-                        textStyle = TextStyle(fontFamily = Jakarta, fontSize = 7.sp, color = PC.ink),
+                        textStyle = TextStyle(fontFamily = Jakarta, fontSize = 11.5.sp, color = PC.ink),
                         cursorBrush = SolidColor(PC.ink),
                         modifier = Modifier.fillMaxWidth().testTag("style_set_name")
                     )
@@ -1476,7 +1615,7 @@ internal fun WebStylesTab(
                         .testTag("style_set_save"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Save style", fontFamily = Jakarta, fontSize = 6.6.sp, lineHeight = 9.9.sp, fontWeight = FontWeight.Bold, color = PC.bg)
+                    Text("Save style", fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 16.5.sp, fontWeight = FontWeight.Bold, color = PC.bg)
                 }
             }
             if (state.styleSets.isEmpty()) {
@@ -1484,8 +1623,8 @@ internal fun WebStylesTab(
                 Text(
                     text = "No saved styles yet. Save this board's current values as the first set.",
                     fontFamily = Jakarta,
-                    fontSize = 7.6.sp,
-                    lineHeight = 11.02.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 17.4.sp,
                     color = PC.muted,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
                 )
@@ -1500,7 +1639,7 @@ internal fun WebStylesTab(
                         Text(
                             set.name.uppercase(Locale.US),
                             fontFamily = Mono,
-                            fontSize = 5.4.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.54.sp,
                             color = PC.muted,
                             maxLines = 1,
@@ -1517,13 +1656,13 @@ internal fun WebStylesTab(
                                     .padding(horizontal = 5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Apply", fontFamily = Mono, fontSize = 5.6.sp, letterSpacing = 0.336.sp, color = PC.ink)
+                                Text("Apply", fontFamily = Mono, fontSize = 10.5.sp, letterSpacing = 0.336.sp, color = PC.ink)
                             }
                             Box(
                                 modifier = Modifier.size(18.dp).clickable { vm.deleteStyleSet(set.id) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("×", fontFamily = Jakarta, fontSize = 11.sp, color = PC.muted)
+                                Text("×", fontFamily = Jakarta, fontSize = 14.sp, color = PC.muted)
                             }
                         }
                     }
@@ -1532,62 +1671,7 @@ internal fun WebStylesTab(
         }
         Spacer(Modifier.height(13.dp))
 
-        PanelSectionHead("COLOR", "${colors.size} TOKENS")
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            colors.forEach { (_, hex) ->
-                Column(modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(hexArgb(hex))
-                            .border(0.8.dp, PC.line, RoundedCornerShape(11.dp))
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = hex.removePrefix("#").uppercase(Locale.US),
-                        fontFamily = Mono,
-                        fontSize = 4.9.sp,
-                        lineHeight = 7.35.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.098.sp,
-                        color = PC.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(PC.card)
-                .border(0.8.dp, PC.line, RoundedCornerShape(10.dp))
-                .padding(horizontal = 9.dp, vertical = 1.dp)
-        ) {
-            listOf(
-                "Primary" to tokens.primaryHex.uppercase(Locale.US),
-                "Ink" to tokens.inkHex.uppercase(Locale.US),
-                "Paper" to tokens.surfaceHex.uppercase(Locale.US)
-            ).forEachIndexed { i, (k, v) ->
-                if (i > 0) Box(Modifier.fillMaxWidth().height(0.8.dp).background(PC.line))
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(26.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(k, fontFamily = Jakarta, fontSize = 7.4.sp, color = PC.muted)
-                    Text(v, fontFamily = Mono, fontSize = 6.6.sp, fontWeight = FontWeight.Medium, color = PC.ink)
-                }
-            }
-        }
+        TokenPaletteSection(state = state, vm = vm)
         Spacer(Modifier.height(13.dp))
 
         PanelSectionHead("GRADIENT", "${gradAngle.roundToInt()}° · ${stops.size} STOPS")
@@ -1602,8 +1686,8 @@ internal fun WebStylesTab(
                 Text(
                     text = "${(s.offset * 100f).roundToInt()}% ${s.colorHex.removePrefix("#").uppercase(Locale.US)}",
                     fontFamily = Mono,
-                    fontSize = 5.1.sp,
-                    lineHeight = 7.65.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 15.8.sp,
                     letterSpacing = 0.204.sp,
                     color = PC.muted
                 )
@@ -1614,8 +1698,8 @@ internal fun WebStylesTab(
             Text(
                 text = "No stored gradient on the board. This one is built from the board's Primary and Accent tokens.",
                 fontFamily = Jakarta,
-                fontSize = 7.sp,
-                lineHeight = 9.8.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 16.1.sp,
                 color = PC.muted
             )
         }
@@ -1663,8 +1747,8 @@ internal fun WebStylesTab(
                 Text(
                     text = family,
                     fontFamily = Jakarta,
-                    fontSize = 8.2.sp,
-                    lineHeight = 12.3.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = PC.ink,
                     maxLines = 1,
@@ -1674,8 +1758,8 @@ internal fun WebStylesTab(
                 Text(
                     text = "FROM ${typeStyles.size} REAL TEXT LAYER${if (typeStyles.size == 1) "" else "S"}",
                     fontFamily = Mono,
-                    fontSize = 5.5.sp,
-                    lineHeight = 8.25.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 15.8.sp,
                     letterSpacing = 0.275.sp,
                     color = PC.muted,
                     maxLines = 1
@@ -1684,8 +1768,8 @@ internal fun WebStylesTab(
             Text(
                 text = "${typeStyles.size} STYLES",
                 fontFamily = Mono,
-                fontSize = 5.1.sp,
-                lineHeight = 7.65.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 15.8.sp,
                 letterSpacing = 0.204.sp,
                 color = PC.muted,
                 modifier = Modifier.padding(bottom = 2.dp)
@@ -1710,14 +1794,14 @@ internal fun WebStylesTab(
                     Text(
                         text = roleOf(t.size),
                         fontFamily = Jakarta,
-                        fontSize = 7.4.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight(t.weight.coerceIn(100, 900)),
                         color = PC.muted
                     )
                     Text(
                         text = "${t.size} / ${t.weight}",
                         fontFamily = Mono,
-                        fontSize = 6.6.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = PC.ink
                     )
@@ -1773,8 +1857,8 @@ private fun PanelSectionHead(title: String, right: String) {
         Text(
             text = title.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.5.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.5.sp,
             letterSpacing = 1.105.sp,
             fontWeight = FontWeight.Medium,
             color = PC.ink.copy(alpha = 0.82f),
@@ -1783,8 +1867,8 @@ private fun PanelSectionHead(title: String, right: String) {
         Text(
             text = right.uppercase(Locale.US),
             fontFamily = Mono,
-            fontSize = 6.sp,
-            lineHeight = 8.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.7.sp,
             letterSpacing = 0.6.sp,
             color = PC.muted,
             maxLines = 1
