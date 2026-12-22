@@ -1916,6 +1916,8 @@ private fun InlineColorRow(label: String, value: String, pal: WebSheetPalette) {
     }
 }
 
+private data class WebExportFormat(val id: String, val label: String, val kind: String, val glyph: String)
+
 @Composable
 internal fun WebExportTab(
     state: StudioUiState,
@@ -1929,7 +1931,11 @@ internal fun WebExportTab(
     val textMeasurer = remember(fontResolver) {
         TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr)
     }
-    var xpFormat by remember { mutableStateOf("poster") }
+    var xpFormat by remember { mutableStateOf("png") }
+    var formatMenuOpen by remember { mutableStateOf(false) }
+    var pngScale by remember { mutableStateOf(2) }
+    var pngTransparent by remember { mutableStateOf(false) }
+    var exportAllBoards by remember { mutableStateOf(false) }
     var posterAspect by remember { mutableStateOf(com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5) }
     var includePosterHud by remember { mutableStateOf(true) }
     var output by remember { mutableStateOf<WebCodeOutput?>(null) }
@@ -1941,6 +1947,9 @@ internal fun WebExportTab(
     var exportLoopMode by remember { mutableStateOf(state.motion.loopMode) }
     val poster = rememberPosterBitmap(state)
     val artboard = state.artboard
+    val scopedFormats = setOf("pdf", "svg", "png", "zip", "ai", "psd")
+    val multiBoard = state.artboards.size > 1
+    val scopeAll = xpFormat in scopedFormats && exportAllBoards && multiBoard
 
     fun exportMp4() {
         if (encodingMp4) return
@@ -2024,6 +2033,25 @@ internal fun WebExportTab(
 
     fun exportSvg() {
         scope.launch {
+            if (scopeAll) {
+                val all = runCatching {
+                    ExportFiles.svgAllFile(
+                        context = context,
+                        artboards = state.artboards,
+                        nodes = state.nodes,
+                        activeArtboardId = state.activeArtboardId,
+                        includeBackground = true,
+                        timeMs = state.motion.currentTimeMs
+                    )
+                }.getOrNull()
+                if (all != null) {
+                    ExportFiles.share(context, listOf(all.first), "image/svg+xml", "Export SVG")
+                    vm.announce("Exported ${all.first.name}")
+                } else {
+                    vm.announce("Could not export SVG")
+                }
+                return@launch
+            }
             val files = runCatching {
                 ExportFiles.svgFiles(
                     context = context,
@@ -2045,13 +2073,34 @@ internal fun WebExportTab(
 
     fun exportPng() {
         scope.launch {
+            if (scopeAll) {
+                val file = runCatching {
+                    ExportFiles.pngAllFile(
+                        context = context,
+                        artboards = state.artboards,
+                        nodes = state.nodes,
+                        activeArtboardId = state.activeArtboardId,
+                        scale = pngScale,
+                        includeBackground = !pngTransparent,
+                        timeMs = state.motion.currentTimeMs,
+                        textMeasurer = textMeasurer
+                    )
+                }.getOrNull()
+                if (file != null) {
+                    ExportFiles.share(context, listOf(file), "image/png", "Export PNG")
+                    vm.announce("Exported ${file.name}")
+                } else {
+                    vm.announce("Could not export PNG")
+                }
+                return@launch
+            }
             val files = runCatching {
                 ExportFiles.pngFiles(
                     context = context,
                     artboards = listOf(artboard),
                     nodes = state.nodes,
-                    scale = 2,
-                    includeBackground = true,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
                     textMeasurer = textMeasurer
                 )
@@ -2068,13 +2117,14 @@ internal fun WebExportTab(
 
     fun exportPdf() {
         if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
         encodingMp4 = true
-        encodingLabel = "PDF (${state.artboards.size} board${if (state.artboards.size == 1) "" else "s"})"
+        encodingLabel = "PDF (${boards.size} page${if (boards.size == 1) "" else "s"})"
         mp4Progress = 0f
         scope.launch {
             val result = ExportFiles.pdfFile(
                 context = context,
-                artboards = state.artboards,
+                artboards = boards,
                 nodes = state.nodes,
                 activeArtboardId = state.activeArtboardId,
                 includeBackground = true,
@@ -2087,10 +2137,98 @@ internal fun WebExportTab(
             encodingMp4 = false
             mp4Progress = 0f
             result.onSuccess { file ->
-                ExportFiles.share(context, listOf(file), "application/pdf", "Export multi-page PDF")
+                ExportFiles.share(context, listOf(file), "application/pdf", "Export PDF")
                 vm.announce("Exported ${file.name}")
             }.onFailure { err ->
                 vm.announce("PDF export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportZip() {
+        if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
+        encodingMp4 = true
+        encodingLabel = "ZIP"
+        mp4Progress = 0f
+        scope.launch {
+            val result = runCatching {
+                ExportFiles.zipFiles(
+                    context = context,
+                    artboards = boards,
+                    nodes = state.nodes,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
+                    timeMs = state.motion.currentTimeMs,
+                    textMeasurer = textMeasurer
+                )
+            }
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "application/zip", "Export ZIP")
+                vm.announce("Exported ${file.name}")
+            }.onFailure { err ->
+                vm.announce("ZIP export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportAi() {
+        if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
+        encodingMp4 = true
+        encodingLabel = "AI (PDF-compatible · ${boards.size} page${if (boards.size == 1) "" else "s"})"
+        mp4Progress = 0f
+        scope.launch {
+            val result = ExportFiles.aiFile(
+                context = context,
+                artboards = boards,
+                nodes = state.nodes,
+                activeArtboardId = state.activeArtboardId,
+                includeBackground = true,
+                themeDark = state.themeDark,
+                timeMs = state.motion.currentTimeMs,
+                textMeasurer = textMeasurer,
+                onProgress = { p -> mp4Progress = p }
+            )
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "application/postscript", "Export AI")
+                vm.announce("Exported PDF-compatible ${file.name}")
+            }.onFailure { err ->
+                vm.announce("AI export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportPsd() {
+        if (encodingMp4) return
+        encodingMp4 = true
+        encodingLabel = "PSD (${if (scopeAll) "${state.artboards.size} layers" else "1 layer"} · ${pngScale}×)"
+        mp4Progress = 0f
+        scope.launch {
+            val result = runCatching {
+                ExportFiles.psdFile(
+                    context = context,
+                    artboards = state.artboards,
+                    nodes = state.nodes,
+                    activeArtboardId = state.activeArtboardId,
+                    allBoards = scopeAll,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
+                    timeMs = state.motion.currentTimeMs,
+                    textMeasurer = textMeasurer
+                )
+            }
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "image/vnd.adobe.photoshop", "Export PSD")
+                vm.announce("Exported ${file.name} (raster layers only)")
+            }.onFailure { err ->
+                vm.announce("PSD export failed: ${err.message ?: "export failed"}")
             }
         }
     }
@@ -2113,7 +2251,7 @@ internal fun WebExportTab(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp)
         ) {
-            WebPanelTitle("Take it with you.", pal, "Poster, SVG, PNG, GSAP or Lottie. One board at a time.")
+            WebPanelTitle("Take it with you.", pal, "Twelve formats in one pull-down. One board, or one file for every board.")
             val wrapShape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
@@ -2188,52 +2326,130 @@ internal fun WebExportTab(
                 }
             }
 
-            WebSecRow("FORMAT", "EXPORT", pal)
+            WebSecRow("FORMAT", "12 FORMATS", pal)
             val exportFormats = listOf(
-                Triple("poster", "Poster", "download"),
-                Triple("pdf", "PDF", "download"),
-                Triple("mp4", "MP4", "play"),
-                Triple("gif", "GIF", "play"),
-                Triple("svg", "SVG", "code"),
-                Triple("png", "PNG", "download"),
-                Triple("gsap", "GSAP", "code"),
-                Triple("lottie", "Lottie", "fileJson"),
-                Triple("board", "Board", "fileJson")
+                WebExportFormat("poster", "Poster", "print", "download"),
+                WebExportFormat("pdf", "PDF", "pages", "download"),
+                WebExportFormat("mp4", "MP4", "video", "play"),
+                WebExportFormat("gif", "GIF", "loop", "play"),
+                WebExportFormat("svg", "SVG", "vector", "code"),
+                WebExportFormat("png", "PNG", "still", "download"),
+                WebExportFormat("zip", "ZIP", "archive", "fileJson"),
+                WebExportFormat("ai", "AI", "vector", "code"),
+                WebExportFormat("psd", "PSD", "layers", "fileJson"),
+                WebExportFormat("gsap", "GSAP", "code", "code"),
+                WebExportFormat("lottie", "Lottie", "motion", "fileJson"),
+                WebExportFormat("board", "Board", "app", "fileJson")
             )
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+            val pickedFormat = exportFormats.firstOrNull { it.id == xpFormat } ?: exportFormats.first()
+            val fieldShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 7.dp)
+                    .height(52.dp)
+                    .clip(fieldShape)
+                    .background(if (formatMenuOpen) pal.ink.copy(alpha = 0.08f) else pal.card)
+                    .border(1.dp, if (formatMenuOpen) pal.ink else pal.line, fieldShape)
+                    .clickable { formatMenuOpen = !formatMenuOpen }
+                    .padding(horizontal = 10.dp)
+                    .testTag("export_format_field"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                exportFormats.chunked(3).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        rowItems.forEach { (id, label, icon) ->
-                            val on = xpFormat == id
-                            val shape = RoundedCornerShape(10.dp)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(shape)
-                                    .background(if (on) pal.ink else pal.card)
-                                    .border(1.dp, if (on) Color.Transparent else pal.line, shape)
-                                    .clickable { xpFormat = id }
-                                    .testTag("export_fmt_$id"),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                WebGlyph(icon, 11.dp, if (on) pal.bg else pal.muted)
-                                Spacer(Modifier.height(3.dp))
+                val icoShape = RoundedCornerShape(9.dp)
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(icoShape)
+                        .background(pal.bg)
+                        .border(1.dp, pal.line, icoShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    WebGlyph(pickedFormat.glyph, 14.dp, pal.ink)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = pickedFormat.label,
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.ink,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = pickedFormat.kind.uppercase(Locale.US) + if (xpFormat == "png") " · ${pngScale}×" else "",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.5.sp,
+                        color = pal.muted,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = if (formatMenuOpen) "▴" else "▾",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    color = pal.muted
+                )
+            }
+            if (formatMenuOpen) {
+                val listShape = RoundedCornerShape(14.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(listShape)
+                        .background(pal.card)
+                        .border(1.dp, pal.line, listShape)
+                        .padding(5.dp)
+                        .testTag("export_format_list"),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    exportFormats.forEach { fmt ->
+                        val on = xpFormat == fmt.id
+                        val rowShape = RoundedCornerShape(9.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(rowShape)
+                                .background(if (on) pal.ink.copy(alpha = 0.08f) else Color.Transparent)
+                                .border(1.dp, if (on) pal.ink else Color.Transparent, rowShape)
+                                .clickable {
+                                    xpFormat = fmt.id
+                                    formatMenuOpen = false
+                                }
+                                .padding(horizontal = 8.dp)
+                                .testTag("export_fmt_${fmt.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WebGlyph(fmt.glyph, 13.dp, if (on) pal.ink else pal.muted)
+                            Text(
+                                text = fmt.label,
+                                fontFamily = Jakarta,
+                                fontSize = 13.sp,
+                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                color = pal.ink,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = fmt.kind.uppercase(Locale.US),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp,
+                                color = pal.muted,
+                                maxLines = 1
+                            )
+                            if (on) {
                                 Text(
-                                    text = label,
+                                    text = "✓",
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 0.25.sp,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (on) pal.bg else pal.muted,
-                                    maxLines = 1
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pal.ink
                                 )
                             }
                         }
@@ -2394,6 +2610,102 @@ internal fun WebExportTab(
                 InlineColorRow("POSTER", "${posterAspect.width} × ${posterAspect.height}", pal)
                 Spacer(Modifier.height(6.dp))
             }
+            if (xpFormat == "png") {
+                Text(
+                    text = "PNG SCALE & BACKGROUND",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.896.sp,
+                    color = pal.muted,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    listOf(1, 2, 3).forEach { sc ->
+                        val active = pngScale == sc
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .clickable { pngScale = sc }
+                                .testTag("export_png_scale_$sc"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${sc}×",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted
+                            )
+                        }
+                    }
+                    val bgShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1.5f)
+                            .height(44.dp)
+                            .clip(bgShape)
+                            .background(if (pngTransparent) pal.ink else pal.card)
+                            .border(1.dp, if (pngTransparent) Color.Transparent else pal.line, bgShape)
+                            .clickable { pngTransparent = !pngTransparent }
+                            .testTag("export_png_transparent"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (pngTransparent) "TRANSPARENT" else "WITH BG",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (pngTransparent) pal.bg else pal.muted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            if (xpFormat in scopedFormats) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val picks = listOf(
+                        Triple(false, "This board", "export_scope_this"),
+                        Triple(true, "All boards · ${state.artboards.size}", "export_scope_all")
+                    )
+                    picks.forEach { (all, label, tag) ->
+                        val active = scopeAll == all
+                        val enabled = !all || multiBoard
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .alpha(if (enabled) 1f else 0.45f)
+                                .clickable(enabled = enabled) { exportAllBoards = all }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
             InlineColorRow("CANVAS", "${Math.round(artboard.width)} × ${Math.round(artboard.height)}", pal)
             Spacer(Modifier.height(11.dp))
             Row(
@@ -2488,6 +2800,9 @@ internal fun WebExportTab(
                             "gif" -> exportGif()
                             "svg" -> exportSvg()
                             "png" -> exportPng()
+                            "zip" -> exportZip()
+                            "ai" -> exportAi()
+                            "psd" -> exportPsd()
                             "gsap" -> {
                                 output = WebCodeOutput(
                                     "GSAP 3 Timeline Code",
@@ -2516,9 +2831,14 @@ internal fun WebExportTab(
                     text = when {
                         encodingMp4 -> "Encoding $encodingLabel…"
                         xpFormat == "poster" -> "Export poster"
-                        xpFormat == "pdf" -> "Export PDF (${state.artboards.size} page${if (state.artboards.size == 1) "" else "s"})"
+                        xpFormat == "pdf" -> "Export PDF (${if (scopeAll) state.artboards.size else 1} page${if ((if (scopeAll) state.artboards.size else 1) == 1) "" else "s"})"
                         xpFormat == "mp4" -> "Export MP4 ${mp4Resolution.label} (${String.format(Locale.US, "%.1fs", state.motion.durationMs / 1000f)})"
                         xpFormat == "gif" -> "Export GIF (${exportLoopMode.label})"
+                        xpFormat == "svg" -> if (scopeAll) "Export one SVG (all boards)" else "Export SVG"
+                        xpFormat == "png" -> "Export PNG ${pngScale}×" + if (scopeAll) " (all boards)" else ""
+                        xpFormat == "zip" -> "Export ZIP (${if (scopeAll) "all boards" else "this board"})"
+                        xpFormat == "ai" -> "Export AI (PDF-compatible)"
+                        xpFormat == "psd" -> "Export PSD (${if (scopeAll) "all boards" else "this board"})"
                         xpFormat == "board" -> "Export board file"
                         else -> "Export ${xpFormat.uppercase(Locale.US)}"
                     },
@@ -2546,7 +2866,7 @@ internal fun WebExportTab(
                 Text("Share poster", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
             Text(
-                text = "Poster · PDF · MP4 · GIF · SVG · PNG · GSAP · Lottie · JSON",
+                text = "Poster · PDF · MP4 · GIF · SVG · PNG · ZIP · AI · PSD · GSAP · Lottie · Board",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 letterSpacing = 0.464.sp,
