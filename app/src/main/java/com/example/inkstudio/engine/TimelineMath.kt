@@ -34,4 +34,27 @@ object TimelineMath {
 
     fun formatSeconds(timeMs: Long): String =
         String.format(Locale.US, "%.1fs", max(0L, timeMs) / 1000f)
+
+    /**
+     * Up to [max] lanes for the compact Motion timeline: the selected layer first when it is
+     * animated, then the other animated layers in node order.
+     */
+    fun timelineLanes(nodes: List<SceneNode>, selectedId: String?, max: Int = 2): List<SceneNode> {
+        val animated = animatedNodes(nodes)
+        val selected = animated.firstOrNull { it.id == selectedId }
+        val rest = animated.filter { it.id != selectedId }
+        return (listOfNotNull(selected) + rest).take(max.coerceAtLeast(1))
+    }
+
+    /** All distinct keyframe times of [node], in milliseconds, sorted. */
+    fun keyframeTimes(node: SceneNode): List<Long> =
+        node.keyframes.values.flatten().map { it.timeMs }.distinct().sorted()
+
+    /** One-line meta for a kinetic preset, read from the keyframes MotionEngine.applyKineticPreset writes. */
+    fun kineticPresetMeta(preset: MotionEngine.KineticPresetId): String = when (preset) {
+        MotionEngine.KineticPresetId.SPLIT_RISE -> "0.65s · expo out"
+        MotionEngine.KineticPresetId.THERMAL_PULSE -> "1.6s · spring"
+        MotionEngine.KineticPresetId.ELASTIC_POP -> "0.85s · elastic"
+        MotionEngine.KineticPresetId.WAVE_STAGGER -> "1.1s · spring"
+    }
 }
