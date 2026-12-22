@@ -44,6 +44,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -167,7 +169,18 @@ fun InkStudioApp(
     var rotateDragLast by remember { mutableStateOf<Float?>(null) }
     var rotateDragPushed by remember { mutableStateOf(false) }
     var rotateStepLast by remember { mutableStateOf<Int?>(null) }
-    val hapticFeedback = LocalHapticFeedback.current
+    // Haptics follow Settings > Editing > Haptics (shared with rememberGatedHaptic()).
+    val rawHaptic = LocalHapticFeedback.current
+    val hapticsOn = state.hapticsEnabled
+    val hapticFeedback = remember(rawHaptic, hapticsOn) {
+        object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                if (hapticsOn) rawHaptic.performHapticFeedback(hapticFeedbackType)
+            }
+        }
+    }
+    // Measured dock pill bounds so the coach ring and nudge pad anchor to the real pills.
+    var toolsPillRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
     val selOneGroup = selectedNodes.isNotEmpty() &&
         selectedNodes.all { !it.groupId.isNullOrBlank() } &&
@@ -197,7 +210,11 @@ fun InkStudioApp(
         state.editingTextNodeId == null &&
         quickMenu == null &&
         !focusMode &&
-        state.atomModeNodeId == null
+        state.atomModeNodeId == null &&
+        // Stage 4: the nudge pad owns the bottom of the canvas while it is open.
+        !state.nudgePadVisible &&
+        // Stage 1b: an open Add / Tools pop-up owns the space above its pill.
+        openPop == null
     val hudBottom = when {
         showSnackbar -> 252.dp
         showSelectionBar -> 188.dp
@@ -359,6 +376,9 @@ fun InkStudioApp(
     }
 
     InkStudioTheme(darkTheme = state.themeDark, wheelPalette = state.wheelPalette) {
+      CompositionLocalProvider(
+          com.example.inkstudio.ui.components.LocalHapticsEnabled provides state.hapticsEnabled
+      ) {
         val view = LocalView.current
         if (!view.isInEditMode) {
             val hideStatusBars = isPhase2Sheet || state.destination == StudioDestination.CANVAS
@@ -612,6 +632,11 @@ fun InkStudioApp(
                                         onCycleOpacity = vm::cycleSelectedOpacity,
                                         onCopyStyle = vm::copySelectedStyle,
                                         onPasteStyle = vm::pasteStyleToSelected,
+                                        onSetOpacity = vm::setSelectedOpacity,
+                                        onStartPick = {
+                                            vm.selectTool(ToolId.EYEDROPPER)
+                                            vm.announce("Tap a layer to sample its colour")
+                                        },
                                         nudgePadActive = state.nudgePadVisible,
                                         onToggleNudgePad = vm::toggleNudgePad,
                                         leadLabel = selectionLeadLabel(selectedNodes),
@@ -643,6 +668,7 @@ fun InkStudioApp(
                                         vm.setNudgePadVisible(false)
                                         vm.openSheet(SheetTab.LAYERS)
                                     },
+                                    pillTopPx = toolsPillRect?.top,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -682,6 +708,7 @@ fun InkStudioApp(
                                         openPop = null
                                         vm.selectTool(tool)
                                     },
+                                    onToolsPillRect = { toolsPillRect = it },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -1032,10 +1059,13 @@ fun InkStudioApp(
             }
 
             if (showGuide && !isExpanded && state.destination == StudioDestination.CANVAS && state.activeSheet == null) {
-                FirstRunTipsOverlay(onDismiss = {
-                    GuidePrefs.markDone(hostContext)
-                    showGuide = false
-                })
+                FirstRunTipsOverlay(
+                    onDismiss = {
+                        GuidePrefs.markDone(hostContext)
+                        showGuide = false
+                    },
+                    measuredPillBounds = toolsPillRect
+                )
             }
 
             if (state.prototypePreviewOpen) {
@@ -1046,5 +1076,6 @@ fun InkStudioApp(
                 )
             }
         }
+      }
     }
 }

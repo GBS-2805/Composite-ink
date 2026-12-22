@@ -83,7 +83,7 @@ fun InspectorSubTabBar(
     onSelect: (InspectorSubTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -143,7 +143,7 @@ fun ScrubMetricChip(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
     var dragAccum by remember { mutableFloatStateOf(0f) }
@@ -329,7 +329,7 @@ fun QuickItemsStrip(
     onDropQuickItem: (QuickItemKind) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
