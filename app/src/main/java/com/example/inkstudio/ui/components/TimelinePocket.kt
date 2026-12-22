@@ -37,11 +37,14 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GroupWork
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.AlignHorizontalCenter
 import androidx.compose.material.icons.rounded.AlignHorizontalLeft
 import androidx.compose.material.icons.rounded.AlignHorizontalRight
@@ -114,6 +117,9 @@ fun TimelinePocketAndHistory(
     onUngroupSelected: () -> Unit = {},
     onAlignSelected: (AlignMode) -> Unit = {},
     onDistributeSelected: (Boolean) -> Unit = {},
+    onCycleLoopMode: () -> Unit = {},
+    onToggleMotionPaths: () -> Unit = {},
+    onToggleOnionSkin: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -394,6 +400,60 @@ fun TimelinePocketAndHistory(
                         }
 
                         Spacer(Modifier.weight(1f))
+
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onCycleLoopMode()
+                            },
+                            modifier = Modifier.size(48.dp).testTag("timeline_loop_mode")
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    Icons.Rounded.Repeat,
+                                    contentDescription = "Playback mode: ${state.motion.loopMode.label}",
+                                    tint = if (state.motion.loopMode == com.example.inkstudio.model.PlaybackLoopMode.BOOMERANG) {
+                                        MaterialTheme.colorScheme.tertiary
+                                    } else if (state.motion.loopMode == com.example.inkstudio.model.PlaybackLoopMode.LOOP) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = state.motion.loopMode.label.take(3).uppercase(),
+                                    fontSize = 6.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onToggleMotionPaths,
+                            modifier = Modifier.size(48.dp).testTag("timeline_motion_paths")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Timeline,
+                                contentDescription = if (state.showMotionPaths) "Hide motion paths" else "Show motion paths",
+                                tint = if (state.showMotionPaths) Color(0xFFA855F7) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onToggleOnionSkin,
+                            modifier = Modifier.size(48.dp).testTag("timeline_onion_skin")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Layers,
+                                contentDescription = if (state.showOnionSkin) "Hide onion skin" else "Show onion skin",
+                                tint = if (state.showOnionSkin) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
 
                         IconButton(
                             onClick = {

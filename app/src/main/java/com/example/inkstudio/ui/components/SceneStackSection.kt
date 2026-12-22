@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,6 +119,8 @@ fun SceneStackSection(
     }
     val allSelectedHidden = activeBatchNodes.isNotEmpty() && activeBatchNodes.none { it.visible }
     val allSelectedLocked = activeBatchNodes.isNotEmpty() && activeBatchNodes.all { it.locked }
+    val hiddenCount = remember(boardNodes) { boardNodes.count { !it.visible } }
+    val lockedCount = remember(boardNodes) { boardNodes.count { it.locked } }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -250,6 +253,70 @@ fun SceneStackSection(
             }
         }
 
+        // Quick status recovery bar when layers are hidden, locked, or actively dragging
+        if (draggingNodeId != null) {
+            Text(
+                text = "Dragging layer — slide up/down to change stack order",
+                fontFamily = Mono,
+                fontSize = 10.sp,
+                color = accentColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(accentColor.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("layers_dragging_hint")
+            )
+        } else if ((hiddenCount > 0 || lockedCount > 0) && !batchMode) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (hiddenCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(surface2Color)
+                            .border(1.dp, lineColor, RoundedCornerShape(10.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setBatchVisibility(boardNodes.filter { !it.visible }.map { it.id }.toSet(), visible = true)
+                            }
+                            .padding(horizontal = 10.dp)
+                            .testTag("layers_show_all"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(Icons.Rounded.Visibility, contentDescription = null, tint = ink2Color, modifier = Modifier.size(16.dp))
+                        Text("Show $hiddenCount hidden", fontFamily = Mono, fontSize = 10.sp, color = inkColor, maxLines = 1)
+                    }
+                }
+                if (lockedCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(surface2Color)
+                            .border(1.dp, lineColor, RoundedCornerShape(10.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setBatchLocked(boardNodes.filter { it.locked }.map { it.id }.toSet(), locked = false)
+                            }
+                            .padding(horizontal = 10.dp)
+                            .testTag("layers_unlock_all"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                        Text("Unlock $lockedCount", fontFamily = Mono, fontSize = 10.sp, color = inkColor, maxLines = 1)
+                    }
+                }
+            }
+        }
+
         // Batch actions bar
         if (batchMode) {
             Row(
@@ -371,16 +438,28 @@ fun SceneStackSection(
                             .zIndex(if (isDragging) 10f else 0f)
                             .graphicsLayer {
                                 translationY = if (isDragging) dragVisualOffsetY else 0f
-                                shadowElevation = if (isDragging) 12f else 0f
+                                shadowElevation = if (isDragging) 16f else 0f
                                 scaleX = if (isDragging) 1.02f else 1f
                                 scaleY = if (isDragging) 1.02f else 1f
+                                alpha = if (!node.visible && !isDragging) 0.58f else 1f
                             }
                             .heightIn(min = 56.dp)
                             .clip(rowShape)
-                            .background(if (isSel || isDragging) surface2Color else surfaceColor)
+                            .background(
+                                when {
+                                    isSel || isDragging -> surface2Color
+                                    node.locked -> surface2Color.copy(alpha = 0.7f)
+                                    else -> surfaceColor
+                                }
+                            )
                             .border(
-                                width = if (isSel || isDragging) 1.2.dp else 0.8.dp,
-                                color = if (isSel || isDragging) accentColor else lineColor,
+                                width = if (isSel || isDragging) 1.4.dp else 0.8.dp,
+                                color = when {
+                                    isDragging -> accentColor
+                                    isSel -> accentColor
+                                    node.locked -> Color(0xFFF59E0B).copy(alpha = 0.55f)
+                                    else -> lineColor
+                                },
                                 shape = rowShape
                             )
                             .padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
@@ -477,15 +556,24 @@ fun SceneStackSection(
                                 lineHeight = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (node.visible) inkColor else mutedColor,
+                                textDecoration = if (node.visible) TextDecoration.None else TextDecoration.LineThrough,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val badges = buildString {
+                                append(typeLabelFor(node))
+                                append(" · ")
+                                append(Math.round(node.opacity * 100))
+                                append('%')
+                                if (!node.visible) append(" · HIDDEN")
+                                if (node.locked) append(" · LOCKED")
+                            }
                             Text(
-                                text = "${typeLabelFor(node)} · ${Math.round(node.opacity * 100)}% · ${node.blendMode.name.lowercase(Locale.US)}",
+                                text = badges,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 lineHeight = 15.sp,
-                                color = mutedColor,
+                                color = if (node.locked) Color(0xFFF59E0B) else mutedColor,
                                 maxLines = 1
                             )
                         }

@@ -1,12 +1,19 @@
 package com.example.inkstudio.engine
 
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.CopiedLayerStyle
+import com.example.inkstudio.model.DesignTokens
+import com.example.inkstudio.model.FillValue
+import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Pure-JVM layout measurements, WCAG color contrast calculations, and poster aspect presets.
@@ -247,6 +254,190 @@ object LayoutMath {
             "${rounded.roundToInt()}:1"
         } else {
             "$rounded:1"
+        }
+    }
+
+    /** Generates (rows * cols - 1) grid duplicates to the right and below [source]. */
+    fun generateRepeatGrid(
+        source: SceneNode,
+        rows: Int,
+        cols: Int,
+        gapX: Float,
+        gapY: Float,
+        idFactory: (String) -> String = { VectorMath.uid(it) }
+    ): List<SceneNode> {
+        val rCount = rows.coerceIn(1, 6)
+        val cCount = cols.coerceIn(1, 6)
+        if (rCount == 1 && cCount == 1) return emptyList()
+        val result = ArrayList<SceneNode>(rCount * cCount - 1)
+        for (r in 0 until rCount) {
+            for (c in 0 until cCount) {
+                if (r == 0 && c == 0) continue
+                result += source.copy(
+                    id = idFactory("grid"),
+                    name = "${source.name} ${r + 1}x${c + 1}",
+                    x = source.x + c * (source.width + gapX),
+                    y = source.y + r * (source.height + gapY),
+                    groupId = null
+                )
+            }
+        }
+        return result
+    }
+
+    /** Generates [count] radial duplicates arranged around [source]'s center at [radius]. */
+    fun generateRadialDuplicates(
+        source: SceneNode,
+        count: Int,
+        radius: Float,
+        rotateEach: Boolean = true,
+        idFactory: (String) -> String = { VectorMath.uid(it) }
+    ): List<SceneNode> {
+        val n = count.coerceIn(2, 16)
+        val safeR = radius.coerceAtLeast(16f)
+        val cx = source.x + source.width / 2f
+        val cy = source.y + source.height / 2f
+        return (0 until n).map { i ->
+            val angleDeg = (360f / n.toFloat()) * i.toFloat()
+            val rad = (angleDeg - 90f) * (PI / 180.0)
+            val tx = cx + (cos(rad) * safeR).toFloat() - source.width / 2f
+            val ty = cy + (sin(rad) * safeR).toFloat() - source.height / 2f
+            source.copy(
+                id = idFactory("rad"),
+                name = "${source.name} ${i + 1}",
+                x = tx,
+                y = ty,
+                rotation = if (rotateEach) (source.rotation + angleDeg) % 360f else source.rotation,
+                groupId = null
+            )
+        }
+    }
+
+    /** Captures reusable visual styling from [node]. */
+    fun copyStyleFrom(node: SceneNode): CopiedLayerStyle = CopiedLayerStyle(
+        fill = node.fill,
+        strokeHex = node.strokeHex,
+        strokeWidth = node.strokeWidth,
+        opacity = node.opacity,
+        cornerRadius = node.cornerRadius,
+        shadowBlur = node.shadowBlur,
+        shadowColorHex = node.shadowColorHex,
+        blendMode = node.blendMode,
+        fontSize = if (node.type == NodeType.TEXT) node.fontSize else null,
+        fontWeight = if (node.type == NodeType.TEXT) node.fontWeight else null,
+        fontFamily = if (node.type == NodeType.TEXT) node.fontFamily else null,
+        textColorHex = if (node.type == NodeType.TEXT) node.textColorHex else null
+    )
+
+    /** Applies [style] onto [target], preserving geometry, text content, and links. */
+    fun applyStyleTo(target: SceneNode, style: CopiedLayerStyle): SceneNode {
+        val base = target.copy(
+            fill = style.fill,
+            strokeHex = style.strokeHex,
+            strokeWidth = style.strokeWidth,
+            opacity = style.opacity,
+            cornerRadius = style.cornerRadius,
+            shadowBlur = style.shadowBlur,
+            shadowColorHex = style.shadowColorHex,
+            blendMode = style.blendMode
+        )
+        return if (target.type == NodeType.TEXT) {
+            base.copy(
+                fontSize = style.fontSize ?: base.fontSize,
+                fontWeight = style.fontWeight ?: base.fontWeight,
+                fontFamily = style.fontFamily ?: base.fontFamily,
+                textColorHex = style.textColorHex ?: base.textColorHex
+            )
+        } else {
+            base
+        }
+    }
+
+    private fun isDarkSurface(hex: String): Boolean {
+        val rgb = hexToRgb(hex) ?: return false
+        val lum = 0.2126 * rgb.first + 0.7152 * rgb.second + 0.0722 * rgb.third
+        return lum < 0.45
+    }
+
+    /**
+     * Pushes [tokens] across all artboards to:
+     * 1) token-bound vector/kit layers,
+     * 2) native BlockStyle components, and
+     * 3) live HTML/Bencho blocks via matching `blockColors` keys.
+     */
+    fun syncTokensToNodes(nodes: List<SceneNode>, tokens: DesignTokens): List<SceneNode> {
+        val dark = isDarkSurface(tokens.surfaceHex)
+        val border = if (dark) "#3F3F46" else "#D4D4D8"
+
+        return nodes.map { node ->
+            var next = node
+
+            if (next.tokenBound) {
+                next = when (next.kitId) {
+                    "ind-cta-primary", "kit-button", "kit-toggle-track" ->
+                        next.copy(fill = FillValue(tokens.primaryHex), cornerRadius = tokens.radius)
+                    "ind-card-highlight" ->
+                        next.copy(fill = FillValue(tokens.surfaceHex), strokeHex = tokens.primaryHex, cornerRadius = tokens.radius)
+                    "ind-card-surface", "kit-card", "kit-input" ->
+                        next.copy(
+                            fill = FillValue(tokens.surfaceHex),
+                            strokeHex = if (next.strokeHex != "transparent") border else "transparent",
+                            cornerRadius = tokens.radius
+                        )
+                    "ind-cta-ghost", "ind-bar-muted" ->
+                        next.copy(fill = FillValue(if (dark) "#27272A" else "#E4E4E7"), strokeHex = border, cornerRadius = tokens.radius)
+                    "ind-panel-muted" ->
+                        next.copy(fill = FillValue(if (dark) "#111214" else "#E4E4E7"), strokeHex = border, cornerRadius = tokens.radius)
+                    else -> if (next.type == NodeType.STAR) next.copy(fill = FillValue(tokens.primaryHex)) else next
+                }
+            }
+
+            next.blockStyle?.let { bs ->
+                next = next.copy(
+                    blockStyle = bs.copy(
+                        surfaceHex = tokens.surfaceHex,
+                        inkHex = tokens.inkHex,
+                        accentHex = tokens.primaryHex,
+                        radius = tokens.radius.roundToInt().coerceIn(0, 40)
+                    )
+                )
+            }
+
+            if (next.blockColors.isNotEmpty()) {
+                val updatedColors = next.blockColors.mapValues { (key, current) ->
+                    mapTokenColorForKey(key, tokens, border, current)
+                }
+                next = next.copy(blockColors = updatedColors)
+            } else if (!next.htmlBlockId.isNullOrBlank() || !next.benchoBlock.isNullOrBlank()) {
+                val mapped = buildMap {
+                    put("primary", tokens.primaryHex)
+                    put("accent", tokens.accentHex)
+                    put("surface", tokens.surfaceHex)
+                    put("ink", tokens.inkHex)
+                    put("muted", tokens.mutedHex)
+                }
+                next = next.copy(blockColors = mapped)
+            }
+
+            next
+        }
+    }
+
+    private fun mapTokenColorForKey(
+        rawKey: String,
+        tokens: DesignTokens,
+        borderHex: String,
+        fallback: String
+    ): String {
+        val k = rawKey.lowercase()
+        return when {
+            "accent" in k -> tokens.accentHex
+            "primary" in k || "brand" in k || "fill" in k || "active" in k || "button" in k -> tokens.primaryHex
+            "surface" in k || "card" in k || "bg" in k || "background" in k || "panel" in k -> tokens.surfaceHex
+            "muted" in k || "sub" in k || "secondary" in k -> tokens.mutedHex
+            "border" in k || "stroke" in k || "line" in k || "ring" in k -> borderHex
+            "ink" in k || "text" in k || "foreground" in k || k == "fg" || "label" in k || "color" in k -> tokens.inkHex
+            else -> fallback
         }
     }
 }

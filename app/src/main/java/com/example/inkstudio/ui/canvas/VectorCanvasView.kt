@@ -195,6 +195,7 @@ fun VectorCanvasView(
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
     onMovePinnedGuide: (String, Float, Boolean) -> Unit = { _, _, _ -> },
     onRemovePinnedGuide: (String) -> Unit = {},
+    onUpdateGradient: (String, com.example.inkstudio.model.LinearGradientFill, Boolean) -> Unit = { _, _, _ -> },
     onInteractionChange: (Boolean) -> Unit = {},
     focusMode: Boolean = false,
     legacySelectionPill: Boolean = true,
@@ -687,6 +688,26 @@ fun VectorCanvasView(
                             right = board.x + board.width,
                             bottom = board.y + board.height
                         ) {
+                            if (state.showOnionSkin) {
+                                val offsets = listOf(-240L to 0.14f, -120L to 0.24f, 120L to 0.16f)
+                                state.nodes.forEachIndexed { idx, node ->
+                                    val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                                    if (owner != board.id || !node.visible || node.keyframes.isEmpty()) return@forEachIndexed
+                                    offsets.forEach { (dt, ghostMul) ->
+                                        val sampleT = (state.motion.currentTimeMs + dt).coerceIn(0L, state.motion.durationMs.coerceAtLeast(1L))
+                                        if (sampleT == state.motion.currentTimeMs) return@forEach
+                                        val ghostEval = MotionEngine.evaluateNodeAtTime(node, sampleT, idx)
+                                        drawSceneNode(
+                                            node = node,
+                                            eval = ghostEval.copy(opacity = (ghostEval.opacity * ghostMul).coerceIn(0.04f, 0.35f)),
+                                            textMeasurer = textMeasurer,
+                                            themeDark = state.themeDark,
+                                            fontScale = densityScale,
+                                            htmlPreview = null
+                                        )
+                                    }
+                                }
+                            }
                             state.nodes.forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
@@ -729,6 +750,65 @@ fun VectorCanvasView(
                         }
                     }
                     drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale)
+                    if (state.showMotionPaths) {
+                        val pathStroke = PathEffect.dashPathEffect(floatArrayOf(6f / renderScale, 5f / renderScale), 0f)
+                        state.nodes.forEachIndexed { idx, node ->
+                            if (!node.visible || node.keyframes.isEmpty()) return@forEachIndexed
+                            val pts = MotionEngine.sampleMotionPath(node, state.motion.durationMs, 24, idx)
+                            if (pts.size >= 2) {
+                                val mp = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(pts.first().first, pts.first().second)
+                                    for (i in 1 until pts.size) lineTo(pts[i].first, pts[i].second)
+                                }
+                                drawPath(
+                                    path = mp,
+                                    color = Color(0xFFA855F7).copy(alpha = 0.85f),
+                                    style = Stroke(width = 1.6f / renderScale, pathEffect = pathStroke)
+                                )
+                                MotionEngine.getUniqueKeyframeTimes(node).forEach { kt ->
+                                    val ev = MotionEngine.evaluateNodeAtTime(node, kt, idx)
+                                    drawCircle(
+                                        color = Color(0xFFA855F7),
+                                        radius = 3.6f / renderScale,
+                                        center = Offset(ev.x + node.width / 2f, ev.y + node.height / 2f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (state.showPrototypeLinks) {
+                        state.nodes.forEach { node ->
+                            val targetId = node.linkTargetArtboardId ?: return@forEach
+                            val start = Offset(node.x + node.width, node.y + node.height / 2f)
+                            if (com.example.inkstudio.engine.PrototypeMath.isBackTarget(targetId)) {
+                                val backColor = Color(0xFFF59E0B)
+                                drawCircle(color = backColor, radius = 6.0f / renderScale, center = start)
+                                drawCircle(color = Color.White, radius = 2.4f / renderScale, center = start)
+                                return@forEach
+                            }
+                            val targetBoard = state.artboards.firstOrNull { it.id == targetId } ?: return@forEach
+                            val protoColor = when (node.linkTrigger) {
+                                com.example.inkstudio.model.PrototypeTrigger.AUTO_DELAY -> Color(0xFF10B981)
+                                com.example.inkstudio.model.PrototypeTrigger.SWIPE_LEFT,
+                                com.example.inkstudio.model.PrototypeTrigger.SWIPE_RIGHT -> Color(0xFFA855F7)
+                                else -> Color(0xFF38BDF8)
+                            }
+                            val end = Offset(targetBoard.x, targetBoard.y + min(targetBoard.height * 0.25f, 120f))
+                            val bend = max(48f, abs(end.x - start.x) * 0.45f)
+                            val noodle = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(start.x, start.y)
+                                cubicTo(start.x + bend, start.y, end.x - bend, end.y, end.x, end.y)
+                            }
+                            drawPath(
+                                path = noodle,
+                                color = protoColor.copy(alpha = 0.82f),
+                                style = Stroke(width = 2.0f / renderScale)
+                            )
+                            drawCircle(color = protoColor, radius = 4.5f / renderScale, center = start)
+                            drawCircle(color = Color.White, radius = 2.0f / renderScale, center = start)
+                            drawCircle(color = protoColor, radius = 5.0f / renderScale, center = end)
+                        }
+                    }
                     drawPenDraftOverlay(state.penDraftAnchors, renderScale)
 
                     marqueeRect?.let { r ->
@@ -861,6 +941,86 @@ fun VectorCanvasView(
                             maxLines = 1
                         )
                     }
+                }
+            }
+        }
+
+        // On-canvas draggable linear gradient handle for a single selected gradient-filled layer.
+        val gradNode = selectedNodes.singleOrNull()?.takeIf {
+            it.fill.gradient != null && !state.motion.isPlaying && !focusMode
+        }
+        val gradFill = gradNode?.fill?.gradient
+        if (gradNode != null && gradFill != null) {
+            val latestOnUpdateGrad by rememberUpdatedState(onUpdateGradient)
+            val gradAngleRad = gradFill.angle * (kotlin.math.PI / 180.0)
+            val cx = gradNode.x + gradNode.width / 2f
+            val cy = gradNode.y + gradNode.height / 2f
+            val halfLen = min(gradNode.width, gradNode.height).coerceAtLeast(36f) * 0.42f
+            val dx = (kotlin.math.cos(gradAngleRad) * halfLen).toFloat()
+            val dy = (kotlin.math.sin(gradAngleRad) * halfLen).toFloat()
+            val startWorld = CanvasPoint(cx - dx, cy - dy)
+            val endWorld = CanvasPoint(cx + dx, cy + dy)
+            val startDp = canvasWorldToScreen(startWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+            val endDp = canvasWorldToScreen(endWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+            val startColor = parseHexColor(gradFill.stops.firstOrNull()?.colorHex ?: "#FFFFFF", Color.White)
+            val endColor = parseHexColor(gradFill.stops.lastOrNull()?.colorHex ?: "#000000", Color.Black)
+
+            FoundationCanvas(modifier = Modifier.fillMaxSize()) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.85f),
+                    start = Offset(startDp.x * densityScale, startDp.y * densityScale),
+                    end = Offset(endDp.x * densityScale, endDp.y * densityScale),
+                    strokeWidth = 2.5f * densityScale
+                )
+            }
+
+            listOf(Triple(true, startDp, startColor), Triple(false, endDp, endColor)).forEach { (isStart, ptDp, swatch) ->
+                val gradFillRef by rememberUpdatedState(gradFill)
+                val cxRef by rememberUpdatedState(cx)
+                val cyRef by rememberUpdatedState(cy)
+                val endPtRef by rememberUpdatedState(ptDp)
+                Box(
+                    modifier = Modifier
+                        .offset(x = (ptDp.x - 24f).dp, y = (ptDp.y - 24f).dp)
+                        .size(48.dp)
+                        .pointerInput(gradNode.id, isStart) {
+                            var curScreenX = 0f
+                            var curScreenY = 0f
+                            detectDragGestures(
+                                onDragStart = {
+                                    curScreenX = endPtRef.x
+                                    curScreenY = endPtRef.y
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    curScreenX += dragAmount.x / densityScale
+                                    curScreenY += dragAmount.y / densityScale
+                                    val wPt = canvasScreenToWorld(
+                                        CanvasPoint(curScreenX, curScreenY),
+                                        latestState.viewport,
+                                        activeBoard,
+                                        canvasWidthDp,
+                                        canvasHeightDp
+                                    )
+                                    val vx = if (isStart) cxRef - wPt.x else wPt.x - cxRef
+                                    val vy = if (isStart) cyRef - wPt.y else wPt.y - cyRef
+                                    val deg = (kotlin.math.atan2(vy.toDouble(), vx.toDouble()) * 180.0 / kotlin.math.PI).toFloat()
+                                    val norm = ((deg % 360f) + 360f) % 360f
+                                    latestOnUpdateGrad(gradNode.id, gradFillRef.copy(angle = norm), false)
+                                }
+                            )
+                        }
+                        .semantics { contentDescription = if (isStart) "Drag gradient start angle" else "Drag gradient end angle" }
+                        .testTag(if (isStart) "gradient_handle_start" else "gradient_handle_end"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(swatch)
+                            .border(2.5.dp, Color.White, CircleShape)
+                    )
                 }
             }
         }

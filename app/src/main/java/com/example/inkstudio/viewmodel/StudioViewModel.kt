@@ -34,9 +34,12 @@ import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
+import com.example.inkstudio.engine.InspectorSubTab
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.PdfVectorImporter
 import com.example.inkstudio.engine.PsdImporter
+import com.example.inkstudio.engine.QuickFlowMath
+import com.example.inkstudio.engine.QuickItemKind
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.engine.imports.ImportReport
 import com.example.inkstudio.engine.imports.ImportedArtwork
@@ -60,6 +63,7 @@ import com.example.inkstudio.model.BrandInfo
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.model.ContrastPair
+import com.example.inkstudio.model.CopiedLayerStyle
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.EasingType
 import com.example.inkstudio.model.EditorSnapshot
@@ -68,6 +72,10 @@ import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.HtmlBlockRecord
 import com.example.inkstudio.model.InstalledPlugin
 import com.example.inkstudio.model.Keyframe
+import com.example.inkstudio.model.LinearGradientFill
+import com.example.inkstudio.model.PlaybackLoopMode
+import com.example.inkstudio.model.PrototypeTransition
+import com.example.inkstudio.model.SavedComponent
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.LayerGroup
 import com.example.inkstudio.model.LayerTarget
@@ -193,7 +201,21 @@ data class StudioUiState(
     // Web TesterOverlay: open state, CVD mode and live contrast readouts.
     val testerOpen: Boolean = false,
     val testerMode: String = "none",
-    val testerContrast: List<ContrastPair> = emptyList()
+    val testerContrast: List<ContrastPair> = emptyList(),
+    // Pass 6: Prototype links, motion overlays, style clipboard, symbols & live token sync.
+    val copiedStyle: CopiedLayerStyle? = null,
+    val showMotionPaths: Boolean = false,
+    val showOnionSkin: Boolean = false,
+    val showPrototypeLinks: Boolean = true,
+    val prototypePreviewOpen: Boolean = false,
+    val savedComponents: List<SavedComponent> = emptyList(),
+    val liveTokenSyncEnabled: Boolean = true,
+    // Pass 7: Phone-first quick flow.
+    val inspectorSubTab: InspectorSubTab = InspectorSubTab.LAYOUT,
+    val stayOpenOnDrop: Boolean = false,
+    // Pass 8: On-canvas precision nudge pad.
+    val nudgePadVisible: Boolean = false,
+    val nudgeStepPx: Float = 8f
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -255,6 +277,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     snapThreshold = appSettings.snapThreshold.coerceIn(1f, 32f),
                     gridOpacity = appSettings.gridOpacity.coerceIn(0f, 1f),
                     recentColors = appSettings.recentColors.take(12),
+                    savedComponents = appSettings.savedComponents,
+                    liveTokenSyncEnabled = appSettings.liveTokenSyncEnabled,
+                    stayOpenOnDrop = appSettings.stayOpenOnDrop,
                     styleSets = styleSets
                 )
             }
@@ -780,10 +805,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun applyTokens(tokens: DesignTokens) {
         pushSnapshot()
         _uiState.update { s ->
+            val updatedNodes = if (s.liveTokenSyncEnabled) {
+                com.example.inkstudio.engine.LayoutMath.syncTokensToNodes(s.nodes, tokens)
+            } else {
+                KitsRepository.applyTokensToScene(s.nodes, tokens)
+            }
             s.copy(
                 tokens = tokens,
                 activeColorHex = tokens.primaryHex,
-                nodes = KitsRepository.applyTokensToScene(s.nodes, tokens)
+                nodes = updatedNodes
             )
         }
         announce("Applied ${tokens.name} tokens")
@@ -803,14 +833,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         pushSnapshot()
         _uiState.update { cur ->
+            val updatedNodes = if (cur.liveTokenSyncEnabled) {
+                com.example.inkstudio.engine.LayoutMath.syncTokensToNodes(cur.nodes, next)
+            } else {
+                KitsRepository.applyTokensToScene(cur.nodes, next)
+            }
             cur.copy(
                 tokens = next,
                 activeColorHex = if (key == "primary") hex else cur.activeColorHex,
-                nodes = KitsRepository.applyTokensToScene(cur.nodes, next)
+                nodes = updatedNodes
             )
         }
         recordRecentColor(hex)
         announce("${key.replaceFirstChar { it.uppercase() }} token set to $hex")
+    }
+
+    fun setLiveTokenSyncEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(liveTokenSyncEnabled = enabled) }
+        persistSettings()
+        if (enabled) syncTokensToAllBlocks()
+        else announce("Live token sync paused")
+    }
+
+    fun syncTokensToAllBlocks() {
+        val s = _uiState.value
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = com.example.inkstudio.engine.LayoutMath.syncTokensToNodes(cur.nodes, cur.tokens))
+        }
+        announce("Synced tokens across all blocks")
     }
 
     fun setWheelPalette(palette: WheelPalette) {
@@ -856,7 +907,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             onboardingDismissed = s.onboardingDismissed,
             snapThreshold = s.snapThreshold,
             gridOpacity = s.gridOpacity,
-            recentColors = s.recentColors
+            recentColors = s.recentColors,
+            savedComponents = s.savedComponents,
+            liveTokenSyncEnabled = s.liveTokenSyncEnabled,
+            stayOpenOnDrop = s.stayOpenOnDrop
         )
         viewModelScope.launch {
             val context = getApplication<Application>()
@@ -1716,8 +1770,152 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val node = raw.copy(anchors = anchors)
         addNode(node)
         selectTool(ToolId.SELECT)
-        openSheet(null)
-        announce("Added $label to board")
+        if (!state.stayOpenOnDrop) openSheet(null)
+        announce(if (state.stayOpenOnDrop) "Added $label (kept open)" else "Added $label to board")
+    }
+
+    fun setInspectorSubTab(tab: InspectorSubTab) {
+        _uiState.update { it.copy(inspectorSubTab = tab) }
+    }
+
+    fun toggleNudgePad() {
+        _uiState.update { it.copy(nudgePadVisible = !it.nudgePadVisible) }
+    }
+
+    fun setNudgePadVisible(visible: Boolean) {
+        _uiState.update { it.copy(nudgePadVisible = visible) }
+    }
+
+    fun cycleNudgeStep() {
+        val steps = listOf(1f, 4f, 8f, 16f)
+        val cur = _uiState.value.nudgeStepPx
+        val idx = steps.indexOfFirst { kotlin.math.abs(it - cur) < 0.25f }
+        val next = steps[(idx + 1) % steps.size]
+        _uiState.update { it.copy(nudgeStepPx = next) }
+        announce("Nudge step ${next.roundToInt()}px")
+    }
+
+    fun nudgeSelected(dx: Float, dy: Float) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes.map { n ->
+                    if (n.id in ids && !n.locked) n.copy(x = n.x + dx, y = n.y + dy)
+                    else n
+                }
+            )
+        }
+    }
+
+    fun toggleStayOpenOnDrop() {
+        val next = !_uiState.value.stayOpenOnDrop
+        _uiState.update { it.copy(stayOpenOnDrop = next) }
+        persistSettings()
+        announce(if (next) "Drawer stays open when dropping items" else "Drawer closes after dropping")
+    }
+
+    fun dropQuickItem(kind: QuickItemKind) {
+        val s = _uiState.value
+        val item = QuickFlowMath.createQuickItem(
+            kind = kind,
+            artboard = s.artboard,
+            tokens = s.tokens,
+            offsetIndex = s.nodes.size
+        )
+        val anchors = VectorMath.nodeToAnchors(item).first
+        addNode(item.copy(anchors = anchors))
+        selectTool(ToolId.SELECT)
+        if (!s.stayOpenOnDrop) openSheet(null)
+        announce("Added ${kind.label}")
+    }
+
+    fun batchFillSelected(hex: String) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchFill(s.nodes, ids, hex)) }
+        recordRecentColor(hex)
+        announce("Applied $hex to ${ids.size} layer(s)")
+    }
+
+    fun cycleSelectedOpacity() {
+        val s = _uiState.value
+        val ids = s.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        val first = s.nodes.firstOrNull { it.id in ids } ?: return
+        val steps = listOf(1f, 0.75f, 0.5f, 0.25f)
+        val curIdx = steps.indexOfFirst { kotlin.math.abs(it - first.opacity) < 0.08f }
+        val nextOp = steps[(curIdx + 1) % steps.size]
+        pushSnapshot()
+        _uiState.update { cur -> cur.copy(nodes = QuickFlowMath.applyBatchOpacity(cur.nodes, ids, nextOp)) }
+        announce("Opacity ${(nextOp * 100).roundToInt()}%")
+    }
+
+    fun batchOpacitySelected(opacity: Float, recordHistory: Boolean) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchOpacity(s.nodes, ids, opacity)) }
+    }
+
+    fun batchRadiusSelected(radius: Float, recordHistory: Boolean) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchRadius(s.nodes, ids, radius)) }
+    }
+
+    fun batchStrokeSelected(strokeWidth: Float, strokeHex: String? = null) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            val resolvedHex = strokeHex ?: s.tokens.inkHex
+            s.copy(nodes = QuickFlowMath.applyBatchStroke(s.nodes, ids, strokeWidth = strokeWidth, strokeHex = if (strokeWidth > 0f) resolvedHex else "transparent"))
+        }
+        announce(if (strokeWidth > 0f) "Stroke ${strokeWidth.roundToInt()}px" else "Stroke removed")
+    }
+
+    fun batchSpaceSelected(gap: Float, horizontal: Boolean) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.size < 2) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchSpacing(s.nodes, ids, gap, horizontal)) }
+        announce("Spaced ${gap.roundToInt()}px ${if (horizontal) "horizontally" else "vertically"}")
+    }
+
+    fun centerSelectedOnArtboard() {
+        val s = _uiState.value
+        val ids = s.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        val ab = s.artboard
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id !in ids) n
+                else n.copy(
+                    x = ab.x + (ab.width - n.width) / 2f,
+                    y = ab.y + (ab.height - n.height) / 2f
+                )
+            })
+        }
+        announce("Centered on artboard")
+    }
+
+    fun fullWidthSelected() {
+        val s = _uiState.value
+        val ids = s.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        val ab = s.artboard
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id !in ids) n
+                else n.copy(x = ab.x + 16f, width = (ab.width - 32f).coerceAtLeast(32f))
+            })
+        }
+        announce("Matched board width")
     }
 
     /** Web Images tab dropPlate: 240 x 150 image at board centre, corner 12. */
@@ -2766,7 +2964,256 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setMotionLoop(loop: Boolean) {
-        _uiState.update { it.copy(motion = it.motion.copy(loop = loop)) }
+        val mode = if (loop) PlaybackLoopMode.LOOP else PlaybackLoopMode.ONCE
+        _uiState.update { it.copy(motion = it.motion.copy(loop = loop, loopMode = mode)) }
+    }
+
+    fun setPlaybackLoopMode(mode: PlaybackLoopMode) {
+        _uiState.update {
+            it.copy(motion = it.motion.copy(loopMode = mode, loop = mode != PlaybackLoopMode.ONCE))
+        }
+        announce("Playback: ${mode.label}")
+    }
+
+    fun cyclePlaybackLoopMode() {
+        setPlaybackLoopMode(_uiState.value.motion.loopMode.next())
+    }
+
+    fun toggleMotionPaths() {
+        val next = !_uiState.value.showMotionPaths
+        _uiState.update { it.copy(showMotionPaths = next) }
+        announce(if (next) "Motion paths on" else "Motion paths off")
+    }
+
+    fun toggleOnionSkin() {
+        val next = !_uiState.value.showOnionSkin
+        _uiState.update { it.copy(showOnionSkin = next) }
+        announce(if (next) "Onion-skin trails on" else "Onion-skin trails off")
+    }
+
+    fun togglePrototypeLinks() {
+        val next = !_uiState.value.showPrototypeLinks
+        _uiState.update { it.copy(showPrototypeLinks = next) }
+        announce(if (next) "Prototype links visible" else "Prototype links hidden")
+    }
+
+    fun setPrototypePreviewOpen(open: Boolean) {
+        if (open) {
+            playbackJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    prototypePreviewOpen = true,
+                    activeSheet = null,
+                    editingTextNodeId = null,
+                    motion = it.motion.copy(isPlaying = false)
+                )
+            }
+        } else {
+            _uiState.update { it.copy(prototypePreviewOpen = false) }
+        }
+    }
+
+    fun setPrototypeLink(
+        nodeId: String,
+        targetArtboardId: String?,
+        transition: PrototypeTransition = PrototypeTransition.SLIDE,
+        trigger: com.example.inkstudio.model.PrototypeTrigger = com.example.inkstudio.model.PrototypeTrigger.TAP,
+        delayMs: Long = 1200L
+    ) {
+        pushSnapshot()
+        val safeDelay = com.example.inkstudio.engine.PrototypeMath.clampedDelayMs(delayMs)
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes.map { n ->
+                    if (n.id == nodeId) {
+                        n.copy(
+                            linkTargetArtboardId = targetArtboardId,
+                            linkTransition = transition,
+                            linkTrigger = trigger,
+                            linkDelayMs = safeDelay
+                        )
+                    } else n
+                }
+            )
+        }
+        val label = when {
+            targetArtboardId == null -> "Link removed"
+            com.example.inkstudio.engine.PrototypeMath.isBackTarget(targetArtboardId) -> "Linked Back (${trigger.label})"
+            else -> {
+                val targetName = _uiState.value.artboards.firstOrNull { it.id == targetArtboardId }?.name ?: "board"
+                "Linked to $targetName (${trigger.label} · ${transition.label})"
+            }
+        }
+        announce(label)
+    }
+
+    fun setPrototypeStartBoard(boardId: String) {
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                artboards = s.artboards.map { ab ->
+                    ab.copy(isPrototypeStart = ab.id == boardId)
+                }
+            )
+        }
+        val name = _uiState.value.artboards.firstOrNull { it.id == boardId }?.name ?: "Artboard"
+        announce("$name set as prototype start board")
+    }
+
+    fun applySimpleAnimationPreset(preset: MotionEngine.SimplePresetId) {
+        val s = _uiState.value
+        if (s.selectedIds.isEmpty()) {
+            announce("Select a layer first")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id in cur.selectedIds) MotionEngine.applySimplePreset(n, preset, cur.motion.durationMs)
+                    else n
+                }
+            )
+        }
+        announce("Applied ${preset.label}")
+    }
+
+    fun clearSelectedKeyframes() {
+        val s = _uiState.value
+        if (s.selectedIds.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id in cur.selectedIds) MotionEngine.clearKeyframes(n) else n
+                }
+            )
+        }
+        announce("Cleared keyframes")
+    }
+
+    fun copySelectedStyle() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.firstOrNull() } ?: run {
+            announce("Select a layer first")
+            return
+        }
+        val style = com.example.inkstudio.engine.LayoutMath.copyStyleFrom(node)
+        _uiState.update { it.copy(copiedStyle = style) }
+        announce("Copied style from ${node.name}")
+    }
+
+    fun pasteStyleToSelected() {
+        val s = _uiState.value
+        val style = s.copiedStyle ?: run {
+            announce("Copy a layer style first")
+            return
+        }
+        if (s.selectedIds.isEmpty()) {
+            announce("Select a layer to paste style")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id in cur.selectedIds) com.example.inkstudio.engine.LayoutMath.applyStyleTo(n, style)
+                    else n
+                }
+            )
+        }
+        announce("Pasted style to ${s.selectedIds.size} layer(s)")
+    }
+
+    fun repeatSelectedGrid(rows: Int, cols: Int, gapX: Float, gapY: Float) {
+        val s = _uiState.value
+        val source = s.nodes.firstOrNull { it.id == s.selectedIds.firstOrNull() } ?: return
+        val dupes = com.example.inkstudio.engine.LayoutMath.generateRepeatGrid(source, rows, cols, gapX, gapY)
+        if (dupes.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes + dupes,
+                selectedIds = listOf(source.id) + dupes.map { it.id }
+            )
+        }
+        announce("Created ${rows}×${cols} repeat grid")
+    }
+
+    fun repeatSelectedRadial(count: Int, radius: Float, rotateEach: Boolean = true) {
+        val s = _uiState.value
+        val source = s.nodes.firstOrNull { it.id == s.selectedIds.firstOrNull() } ?: return
+        val dupes = com.example.inkstudio.engine.LayoutMath.generateRadialDuplicates(source, count, radius, rotateEach)
+        if (dupes.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes + dupes,
+                selectedIds = dupes.map { it.id }
+            )
+        }
+        announce("Created $count radial copies")
+    }
+
+    fun updateGradientFill(nodeId: String, gradient: LinearGradientFill, recordHistory: Boolean = false) {
+        if (recordHistory) pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id == nodeId) n.copy(fill = n.fill.copy(gradient = gradient))
+                    else n
+                }
+            )
+        }
+    }
+
+    fun saveSelectedAsComponent(customName: String? = null) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.firstOrNull() } ?: run {
+            announce("Select a layer first")
+            return
+        }
+        val cleanName = (customName?.trim()?.ifBlank { null } ?: node.name.ifBlank { "Symbol" }).take(40)
+        val saved = SavedComponent(
+            id = VectorMath.uid("sym"),
+            name = cleanName,
+            node = node.copy(groupId = null, linkTargetArtboardId = null),
+            createdAt = System.currentTimeMillis()
+        )
+        _uiState.update { cur ->
+            cur.copy(savedComponents = (listOf(saved) + cur.savedComponents).take(24))
+        }
+        persistSettings()
+        announce("Saved symbol \"$cleanName\"")
+    }
+
+    fun insertSavedComponent(componentId: String) {
+        val s = _uiState.value
+        val comp = s.savedComponents.firstOrNull { it.id == componentId } ?: return
+        val board = s.artboard
+        val placed = comp.node.copy(
+            id = VectorMath.uid("inst"),
+            artboardId = board.id,
+            x = board.x + (board.width - comp.node.width) / 2f,
+            y = board.y + (board.height - comp.node.height) / 2f
+        )
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes + placed,
+                selectedIds = listOf(placed.id),
+                activeSheet = if (cur.stayOpenOnDrop) cur.activeSheet else null
+            )
+        }
+        announce("Inserted ${comp.name}")
+    }
+
+    fun deleteSavedComponent(componentId: String) {
+        _uiState.update { cur ->
+            cur.copy(savedComponents = cur.savedComponents.filterNot { it.id == componentId })
+        }
+        persistSettings()
+        announce("Removed symbol")
     }
 
     fun togglePlayback() {
@@ -2775,6 +3222,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         playbackJob?.cancel()
         if (nextPlaying) {
             playbackJob = viewModelScope.launch {
+                val initial = _uiState.value.motion
+                val durStart = initial.durationMs.coerceAtLeast(100L)
+                var elapsedMs = initial.currentTimeMs.coerceIn(0L, durStart)
                 var lastTick = System.currentTimeMillis()
                 while (_uiState.value.motion.isPlaying) {
                     val m = _uiState.value.motion
@@ -2783,14 +3233,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     val now = System.currentTimeMillis()
                     val delta = now - lastTick
                     lastTick = now
-                    val nextT = m.currentTimeMs + delta
-                    val wrapped = if (nextT >= m.durationMs) {
-                        if (m.loop) 0L else m.durationMs
-                    } else nextT
+                    val dur = m.durationMs.coerceAtLeast(100L)
+                    elapsedMs += delta
+                    val mapped = MotionEngine.sampleMotionTime(elapsedMs, dur, m.loopMode)
+                    val stop = m.loopMode == PlaybackLoopMode.ONCE && elapsedMs >= dur
                     _uiState.update { s ->
-                        val stop = !m.loop && nextT >= m.durationMs
-                        s.copy(motion = s.motion.copy(currentTimeMs = wrapped, isPlaying = !stop))
+                        s.copy(motion = s.motion.copy(currentTimeMs = mapped, isPlaying = !stop))
                     }
+                    if (stop) break
                 }
             }
         }
