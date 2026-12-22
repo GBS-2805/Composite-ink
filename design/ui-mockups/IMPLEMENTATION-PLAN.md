@@ -1,13 +1,13 @@
-# Round-2 mockups → app: combined staged implementation plan (all 12 screens)
+# Round-2 mockups → app: combined staged implementation plan (all 14 screens)
 
 Status: **decisions recorded, not started.** No file under `app/` is changed.
 Base: `origin/main` at `a938690` ("feat: add animation loop modes, PDF export, and gradient controls").
-Mockup source: `design/ui-mockups/index.html` (12 screens), proof shots in `proof/ui-mockups/variants/`.
+Mockup source: `design/ui-mockups/index.html` (14 screens), proof shots in `proof/ui-mockups/variants/`.
 This file replaces the two earlier drafts (`IMPLEMENTATION-PLAN.md` and `IMPLEMENTATION-PLAN-2.md`).
 
 Line numbers are from `a938690` and will move as code changes.
 
-## 1. Coverage: 12 mockup screens, 11 stages
+## 1. Coverage: 12 original mockup screens + 2 pop-up screens (13, 14), 11 stages
 
 | # | Mockup screen | Stage | What already exists on `a938690` | Main gap |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ Line numbers are from `a938690` and will move as code changes.
 
 ### Stage 1 — Canvas: Add / Tools pills and quick pop-ups (mockup 01, 13, 14)
 
-Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoardChrome.kt`, new `ui/components/CanvasToolTray.kt`, `ui/sheets/WebPanelsB`/`Settings` row for wheel palette (see 1e).
+Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoardChrome.kt`, new `ui/components/CanvasToolPop.kt`, and the Settings wheel palette row in `WebPanelsBAssets.kt` (see 1e).
 
 **1a. Remove the corner wheels from the canvas**
 - Remove the `CornerThermalWheelsOverlay(...)` call at `MainActivity.kt:476` and its imports and callbacks (`onLeftAssetSnap`, `onRightToolSnap`, `wheelClockOverrideMs`). Keep `GooeyToolWheel.kt` and `WheelChrome` in the repo (unused by the canvas) so `ChromeContrastTest` and the colour helpers keep compiling and the wheels can return.
@@ -76,14 +76,14 @@ Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoa
 - Pure helper for the pop-up model: given the active tool and selection, return the row list with the active row id (e.g. `CanvasPopModel.items(tool)`), and a helper for the selection lead label (`leadLabel(nodes)` → `CARD` / `TEXT` / `PATH` / `N LAYERS`). Add tests in a new `CanvasToolPopTest.kt` (or `Pass6FeaturesTest.kt`): each tool maps to the right checked row; empty, single, and multi selection labels.
 
 **1e. Wheel palette setting**
-- The Settings sheet has a Wheel palette row (Goo · Thermal) that only styled the wheels. Hide that row while the wheels are off-screen (keep the stored value so it returns with the wheels). Do not delete the pref. Find the row in `WebPanelsBAssets.kt` (`WebSettingsTab`, search for `wheelPalette`) and guard it with a constant `WHEELS_ENABLED = false` next to the tray code, so one flag brings the wheels back later.
+- The Settings sheet has a Wheel palette row (Goo · Thermal) that only styled the wheels. Hide that row while the wheels are off-screen (keep the stored value so it returns with the wheels). Do not delete the pref. Find the row in `WebPanelsBAssets.kt` (`WebSettingsTab`, search for `wheelPalette`) and guard it with a constant `WHEELS_ENABLED = false` next to the pop-up code, so one flag brings the wheels back later.
 
 **Acceptance for Stage 1**
 - No wheels on the canvas. `Add` opens the left pop-up; each row opens the right sheet tab. `Tools` opens the right pop-up; each row selects the real tool, the pill label and highlight update, and drawing works. Back closes the pop-up first. One board row only (the strip). Selection bar shows the type label and all previous actions still work on single and multi selection. Dark and light shots.
 
 ### Stage 2 — Pen mode bar (mockup 02)
 
-Files: `ui/canvas/VectorCanvasView.kt`, `MainActivity.kt`, tests in `CanvasTrayTest.kt` or `CanvasGestureMachineTest.kt`.
+Files: `ui/canvas/VectorCanvasView.kt`, `MainActivity.kt`, tests in `CanvasToolPopTest.kt` or `CanvasGestureMachineTest.kt`.
 
 **2a. Always-on pen bar**
 - Show a compact bar whenever `state.activeTool == ToolId.PEN || ToolId.CURVATURE_PEN`, not only when `penDraftAnchors` is non-empty. Replace the existing draft-only pill.
@@ -274,7 +274,7 @@ Files: `ui/components/FirstRunTipsOverlay.kt`, `ui/components/MobileGuide.kt`, `
 - The dim layer does not block the ringed pill; only the card, Skip, Next and close are interactive. The dim uses the theme's scrim idea, not a flat black (dark and light versions).
 
 **11c. Copy for the real controls**
-- Three steps, one idea each: (1) `Tools` pill and the tool tray, (2) the board strip and the selection bar, (3) Pen bar, Flow links and Export. Only name controls that exist after Stages 1–10. Step 1 rings the Tools pill; steps 2 and 3 may keep the card in the same place without a ring, or ring the board strip and the dock — pick one and keep it simple (recommended: ring on step 1 only, as the mockup shows one anchored tip). Keep `Step 1 of 3`, Skip, Next / Done; card readable at 320 px. Tags `first_run_tips_card`, `tips_close_button`, `tips_skip_button`, `tips_next_button` kept.
+- Three steps, one idea each: (1) `Tools` pill and its options pop-up, (2) the board strip and the selection bar, (3) Pen bar, Flow links and Export. Only name controls that exist after Stages 1–10. Step 1 rings the Tools pill; steps 2 and 3 may keep the card in the same place without a ring, or ring the board strip and the dock — pick one and keep it simple (recommended: ring on step 1 only, as the mockup shows one anchored tip). Keep `Step 1 of 3`, Skip, Next / Done; card readable at 320 px. Tags `first_run_tips_card`, `tips_close_button`, `tips_skip_button`, `tips_next_button` kept.
 
 **11d. Tests**
 - `GuidePrefs` key bump and show-once test (done for v1, not done for v2). `coachCardPlacement` tests.
