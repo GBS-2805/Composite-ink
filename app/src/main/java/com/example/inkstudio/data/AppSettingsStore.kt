@@ -1,6 +1,7 @@
 package com.example.inkstudio.data
 
 import android.content.Context
+import com.example.inkstudio.model.SavedComponent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -27,7 +28,10 @@ data class AppSettings(
     val onboardingDismissed: Boolean = false,
     val snapThreshold: Float = 6f,
     val gridOpacity: Float = 1f,
-    val recentColors: List<String> = emptyList()
+    val recentColors: List<String> = emptyList(),
+    val savedComponents: List<SavedComponent> = emptyList(),
+    val liveTokenSyncEnabled: Boolean = true,
+    val stayOpenOnDrop: Boolean = false
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

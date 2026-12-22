@@ -5,12 +5,14 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
+import com.example.inkstudio.engine.AnimatedGifExporter
 import com.example.inkstudio.engine.ExportArchive
 import com.example.inkstudio.engine.ScenePngExporter
 import com.example.inkstudio.engine.SceneVideoExporter
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -177,6 +179,43 @@ object ExportFiles {
         }
     }
 
+    suspend fun pdfFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        includeBackground: Boolean,
+        themeDark: Boolean,
+        timeMs: Long,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        startFirst: Boolean = true,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.Default) {
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            artboards.associate { board ->
+                board.id to ScenePngExporter.loadImages(context, nodes, board)
+            }
+        }
+        val target = File(directory(context), com.example.inkstudio.engine.MultiPagePdfExporter.fileName(artboards))
+        try {
+            com.example.inkstudio.engine.MultiPagePdfExporter.renderPdf(
+                outputFile = target,
+                artboards = artboards,
+                nodes = nodes,
+                includeBackground = includeBackground,
+                timeMs = timeMs,
+                textMeasurer = textMeasurer,
+                imagesByBoard = imagesByBoard,
+                activeArtboardId = activeArtboardId,
+                startFirst = startFirst,
+                themeDark = themeDark,
+                onProgress = onProgress
+            )
+        } finally {
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        }
+    }
+
     suspend fun mp4File(
         context: Context,
         artboard: Artboard,
@@ -184,10 +223,13 @@ object ExportFiles {
         durationMs: Long,
         themeDark: Boolean,
         textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        resolution: SceneVideoExporter.ExportResolution = SceneVideoExporter.ExportResolution.HD_720,
+        fps: Int = 24,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
-        val target = File(directory(context), SceneVideoExporter.fileName(artboard))
+        val target = File(directory(context), SceneVideoExporter.fileName(artboard, resolution))
         try {
             SceneVideoExporter.renderMp4(
                 outputFile = target,
@@ -197,6 +239,40 @@ object ExportFiles {
                 themeDark = themeDark,
                 textMeasurer = textMeasurer,
                 images = images,
+                resolution = resolution,
+                fps = fps,
+                loopMode = loopMode,
+                onProgress = onProgress
+            )
+        } finally {
+            images.values.forEach { it.recycle() }
+        }
+    }
+
+    suspend fun gifFile(
+        context: Context,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        durationMs: Long,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+        themeDark: Boolean,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fps: Int = 12,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.Default) {
+        val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
+        val target = File(directory(context), AnimatedGifExporter.fileName(artboard))
+        try {
+            AnimatedGifExporter.renderGif(
+                outputFile = target,
+                artboard = artboard,
+                nodes = nodes,
+                durationMs = durationMs,
+                loopMode = loopMode,
+                themeDark = themeDark,
+                textMeasurer = textMeasurer,
+                images = images,
+                fps = fps,
                 onProgress = onProgress
             )
         } finally {

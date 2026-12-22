@@ -214,6 +214,32 @@ internal fun WebShapesTab(
         }
         Spacer(Modifier.height(16.dp))
 
+        val shapesPass6Colors = com.example.inkstudio.ui.components.Pass6CardColors(
+            bg = PC.surface2,
+            card = PC.surface2,
+            line = PC.tailLine,
+            ink = PC.textInk,
+            muted = PC.textMuted,
+            accent = PC.accent
+        )
+        com.example.inkstudio.ui.components.QuickItemsStrip(
+            stayOpen = state.stayOpenOnDrop,
+            colors = shapesPass6Colors,
+            onToggleStayOpen = vm::toggleStayOpenOnDrop,
+            onDropQuickItem = vm::dropQuickItem
+        )
+        Spacer(Modifier.height(14.dp))
+
+        if (state.savedComponents.isNotEmpty()) {
+            com.example.inkstudio.ui.components.SavedSymbolsStrip(
+                symbols = state.savedComponents,
+                colors = shapesPass6Colors,
+                onInsert = vm::insertSavedComponent,
+                onDelete = vm::deleteSavedComponent
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1843,6 +1869,48 @@ internal fun WebStylesTab(
                 tag = "style_apply_board"
             )
         }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(PC.card)
+                .border(0.8.dp, PC.line, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "Live-sync tokens across all blocks",
+                    fontFamily = Jakarta,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PC.ink
+                )
+                Text(
+                    text = "Auto-updates token-bound layers & live HTML blocks on every artboard",
+                    fontFamily = Jakarta,
+                    fontSize = 10.5.sp,
+                    color = PC.muted
+                )
+            }
+            MockSwitch(
+                on = state.liveTokenSyncEnabled,
+                pal = panelPal,
+                onClick = { vm.setLiveTokenSyncEnabled(!state.liveTokenSyncEnabled) },
+                tag = "style_live_token_sync"
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        MockBtn(
+            label = "Sync All Blocks Now",
+            style = MockBtnStyle.CARD,
+            pal = panelPal,
+            onClick = { vm.syncTokensToAllBlocks() },
+            modifier = Modifier.fillMaxWidth(),
+            tag = "style_sync_all_blocks"
+        )
         Spacer(Modifier.height(40.dp))
     }
 }

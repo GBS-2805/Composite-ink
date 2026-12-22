@@ -615,13 +615,7 @@ object SvgExporter {
     private fun luminance(c: Rgba): Float =
         (c.r * 0.299f + c.g * 0.587f + c.b * 0.114f) / 255f
 
-    private fun fontFamily(value: String): String = when (value) {
-        "Serif" -> "Serif, serif"
-        "Mono" -> "Mono, monospace"
-        "Cursive" -> "Cursive, cursive"
-        "Default" -> "Default, sans-serif"
-        else -> "Sans, sans-serif"
-    }
+    private fun fontFamily(value: String): String = TypographyMath.svgFontFamily(value)
 
     private fun blockFamily(value: BlockFont): String = when (value) {
         BlockFont.SERIF -> "Serif, serif"

@@ -31,6 +31,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import com.example.inkstudio.engine.TypographyMath
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.ui.theme.StudioFonts
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -173,8 +175,8 @@ fun TextTypographyCard(
             }
         }
 
-        // Font family row
-        TypeSectionLabel("FONT", muted)
+        // Font family row (Classic)
+        TypeSectionLabel("FONT · ${TypographyMath.displayName(node.fontFamily).uppercase(Locale.US)}", muted)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -195,6 +197,81 @@ fun TextTypographyCard(
                         onUpdateNode(true) { n -> n.copy(fontFamily = fam) }
                     }
                 )
+            }
+        }
+
+        // Google Fonts picker (bundled offline TTFs with live preview)
+        var googleFontCategory by remember { mutableStateOf("All") }
+        val filteredGoogleFonts = remember(googleFontCategory) {
+            TypographyMath.filterGoogleFonts(googleFontCategory)
+        }
+        TypeSectionLabel("GOOGLE FONTS (${filteredGoogleFonts.size})", muted)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            TypographyMath.GOOGLE_FONT_CATEGORIES.forEach { cat ->
+                val active = googleFontCategory == cat
+                TypeChip(
+                    label = cat,
+                    active = active,
+                    accent = accent,
+                    ink = ink,
+                    muted = muted,
+                    outline = outline,
+                    testTag = "type_gfont_cat_${cat.lowercase(Locale.US)}",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        googleFontCategory = cat
+                    }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .testTag("type_google_fonts_strip"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            filteredGoogleFonts.forEach { fontOpt ->
+                val active = node.fontFamily.equals(fontOpt.id, ignoreCase = true)
+                val previewFamily = remember(fontOpt.id) { StudioFonts.resolve(fontOpt.id) }
+                Column(
+                    modifier = Modifier
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) accent.copy(alpha = 0.18f) else cardBg)
+                        .border(1.dp, if (active) accent else outline, RoundedCornerShape(12.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdateNode(true) { n -> n.copy(fontFamily = fontOpt.id) }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .semantics { contentDescription = "Apply Google Font ${fontOpt.id}" }
+                        .testTag("type_gfont_${fontOpt.id.lowercase(Locale.US).replace(' ', '_')}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Aa",
+                        fontFamily = previewFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = if (active) accent else ink,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = fontOpt.label,
+                        fontFamily = Jakarta,
+                        fontSize = 10.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) ink else muted,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
