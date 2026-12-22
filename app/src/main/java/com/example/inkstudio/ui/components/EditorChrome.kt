@@ -149,6 +149,7 @@ fun EditorBottomControls(
     canUndo: Boolean,
     canRedo: Boolean,
     themeDark: Boolean,
+    layersEnabled: Boolean = true,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onZoomOut: () -> Unit,
@@ -180,7 +181,7 @@ fun EditorBottomControls(
             ThumbBarItem("Undo", Icons.AutoMirrored.Rounded.Undo, "undo_button", "thumb_undo_word", 30, ink, themeDark, canUndo, onUndo, Modifier.weight(1f))
             ThumbBarItem("Redo", Icons.AutoMirrored.Rounded.Redo, "redo_button", "thumb_redo_word", 30, ink, themeDark, canRedo, onRedo, Modifier.weight(1f))
             ThumbBarItem("Fit", Icons.Rounded.CenterFocusStrong, "zoom_fit_button", "thumb_fit_word", 18, ink, themeDark, true, onZoomFit, Modifier.weight(1f))
-            ThumbBarItem("Layers", Icons.Rounded.Layers, "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, true, onOpenLayers, Modifier.weight(1f))
+            ThumbBarItem("Layers", Icons.Rounded.Layers, "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, layersEnabled, onOpenLayers, Modifier.weight(1f))
             ThumbBarItem("Frame", Icons.Rounded.Smartphone, "thumb_frame_button", "thumb_frame_word", 34, ink, themeDark, true, onOpenFrame, Modifier.weight(1f))
         }
     }
@@ -250,6 +251,7 @@ fun SelectionActionBar(
     onPasteStyle: (() -> Unit)? = null,
     nudgePadActive: Boolean = false,
     onToggleNudgePad: (() -> Unit)? = null,
+    leadLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     var moreOpen by remember { mutableStateOf(false) }
@@ -263,7 +265,8 @@ fun SelectionActionBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 72.dp, start = 10.dp, end = 10.dp)
+                // Sits above the Add / Tools pills row, which starts at 74 dp.
+                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(surface.copy(alpha = 0.97f))
                 .border(1.dp, line, RoundedCornerShape(26.dp))
@@ -273,6 +276,20 @@ fun SelectionActionBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (!leadLabel.isNullOrBlank()) {
+                Text(
+                    text = leadLabel,
+                    fontFamily = Mono,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    color = ink.copy(alpha = 0.66f),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .padding(start = 8.dp, end = 4.dp)
+                        .testTag("selection_lead_label")
+                )
+            }
             if (liveBlockFit == "board" && onFitBlock != null) {
                 SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block to board", "sel_action_fit_board", ink, onFitBlock)
             }
