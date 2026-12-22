@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -229,6 +231,88 @@ fun ScrubMetricChip(
                 tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.4f),
                 modifier = Modifier.size(15.dp)
             )
+        }
+    }
+}
+
+/** Order of the six align actions in the Inspector align cards (mockups 03, 21 and 30). */
+val InspectorAlignOrder: List<AlignMode> = listOf(
+    AlignMode.LEFT,
+    AlignMode.CENTER_X,
+    AlignMode.RIGHT,
+    AlignMode.TOP,
+    AlignMode.CENTER_Y,
+    AlignMode.BOTTOM
+)
+
+private val InspectorAlignIcon: Map<AlignMode, ImageVector> = mapOf(
+    AlignMode.LEFT to Icons.Rounded.AlignHorizontalLeft,
+    AlignMode.CENTER_X to Icons.Rounded.AlignHorizontalCenter,
+    AlignMode.RIGHT to Icons.Rounded.AlignHorizontalRight,
+    AlignMode.TOP to Icons.Rounded.AlignVerticalTop,
+    AlignMode.CENTER_Y to Icons.Rounded.AlignVerticalCenter,
+    AlignMode.BOTTOM to Icons.Rounded.AlignVerticalBottom
+)
+
+private val InspectorAlignDescription: Map<AlignMode, String> = mapOf(
+    AlignMode.LEFT to "Align left",
+    AlignMode.CENTER_X to "Align center horizontally",
+    AlignMode.RIGHT to "Align right",
+    AlignMode.TOP to "Align top",
+    AlignMode.CENTER_Y to "Align center vertically",
+    AlignMode.BOTTOM to "Align bottom"
+)
+
+/**
+ * Six-way align row shared by the single-layer Layout pane (mockups 03, 21, 30)
+ * and the multi-select batch card. [tagPrefix] keeps the existing per-button tags
+ * (`inspector_align_<mode>` / `batch_align_<mode>`).
+ */
+@Composable
+fun AlignCard(
+    colors: Pass6CardColors,
+    onAlign: (AlignMode) -> Unit,
+    modifier: Modifier = Modifier,
+    tagPrefix: String = "inspector_align",
+    framed: Boolean = true
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (framed) Modifier
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(colors.card)
+                    .border(1.dp, colors.line, RoundedCornerShape(13.dp))
+                else Modifier
+            )
+            .padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InspectorAlignOrder.forEachIndexed { index, mode ->
+            if (index == 3) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(22.dp)
+                        .background(colors.line)
+                )
+            }
+            IconButton(
+                onClick = { onAlign(mode) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("${tagPrefix}_${mode.name.lowercase()}")
+            ) {
+                Icon(
+                    InspectorAlignIcon.getValue(mode),
+                    contentDescription = InspectorAlignDescription.getValue(mode),
+                    tint = colors.ink,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -525,28 +609,15 @@ fun MultiSelectBatchCard(
 
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
 
-        // 6-way Align bar
+        // 6-way Align bar (shared AlignCard, same order as the single-layer Layout pane)
         Text("ALIGN ALL", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
-        Row(
+        AlignCard(
+            colors = colors,
+            onAlign = onAlign,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf(
-                Triple(AlignMode.LEFT, Icons.Rounded.AlignHorizontalLeft, "Align left"),
-                Triple(AlignMode.CENTER_X, Icons.Rounded.AlignHorizontalCenter, "Align center horizontally"),
-                Triple(AlignMode.RIGHT, Icons.Rounded.AlignHorizontalRight, "Align right"),
-                Triple(AlignMode.TOP, Icons.Rounded.AlignVerticalTop, "Align top"),
-                Triple(AlignMode.CENTER_Y, Icons.Rounded.AlignVerticalCenter, "Align center vertically"),
-                Triple(AlignMode.BOTTOM, Icons.Rounded.AlignVerticalBottom, "Align bottom")
-            ).forEach { (mode, icon, desc) ->
-                IconButton(
-                    onClick = { onAlign(mode) },
-                    modifier = Modifier.size(48.dp).testTag("batch_align_${mode.name.lowercase()}")
-                ) {
-                    Icon(icon, contentDescription = desc, tint = colors.ink, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
+            tagPrefix = "batch_align",
+            framed = false
+        )
 
         // Quick Spacing / Gap packing
         Text("STACK WITH GAP (VERTICAL)", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
