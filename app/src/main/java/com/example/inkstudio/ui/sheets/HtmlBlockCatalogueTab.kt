@@ -83,10 +83,15 @@ import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.KitsCard
 import com.example.inkstudio.data.KitsCatalogue
 import com.example.inkstudio.model.HtmlBlockRecord
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.inkstudio.ui.components.Pass6CardColors
+import com.example.inkstudio.ui.components.QuickItemsStrip
+import com.example.inkstudio.ui.components.SavedSymbolsStrip
 import com.example.inkstudio.ui.studio.BlockDetailPreview
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.viewmodel.StudioUiState
+import com.example.inkstudio.viewmodel.StudioViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -102,6 +107,21 @@ private val KIT_BRANDS = listOf(
     "blocksso" to "Blocks.so",
     "beui" to "beUI"
 )
+
+internal const val KITS_NO_MATCH = "No blocks match"
+
+/** Stage 8b: Kits search filters the cards of the active source by name. */
+internal fun <T> filterBySearch(items: List<T>, query: String, name: (T) -> String): List<T> {
+    val q = query.trim()
+    return if (q.isEmpty()) items else items.filter { name(it).contains(q, ignoreCase = true) }
+}
+
+/** Stage 8a: Quick start and Saved rows show only for Ink Studio and Saved (decision 7). */
+internal fun kitsShowsQuickAndSaved(source: String): Boolean = source == "motionlab" || source == "saved"
+
+/** Real count of the active source; when filtering, visible / total. */
+internal fun kitsSearchCountLabel(visible: Int, total: Int, query: String): String =
+    if (query.isBlank()) "$total" else "$visible / $total"
 
 private val BU_FAMS = listOf(
     "components" to "Components",
@@ -181,6 +201,28 @@ fun HtmlBlockCatalogueTab(
     val recentCards = remember(state.recentBlockIds, allById) {
         state.recentBlockIds.mapNotNull { allById[it] }
     }
+    // Stage 8: the Kits search field filters the active source by name; a source
+    // change clears it. Quick items and saved symbols act on the shared view model.
+    val vm: StudioViewModel = viewModel()
+    var query by remember { mutableStateOf("") }
+    val activeCards = when (source) {
+        "saved" -> savedCards
+        "recent" -> recentCards
+        "bencho" -> bencho
+        "reactbits" -> reactbits
+        "blocksso" -> blocksso
+        "beui" -> beui
+        else -> motionLab
+    }
+    val visibleCards = filterBySearch(activeCards, query) { it.name }
+    val kitsPass6Colors = Pass6CardColors(
+        bg = pal.bg,
+        card = pal.card,
+        line = pal.line,
+        ink = pal.ink,
+        muted = pal.inkMuted,
+        accent = pal.lav
+    )
 
     if (detail != null) {
         KitsBlockDetailScreen(
@@ -252,6 +294,7 @@ fun HtmlBlockCatalogueTab(
                             },
                             onClick = {
                                 brandMenu = false
+                                if (source != bid) query = ""
                                 source = bid
                             },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("catalogue_source_$bid")
@@ -269,12 +312,42 @@ fun HtmlBlockCatalogueTab(
             )
         }
 
+        if (kitsShowsQuickAndSaved(source)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                QuickItemsStrip(
+                    stayOpen = state.stayOpenOnDrop,
+                    colors = kitsPass6Colors,
+                    onToggleStayOpen = vm::toggleStayOpenOnDrop,
+                    onDropQuickItem = vm::dropQuickItem
+                )
+                if (state.savedComponents.isNotEmpty()) {
+                    SavedSymbolsStrip(
+                        symbols = state.savedComponents,
+                        colors = kitsPass6Colors,
+                        onInsert = vm::insertSavedComponent,
+                        onDelete = vm::deleteSavedComponent
+                    )
+                }
+            }
+        }
+        SearchField(
+            value = query,
+            onChange = { query = it },
+            count = kitsSearchCountLabel(visibleCards.size, activeCards.size, query),
+            pal = pal,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            tag = "kits_search"
+        )
+
         when (source) {
             "saved" -> CollectionSection(
-                cards = savedCards,
+                cards = visibleCards,
                 headline = "Saved blocks",
                 site = "${savedCards.size} FAVORITE${if (savedCards.size == 1) "" else "S"}",
-                emptyMessage = "Tap the star on any block to save it here for quick access.",
+                emptyMessage = if (query.isNotBlank()) KITS_NO_MATCH else "Tap the star on any block to save it here for quick access.",
                 tagPrefix = "saved",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -285,10 +358,10 @@ fun HtmlBlockCatalogueTab(
                 }
             )
             "recent" -> CollectionSection(
-                cards = recentCards,
+                cards = visibleCards,
                 headline = "Recently used",
                 site = "${recentCards.size} RECENT",
-                emptyMessage = "Blocks you open or drop onto a board appear here.",
+                emptyMessage = if (query.isNotBlank()) KITS_NO_MATCH else "Blocks you open or drop onto a board appear here.",
                 tagPrefix = "recent",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -299,7 +372,9 @@ fun HtmlBlockCatalogueTab(
                 }
             )
             "motionlab" -> MotionLabSection(
-                all = motionLab,
+                all = visibleCards,
+                total = motionLab.size,
+                query = query,
                 pal = pal,
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite
@@ -308,11 +383,12 @@ fun HtmlBlockCatalogueTab(
                 onDrop(card.record)
             }
             "bencho" -> ShelfSection(
-                cards = bencho,
+                cards = visibleCards,
                 headline = "Block Kit // bencho",
                 site = "bencho.dev",
                 tagline = "260 bencho · 30 sounds · MIT · props are the knobs",
                 initialShelf = "inputs",
+                query = query,
                 tagPrefix = "bencho",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -320,11 +396,12 @@ fun HtmlBlockCatalogueTab(
                 onCard = openCard
             )
             "reactbits" -> ShelfSection(
-                cards = reactbits,
+                cards = visibleCards,
                 headline = "Block Kit // reactbits",
                 site = "reactbits.dev",
                 tagline = "16 reactbits · MIT · Commons Clause · props are the knobs",
                 initialShelf = "textfx",
+                query = query,
                 tagPrefix = "reactbits",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -332,11 +409,12 @@ fun HtmlBlockCatalogueTab(
                 onCard = openCard
             )
             "blocksso" -> FamilySection(
-                cards = blocksso,
+                cards = visibleCards,
                 families = BS_FAMS,
                 headline = "Block Kit // blocks.so",
                 site = "blocks.so",
                 tagline = "81 blocks · MIT · full sections, live on the board, atoms editable",
+                query = query,
                 tagPrefix = "blocksso",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -344,11 +422,12 @@ fun HtmlBlockCatalogueTab(
                 onCard = openCard
             )
             else -> FamilySection(
-                cards = beui,
+                cards = visibleCards,
                 families = BU_FAMS,
                 headline = "Block Kit // beUI",
                 site = "beui.dev",
                 tagline = "136 components · MIT · animated React, live on the board, atoms editable",
+                query = query,
                 tagPrefix = "beui",
                 favoriteIds = favoriteSet,
                 onToggleFavorite = onToggleFavorite,
@@ -404,8 +483,25 @@ private fun CollectionSection(
 }
 
 @Composable
+private fun EmptySearchLine(pal: KitsPalette) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = KITS_NO_MATCH,
+            fontFamily = Jakarta,
+            fontSize = 14.sp,
+            color = pal.inkMuted
+        )
+    }
+}
+
+@Composable
 private fun MotionLabSection(
     all: List<KitsCard>,
+    total: Int,
+    query: String,
     pal: KitsPalette,
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
@@ -413,7 +509,6 @@ private fun MotionLabSection(
 ) {
     var brand by remember { mutableStateOf("all") }
     var family by remember { mutableStateOf("all") }
-    var query by remember { mutableStateOf("") }
 
     val brandItems = remember(all, brand) {
         if (brand == "all") all else all.filter { it.record.brand == brand }
@@ -423,19 +518,12 @@ private fun MotionLabSection(
         counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .take(12)
     }
-    val visible = remember(brandItems, family, query) {
-        val q = query.trim().lowercase()
-        brandItems.filter { card ->
-            (family == "all" || card.category == family) &&
-                (q.isEmpty() || card.name.lowercase().contains(q) ||
-                    card.category.lowercase().contains(q) ||
-                    card.description.lowercase().contains(q))
-        }
+    val visible = remember(brandItems, family) {
+        brandItems.filter { card -> family == "all" || card.category == family }
     }
 
     CatalogueGrid(tag = "motionlab_grid", topPadding = 14.5.dp, gap = 9.dp) {
-        header { SectionHead("Block Kit // motion lab", "${visible.size} / ${all.size}", pal) }
-        header { SearchField(query, { query = it }, "${all.size}", pal, Modifier) }
+        header { SectionHead("Block Kit // motion lab", "${visible.size} / $total", pal) }
         header {
             PillRow(tag = "motionlab_family_row", gap = 5.dp) {
                 item { KitsPill("All", family == "all", small = true, pal = pal, tag = "motionlab_family_all") { family = "all" } }
@@ -446,14 +534,18 @@ private fun MotionLabSection(
                 }
             }
         }
-        header { CountLine(blocks = all.size, pal = pal) }
-        items(visible, key = { it.id }) { card ->
-            MotionLabCardView(
-                card = card,
-                pal = pal,
-                isFavorite = card.id in favoriteIds,
-                onToggleFavorite = { onToggleFavorite(card.id) }
-            ) { onDrop(card) }
+        header { CountLine(blocks = total, pal = pal) }
+        if (visible.isEmpty() && query.isNotBlank()) {
+            header { EmptySearchLine(pal) }
+        } else {
+            items(visible, key = { it.id }) { card ->
+                MotionLabCardView(
+                    card = card,
+                    pal = pal,
+                    isFavorite = card.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(card.id) }
+                ) { onDrop(card) }
+            }
         }
     }
 }
@@ -465,6 +557,7 @@ private fun ShelfSection(
     site: String,
     tagline: String,
     initialShelf: String,
+    query: String,
     tagPrefix: String,
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
@@ -499,14 +592,18 @@ private fun ShelfSection(
             }
         }
         header { Tagline(tagline, pal) }
-        items(visible, key = { it.id }) { card ->
-            KitsCardView(
-                card = card,
-                pal = pal,
-                isFavorite = card.id in favoriteIds,
-                onToggleFavorite = { onToggleFavorite(card.id) },
-                onCard = onCard
-            )
+        if (visible.isEmpty() && query.isNotBlank()) {
+            header { EmptySearchLine(pal) }
+        } else {
+            items(visible, key = { it.id }) { card ->
+                KitsCardView(
+                    card = card,
+                    pal = pal,
+                    isFavorite = card.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(card.id) },
+                    onCard = onCard
+                )
+            }
         }
     }
 }
@@ -518,6 +615,7 @@ private fun FamilySection(
     headline: String,
     site: String,
     tagline: String,
+    query: String,
     tagPrefix: String,
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
@@ -544,14 +642,18 @@ private fun FamilySection(
             }
         }
         header { Tagline(tagline, pal) }
-        items(visible, key = { it.id }) { card ->
-            KitsCardView(
-                card = card,
-                pal = pal,
-                isFavorite = card.id in favoriteIds,
-                onToggleFavorite = { onToggleFavorite(card.id) },
-                onCard = onCard
-            )
+        if (visible.isEmpty() && query.isNotBlank()) {
+            header { EmptySearchLine(pal) }
+        } else {
+            items(visible, key = { it.id }) { card ->
+                KitsCardView(
+                    card = card,
+                    pal = pal,
+                    isFavorite = card.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(card.id) },
+                    onCard = onCard
+                )
+            }
         }
     }
 }
@@ -592,7 +694,8 @@ private fun SearchField(
     onChange: (String) -> Unit,
     count: String,
     pal: KitsPalette,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tag: String = "motionlab_search"
 ) {
     val shape = RoundedCornerShape(11.dp)
     Box(
@@ -632,7 +735,7 @@ private fun SearchField(
                 onValueChange = onChange,
                 singleLine = true,
                 textStyle = TextStyle(fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 16.7.sp, color = pal.ink),
-                modifier = Modifier.fillMaxWidth().testTag("motionlab_search")
+                modifier = Modifier.fillMaxWidth().testTag(tag)
             )
         }
         Box(
