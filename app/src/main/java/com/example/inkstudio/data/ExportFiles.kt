@@ -299,7 +299,12 @@ object ExportFiles {
         }
     }
 
-    /** Stage 10b: one layered PSD. This board = one layer; all boards = one layer per board on the layout canvas. */
+    /**
+     * Stage 10b: one layered PSD. This board = one layer; all boards = one layer per board on the layout canvas.
+     *
+     * Runs off the caller's thread ([Dispatchers.Default] for the render, [Dispatchers.IO] for the file) and
+     * streams the file with [PsdWriter.writeTo], so no whole-file or multi-plane buffer is held at once.
+     */
     suspend fun psdFile(
         context: Context,
         artboards: List<Artboard>,
@@ -310,7 +315,7 @@ object ExportFiles {
         includeBackground: Boolean,
         timeMs: Long,
         textMeasurer: androidx.compose.ui.text.TextMeasurer
-    ): File {
+    ): File = withContext(Dispatchers.Default) {
         val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
         val boards = if (allBoards && artboards.size > 1) {
             artboards
@@ -320,41 +325,50 @@ object ExportFiles {
         val imagesByBoard = withContext(Dispatchers.IO) {
             boards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
         }
-        val layout = ExportLayout.layout(boards, activeArtboardId, safeScale)
-        val layers = ArrayList<PsdWriter.Layer>()
-        layout.placements.forEach { place ->
-            val board = boards.first { it.id == place.artboardId }
-            val rendered = ScenePngExporter.render(
-                artboard = board,
-                nodes = nodes,
-                scale = safeScale,
-                includeBackground = includeBackground,
-                timeMs = timeMs,
-                textMeasurer = textMeasurer,
-                images = imagesByBoard[board].orEmpty()
-            )
-            val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
-            if (bmp != null) {
-                try {
-                    val pixels = IntArray(bmp.width * bmp.height)
-                    bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                    layers += PsdWriter.Layer(
-                        name = board.name.ifBlank { "Board" },
-                        left = place.x,
-                        top = place.y,
-                        width = bmp.width,
-                        height = bmp.height,
-                        argb = pixels
-                    )
-                } finally {
-                    bmp.recycle()
+        try {
+            val layout = ExportLayout.layout(boards, activeArtboardId, safeScale)
+            val layers = ArrayList<PsdWriter.Layer>()
+            layout.placements.forEach { place ->
+                val board = boards.first { it.id == place.artboardId }
+                val rendered = ScenePngExporter.render(
+                    artboard = board,
+                    nodes = nodes,
+                    scale = safeScale,
+                    includeBackground = includeBackground,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = imagesByBoard[board].orEmpty()
+                )
+                val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
+                if (bmp != null) {
+                    try {
+                        val pixels = IntArray(bmp.width * bmp.height)
+                        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                        layers += PsdWriter.Layer(
+                            name = board.name.ifBlank { "Board" },
+                            left = place.x,
+                            top = place.y,
+                            width = bmp.width,
+                            height = bmp.height,
+                            argb = pixels
+                        )
+                    } finally {
+                        bmp.recycle()
+                    }
                 }
             }
+            val name = ExportNames.fileName(boards, activeArtboardId, allBoards = true, extension = "psd")
+            withContext(Dispatchers.IO) {
+                val safe = name.replace(Regex("[^A-Za-z0-9._@-]"), "-")
+                val file = File(directory(context), safe)
+                file.outputStream().buffered(1 shl 16).use { out ->
+                    PsdWriter.writeTo(out, layers, layout.width, layout.height)
+                }
+                file
+            }
+        } finally {
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
         }
-        imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
-        val bytes = PsdWriter.write(layers, layout.width, layout.height)
-        val name = ExportNames.fileName(boards, activeArtboardId, allBoards = true, extension = "psd")
-        return withContext(Dispatchers.IO) { write(context, name, bytes) }
     }
 
     suspend fun pdfFile(
