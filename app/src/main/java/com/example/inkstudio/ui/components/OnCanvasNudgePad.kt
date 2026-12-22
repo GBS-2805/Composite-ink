@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +80,8 @@ fun OnCanvasNudgePad(
     onCenter: () -> Unit,
     onClose: () -> Unit,
     onOpenLayers: (() -> Unit)? = null,
+    /** Measured top edge of the Add / Tools pill row, in window pixels. */
+    pillTopPx: Float? = null,
     modifier: Modifier = Modifier
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -80,14 +91,30 @@ fun OnCanvasNudgePad(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = MaterialTheme.colorScheme.onPrimary
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    var boxTopPx by remember { mutableFloatStateOf(0f) }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords -> boxTopPx = coords.boundsInWindow().top }
+    ) {
+        // Sit 18 dp above the measured pill row; fall back to the old fixed offset.
+        // The pad layer can start below the window top, so compare in window pixels.
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val boxHeightDp = with(density) { constraints.maxHeight.toDp() }
+        val pillTopFromBox = pillTopPx?.let { px -> with(density) { (px - boxTopPx).toDp() } }
+        val bottomPad = if (pillTopFromBox != null) {
+            (boxHeightDp - navBottom - pillTopFromBox + 18.dp).coerceAtLeast(8.dp)
+        } else {
+            132.dp
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 12.dp, bottom = 132.dp)
+                .padding(end = 12.dp, bottom = bottomPad)
                 .widthIn(min = 176.dp)
                 .shadow(14.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
@@ -294,7 +321,7 @@ private fun NudgeArrowButton(
     tint: Color,
     onTrigger: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val scope = rememberCoroutineScope()
     val latestTrigger by rememberUpdatedState(onTrigger)
 

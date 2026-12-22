@@ -47,10 +47,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -221,6 +224,7 @@ fun CanvasToolDock(
     onToolsClick: () -> Unit,
     onPickAsset: (String) -> Unit,
     onPickTool: (ToolId) -> Unit,
+    onToolsPillRect: ((Rect) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -297,7 +301,8 @@ fun CanvasToolDock(
                     open = open == CanvasPopSide.TOOLS,
                     hot = hot,
                     tag = "canvas_tools_pill",
-                    onClick = onToolsClick
+                    onClick = onToolsClick,
+                    onBounds = onToolsPillRect
                 )
             }
         }
@@ -311,7 +316,8 @@ private fun DockPill(
     open: Boolean,
     hot: Boolean,
     tag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onBounds: ((Rect) -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val accent = cs.primary
@@ -322,6 +328,7 @@ private fun DockPill(
     Row(
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .onGloballyPositioned { coords -> onBounds?.invoke(coords.boundsInWindow()) }
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .border(1.dp, line, RoundedCornerShape(999.dp))

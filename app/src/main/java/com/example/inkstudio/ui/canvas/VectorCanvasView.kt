@@ -1,5 +1,7 @@
 package com.example.inkstudio.ui.canvas
 
+import com.example.inkstudio.ui.components.rememberGatedHaptic
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -237,7 +239,7 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     var lastRotationSnapStep by remember { mutableStateOf<Int?>(null) }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }

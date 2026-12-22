@@ -56,7 +56,7 @@ fun ArtboardSwitcherStrip(
     modifier: Modifier = Modifier
 ) {
     if (artboards.isEmpty()) return
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val pillBg = if (themeDark) Color(0xE018181C) else Color(0xF2FFFFFF)
     val pillLine = if (themeDark) Color(0x33F2EEE6) else Color(0x2B121211)
     val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)

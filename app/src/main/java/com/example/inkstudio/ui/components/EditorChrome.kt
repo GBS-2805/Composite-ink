@@ -247,6 +247,8 @@ fun SelectionActionBar(
     hasCopiedStyle: Boolean = false,
     onPickFill: ((String) -> Unit)? = null,
     onCycleOpacity: (() -> Unit)? = null,
+    onSetOpacity: ((Float) -> Unit)? = null,
+    onStartPick: (() -> Unit)? = null,
     onCopyStyle: (() -> Unit)? = null,
     onPasteStyle: (() -> Unit)? = null,
     nudgePadActive: Boolean = false,
@@ -418,6 +420,14 @@ fun SelectionActionBar(
             onPick = { picked ->
                 showFillPicker = false
                 onPickFill(picked)
+            },
+            alpha = currentOpacity,
+            onAlphaChange = onSetOpacity?.let { set -> { v: Float -> set(v) } },
+            onStartPick = onStartPick?.let { start ->
+                {
+                    showFillPicker = false
+                    start()
+                }
             }
         )
     }

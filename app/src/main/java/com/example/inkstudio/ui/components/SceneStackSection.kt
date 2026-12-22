@@ -107,7 +107,7 @@ fun SceneStackSection(
     typeLabelFor: (SceneNode) -> String,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val density = LocalDensity.current
     val rowStepPx = with(density) { 64.dp.toPx() }
     // Mockup 22: the mono type tag hides at 320 px so the name keeps room.

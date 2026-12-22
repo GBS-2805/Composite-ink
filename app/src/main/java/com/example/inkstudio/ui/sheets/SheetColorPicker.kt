@@ -214,7 +214,12 @@ internal val SHEET_COLOR_PRESETS = listOf(
 internal fun SheetColorPickerDialog(
     target: ColorPickTarget,
     onDismiss: () -> Unit,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    /** Layer opacity 0..1 when the caller can change it; shows the OPACITY slider. */
+    alpha: Float? = null,
+    onAlphaChange: ((Float) -> Unit)? = null,
+    /** Arm the canvas eyedropper; shows the Pick button when set. */
+    onStartPick: (() -> Unit)? = null
 ) {
     val initial = colorFromHex(target.current, Color(0xFF7C6CFF))
     val startHsv = remember(target.current) { pickerHsv(initial) }
@@ -231,6 +236,9 @@ internal fun SheetColorPickerDialog(
 
     var model by remember { mutableStateOf(0) } // 0 HEX, 1 RGB, 2 CMYK
     var moreValues by remember { mutableStateOf(false) }
+    // Local slider value while dragging; follows the caller's alpha when it changes.
+    var alphaDraft by remember(alpha) { mutableStateOf(alpha ?: 1f) }
+    val showOpacity = alpha != null && onAlphaChange != null
 
     // Text fields follow the picker; typed values set the picker.
     var hexText by remember { mutableStateOf(hex) }
@@ -377,6 +385,28 @@ internal fun SheetColorPickerDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        if (onStartPick != null) {
+                            Box(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(PC.surface2)
+                                    .border(1.dp, PC.lineStrong, RoundedCornerShape(12.dp))
+                                    .clickable(onClick = onStartPick)
+                                    .padding(horizontal = 12.dp)
+                                    .semantics { contentDescription = "Pick colour from the canvas" }
+                                    .testTag("color_picker_pick"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Pick",
+                                    fontFamily = Jakarta,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PC.textInk
+                                )
+                            }
+                        }
                     }
 
                     // HEX stays at the top of the sheet.
@@ -490,6 +520,68 @@ internal fun SheetColorPickerDialog(
                                 radius = 7.dp.toPx(),
                                 center = Offset(cx, cy)
                             )
+                        }
+                    }
+                    if (showOpacity) {
+                        Spacer(Modifier.height(14.dp))
+                        ColorSectionLabel("OPACITY", "${(alphaDraft * 100f).roundToInt()}%")
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .testTag("color_picker_opacity")
+                                .semantics { contentDescription = "Opacity slider" }
+                                .pointerInput(Unit) {
+                                    fun update(x: Float) {
+                                        val next = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        alphaDraft = next
+                                        onAlphaChange?.invoke(next)
+                                    }
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown()
+                                        update(down.position.x)
+                                        down.consume()
+                                        drag(down.id) { change ->
+                                            update(change.position.x)
+                                            change.consume()
+                                        }
+                                    }
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cy = size.height / 2f
+                                val trackH = 14.dp.toPx()
+                                val radius = CornerRadius(trackH / 2f)
+                                // Checker field under the colour shows how transparent the result is.
+                                drawRoundRect(
+                                    color = Color(0xFF3A3A3F),
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius
+                                )
+                                drawRoundRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(color.copy(alpha = 0.08f), color),
+                                        startX = 0f,
+                                        endX = size.width
+                                    ),
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius
+                                )
+                                drawRoundRect(
+                                    color = PC.lineStrong,
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius,
+                                    style = Stroke(1.dp.toPx())
+                                )
+                                val cx = alphaDraft.coerceIn(0f, 1f) * size.width
+                                drawCircle(Color(0x55000000), radius = 11.dp.toPx(), center = Offset(cx, cy))
+                                drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(cx, cy))
+                                drawCircle(color, radius = 7.dp.toPx(), center = Offset(cx, cy))
+                            }
                         }
                     }
                     Spacer(Modifier.height(14.dp))

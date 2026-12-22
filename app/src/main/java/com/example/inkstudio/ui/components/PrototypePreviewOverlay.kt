@@ -142,7 +142,7 @@ fun PrototypePreviewOverlay(
     val backStack = remember { mutableStateListOf<String>() }
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
 
     val flowSummary = remember(state.artboards, state.nodes) {
         PrototypeMath.computeFlowSummary(state.artboards, state.nodes)

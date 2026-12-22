@@ -70,7 +70,7 @@ fun TextTypographyCard(
     onApplyTextColor: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val surface = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
     val cardBg = MaterialTheme.colorScheme.surface
     val outline = MaterialTheme.colorScheme.outline

@@ -33,7 +33,12 @@ data class AppSettings(
     val liveTokenSyncEnabled: Boolean = true,
     val stayOpenOnDrop: Boolean = false,
     /** Settings > Editing > Haptics. Short tick on pick and step. */
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    /** Settings > Editing > Snap to guides. */
+    val snapToGuides: Boolean = true,
+    /** Settings > Snap > Snap to grid and Snap to pixel. */
+    val snapToGrid: Boolean = true,
+    val snapToPixel: Boolean = true
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

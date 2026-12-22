@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.canvas.CoachRect
 import com.example.inkstudio.ui.canvas.coachCardPlacement
 import com.example.inkstudio.ui.canvas.coachNextLabel
 import com.example.inkstudio.ui.canvas.coachPillRect
@@ -93,7 +94,9 @@ private const val COACH_CARD_HEIGHT_DP = 224f
 @Composable
 fun FirstRunTipsOverlay(
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Measured Tools pill bounds in window pixels, from onGloballyPositioned. */
+    measuredPillBounds: Rect? = null
 ) {
     BackHandler { onDismiss() }
     var page by remember { mutableIntStateOf(0) }
@@ -113,7 +116,18 @@ fun FirstRunTipsOverlay(
         val screenW = constraints.maxWidth / density.density
         val screenH = constraints.maxHeight / density.density
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().value
-        val pill = coachPillRect(screenW, screenH, navBottom, TOOLS_PILL_WIDTH_DP)
+        // Prefer the real Tools pill bounds; fall back to the computed rect before the
+        // dock reports its first layout.
+        val pill = measuredPillBounds?.let { b ->
+            CoachRect(
+                left = b.left / density.density,
+                top = b.top / density.density,
+                right = b.right / density.density,
+                bottom = b.bottom / density.density
+            )
+        } ?: coachPillRect(screenW, screenH, navBottom, TOOLS_PILL_WIDTH_DP)
+        val pillW = pill.right - pill.left
+        val pillH = pill.bottom - pill.top
         val width = minOf(cardW, screenW - 24f)
         val placement = coachCardPlacement(pill, screenW, screenH, width, cardH)
         val pillHole = Rect(pill.left, pill.top, pill.right, pill.bottom)
@@ -146,7 +160,7 @@ fun FirstRunTipsOverlay(
         Box(
             modifier = Modifier
                 .offset(x = pill.left.dp - 3.dp, y = pill.top.dp - 3.dp)
-                .size(width = TOOLS_PILL_WIDTH_DP.dp + 6.dp, height = 54.dp)
+                .size(width = pillW.dp + 6.dp, height = pillH.dp + 6.dp)
                 .border(2.dp, cs.primary, RoundedCornerShape(999.dp))
                 .testTag("coach_tools_ring")
         )

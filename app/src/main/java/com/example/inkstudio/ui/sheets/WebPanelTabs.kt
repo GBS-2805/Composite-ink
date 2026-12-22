@@ -1645,9 +1645,19 @@ internal fun TokenPaletteSection(
 internal fun ColorPickerDialog(
     target: ColorPickTarget,
     onDismiss: () -> Unit,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    alpha: Float? = null,
+    onAlphaChange: ((Float) -> Unit)? = null,
+    onStartPick: (() -> Unit)? = null
 ) {
-    SheetColorPickerDialog(target = target, onDismiss = onDismiss, onPick = onPick)
+    SheetColorPickerDialog(
+        target = target,
+        onDismiss = onDismiss,
+        onPick = onPick,
+        alpha = alpha,
+        onAlphaChange = onAlphaChange,
+        onStartPick = onStartPick
+    )
 }
 
 /* ============================================================== STYLES */

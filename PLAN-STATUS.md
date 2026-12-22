@@ -1,5 +1,19 @@
 # Plan status
 
+## Round-2 emulator run, fixes and gap close — DONE (2026-12-22)
+
+- **Emulator:** debug APK installed on `emulator-5554` at 393 × 852 dp (1032 × 2236 px, 420 dpi). Shots are in `proof/round2/` with `proof/round2/README.md`: dark 01–30 and light 01–16 cover the coach, canvas, Add/Tools pop-ups, pen bar, Shapes sheet and grid, Layers rows, vector and card Inspector, selection bar, colour picker, nudge pad, Export (formats, options, AI result), Motion, Settings, prototype player, flow map, Frame sheet.
+- **Fixed on screen:** the rotate HUD was drawn over the nudge pad footer and over the Add pop-up. It now hides while the nudge pad or an Add/Tools pop-up is open (`MainActivity.kt`, `showRotateHud`). Verified in `dark-28-nudge-measured.png`, `light-02-add-popup.png`, `light-16-nudge.png`.
+- **Gaps closed from the earlier stage list:**
+  - Coach ring and nudge pad anchor to the measured Tools / pill row (`onGloballyPositioned` → `boundsInWindow`, `CanvasToolPop.kt`, `OnCanvasNudgePad.kt`, `FirstRunTipsOverlay.kt`). Ring was (751,1845,1003,1987) px against pill (759,1853,995,1979) px, i.e. ±3 dp. Nudge pad top at y = 1106 px, pill row top at 1853 px.
+  - Haptics preference is now live: `hapticsEnabled` in `StudioUiState`, saved in `AppSettingsStore` with `snapToGuides`, `snapToGrid`, `snapToPixel`; provided through `LocalHapticsEnabled` and read by `rememberGatedHaptic()` (`Haptics.kt`) at the haptic call sites; Settings switch uses `vm.setHapticsEnabled`.
+  - Colour picker: OPACITY slider (`alpha` / `onAlphaChange`) wired to layer opacity in the quick-bar fill picker and the Inspector fill picker (30 % set on the card, Fade cycle restored 100 %); `Pick` pill (`onStartPick`) arms the canvas eyedropper (`ToolId.EYEDROPPER`).
+- **Device exports:** AI → Android share sheet "Sharing 1 file my-first-board.ai"; file `cache/exports/my-first-board.ai` (42 176 bytes, header `%PDF-1.4`), copy at `proof/round2/exports/my-first-board.ai`.
+- **Checks (final source):** `JAVA_HOME=/tmp/jdk21 ./gradlew assembleDebug --no-daemon` passed after the last edit, then `./gradlew testDebugUnitTest lintDebug --no-daemon` — BUILD SUCCESSFUL, 244 tests, 0 failures, 0 lint errors.
+- **Not fixed (known limits):** a live HTML block (AndroidView/WebView) draws above Compose overlays, so its text shows faintly through the nudge pad (`light-16-nudge.png`); board content keeps its own colours, so the cream heading is faint on the light canvas; the sheet viewport is 312 dp, so several sheets need scrolling.
+- **Not checked this run:** PSD export and the all-boards one-file export on device (unit tests only), AI/PSD import on this build, widths 320/343/430, font scale, RTL, TalkBack.
+- **Not pushed:** `feat/round2-screens` stays local.
+
 ## Round-2 screens plan — stages 1-14 implemented on `feat/round2-screens` (2026-12-22)
 
 Branch `feat/round2-screens` cut from `origin/main` (`a938690`). Mockups and plan live on `design/ui-mockups` (commit `23f32c7`). 14 stages, one or more commits each: Stage 1 (`6ecd8b0`), Stage 3 (`822be3a`), Stages 5-6 (`cdfa91a`), Stage 8 (`2af343e`), Stages 13-14 + 1e (`dd67d5e`), Stages 2/4/11/12 + 1f (`a5ffd79`), Stages 9-10 (`295f32d`), Stage 7 (`6062c5b`).
