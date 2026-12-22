@@ -161,9 +161,60 @@ data class LinearGradientFill(
 )
 
 @Serializable
+enum class PrototypeTransition(val label: String) {
+    INSTANT("Instant"),
+    FADE("Fade"),
+    SLIDE("Slide")
+}
+
+@Serializable
+enum class PrototypeTrigger(val label: String) {
+    TAP("Tap"),
+    SWIPE_LEFT("Swipe L"),
+    SWIPE_RIGHT("Swipe R"),
+    AUTO_DELAY("Auto")
+}
+
+@Serializable
+enum class PlaybackLoopMode(val label: String) {
+    LOOP("Loop"),
+    BOOMERANG("Bounce"),
+    ONCE("Once");
+
+    fun next(): PlaybackLoopMode = when (this) {
+        LOOP -> BOOMERANG
+        BOOMERANG -> ONCE
+        ONCE -> LOOP
+    }
+}
+
+@Serializable
 data class FillValue(
     val solidHex: String = "#EB631B",
     val gradient: LinearGradientFill? = null
+)
+
+@Serializable
+data class SavedComponent(
+    val id: String,
+    val name: String,
+    val node: SceneNode,
+    val createdAt: Long = 0L
+)
+
+data class CopiedLayerStyle(
+    val fill: FillValue,
+    val strokeHex: String,
+    val strokeWidth: Float,
+    val opacity: Float,
+    val cornerRadius: Float,
+    val shadowBlur: Float,
+    val shadowColorHex: String,
+    val blendMode: BlendModeType,
+    val fontSize: Float? = null,
+    val fontWeight: Int? = null,
+    val fontFamily: String? = null,
+    val textColorHex: String? = null
 )
 
 enum class KeyframeProperty {
@@ -265,7 +316,15 @@ data class SceneNode(
     /** Web variant group: nodes that share this id are variants of one block. */
     val variantGroupId: String? = null,
     /** Web iconOverrides: per-icon swap values (catalog id string or brand object). */
-    val iconOverrides: Map<String, JsonElement> = emptyMap()
+    val iconOverrides: Map<String, JsonElement> = emptyMap(),
+    /** Interactive prototype link target artboard id (null = not linked; "__back__" = navigate back). */
+    val linkTargetArtboardId: String? = null,
+    /** Transition style used by PrototypePreviewOverlay when following this link. */
+    val linkTransition: PrototypeTransition = PrototypeTransition.SLIDE,
+    /** Trigger that fires this prototype link (tap, swipe left/right, or auto-delay timer). */
+    val linkTrigger: PrototypeTrigger = PrototypeTrigger.TAP,
+    /** Delay in milliseconds before firing when linkTrigger is AUTO_DELAY. */
+    val linkDelayMs: Long = 1200L
 )
 
 /** One WCAG contrast readout from the Tester overlay (web TesterOverlay readContrastPairs). */
@@ -368,7 +427,9 @@ data class Artboard(
     /** Optional frame colour id (see DeviceFrames.FINISHES); empty uses the model's colour. */
     val deviceFinish: String = "",
     /** User-pinned draggable ruler guides stored in artboard-local coordinates. */
-    val pinnedGuides: List<PinnedGuide> = emptyList()
+    val pinnedGuides: List<PinnedGuide> = emptyList(),
+    /** Marks this board as the starting screen when launching interactive prototype preview. */
+    val isPrototypeStart: Boolean = false
 )
 
 @Serializable
@@ -437,7 +498,8 @@ data class MotionState(
     val bpm: Int = 120,
     val beatSnap: Boolean = false,
     val cutOnMotion: Boolean = false,
-    val loop: Boolean = true
+    val loop: Boolean = true,
+    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP
 )
 
 @Serializable

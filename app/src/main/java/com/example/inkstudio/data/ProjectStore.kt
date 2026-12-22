@@ -5,6 +5,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
 import com.example.inkstudio.model.MotionState
+import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -18,17 +19,26 @@ data class MotionSnapshot(
     val bpm: Int = 120,
     val beatSnap: Boolean = false,
     val cutOnMotion: Boolean = false,
-    val loop: Boolean = true
+    val loop: Boolean = true,
+    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP
 ) {
-    fun toState(): MotionState = MotionState(
-        isPlaying = false,
-        currentTimeMs = currentTimeMs.coerceIn(0L, durationMs.coerceAtLeast(1L)),
-        durationMs = durationMs.coerceAtLeast(1L),
-        bpm = bpm,
-        beatSnap = beatSnap,
-        cutOnMotion = cutOnMotion,
-        loop = loop
-    )
+    fun toState(): MotionState {
+        val effectiveMode = if (!loop && loopMode == PlaybackLoopMode.LOOP) {
+            PlaybackLoopMode.ONCE
+        } else {
+            loopMode
+        }
+        return MotionState(
+            isPlaying = false,
+            currentTimeMs = currentTimeMs.coerceIn(0L, durationMs.coerceAtLeast(1L)),
+            durationMs = durationMs.coerceAtLeast(1L),
+            bpm = bpm,
+            beatSnap = beatSnap,
+            cutOnMotion = cutOnMotion,
+            loop = effectiveMode != PlaybackLoopMode.ONCE,
+            loopMode = effectiveMode
+        )
+    }
 
     companion object {
         fun from(state: MotionState): MotionSnapshot = MotionSnapshot(
@@ -38,7 +48,8 @@ data class MotionSnapshot(
             bpm = state.bpm,
             beatSnap = state.beatSnap,
             cutOnMotion = state.cutOnMotion,
-            loop = state.loop
+            loop = state.loopMode != PlaybackLoopMode.ONCE,
+            loopMode = state.loopMode
         )
     }
 }

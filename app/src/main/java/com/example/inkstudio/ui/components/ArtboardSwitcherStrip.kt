@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -50,6 +51,7 @@ fun ArtboardSwitcherStrip(
     accentColor: Color,
     onSelectArtboard: (String) -> Unit,
     onOpenBoardsManager: () -> Unit,
+    onPreviewPrototype: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (artboards.isEmpty()) return
@@ -147,6 +149,37 @@ fun ArtboardSwitcherStrip(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+            }
+        }
+
+        if (onPreviewPrototype != null) {
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPreviewPrototype()
+                    }
+                    .semantics { contentDescription = "Play interactive prototype preview" }
+                    .testTag("artboard_switcher_play_prototype"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color(0xFF141417),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
     }

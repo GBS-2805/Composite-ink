@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import androidx.compose.ui.text.TextMeasurer
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import java.io.File
 import kotlin.math.max
@@ -20,30 +21,46 @@ import kotlin.math.roundToInt
 object SceneVideoExporter {
 
     private const val MIME_TYPE = MediaFormat.MIMETYPE_VIDEO_AVC
-    private const val FPS = 24
-    private const val MAX_DIM = 720
     private const val I_FRAME_INTERVAL_SEC = 1
     private const val TIMEOUT_US = 10_000L
 
-    data class VideoSpec(val width: Int, val height: Int, val fps: Int, val totalFrames: Int)
-
-    fun computeSpec(artboard: Artboard, durationMs: Long): VideoSpec {
-        val rawW = artboard.width.coerceAtLeast(1f)
-        val rawH = artboard.height.coerceAtLeast(1f)
-        val scale = min(1f, MAX_DIM / max(rawW, rawH))
-        val w = evenFloor((rawW * scale).roundToInt().coerceAtLeast(128))
-        val h = evenFloor((rawH * scale).roundToInt().coerceAtLeast(128))
-        val clampedDuration = durationMs.coerceIn(500L, 12_000L)
-        val totalFrames = ((clampedDuration / 1000f) * FPS).roundToInt().coerceAtLeast(FPS / 2)
-        return VideoSpec(w, h, FPS, totalFrames)
+    enum class ExportResolution(val label: String, val maxDim: Int) {
+        HD_720("720p", 720),
+        FHD_1080("1080p", 1080)
     }
 
-    fun fileName(artboard: Artboard): String {
+    data class VideoSpec(val width: Int, val height: Int, val fps: Int, val totalFrames: Int)
+
+    fun computeSpec(
+        artboard: Artboard,
+        durationMs: Long,
+        resolution: ExportResolution = ExportResolution.HD_720,
+        fps: Int = 24,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP
+    ): VideoSpec {
+        val rawW = artboard.width.coerceAtLeast(1f)
+        val rawH = artboard.height.coerceAtLeast(1f)
+        val maxDim = resolution.maxDim.toFloat()
+        val scale = min(1f, maxDim / max(rawW, rawH))
+        val w = evenFloor((rawW * scale).roundToInt().coerceAtLeast(128))
+        val h = evenFloor((rawH * scale).roundToInt().coerceAtLeast(128))
+        val safeFps = fps.coerceIn(12, 30)
+        val clampedDuration = durationMs.coerceIn(500L, 12_000L)
+        val baseFrames = ((clampedDuration / 1000f) * safeFps).roundToInt().coerceAtLeast(safeFps / 2)
+        val totalFrames = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 2) {
+            baseFrames * 2 - 2
+        } else {
+            baseFrames
+        }
+        return VideoSpec(w, h, safeFps, totalFrames)
+    }
+
+    fun fileName(artboard: Artboard, resolution: ExportResolution = ExportResolution.HD_720): String {
         val slug = artboard.name.lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifBlank { "motion" }
-        return "$slug-motion.mp4"
+        return "$slug-motion-${resolution.label}.mp4"
     }
 
     fun renderMp4(
@@ -54,14 +71,18 @@ object SceneVideoExporter {
         themeDark: Boolean,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
+        resolution: ExportResolution = ExportResolution.HD_720,
+        fps: Int = 24,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = runCatching {
         if (outputFile.exists()) outputFile.delete()
         outputFile.parentFile?.mkdirs()
 
-        val spec = computeSpec(artboard, durationMs)
+        val spec = computeSpec(artboard, durationMs, resolution, fps, loopMode)
         val clampedDuration = durationMs.coerceIn(500L, 12_000L)
-        val bitRate = (spec.width * spec.height * 4).coerceIn(1_200_000, 4_500_000)
+        val bitRate = (spec.width * spec.height * (if (resolution == ExportResolution.FHD_1080) 5 else 4))
+            .coerceIn(1_200_000, 8_000_000)
 
         val format = MediaFormat.createVideoFormat(MIME_TYPE, spec.width, spec.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
@@ -118,8 +139,22 @@ object SceneVideoExporter {
                 }
             }
 
+            val baseFrames = if (loopMode == PlaybackLoopMode.BOOMERANG && spec.totalFrames > 2) {
+                (spec.totalFrames + 2) / 2
+            } else {
+                spec.totalFrames
+            }
+
             for (frameIdx in 0 until spec.totalFrames) {
-                val timeMs = if (spec.totalFrames <= 1) 0L else {
+                val timeMs = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
+                    val period = max(1, baseFrames - 1)
+                    val cycle = period * 2
+                    val idxInCycle = frameIdx % cycle
+                    val mapped = if (idxInCycle <= period) idxInCycle else cycle - idxInCycle
+                    ((mapped.toFloat() / period.toFloat()) * clampedDuration).roundToInt().toLong()
+                } else if (spec.totalFrames <= 1) {
+                    0L
+                } else {
                     ((frameIdx.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
                 }
                 val bmp = ScenePngExporter.renderFrameBitmap(

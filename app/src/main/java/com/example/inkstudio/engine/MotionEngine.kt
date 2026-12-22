@@ -6,6 +6,7 @@ import com.example.inkstudio.model.Keyframe
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.MotionAtomType
 import com.example.inkstudio.model.PathAnchor
+import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import kotlin.math.PI
 import kotlin.math.abs
@@ -22,6 +23,13 @@ object MotionEngine {
         THERMAL_PULSE("Thermal Pulse"),
         ELASTIC_POP("Elastic Pop"),
         WAVE_STAGGER("Wave Stagger")
+    }
+
+    enum class SimplePresetId(val label: String) {
+        FADE_IN("Fade In"),
+        SLIDE_UP("Slide Up"),
+        FLOAT("Float"),
+        SPIN("Spin")
     }
 
     data class EvaluatedTransform(
@@ -213,6 +221,86 @@ object MotionEngine {
             }
         }
     }
+
+    /** Maps an unbounded elapsed playback time into [0, durationMs] according to [loopMode]. */
+    fun sampleMotionTime(rawMs: Long, durationMs: Long, loopMode: PlaybackLoopMode): Long {
+        val dur = max(1L, durationMs)
+        val clampedRaw = max(0L, rawMs)
+        return when (loopMode) {
+            PlaybackLoopMode.ONCE -> clampedRaw.coerceAtMost(dur)
+            PlaybackLoopMode.LOOP -> clampedRaw % dur
+            PlaybackLoopMode.BOOMERANG -> {
+                val period = dur * 2L
+                val m = clampedRaw % period
+                if (m <= dur) m else period - m
+            }
+        }
+    }
+
+    /** Samples the center (x, y) trajectory of [node] across [durationMs] for motion path overlays. */
+    fun sampleMotionPath(
+        node: SceneNode,
+        durationMs: Long,
+        steps: Int = 24,
+        indexInScene: Int = 0
+    ): List<Pair<Float, Float>> {
+        val hasPosTrack = !node.keyframes[KeyframeProperty.X].isNullOrEmpty() ||
+            !node.keyframes[KeyframeProperty.Y].isNullOrEmpty()
+        if (!hasPosTrack) return emptyList()
+        val safeSteps = steps.coerceIn(2, 64)
+        val dur = max(1L, durationMs)
+        val halfW = node.width / 2f
+        val halfH = node.height / 2f
+        return (0..safeSteps).map { i ->
+            val t = ((i.toFloat() / safeSteps.toFloat()) * dur).roundToInt().toLong()
+            val ev = evaluateNodeAtTime(node, t, indexInScene)
+            Pair(ev.x + halfW, ev.y + halfH)
+        }
+    }
+
+    fun applySimplePreset(node: SceneNode, preset: SimplePresetId, durationMs: Long = 1800L): SceneNode {
+        val dur = max(400L, durationMs)
+        val mid = dur / 2L
+        val nextTracks = node.keyframes.toMutableMap()
+        return when (preset) {
+            SimplePresetId.FADE_IN -> {
+                nextTracks[KeyframeProperty.OPACITY] = listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, 0f, EasingType.QUINT_OUT),
+                    Keyframe(VectorMath.uid("kf"), minOf(700L, dur), node.opacity.coerceAtLeast(0.1f), EasingType.EXPO_OUT)
+                )
+                node.copy(keyframes = nextTracks)
+            }
+            SimplePresetId.SLIDE_UP -> {
+                nextTracks[KeyframeProperty.Y] = listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, node.y + 44f, EasingType.EXPO_OUT),
+                    Keyframe(VectorMath.uid("kf"), minOf(750L, dur), node.y, EasingType.EXPO_OUT)
+                )
+                nextTracks[KeyframeProperty.OPACITY] = listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, 0f, EasingType.QUINT_OUT),
+                    Keyframe(VectorMath.uid("kf"), minOf(520L, dur), node.opacity.coerceAtLeast(0.1f), EasingType.QUINT_OUT)
+                )
+                node.copy(keyframes = nextTracks)
+            }
+            SimplePresetId.FLOAT -> {
+                nextTracks[KeyframeProperty.Y] = listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, node.y, EasingType.QUINT_OUT),
+                    Keyframe(VectorMath.uid("kf"), mid, node.y - 16f, EasingType.QUINT_OUT),
+                    Keyframe(VectorMath.uid("kf"), dur, node.y, EasingType.QUINT_OUT)
+                )
+                node.copy(keyframes = nextTracks)
+            }
+            SimplePresetId.SPIN -> {
+                nextTracks[KeyframeProperty.ROTATION] = listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, node.rotation, EasingType.EXPO_OUT),
+                    Keyframe(VectorMath.uid("kf"), dur, node.rotation + 360f, EasingType.EXPO_OUT)
+                )
+                node.copy(keyframes = nextTracks)
+            }
+        }
+    }
+
+    fun clearKeyframes(node: SceneNode): SceneNode =
+        node.copy(keyframes = emptyMap(), staggerMs = 0L)
 
     private fun easingToGsap(easing: EasingType): String = when (easing) {
         EasingType.EXPO_OUT -> "expo.out"

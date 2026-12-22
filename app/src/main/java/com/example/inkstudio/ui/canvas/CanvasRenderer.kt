@@ -598,12 +598,7 @@ object CanvasRenderer {
                 }
                 NodeType.TEXT -> {
                     val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
-                    val fam = when (node.fontFamily) {
-                        "Serif" -> FontFamily.Serif
-                        "Mono", "Monospace" -> CanvasMono
-                        "Cursive" -> FontFamily.Cursive
-                        else -> CanvasJakarta
-                    }
+                    val fam = com.example.inkstudio.ui.theme.StudioFonts.resolve(node.fontFamily)
                     val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
                     val fs = node.fontSize.coerceIn(10f, 96f)
                     val rawInput = (node.text ?: node.name).trim()
@@ -623,6 +618,7 @@ object CanvasRenderer {
                             fontWeight = fw,
                             fontStyle = if (node.textItalic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
                             fontFamily = fam,
+                            fontSynthesis = FontSynthesis.Weight,
                             letterSpacing = worldSp(tracking, fontScale),
                             lineHeight = worldSp(lineHeightPx, fontScale),
                             textAlign = composeAlign

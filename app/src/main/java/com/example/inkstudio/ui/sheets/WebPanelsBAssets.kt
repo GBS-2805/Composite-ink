@@ -363,6 +363,14 @@ internal fun WebInspectorTabB(
     modifier: Modifier = Modifier
 ) {
     val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
+    val pass6Colors = com.example.inkstudio.ui.components.Pass6CardColors(
+        bg = pal.bg,
+        card = pal.card,
+        line = pal.line,
+        ink = pal.ink,
+        muted = pal.muted,
+        accent = Color(0xFF3466E8)
+    )
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
     ) {
@@ -370,17 +378,23 @@ internal fun WebInspectorTabB(
             val isTrueSource = !selectedNode.htmlBlockId.isNullOrBlank() && selectedNode.benchoBlock.isNullOrBlank()
             if (isTrueSource) {
                 TrueSourceCard(selectedNode, pal, vm)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(14.dp))
             }
             val pick = state.atomPick
             if (pick != null && pick.nodeId == selectedNode.id) {
                 BlockPieceCard(pick, selectedNode, pal, vm)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(14.dp))
             }
+            com.example.inkstudio.ui.components.InspectorSubTabBar(
+                selected = state.inspectorSubTab,
+                colors = pass6Colors,
+                onSelect = vm::setInspectorSubTab,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
             if (isVectorType(selectedNode.type)) {
-                WebVectorInspector(selectedNode, state, vm, pal)
+                WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             } else {
-                WebLayerInspector(selectedNode, state, vm, pal)
+                WebLayerInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             }
         } else if (selectedNodes.isEmpty()) {
             InspectorHead(
@@ -428,25 +442,40 @@ internal fun WebInspectorTabB(
                 icon = { InspectorMultiIcon(pal) }
             )
             Spacer(Modifier.height(10.dp))
-            val actions = mutableListOf<Pair<String, () -> Unit>>()
-            actions += "Duplicate" to { vm.duplicateSelected() }
-            actions += "Group" to { vm.groupSelected() }
-            actions += "Ungroup" to { vm.ungroupSelected() }
-            actions += "Delete" to { vm.deleteSelected() }
+            com.example.inkstudio.ui.components.MultiSelectBatchCard(
+                selectedNodes = selectedNodes,
+                hasCopiedStyle = state.copiedStyle != null,
+                colors = pass6Colors,
+                onBatchFill = vm::batchFillSelected,
+                onBatchOpacity = vm::batchOpacitySelected,
+                onBatchRadius = vm::batchRadiusSelected,
+                onBatchStrokeWidth = { w -> vm.batchStrokeSelected(strokeWidth = w) },
+                onBatchSpace = vm::batchSpaceSelected,
+                onAlign = vm::alignSelection,
+                onCopyStyle = vm::copySelectedStyle,
+                onPasteStyle = vm::pasteStyleToSelected
+            )
+            Spacer(Modifier.height(10.dp))
+            val actions = listOf(
+                "Duplicate" to { vm.duplicateSelected() },
+                "Group" to { vm.groupSelected() },
+                "Ungroup" to { vm.ungroupSelected() },
+                "Delete" to { vm.deleteSelected() }
+            )
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 actions.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { (label, action) ->
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(pal.card)
-                                    .border(1.dp, pal.line, RoundedCornerShape(8.dp))
+                                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
                                     .clickable { action() }
                                     .testTag("inspector_action_${label.lowercase(Locale.US)}"),
                                 contentAlignment = Alignment.Center
@@ -454,7 +483,7 @@ internal fun WebInspectorTabB(
                                 Text(
                                     text = label,
                                     fontFamily = Jakarta,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (label == "Delete") Color(0xFFF28B8B) else pal.ink
                                 )
@@ -464,11 +493,6 @@ internal fun WebInspectorTabB(
                     }
                 }
             }
-            WebNote(
-                "One layer at a time shows the full inspector. Use Duplicate or Group here.",
-                pal,
-                Modifier.padding(top = 8.dp)
-            )
         }
     }
 }
@@ -478,7 +502,9 @@ private fun WebVectorInspector(
     node: SceneNode,
     state: StudioUiState,
     vm: StudioViewModel,
-    pal: WebSheetPalette
+    pal: WebSheetPalette,
+    subTab: com.example.inkstudio.engine.InspectorSubTab,
+    pass6Colors: com.example.inkstudio.ui.components.Pass6CardColors
 ) {
     val parsed = VectorMath.nodeToAnchors(node)
     val anchors = if (!node.anchors.isNullOrEmpty()) node.anchors!! else parsed.first
@@ -498,6 +524,23 @@ private fun WebVectorInspector(
         else -> null
     }
 
+    val fillHex = node.fill.solidHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
+    val strokeHexVal = node.strokeHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
+    var colorTarget by remember { mutableStateOf<String?>(null) }
+    fun applyColor(hex: String) {
+        if (fillHex == null && strokeHexVal != null) {
+            vm.updateSelectedNode(true) { n ->
+                n.copy(strokeHex = hex, strokeWidth = if (n.strokeWidth <= 0f) 2f else n.strokeWidth)
+            }
+            vm.announce("Stroke color $hex")
+        } else {
+            vm.updateSelectedNode(true) { n -> n.copy(fill = com.example.inkstudio.model.FillValue(hex)) }
+            vm.announce("Fill color $hex")
+        }
+        vm.recordRecentColor(hex)
+    }
+
+    if (subTab == com.example.inkstudio.engine.InspectorSubTab.LAYOUT) {
     MockTitle(
         text = "Pull the vertices.",
         sub = "${anchors.size} nodes on one ${if (closed) "closed" else "open"} path. Handles stay round, booleans stay live.",
@@ -714,53 +757,72 @@ private fun WebVectorInspector(
         }
     }
 
-    WebSecRow("GEOMETRY", "PX", pal)
+    WebSecRow("GEOMETRY", "SCRUB PX", pal)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        val rows = listOf(
-            listOf(Triple("X", "x", 0f), Triple("Y", "y", 0f)),
-            listOf(Triple("WIDTH", "width", 1f), Triple("HEIGHT", "height", 1f)),
-            listOf(Triple("RADIUS", "cornerRadius", 0f), null)
-        )
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                row.forEach { field ->
-                    if (field == null) {
-                        WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
-                    } else {
-                        val (label, key, minV) = field
-                        val value = when (key) {
-                            "x" -> node.x
-                            "y" -> node.y
-                            "width" -> node.width
-                            "height" -> node.height
-                            else -> node.cornerRadius
-                        }
-                        WebFieldBox(
-                            label = label,
-                            value = Math.round(value).toString(),
-                            pal = pal,
-                            modifier = Modifier.weight(1f),
-                            editable = true,
-                            onValue = { raw ->
-                                val v = max(minV, raw)
-                                vm.updateSelectedNode(true) { n ->
-                                    when (key) {
-                                        "x" -> n.copy(x = v)
-                                        "y" -> n.copy(y = v)
-                                        "width" -> n.copy(width = v)
-                                        "height" -> n.copy(height = v)
-                                        else -> n.copy(cornerRadius = v)
-                                    }
-                                }
-                            },
-                            tag = "vector_field_${label.lowercase(Locale.US)}"
-                        )
-                    }
-                }
-            }
+        val ab = state.artboard
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "X", value = node.x, min = -200f, max = ab.x + ab.width + 200f, step = 1f,
+                colors = pass6Colors, tag = "vector_field_x",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(x = v) } },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "Y", value = node.y, min = -200f, max = ab.y + ab.height + 400f, step = 1f,
+                colors = pass6Colors, tag = "vector_field_y",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(y = v) } },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "WIDTH", value = node.width, min = 8f, max = 1400f, step = 2f,
+                colors = pass6Colors, tag = "vector_field_width",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(width = v) } },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "HEIGHT", value = node.height, min = 8f, max = 1400f, step = 2f,
+                colors = pass6Colors, tag = "vector_field_height",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(height = v) } },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                colors = pass6Colors, tag = "vector_field_radius",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                modifier = Modifier.weight(1f)
+            )
+            WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(pal.card)
+                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .clickable { vm.centerSelectedOnArtboard() }
+                    .testTag("vector_quick_center"),
+                contentAlignment = Alignment.Center
+            ) { Text("Center", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(pal.card)
+                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .clickable { vm.fullWidthSelected() }
+                    .testTag("vector_quick_full_width"),
+                contentAlignment = Alignment.Center
+            ) { Text("Full W", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
         }
     }
 
@@ -793,27 +855,8 @@ private fun WebVectorInspector(
             tag = "vector_toggle_closed"
         )
     }
-    val strokeOnly = !isHex6(node.fill.solidHex) || node.fill.solidHex.equals("transparent", true) || node.fill.solidHex.equals("none", true)
-        || (node.fill.gradient == null && node.strokeWidth > 0f && !node.fill.solidHex.startsWith("#"))
-    val fillHex = node.fill.solidHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
-    val strokeHexVal = node.strokeHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
-    var colorTarget by remember { mutableStateOf<String?>(null) }
-    fun applyColor(hex: String) {
-        // Icons are paths with a transparent fill and a visible stroke: recolour
-        // the stroke there, otherwise the change would be invisible.
-        if (fillHex == null && strokeHexVal != null) {
-            vm.updateSelectedNode(true) { n ->
-                n.copy(strokeHex = hex, strokeWidth = if (n.strokeWidth <= 0f) 2f else n.strokeWidth)
-            }
-            vm.announce("Stroke color $hex")
-        } else {
-            vm.updateSelectedNode(true) { n -> n.copy(fill = com.example.inkstudio.model.FillValue(hex)) }
-            vm.announce("Fill color $hex")
-        }
-        vm.recordRecentColor(hex)
-    }
-    Spacer(Modifier.height(10.dp))
-    WebSecRow("COLOR", if (fillHex == null && strokeHexVal != null) "STROKE ONLY" else "FILL · STROKE", pal)
+    } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.STYLE) {
+    WebSecRow("COLOR", if (fillHex == null && strokeHexVal != null) "STROKE ONLY" else "FILL · STROKE", pal, top = 0.dp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -842,6 +885,67 @@ private fun WebVectorInspector(
         recentColors = state.recentColors,
         onSelectSwatch = { hex -> applyColor(hex) }
     )
+    Spacer(Modifier.height(8.dp))
+    com.example.inkstudio.ui.components.GradientStopEditorCard(
+        node = node,
+        colors = pass6Colors,
+        onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
+        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
+    )
+    } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.FLOW) {
+    com.example.inkstudio.ui.components.PrototypeLinkCard(
+        node = node,
+        artboards = state.artboards,
+        activeArtboardId = state.activeArtboardId,
+        colors = pass6Colors,
+        onSetLink = { targetId, transition, trigger, delayMs ->
+            vm.setPrototypeLink(node.id, targetId, transition, trigger, delayMs)
+        },
+        onSetStartBoard = vm::setPrototypeStartBoard,
+        onPreview = { vm.setPrototypePreviewOpen(true) }
+    )
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
+    com.example.inkstudio.ui.components.SavedSymbolsStrip(
+        symbols = state.savedComponents,
+        colors = pass6Colors,
+        onInsert = vm::insertSavedComponent,
+        onDelete = vm::deleteSavedComponent
+    )
+    } else {
+    com.example.inkstudio.ui.components.OneTapAnimationPresetsCard(
+        colors = pass6Colors,
+        onApplySimple = { preset ->
+            vm.applySimpleAnimationPreset(preset)
+            ensurePlaying(vm)
+        },
+        onApplyKinetic = { preset ->
+            vm.applyKineticPresetToSelected(preset)
+            ensurePlaying(vm)
+        },
+        onClear = vm::clearSelectedKeyframes
+    )
+    Spacer(Modifier.height(8.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(pal.ink)
+            .clickable { vm.openSheet(SheetTab.MOTION) }
+            .testTag("vector_open_timeline"),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("Open Timeline & Motion", fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.bg)
+    }
+    }
     colorTarget?.let { which ->
         val current = if (which == "fill") (fillHex ?: "") else (strokeHexVal ?: fillHex ?: "")
         ColorPickerDialog(
@@ -927,10 +1031,15 @@ private fun WebLayerInspector(
     node: SceneNode,
     state: StudioUiState,
     vm: StudioViewModel,
-    pal: WebSheetPalette
+    pal: WebSheetPalette,
+    subTab: com.example.inkstudio.engine.InspectorSubTab,
+    pass6Colors: com.example.inkstudio.ui.components.Pass6CardColors
 ) {
     val artboard = state.artboard
     val typeLabel = if (node.type == NodeType.COMPONENT) "CARD" else node.type.name
+    var fillPick by remember { mutableStateOf(false) }
+    var strokePick by remember { mutableStateOf(false) }
+
     InspectorHead(
         pal = pal,
         name = node.name,
@@ -940,6 +1049,8 @@ private fun WebLayerInspector(
     )
     Spacer(Modifier.height(10.dp))
 
+    when (subTab) {
+        com.example.inkstudio.engine.InspectorSubTab.LAYOUT -> {
     if (node.type == NodeType.TEXT) {
         val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
             ?: if (state.themeDark) "#121211" else "#F4F1EA"
@@ -972,7 +1083,7 @@ private fun WebLayerInspector(
         Spacer(Modifier.height(10.dp))
     }
 
-    WebSecRow("POSITION & SIZE", "FRAME 01", pal, top = 0.dp)
+    WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal, top = 0.dp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -983,52 +1094,77 @@ private fun WebLayerInspector(
             if (rec != null) com.example.inkstudio.data.BlockFitClasses.classFor(rec, state.blockContentBox[node.id])
             else com.example.inkstudio.data.BlockFitClass.LAYOUT
         } else com.example.inkstudio.data.BlockFitClass.LAYOUT
-        val fields = listOf(
-            Triple("X", "x", 0f),
-            Triple("Y", "y", 0f),
-            Triple("WIDTH", "width", 1f),
-            Triple("HEIGHT", "height", 1f),
-            Triple("ROTATION", "rotation", 0f),
-            Triple("RADIUS", "cornerRadius", 0f)
-        )
-        fields.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { (label, key, minV) ->
-                    val value = when (key) {
-                        "x" -> node.x
-                        "y" -> node.y
-                        "width" -> node.width
-                        "height" -> node.height
-                        "rotation" -> node.rotation
-                        else -> node.cornerRadius
-                    }
-                    WebFieldBox(
-                        label = label,
-                        value = Math.round(value).toString(),
-                        pal = pal,
-                        modifier = Modifier.weight(1f),
-                        editable = !(isLiveBlock && key == "height"),
-                        onValue = { raw ->
-                            val v = max(minV, raw)
-                            if (isLiveBlock && key == "width") {
-                                vm.setBlockWidth(node.id, v)
-                            } else if (!(isLiveBlock && key == "height")) {
-                                vm.updateSelectedNode(true) { n ->
-                                    when (key) {
-                                        "x" -> n.copy(x = v)
-                                        "y" -> n.copy(y = v)
-                                        "width" -> n.copy(width = v)
-                                        "height" -> n.copy(height = v)
-                                        "rotation" -> n.copy(rotation = v)
-                                        else -> n.copy(cornerRadius = v)
-                                    }
-                                }
-                            }
-                        },
-                        tag = "inspector_field_${label.lowercase(Locale.US)}"
-                    )
-                }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "X", value = node.x, min = -200f, max = artboard.x + artboard.width + 200f, step = 1f,
+                colors = pass6Colors, tag = "inspector_field_x",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(x = v) } },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "Y", value = node.y, min = -200f, max = artboard.y + artboard.height + 400f, step = 1f,
+                colors = pass6Colors, tag = "inspector_field_y",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(y = v) } },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "WIDTH", value = node.width, min = 12f, max = 1400f, step = 2f,
+                colors = pass6Colors, tag = "inspector_field_width",
+                onValueChange = { v ->
+                    if (isLiveBlock) vm.setBlockWidth(node.id, v)
+                    else vm.updateSelectedNode(false) { it.copy(width = v) }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "HEIGHT", value = node.height, min = 1f, max = 2000f, step = 2f,
+                enabled = !isLiveBlock, colors = pass6Colors, tag = "inspector_field_height",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(height = v) } },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "ROTATION", value = node.rotation, min = -180f, max = 180f, step = 1f, suffix = "°",
+                colors = pass6Colors, tag = "inspector_field_rotation",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(rotation = v) } },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                colors = pass6Colors, tag = "inspector_field_radius",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(pal.card)
+                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .clickable { vm.centerSelectedOnArtboard() }
+                    .testTag("inspector_quick_center"),
+                contentAlignment = Alignment.Center
+            ) { Text("Center", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(pal.card)
+                    .border(1.dp, pal.line, RoundedCornerShape(10.dp))
+                    .clickable { vm.fullWidthSelected() }
+                    .testTag("inspector_quick_full_width"),
+                contentAlignment = Alignment.Center
+            ) { Text("Full W", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
         }
         if (isLiveBlock) {
             // Width step buttons and fit actions as full-width buttons.
@@ -1260,76 +1396,13 @@ private fun WebLayerInspector(
             MockSwitch(node.visible, pal, { vm.updateSelectedNode(true) { it.copy(visible = !it.visible) } }, "inspector_visible")
         }
     }
-
-    WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
-    Column(
-        modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
-    ) {
-        if (node.effects.isEmpty()) {
-            Box(Modifier.padding(vertical = 7.dp)) {
-                WebNote("No effects on this layer.", pal)
-            }
-        } else {
-            node.effects.forEachIndexed { idx, eff ->
-                if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    val heat = eff.id.contains("heat", true) || eff.id.contains("thermal", true)
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    if (heat) listOf(Color(0xFFFF8A3D), Color(0xFFFB4F8F))
-                                    else listOf(Color(0x80E2B6F6), Color(0x59638BFF)),
-                                    start = Offset(0f, 0f), end = Offset(22f, 22f)
-                                )
-                            )
-                            .border(1.dp, pal.line, RoundedCornerShape(7.dp))
-                    )
-                    Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
-                        Text(
-                            text = eff.id.split("-").joinToString(" ") { w ->
-                                w.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
-                            },
-                            fontFamily = Jakarta,
-                            fontSize = 12.sp,
-                            lineHeight = 15.4.sp,
-                            fontWeight = FontWeight(650),
-                            color = pal.ink,
-                            maxLines = 1
-                        )
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = "MOTION EFFECT",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.4.sp,
-                            letterSpacing = 0.33.sp,
-                            color = pal.muted,
-                            maxLines = 1
-                        )
-                    }
-                    MockSwitch(true, pal, {
-                        vm.updateSelectedNode(true) { n -> n.copy(effects = n.effects.filter { it != eff }) }
-                    }, "inspector_effect_${eff.id}")
-                }
-            }
         }
-    }
 
+        com.example.inkstudio.engine.InspectorSubTab.STYLE -> {
     // Fill, opacity and stroke: colour rows open the wheel picker; opacity has a slider + field.
-    var fillPick by remember { mutableStateOf(false) }
-    var strokePick by remember { mutableStateOf(false) }
     val fillHexNow = node.fill.solidHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
     val strokeHexNow = node.strokeHex.takeIf { isHex6(it) && !it.equals("transparent", true) }
-    WebSecRow("FILL & STROKE", "1 / 1", pal)
+    WebSecRow("FILL & STROKE", "1 / 1", pal, top = 0.dp)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
     ) {
@@ -1479,6 +1552,150 @@ private fun WebLayerInspector(
             }
         }
     }
+    com.example.inkstudio.ui.components.GradientStopEditorCard(
+        node = node,
+        colors = pass6Colors,
+        onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
+        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
+    )
+    WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
+    Column(
+        modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
+    ) {
+        if (node.effects.isEmpty()) {
+            Box(Modifier.padding(vertical = 7.dp)) {
+                WebNote("No effects on this layer.", pal)
+            }
+        } else {
+            node.effects.forEachIndexed { idx, eff ->
+                if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    val heat = eff.id.contains("heat", true) || eff.id.contains("thermal", true)
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    if (heat) listOf(Color(0xFFFF8A3D), Color(0xFFFB4F8F))
+                                    else listOf(Color(0x80E2B6F6), Color(0x59638BFF)),
+                                    start = Offset(0f, 0f), end = Offset(22f, 22f)
+                                )
+                            )
+                            .border(1.dp, pal.line, RoundedCornerShape(7.dp))
+                    )
+                    Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
+                        Text(
+                            text = eff.id.split("-").joinToString(" ") { w ->
+                                w.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+                            },
+                            fontFamily = Jakarta,
+                            fontSize = 12.sp,
+                            lineHeight = 15.4.sp,
+                            fontWeight = FontWeight(650),
+                            color = pal.ink,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = "MOTION EFFECT",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.4.sp,
+                            letterSpacing = 0.33.sp,
+                            color = pal.muted,
+                            maxLines = 1
+                        )
+                    }
+                    MockSwitch(true, pal, {
+                        vm.updateSelectedNode(true) { n -> n.copy(effects = n.effects.filter { it != eff }) }
+                    }, "inspector_effect_${eff.id}")
+                }
+            }
+        }
+    }
+
+        }
+
+        com.example.inkstudio.engine.InspectorSubTab.FLOW -> {
+    com.example.inkstudio.ui.components.PrototypeLinkCard(
+        node = node,
+        artboards = state.artboards,
+        activeArtboardId = state.activeArtboardId,
+        colors = pass6Colors,
+        onSetLink = { targetId, transition, trigger, delayMs ->
+            vm.setPrototypeLink(node.id, targetId, transition, trigger, delayMs)
+        },
+        onSetStartBoard = vm::setPrototypeStartBoard,
+        onPreview = { vm.setPrototypePreviewOpen(true) }
+    )
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
+    com.example.inkstudio.ui.components.SavedSymbolsStrip(
+        symbols = state.savedComponents,
+        colors = pass6Colors,
+        onInsert = vm::insertSavedComponent,
+        onDelete = vm::deleteSavedComponent
+    )
+        }
+
+        com.example.inkstudio.engine.InspectorSubTab.MOTION -> {
+    com.example.inkstudio.ui.components.OneTapAnimationPresetsCard(
+        colors = pass6Colors,
+        onApplySimple = { preset ->
+            vm.applySimpleAnimationPreset(preset)
+            ensurePlaying(vm)
+        },
+        onApplyKinetic = { preset ->
+            vm.applyKineticPresetToSelected(preset)
+            ensurePlaying(vm)
+        },
+        onClear = vm::clearSelectedKeyframes
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(pal.card)
+                .border(1.dp, pal.line, RoundedCornerShape(12.dp))
+                .clickable { vm.toggleTimelinePocketVisible() }
+                .testTag("inspector_toggle_timeline_pocket"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Timeline Bar", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(pal.ink)
+                .clickable { vm.openSheet(SheetTab.MOTION) }
+                .testTag("inspector_open_motion"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Full Motion", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = pal.bg)
+        }
+    }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     if (fillPick) {
         ColorPickerDialog(
             target = ColorPickTarget(
@@ -1625,12 +1842,17 @@ internal fun WebExportTab(
     var output by remember { mutableStateOf<WebCodeOutput?>(null) }
     var encodingMp4 by remember { mutableStateOf(false) }
     var mp4Progress by remember { mutableStateOf(0f) }
+    var encodingLabel by remember { mutableStateOf("MP4") }
+    var mp4Resolution by remember { mutableStateOf(com.example.inkstudio.engine.SceneVideoExporter.ExportResolution.HD_720) }
+    var mp4Fps by remember { mutableStateOf(24) }
+    var exportLoopMode by remember { mutableStateOf(state.motion.loopMode) }
     val poster = rememberPosterBitmap(state)
     val artboard = state.artboard
 
     fun exportMp4() {
         if (encodingMp4) return
         encodingMp4 = true
+        encodingLabel = "MP4 (${mp4Resolution.label} · ${mp4Fps} FPS)"
         mp4Progress = 0f
         scope.launch {
             val result = ExportFiles.mp4File(
@@ -1640,6 +1862,9 @@ internal fun WebExportTab(
                 durationMs = state.motion.durationMs,
                 themeDark = state.themeDark,
                 textMeasurer = textMeasurer,
+                resolution = mp4Resolution,
+                fps = mp4Fps,
+                loopMode = exportLoopMode,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
@@ -1649,6 +1874,34 @@ internal fun WebExportTab(
                 vm.announce("Exported ${file.name}")
             }.onFailure { err ->
                 vm.announce("MP4 export failed: ${err.message ?: "encoder unavailable"}")
+            }
+        }
+    }
+
+    fun exportGif() {
+        if (encodingMp4) return
+        encodingMp4 = true
+        encodingLabel = "GIF (12 FPS · ${exportLoopMode.label})"
+        mp4Progress = 0f
+        scope.launch {
+            val result = ExportFiles.gifFile(
+                context = context,
+                artboard = artboard,
+                nodes = state.nodes,
+                durationMs = state.motion.durationMs,
+                loopMode = exportLoopMode,
+                themeDark = state.themeDark,
+                textMeasurer = textMeasurer,
+                fps = 12,
+                onProgress = { p -> mp4Progress = p }
+            )
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "image/gif", "Export animated GIF")
+                vm.announce("Exported ${file.name}")
+            }.onFailure { err ->
+                vm.announce("GIF export failed: ${err.message ?: "export failed"}")
             }
         }
     }
@@ -1716,6 +1969,35 @@ internal fun WebExportTab(
                 vm.announce("Exported ${first.name}")
             } else {
                 vm.announce("Could not export PNG")
+            }
+        }
+    }
+
+    fun exportPdf() {
+        if (encodingMp4) return
+        encodingMp4 = true
+        encodingLabel = "PDF (${state.artboards.size} board${if (state.artboards.size == 1) "" else "s"})"
+        mp4Progress = 0f
+        scope.launch {
+            val result = ExportFiles.pdfFile(
+                context = context,
+                artboards = state.artboards,
+                nodes = state.nodes,
+                activeArtboardId = state.activeArtboardId,
+                includeBackground = true,
+                themeDark = state.themeDark,
+                timeMs = state.motion.currentTimeMs,
+                textMeasurer = textMeasurer,
+                startFirst = true,
+                onProgress = { p -> mp4Progress = p }
+            )
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "application/pdf", "Export multi-page PDF")
+                vm.announce("Exported ${file.name}")
+            }.onFailure { err ->
+                vm.announce("PDF export failed: ${err.message ?: "export failed"}")
             }
         }
     }
@@ -1814,48 +2096,149 @@ internal fun WebExportTab(
             }
 
             WebSecRow("FORMAT", "EXPORT", pal)
-            Row(
+            val exportFormats = listOf(
+                Triple("poster", "Poster", "download"),
+                Triple("pdf", "PDF", "download"),
+                Triple("mp4", "MP4", "play"),
+                Triple("gif", "GIF", "play"),
+                Triple("svg", "SVG", "code"),
+                Triple("png", "PNG", "download"),
+                Triple("gsap", "GSAP", "code"),
+                Triple("lottie", "Lottie", "fileJson"),
+                Triple("board", "Board", "fileJson")
+            )
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                listOf(
-                    Triple("poster", "Poster", "download"),
-                    Triple("mp4", "MP4", "play"),
-                    Triple("svg", "SVG", "code"),
-                    Triple("png", "PNG", "download"),
-                    Triple("gsap", "GSAP", "code"),
-                    Triple("lottie", "Lottie", "fileJson"),
-                    Triple("board", "Board", "fileJson")
-                ).forEach { (id, label, icon) ->
-                    val on = xpFormat == id
-                    val shape = RoundedCornerShape(10.dp)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(shape)
-                            .background(if (on) pal.ink else pal.card)
-                            .border(1.dp, if (on) Color.Transparent else pal.line, shape)
-                            .clickable { xpFormat = id }
-                            .testTag("export_fmt_$id"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                exportFormats.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        WebGlyph(icon, 11.dp, if (on) pal.bg else pal.muted)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = label,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.25.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) pal.bg else pal.muted,
-                            maxLines = 1
-                        )
+                        rowItems.forEach { (id, label, icon) ->
+                            val on = xpFormat == id
+                            val shape = RoundedCornerShape(10.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(shape)
+                                    .background(if (on) pal.ink else pal.card)
+                                    .border(1.dp, if (on) Color.Transparent else pal.line, shape)
+                                    .clickable { xpFormat = id }
+                                    .testTag("export_fmt_$id"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                WebGlyph(icon, 11.dp, if (on) pal.bg else pal.muted)
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = label,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 0.25.sp,
+                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (on) pal.bg else pal.muted,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(11.dp))
+            if (xpFormat == "mp4" || xpFormat == "gif") {
+                Text(
+                    text = if (xpFormat == "mp4") "VIDEO RESOLUTION, FPS & LOOP" else "ANIMATED GIF LOOP MODE",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.896.sp,
+                    color = pal.muted,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                if (xpFormat == "mp4") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        com.example.inkstudio.engine.SceneVideoExporter.ExportResolution.entries.forEach { res ->
+                            val active = mp4Resolution == res
+                            val shape = RoundedCornerShape(8.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(shape)
+                                    .background(if (active) pal.ink else pal.card)
+                                    .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                    .clickable { mp4Resolution = res }
+                                    .testTag("export_res_${res.label}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = res.label,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) pal.bg else pal.muted
+                                )
+                            }
+                        }
+                        listOf(24, 30).forEach { fpsOpt ->
+                            val active = mp4Fps == fpsOpt
+                            val shape = RoundedCornerShape(8.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(shape)
+                                    .background(if (active) pal.ink else pal.card)
+                                    .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                    .clickable { mp4Fps = fpsOpt }
+                                    .testTag("export_fps_$fpsOpt"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${fpsOpt}fps",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) pal.bg else pal.muted
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    com.example.inkstudio.model.PlaybackLoopMode.entries.forEach { mode ->
+                        val active = exportLoopMode == mode
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .clickable { exportLoopMode = mode }
+                                .testTag("export_loop_${mode.name.lowercase(Locale.US)}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = mode.label,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted
+                            )
+                        }
+                    }
+                }
+            }
             if (xpFormat == "poster") {
                 Text(
                     text = "POSTER RATIO & HUD",
@@ -1966,7 +2349,7 @@ internal fun WebExportTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "ENCODING MP4 (24 FPS · H.264)",
+                            text = "ENCODING $encodingLabel",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.5.sp,
                             color = pal.muted
@@ -2007,7 +2390,9 @@ internal fun WebExportTab(
                     .clickable(enabled = !encodingMp4) {
                         when (xpFormat) {
                             "poster" -> sharePoster("Export poster")
+                            "pdf" -> exportPdf()
                             "mp4" -> exportMp4()
+                            "gif" -> exportGif()
                             "svg" -> exportSvg()
                             "png" -> exportPng()
                             "gsap" -> {
@@ -2036,9 +2421,11 @@ internal fun WebExportTab(
                 WebGlyph("download", 14.dp, pal.bg, stroke = 2f)
                 Text(
                     text = when {
-                        encodingMp4 -> "Encoding MP4…"
+                        encodingMp4 -> "Encoding $encodingLabel…"
                         xpFormat == "poster" -> "Export poster"
-                        xpFormat == "mp4" -> "Export MP4 (${String.format(Locale.US, "%.1fs", state.motion.durationMs / 1000f)})"
+                        xpFormat == "pdf" -> "Export PDF (${state.artboards.size} page${if (state.artboards.size == 1) "" else "s"})"
+                        xpFormat == "mp4" -> "Export MP4 ${mp4Resolution.label} (${String.format(Locale.US, "%.1fs", state.motion.durationMs / 1000f)})"
+                        xpFormat == "gif" -> "Export GIF (${exportLoopMode.label})"
                         xpFormat == "board" -> "Export board file"
                         else -> "Export ${xpFormat.uppercase(Locale.US)}"
                     },
@@ -2066,7 +2453,7 @@ internal fun WebExportTab(
                 Text("Share poster", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
             Text(
-                text = "Poster · MP4 · SVG · PNG · GSAP · Lottie · JSON board file",
+                text = "Poster · PDF · MP4 · GIF · SVG · PNG · GSAP · Lottie · JSON",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 letterSpacing = 0.464.sp,
@@ -2219,6 +2606,66 @@ internal fun WebMotionTab(
                             color = pal.muted,
                             maxLines = 1
                         )
+                    }
+                }
+
+                // Loop mode & canvas trail overlay toggles
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.example.inkstudio.model.PlaybackLoopMode.entries.forEach { mode ->
+                        val active = motion.loopMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) cobalt else Color.Transparent)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, RoundedCornerShape(8.dp))
+                                .clickable { vm.setPlaybackLoopMode(mode) }
+                                .testTag("motion_loop_${mode.name.lowercase(Locale.US)}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = mode.label.uppercase(Locale.US),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) cobaltInk else pal.muted
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    listOf(
+                        Triple("PATHS", state.showMotionPaths, vm::toggleMotionPaths),
+                        Triple("ONION SKIN", state.showOnionSkin, vm::toggleOnionSkin),
+                        Triple("LINKS", state.showPrototypeLinks, vm::togglePrototypeLinks)
+                    ).forEach { (label, on, action) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (on) pal.ink else Color.Transparent)
+                                .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(8.dp))
+                                .clickable(onClick = action)
+                                .testTag("motion_overlay_${label.lowercase(Locale.US).replace(' ', '_')}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                color = if (on) pal.bg else pal.muted
+                            )
+                        }
                     }
                 }
 
@@ -2526,6 +2973,28 @@ internal fun WebMotionTab(
                         }
                     }
                 }
+            }
+
+            if (selectedNode != null) {
+                com.example.inkstudio.ui.components.OneTapAnimationPresetsCard(
+                    colors = com.example.inkstudio.ui.components.Pass6CardColors(
+                        bg = pal.bg,
+                        card = pal.card,
+                        line = pal.line,
+                        ink = pal.ink,
+                        muted = pal.muted,
+                        accent = cobalt
+                    ),
+                    onApplySimple = { preset ->
+                        vm.applySimpleAnimationPreset(preset)
+                        ensurePlaying(vm)
+                    },
+                    onApplyKinetic = { preset ->
+                        vm.applyKineticPresetToSelected(preset)
+                        ensurePlaying(vm)
+                    },
+                    onClear = vm::clearSelectedKeyframes
+                )
             }
 
             Column(

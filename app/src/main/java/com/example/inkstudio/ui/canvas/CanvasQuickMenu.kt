@@ -64,6 +64,8 @@ fun CanvasQuickMenuOverlay(
     onDelete: () -> Unit,
     onEdit: () -> Unit,
     onArrange: () -> Unit,
+    onCopyStyle: (() -> Unit)? = null,
+    onPasteStyle: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     themeDark: Boolean = true
 ) {
@@ -76,12 +78,14 @@ fun CanvasQuickMenuOverlay(
             Triple("quick_menu_fit", "Fit", onFit)
         )
     } else {
-        listOf(
-            Triple("quick_menu_duplicate", "Duplicate", onDuplicate),
-            Triple("quick_menu_delete", "Delete", onDelete),
-            Triple("quick_menu_edit", "Edit", onEdit),
-            Triple("quick_menu_arrange", "Arrange", onArrange)
-        )
+        buildList {
+            add(Triple("quick_menu_duplicate", "Duplicate", onDuplicate))
+            add(Triple("quick_menu_edit", "Edit", onEdit))
+            if (onCopyStyle != null) add(Triple("quick_menu_copy_style", "Copy style", onCopyStyle))
+            if (onPasteStyle != null) add(Triple("quick_menu_paste_style", "Paste style", onPasteStyle))
+            add(Triple("quick_menu_arrange", "Arrange", onArrange))
+            add(Triple("quick_menu_delete", "Delete", onDelete))
+        }
     }
     val density = LocalDensity.current
     var cardSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }

@@ -422,6 +422,7 @@ fun InkStudioApp(
                                 onCanvasSizeChange = vm::setCanvasSize,
                                 onMovePinnedGuide = vm::movePinnedGuide,
                                 onRemovePinnedGuide = vm::removePinnedGuide,
+                                onUpdateGradient = vm::updateGradientFill,
                                 onInteractionChange = { active ->
                                     canvasBusy = active
                                     if (active) expandedSide = null
@@ -463,6 +464,9 @@ fun InkStudioApp(
                                     onUngroupSelected = vm::ungroupSelected,
                                     onAlignSelected = vm::alignSelection,
                                     onDistributeSelected = vm::distributeSelection,
+                                    onCycleLoopMode = vm::cyclePlaybackLoopMode,
+                                    onToggleMotionPaths = vm::toggleMotionPaths,
+                                    onToggleOnionSkin = vm::toggleOnionSkin,
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
                             }
@@ -573,6 +577,7 @@ fun InkStudioApp(
                                         vm.zoomToFitOrSelection()
                                     },
                                     onOpenBoardsManager = { vm.openFramePicker(focusName = true) },
+                                    onPreviewPrototype = { vm.setPrototypePreviewOpen(true) },
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(top = 64.dp)
@@ -647,6 +652,31 @@ fun InkStudioApp(
                                         },
                                         onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
                                         onOpenFrame = { vm.openSheet(SheetTab.FRAME) },
+                                        currentFillHex = selectedNodes.firstOrNull()?.let { n ->
+                                            if (n.type == com.example.inkstudio.model.NodeType.TEXT) n.textColorHex ?: n.fill.solidHex
+                                            else n.fill.solidHex
+                                        },
+                                        currentOpacity = selectedNodes.firstOrNull()?.opacity,
+                                        hasCopiedStyle = state.copiedStyle != null,
+                                        onPickFill = vm::batchFillSelected,
+                                        onCycleOpacity = vm::cycleSelectedOpacity,
+                                        onCopyStyle = vm::copySelectedStyle,
+                                        onPasteStyle = vm::pasteStyleToSelected,
+                                        nudgePadActive = state.nudgePadVisible,
+                                        onToggleNudgePad = vm::toggleNudgePad,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                if (state.nudgePadVisible) {
+                                    val firstSel = selectedNodes.firstOrNull()
+                                    com.example.inkstudio.ui.components.OnCanvasNudgePad(
+                                        stepPx = state.nudgeStepPx,
+                                        selectionLabel = if (selectedNodes.size == 1 && firstSel != null) firstSel.name else "${selectedNodes.size} layers",
+                                        coordsLabel = firstSel?.let { "X ${Math.round(it.x)} · Y ${Math.round(it.y)}" } ?: "",
+                                        onNudge = vm::nudgeSelected,
+                                        onCycleStep = vm::cycleNudgeStep,
+                                        onCenter = vm::centerSelectedOnArtboard,
+                                        onClose = { vm.setNudgePadVisible(false) },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -717,6 +747,12 @@ fun InkStudioApp(
                                     onDelete = { quickMenu = null; vm.deleteSelected() },
                                     onEdit = { quickMenu = null; vm.openSheet(SheetTab.INSPECTOR) },
                                     onArrange = { quickMenu = null; vm.openSheet(SheetTab.LAYERS) },
+                                    onCopyStyle = if (state.selectedIds.isNotEmpty()) {
+                                        { quickMenu = null; vm.copySelectedStyle() }
+                                    } else null,
+                                    onPasteStyle = if (state.copiedStyle != null && state.selectedIds.isNotEmpty()) {
+                                        { quickMenu = null; vm.pasteStyleToSelected() }
+                                    } else null,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -997,6 +1033,14 @@ fun InkStudioApp(
                     GuidePrefs.markDone(hostContext)
                     showGuide = false
                 })
+            }
+
+            if (state.prototypePreviewOpen) {
+                com.example.inkstudio.ui.components.PrototypePreviewOverlay(
+                    state = state,
+                    onClose = { vm.setPrototypePreviewOpen(false) },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }

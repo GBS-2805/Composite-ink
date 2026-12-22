@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.TextFields
@@ -239,9 +241,19 @@ fun SelectionActionBar(
     liveBlockFit: String? = null,
     onFitBlock: (() -> Unit)? = null,
     onFillBlock: (() -> Unit)? = null,
+    currentFillHex: String? = null,
+    currentOpacity: Float? = null,
+    hasCopiedStyle: Boolean = false,
+    onPickFill: ((String) -> Unit)? = null,
+    onCycleOpacity: (() -> Unit)? = null,
+    onCopyStyle: (() -> Unit)? = null,
+    onPasteStyle: (() -> Unit)? = null,
+    nudgePadActive: Boolean = false,
+    onToggleNudgePad: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var moreOpen by remember { mutableStateOf(false) }
+    var showFillPicker by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     val line = MaterialTheme.colorScheme.outline
     val ink = MaterialTheme.colorScheme.onSurface
@@ -251,10 +263,11 @@ fun SelectionActionBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 72.dp)
+                .padding(bottom = 72.dp, start = 10.dp, end = 10.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(surface.copy(alpha = 0.97f))
                 .border(1.dp, line, RoundedCornerShape(26.dp))
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .testTag("selection_action_bar"),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -270,7 +283,58 @@ fun SelectionActionBar(
                 }
             }
             SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true)
-            SelectionActionItem("Duplicate", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate)
+            if (onPickFill != null) {
+                val swatchHex = currentFillHex?.takeIf { it.startsWith("#") } ?: "#6366F1"
+                val swatchColor = com.example.inkstudio.ui.theme.parseHexColor(swatchHex, MaterialTheme.colorScheme.primary)
+                Column(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { showFillPicker = true }
+                        .semantics { contentDescription = "Quick fill color" }
+                        .testTag("sel_action_color"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(swatchColor)
+                            .border(1.5.dp, ink.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape)
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text("Color", fontFamily = Jakarta, fontSize = 8.5.sp, color = ink, maxLines = 1)
+                }
+            }
+            if (onCycleOpacity != null && currentOpacity != null) {
+                val pct = Math.round(currentOpacity * 100f)
+                Column(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onCycleOpacity)
+                        .semantics { contentDescription = "Cycle opacity, currently $pct percent" }
+                        .testTag("sel_action_opacity"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("$pct%", fontFamily = com.example.inkstudio.ui.theme.Mono, fontSize = 10.sp, color = ink, maxLines = 1)
+                    Text("Fade", fontFamily = Jakarta, fontSize = 8.5.sp, color = ink.copy(alpha = 0.72f), maxLines = 1)
+                }
+            }
+            if (onToggleNudgePad != null) {
+                SelectionActionItem(
+                    label = "Nudge",
+                    icon = Icons.Rounded.OpenWith,
+                    description = if (nudgePadActive) "Hide nudge pad" else "Show on-canvas nudge pad",
+                    tag = "sel_action_nudge",
+                    ink = if (nudgePadActive) MaterialTheme.colorScheme.onPrimary else ink,
+                    onClick = onToggleNudgePad,
+                    edit = nudgePadActive
+                )
+            }
+            SelectionActionItem("Copy", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate)
             SelectionActionItem("Delete", Icons.Rounded.DeleteOutline, "Delete selection", "sel_action_delete", error, onDelete)
             Box {
                 SelectionActionItem("More", Icons.Rounded.MoreVert, "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen })
@@ -302,6 +366,20 @@ fun SelectionActionBar(
                         onClick = { moreOpen = false; onOpenLayers() },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_layers")
                     )
+                    if (onCopyStyle != null) {
+                        DropdownMenuItem(
+                            text = { itemText("Copy style") },
+                            onClick = { moreOpen = false; onCopyStyle() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_copy_style")
+                        )
+                    }
+                    if (hasCopiedStyle && onPasteStyle != null) {
+                        DropdownMenuItem(
+                            text = { itemText("Paste style") },
+                            onClick = { moreOpen = false; onPasteStyle() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_paste_style")
+                        )
+                    }
                     DropdownMenuItem(
                         text = { itemText("Frame options") },
                         onClick = { moreOpen = false; onOpenFrame() },
@@ -310,6 +388,21 @@ fun SelectionActionBar(
                 }
             }
         }
+    }
+    if (showFillPicker && onPickFill != null) {
+        com.example.inkstudio.ui.sheets.SheetColorPickerDialog(
+            target = com.example.inkstudio.ui.sheets.ColorPickTarget(
+                key = "quick_bar_fill",
+                label = "Quick Fill Color",
+                current = currentFillHex ?: "#6366F1",
+                isProp = false
+            ),
+            onDismiss = { showFillPicker = false },
+            onPick = { picked ->
+                showFillPicker = false
+                onPickFill(picked)
+            }
+        )
     }
 }
 

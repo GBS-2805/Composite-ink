@@ -3,13 +3,65 @@ package com.example.inkstudio.engine
 import java.util.Locale
 
 /**
- * Pure-JVM typography helpers and scale presets shared by canvas rendering,
- * SVG export, the text inspector, and unit tests.
+ * Pure-JVM typography helpers, Google Fonts catalog, and scale presets shared by
+ * canvas rendering, SVG export, the text inspector, and unit tests.
  */
 object TypographyMath {
 
+    data class FontOption(
+        val id: String,
+        val label: String,
+        val category: String,
+        val cssStack: String,
+        val isGoogleFont: Boolean = false
+    )
+
     val FONT_FAMILIES = listOf("Sans", "Serif", "Mono", "Cursive")
     val FONT_WEIGHTS = listOf(400, 500, 600, 700)
+    val GOOGLE_FONT_CATEGORIES = listOf("All", "Sans", "Serif", "Display", "Mono")
+
+    /** Bundled Google Fonts (installed via font-util into res/font/). */
+    val GOOGLE_FONTS: List<FontOption> = listOf(
+        FontOption("Plus Jakarta Sans", "Jakarta Sans", "Sans", "'Plus Jakarta Sans', sans-serif", isGoogleFont = true),
+        FontOption("Inter", "Inter", "Sans", "'Inter', sans-serif", isGoogleFont = true),
+        FontOption("Montserrat", "Montserrat", "Sans", "'Montserrat', sans-serif", isGoogleFont = true),
+        FontOption("Space Grotesk", "Space Grotesk", "Display", "'Space Grotesk', sans-serif", isGoogleFont = true),
+        FontOption("Outfit", "Outfit", "Display", "'Outfit', sans-serif", isGoogleFont = true),
+        FontOption("Playfair Display", "Playfair", "Serif", "'Playfair Display', Georgia, serif", isGoogleFont = true),
+        FontOption("Lora", "Lora", "Serif", "'Lora', Georgia, serif", isGoogleFont = true),
+        FontOption("Pacifico", "Pacifico", "Display", "'Pacifico', cursive", isGoogleFont = true),
+        FontOption("JetBrains Mono", "JetBrains Mono", "Mono", "'JetBrains Mono', monospace", isGoogleFont = true),
+        FontOption("Roboto Mono", "Roboto Mono", "Mono", "'Roboto Mono', monospace", isGoogleFont = true)
+    )
+
+    val ALL_FONTS: List<FontOption> = listOf(
+        FontOption("Sans", "Sans", "Sans", "Sans, sans-serif"),
+        FontOption("Serif", "Serif", "Serif", "Serif, serif"),
+        FontOption("Mono", "Mono", "Mono", "Mono, monospace"),
+        FontOption("Cursive", "Cursive", "Display", "Cursive, cursive")
+    ) + GOOGLE_FONTS
+
+    fun filterGoogleFonts(category: String): List<FontOption> {
+        if (category.isBlank() || category.equals("All", ignoreCase = true)) return GOOGLE_FONTS
+        return GOOGLE_FONTS.filter { it.category.equals(category, ignoreCase = true) }
+    }
+
+    fun isGoogleFont(familyId: String): Boolean =
+        GOOGLE_FONTS.any { it.id.equals(familyId, ignoreCase = true) }
+
+    fun displayName(familyId: String): String =
+        ALL_FONTS.firstOrNull { it.id.equals(familyId, ignoreCase = true) }?.label ?: familyId
+
+    fun svgFontFamily(value: String): String {
+        ALL_FONTS.firstOrNull { it.id.equals(value, ignoreCase = true) }?.let { return it.cssStack }
+        return when (value) {
+            "Serif" -> "Serif, serif"
+            "Mono", "Monospace" -> "Mono, monospace"
+            "Cursive" -> "Cursive, cursive"
+            "Default" -> "Default, sans-serif"
+            else -> "Sans, sans-serif"
+        }
+    }
 
     enum class TypePreset(
         val id: String,
