@@ -26,20 +26,20 @@
         <button type="button" data-w-btn="430">430</button>
       </div>
     </div>
-    <span class="tb-note">All <b>14</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
+    <span class="tb-note">All <b>25</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
   </div>
 
   <header class="hero">
     <div>
       <div class="hero-kicker">Ink Studio · Android · UI mockups · Round 2</div>
       <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
-      <p>Fourteen phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, the 3 × 3 export grid, and the new Add / Tools pop-ups that replace the corner wheels. Design proposals in HTML only — no app source is touched.</p>
+      <p>Twenty-five phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, the 3 × 3 export grid, and the Add / Tools pop-ups that replace the corner wheels. Round 3 adds the canvas states around the pop-ups, text editing, the Layers, Settings and colour picker sheets, and a multi-select nudge pad. Design proposals in HTML only — no app source is touched.</p>
     </div>
     <div class="hero-meta">
       <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
       <span class="chip"><b>Dark + light</b></span>
       <span class="chip"><b>320 · 343 · 393 · 430</b> px</span>
-      <span class="chip"><b>14</b> screens</span>
+      <span class="chip"><b>25</b> screens</span>
       <span class="chip"><b>0</b> app files changed</span>
     </div>
   </header>
@@ -53,7 +53,7 @@
     </div>
     <div>
       <h4>Checked and not checked</h4>
-      <p>Checked in Chromium: all fourteen screens at 320, 343, 393 and 430 px in dark and light (112 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
+      <p>Checked in Chromium: all twenty-five screens at 320, 343, 393 and 430 px in dark and light (200 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
     </div>
   </section>
 
@@ -124,7 +124,10 @@
     curvePen: S('<path d="M4 18c5 0 5-12 10-12 3 0 4 2 6 4"/><circle cx="4" cy="18" r="1.8" fill="currentColor" stroke="none"/><circle cx="14" cy="6" r="1.8" fill="currentColor" stroke="none"/><circle cx="20" cy="10" r="1.8" fill="currentColor" stroke="none"/>'),
     text: S('<path d="M5 6.5v-2h14v2M12 4.5v15M9 19.5h6"/>'),
     picker: S('<path d="M14.5 4.5l5 5M16.5 2.5l5 5-2.4 2.4-5-5zM13.5 7.5L4.8 16.2l-1.2 4.4 4.4-1.2 8.7-8.7"/>'),
-    chevUp: S('<path d="M6 14.5l6-6 6 6"/>', 'stroke-width="2.2"')
+    chevUp: S('<path d="M6 14.5l6-6 6 6"/>', 'stroke-width="2.2"'),
+    drag: S('<path d="M5 9h14M5 15h14"/>', 'stroke-width="2"'),
+    lock: S('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+    backspace: S('<path d="M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/>')
   };
 
   /* ---------- shared chrome ---------- */
@@ -192,13 +195,61 @@
   };
   var artboardBase = function (opts) {
     opts = opts || {};
+    var title = opts.editText ? '<b class="t-edit">Weekly report<i class="caret"></i></b>' : '<b>Weekly report</b>';
+    var dimText = opts.multi ? '2 selected' : '148 × 92 · Card';
     var card = opts.sel
-      ? '<div class="card"><div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">148 × 92 · Card</span></div><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>'
-      : '<div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>';
-    return '<div class="artboard"><div class="over">INK STUDIO</div><h3>First board</h3>' +
-      '<p class="copy">Tap any layer to edit it. Use Add and Tools to switch sources and tools.</p>' +
-      '<div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>' + card +
+      ? '<div class="card"><div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">' + dimText + '</span></div>' + title + '<p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>'
+      : '<div class="card">' + title + '<p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>';
+    return '<div class="artboard' + (opts.cls ? ' ' + opts.cls : '') + '"><div class="over">INK STUDIO</div><h3>First board</h3>' +
+      '<p class="copy">' + (opts.copy || 'Tap any layer to edit it. Use Add and Tools to switch sources and tools.') + '</p>' +
+      '<div class="seg' + (opts.multi ? ' seg-sel' : '') + '"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>' + card +
       (opts.glow === false ? '' : '<div class="glow"></div>') + (opts.extra || '') + '</div>';
+  };
+  var blankArtboard = function () {
+    return '<div class="artboard"><div class="over">INK STUDIO</div><h3>First board</h3>' +
+      '<p class="copy">This board has no layers yet.</p>' +
+      '<div class="artboard-empty"><span class="ae-ico">' + I.plus + '</span><b>Nothing here yet</b><span class="ae-sub">Tap Add to place a block, or Tools to draw a shape.</span></div>' +
+      '<span class="empty-tag">Empty board · 390 × 700</span></div>';
+  };
+  var chromeBlank = function () {
+    return '<div class="dotgrid"></div>' + statusBar() + appBar() +
+      '<div class="board-row"><span class="spacer"></span><div class="board-strip" aria-label="Boards">' +
+      '<span class="bchip on"><span class="bname">First board</span><em>0</em></span>' +
+      '<button class="bsq" aria-label="Add board">' + I.plus + '</button>' +
+      '<button class="bsq play off" aria-label="Play prototype" disabled>' + I.play + '</button>' +
+      '</div></div>';
+  };
+  var quickbar = function () {
+    return '<div class="quickbar"><span class="qb-lead">CARD</span><span class="qb-sep"></span>' +
+      '<button class="qb-btn" aria-label="Duplicate">' + I.copy + '</button>' +
+      '<button class="qb-btn" aria-label="Group">' + I.group + '</button>' +
+      '<button class="qb-btn" aria-label="Nudge pad">' + I.center + '</button>' +
+      '<button class="qb-btn danger" aria-label="Delete">' + I.trash + '</button></div>';
+  };
+  var layerRow = function (icon, name, tag, on, hidden) {
+    return '<div class="layer-row' + (on ? ' on' : '') + '">' +
+      '<span class="l-handle">' + I.drag + '</span>' +
+      '<span class="l-ico">' + icon + '</span>' +
+      '<span class="l-name">' + name + '</span>' +
+      '<span class="l-tag">' + tag + '</span>' +
+      '<button class="l-act' + (hidden ? ' off' : '') + '" aria-label="Hide ' + name + '">' + I.eye + '</button>' +
+      '<button class="l-act" aria-label="Lock ' + name + '">' + I.lock + '</button>' +
+      '</div>';
+  };
+  var keyboard = function () {
+    var letters = function (s) { return s.split('').map(function (c) { return { t: c }; }); };
+    var row = function (arr, indent) {
+      return '<div class="kb-row' + (indent ? ' indent' : '') + '">' + arr.map(function (k) {
+        return '<button class="key' + (k.c ? ' ' + k.c : '') + '"' + (k.a ? ' aria-label="' + k.a + '"' : '') + '>' + k.t + '</button>';
+      }).join('') + '</div>';
+    };
+    return '<div class="keyboard" role="group" aria-label="Keyboard">' +
+      '<div class="kb-bar"><span class="kb-label">Jakarta · Bold · 12</span><span class="kb-fill"></span><span class="kb-chip">Style</span><span class="kb-chip on">' + I.check + 'Done</span></div>' +
+      row(letters('qwertyuiop')) +
+      row(letters('asdfghjkl'), true) +
+      row([{ t: I.up, c: 'fn', a: 'Shift' }].concat(letters('zxcvbnm')).concat([{ t: I.backspace, c: 'fn', a: 'Backspace' }])) +
+      row([{ t: '123', c: 'fn' }, { t: ',' }, { t: 'space', c: 'space' }, { t: '.' }, { t: 'return', c: 'fn' }]) +
+      '</div>';
   };
   var scrub = function (label, val) {
     return '<div class="scrub"><div class="s-lbl"><span>' + label + '</span><b>' + val + '</b></div><span class="s-step"><i>−</i><i>+</i></span></div>';
@@ -370,10 +421,10 @@
   /* 07 First run */
   screens.push({
     id: 'firstrun', num: '07', kicker: 'First run', title: 'Coach marks, not a text modal',
-    why: 'AI Studio\'s FirstRunTipsOverlay is a centred card with two paragraphs per step. A tip that points at the control it names teaches faster. The copy now covers the board strip, Inspector tabs and Flow.',
+    why: 'AI Studio\'s FirstRunTipsOverlay is a centred card with two paragraphs per step. A tip that points at the control it names teaches faster. The copy now covers the Add / Tools pills and their options pop-up, the board strip and the Inspector tabs.',
     bullets: [
       '<b>Anchored to the real control.</b> A lavender ring and "TOOLS" tag sit on the Tools pill; the card follows below it.',
-      '<b>Three short steps.</b> 1: the pills and the board strip. 2: select, quick bar, nudge pad and Inspector tabs. 3: Flow links, loop modes and export.',
+      '<b>Three short steps.</b> 1: the Add and Tools pills and their options pop-up. 2: select, quick bar, nudge pad and Layers. 3: Flow links, loop modes and export.',
       '<b>Small close targets.</b> 34 px dismiss, Skip and Next on one row, 1 / 3 dots in view.'
     ],
     body: '<div class="phone-inner">' + '' + '</div>'
@@ -383,9 +434,9 @@
     '<div class="stage">' + artboardBase({}) + '</div>' +
     '<div class="ui-bottom">' + pills(false) + dock(true, true) + '</div>' +
     '<div class="spot-ring"></div>' +
-    '<div class="coach"><div class="coach-top"><span class="coach-step"><i></i>01 / 03 · Corner wheels</span><button class="coach-close" aria-label="Dismiss tips">' + I.close + '</button></div>' +
+    '<div class="coach"><div class="coach-top"><span class="coach-step"><i></i>01 / 03 · Add &amp; Tools pills</span><button class="coach-close" aria-label="Dismiss tips">' + I.close + '</button></div>' +
     '<h3>Two pills run the studio</h3>' +
-    '<p><b>Add</b> drops blocks, shapes and images. <b>Tools</b> holds Select, Pen, Text and the colour picker. Switch boards and play your prototype from the strip above.</p>' +
+    '<p><b>Add</b> opens the five asset sources. <b>Tools</b> opens Select, Pen, Text and the colour picker. Switch boards and play your prototype from the strip above.</p>' +
     '<div class="coach-bottom"><div class="dots"><i class="on"></i><i></i><i></i></div><span class="fill"></span><span class="coach-skip">Skip</span><span class="coach-next">Next tip' + I.right + '</span></div></div>' + homebar;
   screens[screens.length - 1].phoneClass = 'dimmed';
 
@@ -576,6 +627,283 @@
       popTile(I.picker, 'Picker', false) +
       '</div></div>' +
       trayPills('tools', 'Select', false) + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 15 Tools pop-up during Pen mode */
+  screens.push({
+    id: 'pop-pen', num: '15', kicker: 'Canvas · Tools pop-up, Pen on', title: 'The pop-up and the Pen bar together',
+    why: 'The Tools pill can be tapped while a drawing tool is active. The pop-up rises above the pill and the Pen mode bar stays at the top; picking another tool swaps the bar at once.',
+    bullets: [
+      '<b>No clash at the bottom.</b> The pop-up sits right above the pills, over the canvas, and the dock stays below it.',
+      '<b>The active tool is clear.</b> The pill shows <b>Pen</b> in the hot state, and the Pen row is checked in the list.',
+      '<b>One tap changes the bar.</b> Pick Select and the Pen bar closes; pick Text and the text bar takes its place.'
+    ],
+    body: chrome() +
+      '<div class="mode-bar"><span class="pen-badge"><i></i>PEN</span><span class="mode-count">2 pts</span>' +
+      '<button class="mode-btn">Open</button><button class="mode-btn">Close</button><button class="mode-btn primary">Done</button></div>' +
+      '<div class="stage" style="top:206px">' + artboardBase({
+        glow: false,
+        extra: '<svg class="path" viewBox="0 0 238 427" fill="none"><path d="M38 372 C66 318 118 300 148 326 C170 344 178 372 176 392" stroke="#E2B6F6" stroke-width="2.4" stroke-linecap="round"/><path d="M38 372 C24 388 20 400 22 412" stroke="#E2B6F6" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/><circle cx="22" cy="412" r="3.4" fill="#E2B6F6"/></svg>' +
+          '<span class="anchor a1"></span><span class="anchor a2"></span><span class="anchor a3"></span>'
+      }) + '</div>' +
+      '<div class="quick-dock">' +
+      '<div class="pop pop-right" role="menu" aria-label="Tools options"><div class="pop-grid">' +
+      popTile(I.cursor, 'Select', false) +
+      popTile(I.direct, 'Direct Select', false) +
+      popTile(I.pen, 'Pen', true) +
+      popTile(I.curvePen, 'Curvature Pen', false) +
+      popTile(I.text, 'Text', false) +
+      popTile(I.picker, 'Picker', false) +
+      '</div></div>' +
+      trayPills('tools', 'Pen', true) + dock(false, true) + '</div>' + homebar
+  });
+
+  /* 16 Add pop-up with a selected layer */
+  screens.push({
+    id: 'pop-select', num: '16', kicker: 'Canvas · Add pop-up, layer selected', title: 'The pop-up stacks above the quick bar',
+    why: 'A layer is usually selected when Add is tapped. The options list rises above the quick bar, the pills and the dock, so the selection stays in view.',
+    bullets: [
+      '<b>One clear column.</b> Pop-up, then the quick bar, then the pills, then the dock. Each row has a fixed height and a 9 px gap.',
+      '<b>The selection stays live.</b> The box and the <span class="mono">CARD</span> label stay on the canvas while the menu is open.',
+      '<b>Same close rules.</b> Picking a source opens its sheet and closes the pop-up; tapping the canvas closes it and keeps the selection.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ sel: true }) + '</div>' +
+      '<div class="quick-dock">' +
+      '<div class="pop pop-left" role="menu" aria-label="Add options"><div class="pop-grid">' +
+      popTile(I.shapes, 'Shapes', false) +
+      popTile(I.grid, 'Kits', false) +
+      popTile(I.image, 'Images', false) +
+      popTile(I.sparkle, 'Icons', false) +
+      popTile(I.link, 'Plug-ins', false) +
+      '</div></div>' +
+      quickbar() + trayPills('add') + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 17 Tools pop-up replaces the nudge pad */
+  screens.push({
+    id: 'pop-nudge', num: '17', kicker: 'Canvas · Tools pop-up, pad was open', title: 'A pop-up and the pad never stack',
+    why: 'The nudge pad and a pop-up both float above the pills and share the same corner. To keep the bottom of the screen clear at 320 px they are exclusive.',
+    bullets: [
+      '<b>One rule.</b> Tapping Add or Tools while the nudge pad is open closes the pad first. Opening the pad closes an open pop-up.',
+      '<b>Nothing else moves.</b> The selection, the pills and the dock stay as they were. The quick bar returns when the pop-up closes.',
+      '<b>Why.</b> At 320 px the pad is 178 px wide and the pop-up 164 px: side by side they do not fit.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ sel: true }) + '</div>' +
+      '<div class="quick-dock">' +
+      '<div class="pop pop-right" role="menu" aria-label="Tools options"><div class="pop-grid">' +
+      popTile(I.cursor, 'Select', true) +
+      popTile(I.direct, 'Direct Select', false) +
+      popTile(I.pen, 'Pen', false) +
+      popTile(I.curvePen, 'Curvature Pen', false) +
+      popTile(I.text, 'Text', false) +
+      popTile(I.picker, 'Picker', false) +
+      '</div></div>' +
+      trayPills('tools', 'Select', false) + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 18 Blank board */
+  screens.push({
+    id: 'blank', num: '18', kicker: 'Canvas · Blank board', title: 'An empty board says what to do',
+    why: 'The first screen a new user sees is an empty board with one board pill and zero layers. It should name the next step and hide what cannot work yet.',
+    bullets: [
+      '<b>One quiet line on the board.</b> A dashed placeholder names Add for blocks and Tools for shapes.',
+      '<b>No dead controls.</b> No quick bar (nothing is selected). Undo, Redo and Layers are dimmed; the play button is off because the board has no layers or links.',
+      '<b>The strip still works.</b> One board pill with <b>0</b>, a <b>+</b> to add a board, and ready Add / Tools pills.'
+    ],
+    body: chromeBlank() +
+      '<div class="stage">' + blankArtboard() + '</div>' +
+      '<div class="ui-bottom">' + pills(false) +
+      '<nav class="dock" aria-label="Canvas dock">' +
+      '<span class="dock-item off">' + I.undo + 'Undo</span>' +
+      '<span class="dock-item off">' + I.redo + 'Redo</span>' +
+      '<span class="dock-item">' + I.fit + 'Fit</span>' +
+      '<span class="dock-item off">' + I.layers + 'Layers</span>' +
+      '<span class="dock-item">' + I.frame + 'Frame</span></nav></div>' + homebar
+  });
+
+  /* 19 No selection */
+  screens.push({
+    id: 'noselect', num: '19', kicker: 'Canvas · No selection', title: 'Nothing selected: the canvas rests',
+    why: 'After a tap on empty canvas the selection bar goes away. A small hint keeps the next step clear without adding controls.',
+    bullets: [
+      '<b>No quick bar.</b> It only shows with a selection. The pills and the dock keep their place, so the layout does not jump.',
+      '<b>One hint pill.</b> <span class="mono">TAP A LAYER TO SELECT</span> sits in the slot the quick bar uses.',
+      '<b>Ready for what is next.</b> Add, Tools and the full dock stay active.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({}) + '</div>' +
+      '<div class="ui-bottom">' +
+      '<div class="canvas-hint">' + I.cursor + 'Tap a layer to select</div>' +
+      pills(false) + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 20 Text editing */
+  screens.push({
+    id: 'text-edit', num: '20', kicker: 'Canvas · Text editing', title: 'Typing keeps one way out',
+    why: 'While a text layer is edited the keyboard takes the bottom third. A short top bar names the mode and holds one filled Done, and the pills and dock step aside.',
+    bullets: [
+      '<b>Text bar on top.</b> <span class="mono">TEXT</span> badge, the layer being edited, and a single filled <b>Done</b>. No Cancel.',
+      '<b>Keyboard replaces the bottom chrome.</b> Pills and dock hide while the keyboard is up; Done or Back closes it and brings them back.',
+      '<b>The caret is on the layer.</b> The board shrinks 26% so the edited line stays above the keyboard.'
+    ],
+    body: chrome() +
+      '<div class="mode-bar"><span class="pen-badge"><i></i>TEXT</span><span class="mode-count">Editing title</span>' +
+      '<button class="mode-btn primary">Done</button></div>' +
+      '<div class="stage" style="top:206px;bottom:310px">' + artboardBase({ cls: 'shrink', editText: true, glow: false }) + '</div>' +
+      keyboard() + homebar
+  });
+
+  /* 21 Inspector — Text layer */
+  screens.push({
+    id: 'inspector-text', num: '21', kicker: 'Inspector · Text layer', title: 'Text keeps the same Layout tab',
+    why: 'A text layer uses the same pinned sub-tabs as any other layer. Layout adds one typography card; position, size and align stay where they are.',
+    bullets: [
+      '<b>Same frame.</b> Pinned Layout / Style / Flow / Motion row, layer summary, then the 2 × 2 scrub grid.',
+      '<b>Typography card.</b> Font row, size and line height, and a three-way align row. Values come from the layer.',
+      '<b>One extra row of height.</b> This sheet starts 72 px higher than Layout for other layers, to fit the card without scrolling.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-inspector tall"><div class="grab"></div>' +
+      sheetHead('Inspector · Text', 'Weekly report') + tabs('Edit') + subTabs('Layout') +
+      '<div class="sec-label"><span>Layer</span><em>1 selected</em></div>' +
+      '<div class="summary"><div class="thumb paper"><i></i><i></i><i></i><i></i></div><div class="s-text"><b>Heading</b><span>Text · 2 of 7 layers</span></div><button class="icon-btn sm" aria-label="Show layer">' + I.layers + '</button></div>' +
+      '<div class="sec-label"><span>Position &amp; size</span><em>Drag to dial</em></div>' +
+      '<div class="scrub-grid">' + scrub('X', '20') + scrub('Y', '62') + scrub('Width', '198') + scrub('Height', '32') + '</div>' +
+      '<div class="sec-label"><span>Typography</span><em>Jakarta</em></div>' +
+      '<div class="rows-card">' +
+      '<div class="row"><span class="swatch-sm paper t-glyph">Aa</span><div class="row-text"><b>Font</b><span>Jakarta · Bold</span></div><span class="edit-chip">Change</span></div>' +
+      '<div class="row"><span class="swatch-sm paper t-glyph">T</span><div class="row-text"><b>Size &amp; line</b><span>27 px · 1.15 line</span></div><span class="numbox">27</span></div>' +
+      '</div>' +
+      '<div class="sec-label"><span>Align</span><em>Left</em></div>' +
+      '<div class="align-card">' +
+      '<button class="align-btn on" aria-label="Align text left">' + I.alignL + '</button>' +
+      '<button class="align-btn" aria-label="Align text centre">' + I.alignC + '</button>' +
+      '<button class="align-btn" aria-label="Align text right">' + I.alignR + '</button>' +
+      '</div>' +
+      '<div class="sheet-foot"><span><b>Changes apply live</b></span><span>Text · 2 of 7</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 22 Layers sheet */
+  screens.push({
+    id: 'layers', num: '22', kicker: 'Layers sheet', title: 'Every layer, one row each',
+    why: 'The dock Layers button and the nudge pad Layers button both open this sheet. Each row has a drag handle, a type icon, the name, a short type tag, and hide and lock buttons.',
+    bullets: [
+      '<b>Selected row marked.</b> The active layer has the accent border and icon; the footer names it.',
+      '<b>Two thumb-sized actions.</b> An eye and a lock on every row, 32 px, so a tap on the name still selects.',
+      '<b>Reorder by handle.</b> Drag the handle on the left; the list scrolls when a board has many layers.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-layers"><div class="grab"></div>' +
+      sheetHead('Layers · 7', 'My first board') + tabs('Layers') +
+      '<div class="layer-list">' +
+      layerRow(I.card, 'Card', 'CARD', true, false) +
+      layerRow(I.text, 'Heading', 'TEXT', false, false) +
+      layerRow(I.text, 'Body copy', 'TEXT', false, false) +
+      layerRow(I.button, 'View report', 'CTA', false, false) +
+      layerRow(I.pill, 'Tabs', 'TABS', false, false) +
+      layerRow(I.sparkle, 'Spring glow', 'GLOW', false, false) +
+      layerRow(I.grid, 'Dot grid', 'GRID', false, true) +
+      '</div>' +
+      '<div class="sheet-foot"><span><b>Drag to reorder</b></span><span>Card · 1 of 7</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 23 Nudge pad with multi-select */
+  screens.push({
+    id: 'nudge-multi', num: '23', kicker: 'Canvas · Nudge pad, multi-select', title: 'One pad moves every selected layer',
+    why: 'With two or more layers selected the nudge pad stays the same size. The header swaps the layer name for a count, and every arrow and Center moves all selected layers together.',
+    bullets: [
+      '<b>Count, not a name.</b> The header reads <span class="mono">2 LAYERS</span> with the shared X and Y of the selection box.',
+      '<b>Both layers stay marked.</b> The card keeps its box; the second layer (the tab row) gets a dashed accent outline.',
+      '<b>Same steps and buttons.</b> 1 / 4 / 8 / 16 px, Center and Layers work on the whole selection.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ sel: true, multi: true }) + '</div>' +
+      '<div class="ui-bottom">' + pills(false) + dock(true, true) + '</div>' +
+      '<div class="nudge">' +
+      '<div class="nudge-head"><span class="n-label">2 layers</span><span class="n-coords">X 24 · Y 138</span><button class="nudge-close" aria-label="Close nudge pad">' + I.close + '</button></div>' +
+      '<div class="dpad"><span></span><button class="dpad-btn" aria-label="Nudge up">' + I.up + '</button><span></span>' +
+      '<button class="dpad-btn" aria-label="Nudge left">' + I.left + '</button><div class="dpad-center"><b>4 px</b><span>step</span></div><button class="dpad-btn" aria-label="Nudge right">' + I.right + '</button>' +
+      '<span></span><button class="dpad-btn" aria-label="Nudge down">' + I.down + '</button><span></span></div>' +
+      '<div class="nudge-foot"><button class="mini-btn">' + I.center + 'Center</button><button class="mini-btn accent">' + I.layers + 'Layers</button></div>' +
+      '</div>' + homebar
+  });
+
+  /* 24 Settings sheet */
+  screens.push({
+    id: 'settings', num: '24', kicker: 'Settings sheet', title: 'Few settings, clear switches',
+    why: 'Settings hold only what changes the canvas or the app feel. The wheel palette row is hidden while the corner wheels are off, and its saved value is kept for when they return.',
+    bullets: [
+      '<b>Appearance.</b> Theme (Dark / Light) and the canvas dot grid.',
+      '<b>Editing.</b> Snap to guides and haptics, both plain switches.',
+      '<b>Help and the hidden row.</b> Replay the first-run guide; a dashed note explains why the wheel palette row is not shown.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-settings"><div class="grab"></div>' +
+      sheetHead('More · Settings', 'Studio') + tabs('More') +
+      '<div class="sec-label"><span>Appearance</span><em>Dark</em></div>' +
+      '<div class="rows-card">' +
+      '<div class="row"><span class="swatch-sm paper t-glyph">' + I.sun + '</span><div class="row-text"><b>Theme</b><span>Dark · follows the app</span></div><span class="seg-mini"><i class="on">Dark</i><i>Light</i></span></div>' +
+      '<div class="row"><span class="swatch-sm paper t-glyph">' + I.grid + '</span><div class="row-text"><b>Dot grid</b><span>Canvas background dots</span></div><span class="switch on" role="switch" aria-checked="true" aria-label="Dot grid"></span></div>' +
+      '</div>' +
+      '<div class="sec-label"><span>Editing</span><em>Haptics on</em></div>' +
+      '<div class="rows-card">' +
+      '<div class="row"><div class="row-text"><b>Snap to guides</b><span>Align drags to edges and centres</span></div><span class="switch" role="switch" aria-checked="false" aria-label="Snap to guides"></span></div>' +
+      '<div class="row"><div class="row-text"><b>Haptics</b><span>Short tick on pick and step</span></div><span class="switch on" role="switch" aria-checked="true" aria-label="Haptics"></span></div>' +
+      '</div>' +
+      '<div class="sec-label"><span>Help</span><em>Shows once</em></div>' +
+      '<div class="rows-card">' +
+      '<div class="row"><div class="row-text"><b>First-run guide</b><span>Tips on the Tools pill and pop-up</span></div><span class="edit-chip">Show</span></div>' +
+      '</div>' +
+      '<div class="note-line">Wheel palette (Goo · Thermal) is hidden while the corner wheels are off. The saved choice stays.</div>' +
+      '<div class="sheet-foot"><span><b>Changes apply live</b></span><span>Settings</span></div>' +
+      '</div>' + homebar
+  });
+
+  /* 25 Colour picker sheet */
+  screens.push({
+    id: 'picker', num: '25', kicker: 'Colour picker sheet', title: 'Pick a fill in three moves',
+    why: 'Fill and stroke swatches open one picker sheet: shade pad, hue, opacity and the Ink preset set. The same sheet serves Fill, Stroke and the text colour.',
+    bullets: [
+      '<b>Current colour on top.</b> Swatch, hex value and name; <b>Pick</b> takes the colour from a layer on the canvas.',
+      '<b>Shade pad and hue bar.</b> Drag the ring for saturation and brightness; slide the hue bar for the family.',
+      '<b>Presets and one filled action.</b> Ten presets from the Ink set, an opacity slider, and Apply fill. Close or Back cancels.'
+    ],
+    body: chrome() +
+      '<div class="stage" style="top:96px;bottom:250px">' + artboardBase({}) + '</div>' +
+      '<div class="scrim"></div>' +
+      '<div class="sheet s-picker"><div class="grab"></div>' +
+      sheetHead('Fill colour', 'Card fill') + tabs('Edit') +
+      '<div class="color-top"><span class="swatch-lg" style="background:#FF6A2B"></span><div class="ct-text"><b>#FF6A2B</b><span>Flame · 100%</span></div><button class="edit-chip">' + I.picker + 'Pick</button></div>' +
+      '<div class="sec-label"><span>Shade</span><em>Saturation · brightness</em></div>' +
+      '<div class="sv-pad"><span class="sv-cursor"></span></div>' +
+      '<div class="hue-bar"><i></i></div>' +
+      '<div class="sec-label"><span>Opacity</span><em>100%</em></div>' +
+      '<div class="rows-card"><div class="row"><div class="slider"><i></i></div><span class="row-val">100%</span></div></div>' +
+      '<div class="sec-label"><span>Presets</span><em>Ink set</em></div>' +
+      '<div class="swatch-grid">' +
+      '<span class="sw" style="background:#171614"></span>' +
+      '<span class="sw" style="background:#F3EFE6"></span>' +
+      '<span class="sw" style="background:#E2B6F6"></span>' +
+      '<span class="sw on" style="background:#FF6A2B"></span>' +
+      '<span class="sw" style="background:#F59E0B"></span>' +
+      '<span class="sw" style="background:#638BFF"></span>' +
+      '<span class="sw" style="background:#FF6B7A"></span>' +
+      '<span class="sw" style="background:#34C759"></span>' +
+      '<span class="sw" style="background:#7B3FA6"></span>' +
+      '<span class="sw" style="background:#8E8A93"></span>' +
+      '</div>' +
+      '<div class="cta"><button class="btn-primary">' + I.check + 'Apply fill</button><button class="btn-ghost" aria-label="Close">' + I.close + '</button></div>' +
+      '</div>' + homebar
   });
 
   /* ---------- render ---------- */

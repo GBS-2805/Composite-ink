@@ -1,13 +1,13 @@
-# Round-2 mockups → app: combined staged implementation plan (all 14 screens)
+# Round-2 mockups → app: combined staged implementation plan (all 25 screens)
 
 Status: **decisions recorded, not started.** No file under `app/` is changed.
 Base: `origin/main` at `a938690` ("feat: add animation loop modes, PDF export, and gradient controls").
-Mockup source: `design/ui-mockups/index.html` (14 screens), proof shots in `proof/ui-mockups/variants/`.
+Mockup source: `design/ui-mockups/index.html` (25 screens: 01–12 round 2, 13–14 pop-ups, 15–25 canvas and sheet states added 2026-12-22), proof shots in `proof/ui-mockups/variants/`.
 This file replaces the two earlier drafts (`IMPLEMENTATION-PLAN.md` and `IMPLEMENTATION-PLAN-2.md`).
 
 Line numbers are from `a938690` and will move as code changes.
 
-## 1. Coverage: 12 original mockup screens + 2 pop-up screens (13, 14), 11 stages
+## 1. Coverage: 25 mockup screens (12 round-2 + 2 pop-ups + 11 states), 11 stages
 
 | # | Mockup screen | Stage | What already exists on `a938690` | Main gap |
 |---|---|---|---|---|
@@ -24,6 +24,23 @@ Line numbers are from `a938690` and will move as code changes.
 | 11 | Flow map | Stage 6 | Flow map sheet inside the player (`PrototypePreviewOverlay.kt:540–630`); `PrototypeMath.computeFlowSummary` | Lists boards only, no per-link rows, no "Test from start" |
 | 12 | Motion sheet | Stage 7 | `WebMotionTab` (`WebPanelsBAssets.kt:2478`): loop chips, overlay toggles, presets, beat track, easing, keyframes, export; `WebTimelineTab` (`:3069`); `TimelinePocket.kt` | Controls are scattered and styled differently; no section order or compact timeline card; preset has no picked highlight |
 
+### Extra mockup screens 13–25 (2026-12-22)
+
+| Screen | Mockup id | What it settles | Stage |
+|---|---|---|---|
+| 13 Add pop-up, 14 Tools pop-up | `tray-add`, `tray-tools` | Options-only floating list above the pill | Stage 1 |
+| 15 Tools pop-up, Pen on | `pop-pen` | Pop-up sits above the pills while the Pen bar stays at the top; picking a tool swaps the bar | Stage 1b, 2 |
+| 16 Add pop-up, layer selected | `pop-select` | Pop-up, quick bar, pills, dock stack in one column; selection stays live | Stage 1b |
+| 17 Tools pop-up, pad was open | `pop-nudge` | **Pop-up and nudge pad never stack.** Opening one closes the other; they do not fit side by side at 320 | Stage 1b, 4 |
+| 18 Blank board | `blank` | Empty board: no quick bar, dimmed Undo / Redo / Layers, off play button, one board pill with 0 | Stage 1a (not staged yet) |
+| 19 No selection | `noselect` | Quick bar hides; a small hint pill sits in its slot; dock and pills stay | Stage 1 (not staged yet) |
+| 20 Text editing | `text-edit` | `TEXT` top bar with one filled Done; **keyboard replaces pills and dock**; board shrinks to 74% | New stage (not staged yet) |
+| 21 Text layer Inspector | `inspector-text` | Same Layout sub-tabs; Typography card (font, size, line, three-way align); sheet starts 72 px higher | Stage 3 (extension) |
+| 22 Layers sheet | `layers` | Rows with drag handle, type icon, name, type tag, eye and lock; selected row marked | New stage (not staged yet) |
+| 23 Multi-select nudge pad | `nudge-multi` | Header reads `N LAYERS` with shared X / Y; every arrow and Center moves all selected layers | Stage 4 |
+| 24 Settings sheet | `settings` | Theme, dot grid, snap, haptics, replay guide; wheel palette row hidden behind the flag with a note | Stage 1e (extension) |
+| 25 Colour picker sheet | `picker` | Current colour + Pick, shade pad, hue bar, opacity, ten presets, Apply fill | New stage (not staged yet) |
+
 ## 2. Approved decisions
 
 1. Branch `feat/round2-screens` cut from `origin/main` (`a938690`). One commit per stage. Nothing goes to `main` without a separate ask.
@@ -38,6 +55,8 @@ Line numbers are from `a938690` and will move as code changes.
 10. Playback chips in Export show only for MP4 and GIF; PNG is static.
 11. Flow map stays a slide-up sheet inside the player, with link rows added.
 12. First run: replace `MobileGuide` with the anchored coach from the mockup; bump the show-once key so it appears once more.
+13. **A pop-up and the nudge pad never show together** (mockup 17). Tapping Add or Tools while the pad is open closes the pad; opening the pad closes a pop-up. The quick bar returns when the pop-up closes.
+14. **The keyboard replaces the pills and the dock** while text is edited, and the top `TEXT` bar holds one filled Done (mockup 20).
 
 ## 3. Ground rules (every stage)
 
@@ -66,8 +85,10 @@ Files: `MainActivity.kt`, `ui/components/EditorChrome.kt`, `ui/components/WebBoa
 - Tapping `Add` opens a **quick pop-up above the left pill**: the asset options that the left wheel used to hold — `Shapes`, `Kits`, `Images`, `Icons`, `Plug-ins` — as a small floating list of rows (icon + name). The pop-up shows only the options: no title row, no close button, no bottom panel. One tap on a row picks it: it opens the existing full sheet on that tab (`vm.openSheet(SheetTab.SHAPES / KITS / IMAGES / ICONS / FIGMA)`) and closes the pop-up. This keeps every existing sheet, its search and its content unchanged.
 - Tapping `Tools` opens a **quick pop-up above the right pill**: the tool options the right wheel used to hold — `Select` and `Direct Select`, `Pen` and `Curvature Pen`, `Text`, `Picker` — as the same floating list of rows, with the current tool marked by the accent row and a check. One tap on a row picks it at once: it calls the same `vm.selectTool(...)` the wheel used (Select/Direct Select toggle, Pen/Curvature Pen toggle keeping `lastPrimaryPenTool`, Text, Eyedropper) and closes the pop-up (quick selection on opening, no second confirm). `Pen` and `Curvature Pen` are two rows so the old double-tap sub-mode stays reachable in one tap.
 - Both pop-ups: a small floating menu card (about 178 dp wide, 18 dp corners, hairline border, shadow), anchored just above the pill it came from. It holds the rows only. It rises from the pill and fades in with `AnimatedVisibility` (`slideInVertically` + `fadeIn`), and goes back down on close. No scrim: the canvas stays at full brightness so the pop-up stays quick. Tapping an option, the pill again, the canvas outside the card, or `Back` closes it. Opening the Inspector or another sheet closes it. `BackHandler` closes the pop-up first.
-- The pills stay visible below the open pop-up; the open pill shows the accent state with an up chevron. They hide while a full sheet is open and while focus mode is on, same as the other canvas chrome. (Mockup screens 13 and 14 show both pop-ups.)
+- The pills stay visible below the open pop-up; the open pill shows the accent state with an up chevron. They hide while a full sheet is open and while focus mode is on, same as the other canvas chrome. (Mockup screens 13 and 14 show both pop-ups; 15–17 show the states with Pen mode, a selected layer and the nudge pad; 18–19 show the blank board and the no-selection canvas.)
+- A pop-up and the nudge pad are exclusive (decision 14): tapping a pill while the pad is open closes the pad first. Nothing else moves; the quick bar returns when the pop-up closes.
 - New file `CanvasToolPop.kt` holds one composable used by both pop-ups (side, items, selected id, close and pick callbacks). Tag `canvas_tool_pop`, rows `pop_asset_<id>` and `pop_tool_<id>`.
+- Canvas edge states (mockups 18–19): a board with zero layers shows the dashed empty placeholder, no quick bar, dimmed Undo / Redo / Layers and an off play button; with layers but nothing selected, the quick bar is replaced by a short hint pill in the same slot so the layout does not jump.
 
 **1c. Selection bar lead label** — `EditorChrome.kt`
 - At the start of `SelectionActionBar`, add a mono lead label naming the selected layer type (`CARD`, `TEXT`, `PATH`, or `N LAYERS` for multi-select), matching the mockup's `CARD` lead. Keep every existing action (Edit, Color, Fade, Nudge, Copy, Delete, More) and every tag. The bar already scrolls horizontally.
@@ -137,7 +158,8 @@ Files: `ui/components/OnCanvasNudgePad.kt`, `MainActivity.kt`, `StudioViewModel.
 **4b. Wiring**
 - Hide the selection bar while the pad is open: `showSelectionBar = thumbChromeVisible && selectedIds.isNotEmpty() && editingTextNodeId == null && !state.nudgePadVisible` (`MainActivity.kt:180`). Keep the Add / Tools pills and dock.
 - `onOpenLayers`: close the pad, then `vm.openSheet(SheetTab.LAYERS)`.
-- View model: when selection becomes empty, set `nudgePadVisible = false` (in the selection-clearing path near `clearSelection`). Multi-selection keeps the pad and shows "N layers".
+- View model: when selection becomes empty, set `nudgePadVisible = false` (in the selection-clearing path near `clearSelection`). Multi-selection keeps the pad and shows "N layers" with the shared X / Y of the selection box, and every arrow and Center moves all selected layers (mockup 23).
+- Opening Add or Tools while the pad is open closes the pad first (decision 13, mockup 17).
 
 **Acceptance for Stage 4**
 - Select one block: Nudge opens the pad, quick bar hides, pills and dock stay. Arrows move by 1 / 4 / 8 / 16 px, hold repeats, step chip cycles, Center re-centres, Layers closes the pad and opens Layers, close brings the quick bar back. Multi-select label and coords are right. Dark and light shots.
@@ -316,10 +338,11 @@ After each commit: add a `DONE` block to `PLAN-STATUS.md` with the check result,
 ## 7. Not in this plan
 
 - Bringing back the corner wheels (kept behind a flag, no canvas call).
+- Compose work for the states that have mockups but no stage yet: blank board and no-selection canvas (18–19), text editing bar and keyboard (20), Layers sheet (22), Settings sheet (24), colour picker sheet (25). The Layers, Settings and picker sheets are drawn; they are not in Stages 1–11. Text layer Inspector (21) extends Stage 3; multi-select pad (23) is part of Stage 4.
 - New export codecs beyond AI (PDF-compatible) and PSD (raster layers).
 - Timeline zoom, new easing curves, new prototype triggers or transitions.
 - A separate full-screen flow-map screen; a hosted share link; cloud sync.
-- Redesigning `TimelinePocket`, `WebTimelineTab`, Shapes, Images, Icons, Plug-ins, Frame or the Layers tab.
+- Redesigning `TimelinePocket`, `WebTimelineTab`, Shapes, Images, Icons, Plug-ins or Frame. The Layers tab now has a mockup (screen 22) but no stage yet.
 
 ## 8. Not checked yet
 

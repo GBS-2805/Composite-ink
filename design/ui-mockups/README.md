@@ -9,13 +9,13 @@ No file under `app/` is changed.
 
 | File | What it is |
 |---|---|
-| `index.html` | The mockup board. A small inline script builds the fourteen phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
+| `index.html` | The mockup board. A small inline script builds the twenty-five phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
 | `mockup.css` | Shared styles. Dark and light tokens follow `ui/theme/Theme.kt` (Plus Jakarta Sans, JetBrains Mono; dark bg `#0A0A0C`, ink `#F2EEE6`, lavender `#E2B6F6`; light bg `#EFECE4`, ink `#121211`, lavender `#B583CE`; orange `#FF6A2B` / `#E75911`; cobalt `#638BFF` / `#2457D6`). |
 | `fonts/` | Copies of `public/fonts/plus-jakarta-sans.ttf` and `jetbrains-mono.ttf` so the page works offline. |
 
 ## Variants
 
-Every screen is the same screen at every setting. The page switches all fourteen at once.
+Every screen is the same screen at every setting. The page switches all twenty-five at once.
 
 | Setting | Values |
 |---|---|
@@ -42,6 +42,13 @@ Width rules that matter:
   screen zooms up 6% to keep the stage readable.
 - **First run:** the spotlight hole follows the Tools pill with `--hx`, so the ring and
   the dim hole stay on the pill at every width.
+- **Pop-ups with more chrome:** screens 15–17 stack the pop-up above the quick bar, the
+  pills and the dock. The pop-up and the nudge pad never show together (screen 17).
+- **Text editing:** the keyboard is 296 px tall; keys share the row width with 4 px gaps
+  at every width, and the artboard shrinks to 74% above the keyboard.
+- **Round-3 sheets:** Layers, Settings, the colour picker and the text Inspector start at
+  148 px (128 px at 343 and 320). The text Inspector starts at 160 px (140 px) to fit the
+  typography card.
 
 ## Viewing it
 
@@ -108,8 +115,43 @@ mockups are copied under `public/` or opened from disk.
     check. The old double-tap sub-modes are now their own rows, so each takes one tap. The
     pill shows the active tool name.
 
-Screens 13 and 14 show the Add / Tools quick pop-ups from the combined plan (Stage 1).
-They use `tray-add` and `tray-tools` as their phone ids.
+15. **Canvas · Tools pop-up, Pen on.** The Tools pop-up rises above the pills while the
+    Pen mode bar stays at the top. Pen is checked in the list and the pill shows `Pen` in
+    the hot state; picking another tool swaps the bar.
+16. **Canvas · Add pop-up, layer selected.** The Add options list stacks above the quick
+    bar, the pills and the dock, so the selection stays in view. The selection box and
+    `CARD` label stay on the board.
+17. **Canvas · Tools pop-up, pad was open.** Settles the corner: a pop-up and the nudge
+    pad never stack. Tapping Add or Tools while the pad is open closes the pad first; the
+    selection, pills and dock stay.
+18. **Canvas · Blank board.** An empty board: one board pill (`First board 0`), a dashed
+    placeholder that names Add and Tools, no quick bar, dimmed Undo / Redo / Layers and an
+    off play button.
+19. **Canvas · No selection.** No quick bar; a small hint pill (`Tap a layer to select`)
+    sits in the quick-bar slot above the pills. Add, Tools and the dock stay active.
+20. **Canvas · Text editing.** Keyboard up: a `TEXT` bar with `Editing title` and one
+    filled Done, the edited title with a caret in a dashed accent box, and the keyboard
+    instead of the pills and dock.
+21. **Inspector · Text layer.** The same pinned Layout sub-tabs for a text layer: layer
+    summary, 2 × 2 scrub grid, a Typography card (font, size and line, change) and a
+    three-way text align row.
+22. **Layers sheet.** Seven layer rows, each with a drag handle, type icon, name, type
+    tag and eye / lock buttons. The selected row has the accent border and icon.
+23. **Canvas · Nudge pad, multi-select.** The pad header reads `2 LAYERS` with shared
+    X / Y; the card keeps its box and the second layer (the tab row) gets a dashed accent
+    outline.
+24. **Settings sheet.** Appearance (theme Dark / Light, dot grid), Editing (snap to
+    guides, haptics), Help (replay first-run guide) and a dashed note that the wheel
+    palette row is hidden while the corner wheels are off.
+25. **Colour picker sheet.** Current colour with hex and `Pick`, a shade pad, a hue bar,
+    an opacity slider, ten Ink preset swatches and `Apply fill`.
+
+Screens 13 and 14 show the Add / Tools quick pop-ups from the combined plan (Stage 1);
+screens 15–17 show how the pop-up stacks with the Pen bar, the quick bar and the nudge
+pad; screens 18–25 cover the canvas and sheet states listed under round 3 below. They
+use `tray-add`, `tray-tools`, `pop-pen`, `pop-select`, `pop-nudge`, `blank`, `noselect`,
+`text-edit`, `inspector-text`, `layers`, `nudge-multi`, `settings` and `picker` as their
+phone ids.
 
 ## Where each screen maps in Compose
 
@@ -123,6 +165,13 @@ They use `tray-add` and `tray-tools` as their phone ids.
 | 10 Prototype player, 11 Flow map | `ui/components/PrototypePreviewOverlay.kt`, `PhoneFlowComponents.kt`, `engine/QuickFlowMath.kt` |
 | 12 Motion | `ui/sheets/WebPanelsBAssets.kt` (motion controls), `TimelinePocket.kt` |
 | 13 Add pop-up, 14 Tools pop-up | `MainActivity.kt`, `ui/components/EditorChrome.kt`, new `CanvasToolPop.kt` (anchored pop-up); asset picks open `WebStudioSheet.kt` (`SheetTab.SHAPES / KITS / IMAGES / ICONS / FIGMA`) |
+| 15–17 Pop-up states (Pen, selection, pad) | `MainActivity.kt`, `EditorChrome.kt`, `CanvasToolPop.kt`, `OnCanvasNudgePad.kt` (pad and pop-up close each other) |
+| 18 Blank board, 19 No selection, 20 Text editing | `MainActivity.kt`, `VectorCanvasView.kt`, `EditorChrome.kt` (text bar and keyboard insets) |
+| 21 Text layer Inspector | `ui/sheets/WebPanelsBAssets.kt`, `Pass6InspectorCards.kt` |
+| 22 Layers sheet | `ui/sheets/WebStudioSheet.kt`, `WebPanelTabs.kt` (Layers tab) |
+| 23 Multi-select nudge pad | `ui/components/OnCanvasNudgePad.kt` |
+| 24 Settings sheet | `ui/sheets/WebPanelsBAssets.kt` (`WebSettingsTab`, wheel palette row behind `WHEELS_ENABLED`) |
+| 25 Colour picker sheet | `ui/sheets/SheetColorPicker.kt` |
 
 ## Merge plan with AI Studio
 
@@ -133,7 +182,7 @@ feature branch, rebased on the latest `origin/main`, and only then pushed to `ma
 
 ## Checked / not checked
 
-Checked in Chromium from this page, 112 renders (14 screens × 2 themes × 4 widths):
+Checked in Chromium from this page, 200 renders (25 screens × 2 themes × 4 widths):
 
 - Each phone was scripted at desktop viewport (so the page's narrow-screen zoom does not
   skew rects) for: any control past the phone edge; any control past its sheet or pop-up
@@ -141,12 +190,12 @@ Checked in Chromium from this page, 112 renders (14 screens × 2 themes × 4 wid
   element with clipped vertical or horizontal text under hidden overflow; a `.tabs` row
   wider than its box; the Flow map note touching the action bar; and pairwise overlap of
   every control (buttons, tabs, chips, tiles, cards, switches, steppers, D-pad keys, flow
-  links, pop-up rows, pop-ups and pills). Result: `[]` at all 8 theme ×
-  width settings, including the two pop-up screens.
+  links, pop-up rows, pop-ups, pills, keyboard keys, layer rows and layer buttons).
+  Result: `[]` at all 8 theme × width settings, 25 screens, 524 controls per setting.
 - Overlaps kept on purpose: the first-run coach card over the dimmed artboard, the coach
   ring on the Tools pill, and the nudge pad over the artboard. These are excluded from the
   control overlap list; their own buttons are still checked for overlap.
-- Fixed during the pass: Inspector · Style sheet was 17–25 px taller than its frame
+- Fixed during the round-2 pass: Inspector · Style sheet was 17–25 px taller than its frame
   (rows-card rows 51 → 45 px, gradient card tightened); Library was 21 px over at 343
   (sub-chip, quick-start, card and search gaps tightened; quick tiles 46 px at 343);
   Export was 67 px over at 393/430 (sheet top 190 → 148 px, narrow top 156 → 128 px,
@@ -155,16 +204,18 @@ Checked in Chromium from this page, 112 renders (14 screens × 2 themes × 4 wid
   the Flow map link dot sat under the first chip (link rows now indent 50 px);
   timeline keyframe diamonds covered the lane labels (first key moved 6% → 16%).
 - Looked at: dark 393 shots of Canvas, Inspector Layout, Library, Export, Nudge pad,
-  Prototype player, Flow map and Motion; light 393 Canvas, Prototype player and Export;
-  dark 393 Flow map; light 320 Motion; light 430 Motion; light 343 Library; light 393
-  editor; and the two pop-up screens at dark 393, 430 and 320, light 320, 343, 393 and
-  430.
-  Proof images: 112 PNGs at
-  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion,tray-add,tray-tools}.png`
-  in the workspace root (gitignored there). All 112 shots were retaken for this addendum
-  and checked by PNG size (expected 432 / 463 / 531 / 581 × 1150 px): 112 ok, 0 bad. A
-  capture call must set the 1700 px viewport first, or the page's narrow-screen rule
-  scales the phone and the shot is cropped.
+  Prototype player, Flow map, Motion and all eleven round-3 screens (pop-up over Pen,
+  pop-up over the selection bar, pop-up after the pad, blank board, no selection, text
+  editing with keyboard, text Inspector, Layers, multi-select nudge pad, Settings,
+  colour picker); light 393 Canvas, Prototype player, Export, text editing, Layers and
+  first run; light 320 colour picker; light 430 Motion; light 343 Library; and the two
+  pop-up screens at dark 430 and 320 and light 320, 343, 393 and 430.
+  Proof images: 200 PNGs at
+  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion,tray-add,tray-tools,pop-pen,pop-select,pop-nudge,blank,noselect,text-edit,inspector-text,layers,nudge-multi,settings,picker}.png`
+  in the workspace root (gitignored there). All 200 shots were retaken for this addendum
+  and checked by PNG size (432–433 at 320, 463–464 at 343, 531 at 393, 581 at 430, all
+  1151 px tall): 200 ok, 0 bad. A capture call must set the 1700 px viewport first, or
+  the page's narrow-screen rule scales the phone and the shot is cropped.
 
 ### Round 2 addendum: Add / Tools quick pop-ups (2026-12-22)
 
@@ -189,6 +240,30 @@ Checked in Chromium from this page, 112 renders (14 screens × 2 themes × 4 wid
 - Toolbar: exercised earlier in round 1 (Light and 320 clicked; `data-theme`, `data-w`
   and the phone width updated). In round 2 the same listeners and `?theme=&w=` deep link
   code are unchanged; the check set `dataset.theme` / `dataset.w` directly.
+
+### Round 3 addendum: canvas states, text editing, Layers, Settings, picker (2026-12-22)
+
+- Added eleven screens: `15 pop-pen` (Tools pop-up over Pen mode), `16 pop-select` (Add
+  pop-up over the selection quick bar), `17 pop-nudge` (Tools pop-up after the nudge pad;
+  a pop-up and the pad never stack), `18 blank` (empty board), `19 noselect` (no
+  selection), `20 text-edit` (typing with keyboard), `21 inspector-text` (text layer
+  Layout tab), `22 layers` (Layers sheet), `23 nudge-multi` (multi-select nudge pad),
+  `24 settings` (Settings sheet with the hidden wheel palette row), `25 picker` (colour
+  picker sheet).
+- Rules now drawn: a pop-up and the nudge pad are exclusive; the keyboard replaces the
+  pills and dock; an empty board has no quick bar, dimmed Undo / Redo / Layers and an off
+  play button; no selection shows a hint pill in the quick-bar slot.
+- Screen 07 label changed from "Corner wheels" to "Add & Tools pills", and its copy
+  names the options pop-up.
+- Fixed in this pass: the text Inspector sheet was 29 px too tall at 393 and 430 (tall
+  sheet top 196 → 160 px, narrow 180 → 140 px); the drag-handle icon had a stray `/>`
+  in its attribute list and drew as `>` (seen in the Layers shot, fixed, then all shots
+  were retaken).
+- Check extended with `.key`, `.l-act`, `.layer-row`, `.kb-chip` and the new boxes
+  (`.kb-row`, `.color-top`, `.note-line`, `.canvas-hint`, `.artboard-empty`, `.sv-pad`,
+  `.hue-bar`, `.swatch-grid`). Result: `[]` at all 8 theme × width settings, 25 screens,
+  524 controls each.
+- All 200 proof PNGs were retaken after the fixes.
 
 Not checked: font scale above 1, long or translated labels, RTL, a real Android device,
 and Android system bars. Those need a Compose pass on a device.
