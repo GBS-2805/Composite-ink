@@ -1043,6 +1043,13 @@ private fun WebVectorInspector(
                 isProp = false
             ),
             onDismiss = { colorTarget = null },
+            alpha = node.opacity,
+            onAlphaChange = { v -> vm.updateSelectedNode(false) { it.copy(opacity = v.coerceIn(0.05f, 1f)) } },
+            onStartPick = {
+                colorTarget = null
+                vm.selectTool(ToolId.EYEDROPPER)
+                vm.announce("Tap a layer to sample its colour")
+            },
             onPick = { hex ->
                 colorTarget = null
                 if (which == "stroke") {
@@ -1800,6 +1807,13 @@ private fun WebLayerInspector(
                 isProp = false
             ),
             onDismiss = { fillPick = false },
+            alpha = node.opacity,
+            onAlphaChange = { v -> vm.updateSelectedNode(false) { it.copy(opacity = v.coerceIn(0.05f, 1f)) } },
+            onStartPick = {
+                fillPick = false
+                vm.selectTool(ToolId.EYEDROPPER)
+                vm.announce("Tap a layer to sample its colour")
+            },
             onPick = { hex ->
                 fillPick = false
                 vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(solidHex = hex)) }

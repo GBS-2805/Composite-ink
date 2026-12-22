@@ -78,7 +78,7 @@ fun InteractiveEasingCard(
     mutedColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     var autoPlay by remember { mutableStateOf(true) }
     var manualT by remember { mutableFloatStateOf(0.55f) }
 

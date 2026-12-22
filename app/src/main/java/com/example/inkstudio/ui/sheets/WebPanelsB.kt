@@ -2112,13 +2112,8 @@ internal fun WebSettingsTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    // Settings > Editing > Haptics is stored in AppSettingsStore; load once and save the
-    // loaded copy back so other stored settings stay untouched.
-    var haptics by remember { mutableStateOf(AppSettingsStore.load(context).hapticsEnabled) }
-    fun setHaptics(next: Boolean) {
-        haptics = next
-        runCatching { AppSettingsStore.save(context, AppSettingsStore.load(context).copy(hapticsEnabled = next)) }
-    }
+    // Settings > Editing > Haptics lives in StudioUiState and persists through the view model.
+    val haptics = state.hapticsEnabled
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
@@ -2424,7 +2419,7 @@ internal fun WebSettingsTab(
                 checked = haptics,
                 pal = pal,
                 tag = "settings_haptics"
-            ) { setHaptics(!haptics) }
+            ) { vm.setHapticsEnabled(!haptics) }
         }
 
         WebLiSec("SNAP", "RULES", pal)
