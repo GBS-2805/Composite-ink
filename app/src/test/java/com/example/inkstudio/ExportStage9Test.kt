@@ -183,6 +183,25 @@ class ExportStage9Test {
     }
 
     @Test
+    fun psdSectionLengthsPointAtTheComposite() {
+        val layers = listOf(
+            PsdWriter.Layer("Red bottom", left = 0, top = 0, width = 3, height = 2, argb = IntArray(6) { 0xFFFF0000.toInt() }),
+            PsdWriter.Layer("Blue top layer", left = 1, top = 1, width = 2, height = 2, argb = IntArray(4) { 0xFF0000FF.toInt() })
+        )
+        val bytes = PsdWriter.write(layers, width = 5, height = 4)
+        fun u32(at: Int) = ((bytes[at].toInt() and 0xFF) shl 24) or ((bytes[at + 1].toInt() and 0xFF) shl 16) or
+            ((bytes[at + 2].toInt() and 0xFF) shl 8) or (bytes[at + 3].toInt() and 0xFF)
+        // Header 26, empty colour mode data 4, empty image resources 4.
+        val layerMaskLength = u32(34)
+        val layerInfoLength = u32(38)
+        assertEquals(4 + layerInfoLength + 4, layerMaskLength)
+        // After the layer and mask section: compression u16 = 0, then three raw planes of the canvas.
+        val compositeAt = 34 + 4 + layerMaskLength
+        assertEquals(0, (bytes[compositeAt].toInt() shl 8) or (bytes[compositeAt + 1].toInt() and 0xFF))
+        assertEquals(compositeAt + 2 + 3 * 5 * 4, bytes.size)
+    }
+
+    @Test
     fun psdSingleLayerRoundTrip() {
         val green = IntArray(6) { 0xFF00FF00.toInt() }
         val file = File.createTempFile("ink-psd-single", ".psd")
