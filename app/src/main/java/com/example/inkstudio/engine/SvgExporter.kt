@@ -73,6 +73,52 @@ object SvgExporter {
         }
     }
 
+    /**
+     * One file with every artboard (Stage 9c). Each board sits in its own
+     * `<g id="board-<slug>">` group placed by [ExportLayout], start board first.
+     * The board's own viewBox origin is removed with a translate so its world
+     * coordinates land at the layout offset.
+     */
+    fun buildAll(
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        options: Options = Options(),
+        activeArtboardId: String = artboards.firstOrNull()?.id.orEmpty(),
+        imagesByBoard: Map<String, Map<String, SvgImage>> = emptyMap(),
+        scale: Int = 1,
+        gap: Float = ExportLayout.DEFAULT_GAP
+    ): String {
+        require(artboards.isNotEmpty()) { "No artboards to export" }
+        val layout = ExportLayout.layout(artboards, activeArtboardId, scale, gap)
+        val usedIds = HashMap<String, Int>()
+        val groups = StringBuilder()
+        layout.placements.forEachIndexed { index, place ->
+            val board = artboards.first { it.id == place.artboardId }
+            val boardOptions = if (imagesByBoard.isEmpty()) options else options.copy(images = imagesByBoard[board.id].orEmpty())
+            val single = build(board, nodes, boardOptions)
+            val inner = single.substring(single.indexOf('>').coerceAtLeast(-1) + 1).substringBeforeLast("</svg>")
+                .replace("device-screen-clip", "device-screen-clip-$index")
+            val viewBox = Regex("viewBox=\"([^\"]+)\"").find(single)?.groupValues?.getOrNull(1)?.trim()?.split(Regex("\\s+"))
+            val originX = viewBox?.getOrNull(0)?.toFloatOrNull() ?: board.x
+            val originY = viewBox?.getOrNull(1)?.toFloatOrNull() ?: board.y
+            val baseSlug = slug(board.name)
+            val count = (usedIds[baseSlug] ?: 0) + 1
+            usedIds[baseSlug] = count
+            val groupId = if (count == 1) "board-$baseSlug" else "board-$baseSlug-$count"
+            groups.append("<g id=\"$groupId\" transform=\"translate(${place.x} ${place.y}) translate(${num(-originX)} ${num(-originY)})\">")
+            groups.append(inner)
+            groups.append("</g>")
+        }
+        return buildString {
+            append("<svg xmlns=\"http://www.w3.org/2000/svg\" ")
+            append("width=\"${layout.width}\" height=\"${layout.height}\" ")
+            append("viewBox=\"0 0 ${layout.width} ${layout.height}\">")
+            append("<title>${escape(artboards.first().name)} · all boards</title>")
+            append(groups)
+            append("</svg>")
+        }
+    }
+
     /** Device export: expand the viewBox to the frame, clip content to the screen, draw the chrome on top. */
     private fun buildDeviceSvg(
         artboard: Artboard,

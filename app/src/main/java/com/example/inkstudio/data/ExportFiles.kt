@@ -2,12 +2,20 @@ package com.example.inkstudio.data
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
+import com.example.inkstudio.engine.AiExporter
 import com.example.inkstudio.engine.AnimatedGifExporter
 import com.example.inkstudio.engine.ExportArchive
+import com.example.inkstudio.engine.ExportLayout
+import com.example.inkstudio.engine.ExportNames
+import com.example.inkstudio.engine.MultiPagePdfExporter
 import com.example.inkstudio.engine.ScenePngExporter
+import com.example.inkstudio.engine.psd.PsdWriter
 import com.example.inkstudio.engine.SceneVideoExporter
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.model.Artboard
@@ -174,9 +182,179 @@ object ExportFiles {
             pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
                 svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }
         }
-        return withContext(Dispatchers.IO) {
-            writeZip(context, entries, "inkstudio-all-boards.zip")
+        val zipName = if (artboards.size == 1) {
+            ExportNames.slug(artboards.first().name) + "-board.zip"
+        } else {
+            "inkstudio-all-boards.zip"
         }
+        return withContext(Dispatchers.IO) {
+            writeZip(context, entries, zipName)
+        }
+    }
+
+    /** Stage 9c: one SVG file that holds every board in its own `<g id="board-<slug>">` group. */
+    suspend fun svgAllFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        includeBackground: Boolean,
+        timeMs: Long,
+        scale: Int = 1
+    ): Pair<File, String> = withContext(Dispatchers.IO) {
+        val imagesByBoard = artboards.associate { board -> board.id to svgImages(context, nodes, board) }
+        val svg = SvgExporter.buildAll(
+            artboards = artboards,
+            nodes = nodes,
+            options = SvgExporter.Options(includeBackground = includeBackground, timeMs = timeMs),
+            activeArtboardId = activeArtboardId,
+            imagesByBoard = imagesByBoard,
+            scale = scale
+        )
+        val name = ExportNames.fileName(artboards, activeArtboardId, allBoards = true, extension = "svg")
+        write(context, name, svg.toByteArray(Charsets.UTF_8)) to svg
+    }
+
+    /** Stage 9c: one PNG at the layout canvas size with every board placed by [ExportLayout]. */
+    suspend fun pngAllFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        scale: Int,
+        includeBackground: Boolean,
+        timeMs: Long,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer
+    ): File {
+        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val layout = ExportLayout.layout(artboards, activeArtboardId, safeScale)
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            artboards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        val canvasBitmap = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(canvasBitmap)
+        try {
+            layout.placements.forEach { place ->
+                val board = artboards.first { it.id == place.artboardId }
+                val rendered = ScenePngExporter.render(
+                    artboard = board,
+                    nodes = nodes,
+                    scale = safeScale,
+                    includeBackground = includeBackground,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = imagesByBoard[board].orEmpty()
+                )
+                val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
+                if (bmp != null) {
+                    try {
+                        canvas.drawBitmap(bmp, place.x.toFloat(), place.y.toFloat(), null)
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+            val out = java.io.ByteArrayOutputStream()
+            canvasBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val name = ExportNames.fileName(artboards, activeArtboardId, allBoards = true, extension = "png", suffix = "@${safeScale}x")
+            return withContext(Dispatchers.IO) { write(context, name, out.toByteArray()) }
+        } finally {
+            canvasBitmap.recycle()
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        }
+    }
+
+    /** Stage 10a: PDF-compatible `.ai` file (same PDF content, `.ai` name). */
+    suspend fun aiFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        includeBackground: Boolean,
+        themeDark: Boolean,
+        timeMs: Long,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.Default) {
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            artboards.associate { board -> board.id to ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        val target = File(directory(context), AiExporter.fileName(artboards))
+        try {
+            MultiPagePdfExporter.renderPdf(
+                outputFile = target,
+                artboards = artboards,
+                nodes = nodes,
+                includeBackground = includeBackground,
+                timeMs = timeMs,
+                textMeasurer = textMeasurer,
+                imagesByBoard = imagesByBoard,
+                activeArtboardId = activeArtboardId,
+                startFirst = true,
+                themeDark = themeDark,
+                onProgress = onProgress
+            )
+        } finally {
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        }
+    }
+
+    /** Stage 10b: one layered PSD. This board = one layer; all boards = one layer per board on the layout canvas. */
+    suspend fun psdFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        allBoards: Boolean,
+        scale: Int,
+        includeBackground: Boolean,
+        timeMs: Long,
+        textMeasurer: androidx.compose.ui.text.TextMeasurer
+    ): File {
+        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val boards = if (allBoards && artboards.size > 1) {
+            artboards
+        } else {
+            listOf(artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first())
+        }
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            boards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        val layout = ExportLayout.layout(boards, activeArtboardId, safeScale)
+        val layers = ArrayList<PsdWriter.Layer>()
+        layout.placements.forEach { place ->
+            val board = boards.first { it.id == place.artboardId }
+            val rendered = ScenePngExporter.render(
+                artboard = board,
+                nodes = nodes,
+                scale = safeScale,
+                includeBackground = includeBackground,
+                timeMs = timeMs,
+                textMeasurer = textMeasurer,
+                images = imagesByBoard[board].orEmpty()
+            )
+            val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
+            if (bmp != null) {
+                try {
+                    val pixels = IntArray(bmp.width * bmp.height)
+                    bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    layers += PsdWriter.Layer(
+                        name = board.name.ifBlank { "Board" },
+                        left = place.x,
+                        top = place.y,
+                        width = bmp.width,
+                        height = bmp.height,
+                        argb = pixels
+                    )
+                } finally {
+                    bmp.recycle()
+                }
+            }
+        }
+        imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        val bytes = PsdWriter.write(layers, layout.width, layout.height)
+        val name = ExportNames.fileName(boards, activeArtboardId, allBoards = true, extension = "psd")
+        return withContext(Dispatchers.IO) { write(context, name, bytes) }
     }
 
     suspend fun pdfFile(
