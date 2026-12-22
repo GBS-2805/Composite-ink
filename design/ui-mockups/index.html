@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-w="393">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,15 +9,36 @@
 <body>
 <main class="board">
 
+  <div class="toolbar" role="group" aria-label="Mockup preview controls">
+    <div class="tb-group">
+      <span class="tb-label">Theme</span>
+      <div class="segmented" id="theme-switch">
+        <button type="button" data-theme-btn="dark" class="on">Dark</button>
+        <button type="button" data-theme-btn="light">Light</button>
+      </div>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Width</span>
+      <div class="segmented" id="width-switch">
+        <button type="button" data-w-btn="320">320</button>
+        <button type="button" data-w-btn="343">343</button>
+        <button type="button" data-w-btn="393" class="on">393</button>
+        <button type="button" data-w-btn="430">430</button>
+      </div>
+    </div>
+    <span class="tb-note">All <b>6</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
+  </div>
+
   <header class="hero">
     <div>
       <div class="hero-kicker">Ink Studio · Android · UI mockups</div>
       <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
-      <p>Six phone screens at 393 × 852, dark theme, built from the real Ink Studio colours and type (Plus Jakarta Sans, JetBrains Mono). These are design proposals in HTML — no app source is touched. They exist so the layout, copy and hierarchy can be settled before any Compose work, and merged later with AI Studio's changes.</p>
+      <p>Six phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all six screens to 320, 343 or 430 px. Colours and type follow the real Ink Studio tokens (Plus Jakarta Sans, JetBrains Mono). These are design proposals in HTML — no app source is touched.</p>
     </div>
     <div class="hero-meta">
       <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
-      <span class="chip"><b>393 × 852</b> · dark</span>
+      <span class="chip"><b>Dark + light</b></span>
+      <span class="chip"><b>320 · 343 · 393 · 430</b> px</span>
       <span class="chip"><b>6</b> screens</span>
       <span class="chip"><b>0</b> app files changed</span>
     </div>
@@ -228,7 +249,7 @@
         </div>
 
         <div class="scrim"></div>
-        <div class="sheet" style="top: 232px">
+        <div class="sheet s-inspector">
           <div class="grab"></div>
           <div class="sheet-head">
             <div class="text">
@@ -318,7 +339,7 @@
         </div>
 
         <div class="scrim"></div>
-        <div class="sheet" style="top: 148px">
+        <div class="sheet s-library">
           <div class="grab"></div>
           <div class="sheet-head">
             <div class="text">
@@ -492,7 +513,7 @@
         </div>
 
         <div class="scrim"></div>
-        <div class="sheet" style="top: 190px">
+        <div class="sheet s-export">
           <div class="grab"></div>
           <div class="sheet-head">
             <div class="text">
@@ -508,8 +529,10 @@
 
           <div class="sec-label" style="margin-top:12px"><span>Board preview</span><em>390 × 700</em></div>
           <div class="preview-strip">
-            <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
-            <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="pv-boards">
+              <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="mini-board"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
             <div class="pv-meta"><b>My first board</b> · 7 layers</div>
           </div>
 
@@ -570,10 +593,36 @@
     </div>
     <div>
       <h4>Checked and not checked</h4>
-      <p>Checked: these six screens at 393 × 852 in dark theme on a desktop browser, rendered from the real token colours and fonts. Not checked yet: light theme, 320 / 343 / 430 px widths, font scale above 1, long or translated labels, RTL, and Android system bars on a device. Those are the next pass.</p>
+      <p>Checked in Chromium: all six screens at 320, 343, 393 and 430 px in dark and light (48 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
     </div>
   </section>
 
 </main>
+<script>
+  (function () {
+    var root = document.documentElement;
+    function setTheme(t) {
+      root.dataset.theme = t;
+      document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+        b.classList.toggle('on', b.dataset.themeBtn === t);
+      });
+    }
+    function setWidth(w) {
+      root.dataset.w = String(w);
+      document.querySelectorAll('[data-w-btn]').forEach(function (b) {
+        b.classList.toggle('on', b.dataset.wBtn === String(w));
+      });
+    }
+    document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+      b.addEventListener('click', function () { setTheme(b.dataset.themeBtn); });
+    });
+    document.querySelectorAll('[data-w-btn]').forEach(function (b) {
+      b.addEventListener('click', function () { setWidth(b.dataset.wBtn); });
+    });
+    var q = new URLSearchParams(location.search);
+    if (q.get('theme') === 'light' || q.get('theme') === 'dark') setTheme(q.get('theme'));
+    if (['320', '343', '393', '430'].indexOf(q.get('w')) >= 0) setWidth(q.get('w'));
+  })();
+</script>
 </body>
 </html>

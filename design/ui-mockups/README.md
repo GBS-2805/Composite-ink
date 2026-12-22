@@ -7,9 +7,33 @@ on branch `design/ui-mockups`. No file under `app/` is changed.
 
 | File | What it is |
 |---|---|
-| `index.html` | The mockup board: six 393 × 852 phones, each with a short "why" and change list. |
-| `mockup.css` | Shared styles. Colours and fonts follow `ui/theme/Theme.kt` (Plus Jakarta Sans, JetBrains Mono, lavender `#E2B6F6`, orange `#FF6A2B`, cobalt `#638BFF`, bg `#0A0A0C`). |
+| `index.html` | The mockup board: one toolbar (theme + width), then six phones, each with a short "why" and change list. |
+| `mockup.css` | Shared styles. Dark and light tokens follow `ui/theme/Theme.kt` (Plus Jakarta Sans, JetBrains Mono; dark bg `#0A0A0C`, ink `#F2EEE6`, lavender `#E2B6F6`; light bg `#EFECE4`, ink `#121211`, lavender `#B583CE`; orange `#FF6A2B` / `#E75911`; cobalt `#638BFF` / `#2457D6`). |
 | `fonts/` | Copies of `public/fonts/plus-jakarta-sans.ttf` and `jetbrains-mono.ttf` so the page works offline. |
+
+## Variants
+
+Every screen is the same screen at every setting. The page switches all six at once.
+
+| Setting | Values |
+|---|---|
+| Theme | `dark` (default), `light` — toolbar switch or `html[data-theme]` |
+| Width | `320`, `343`, `393` (default), `430` px — toolbar switch or `html[data-w]`; height stays 852 px |
+| Artboard scale | 238 px base scaled with `--k`: 320 → .80, 343 → .87, 393 → 1, 430 → 1.03 |
+
+Deep links: `index.html?theme=light&w=320` (also `?theme=dark`, `w=343`, `w=430`).
+
+Width rules that matter:
+
+- **Tabs:** smaller padding and type at 343 and 320 so all six tabs stay on one row.
+- **Library:** sub-chips wrap at 343; at 320 they tighten to stay on one row. The source
+  chip drops its "7 sources" count at 343 and 320 to keep search on the same row.
+- **Export:** the board preview becomes a stacked strip (boards row above the meta line)
+  at 343 and 320, and the sheet starts higher (156 px).
+- **Pen mode:** mode buttons tighten at 343 and 320; `PEN`, point count, Open, Close and
+  Done fit in one bar at 320.
+- **First run:** the spotlight hole follows the Tools pill with `--hx`, so the ring and
+  the dim hole stay on the pill at every width.
 
 ## Viewing it
 
@@ -63,9 +87,25 @@ branch, rebased on the latest `origin/main`, and only then pushed to `main`.
 
 ## Checked / not checked
 
-- **Checked:** all six phones rendered in Chromium at 393 × 852 (screenshots taken at 1.5×)
-  in dark theme. A script checked each phone for controls past the frame edge and for
-  clipped scroll boxes: none, except the artboard's own decorative orange blob, which is
-  clipped on purpose by `overflow: hidden`.
-- **Not checked:** light theme, widths 320 / 343 / 430, font scale above 1, long or
-  translated labels, RTL, real Android system bars, and touch targets on a device.
+Checked in Chromium from this page, 48 renders (6 screens × 2 themes × 4 widths):
+
+- Each phone was scripted for: any element past the phone edge; any sheet element past
+  the sheet bottom or right edge; sheet content taller than the sheet; any box with
+  `scrollWidth`/`scrollHeight` larger than its client box (clipped text or tiles); overlap
+  between the artboard and the bottom controls; overlap between the export preview text
+  and the mini boards; and pairwise overlap of every control (buttons, tabs, chips, fields,
+  cards). Result: no issues at any of the 8 theme × width settings. The only overlap kept
+  on purpose is the first-run coach card over the dimmed artboard, which is a modal.
+- Fixed during the pass: sheet titles clipped 2 px of descenders at every width (line
+  height raised); the Library preview tile overflowed by 3 px; at 320/343 the Export sheet
+  was taller than its frame (preview strip restacked, section gaps tightened; at 320 the
+  Library sub-chips now fit one row); at 430 the artboard touched the quick bar (scale
+  1.08 → 1.03).
+- Looked at: light and dark shots for 393, plus 320, 343 and 430 shots of the screens
+  that reflow most (Library, Export, Pen, First-run, Inspector, Canvas). Proof images:
+  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{screen}.png` in the workspace
+  root (gitignored there).
+- Toolbar: clicked Light and 320; `data-theme`, `data-w` and the phone width updated.
+
+Not checked: font scale above 1, long or translated labels, RTL, a real Android device,
+and Android system bars. Those need a Compose pass on a device.
