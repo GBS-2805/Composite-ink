@@ -95,9 +95,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.example.inkstudio.data.AppSettingsStore
 import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.data.GuidePrefs
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.model.Artboard
@@ -1394,7 +1397,7 @@ internal fun WebLayersTab(
             mutedColor = tw.muted,
             lineColor = tw.line,
             accentColor = tw.accent,
-            typeLabelFor = { n -> if (n.benchoBlock != null) "card" else n.type.name.lowercase(Locale.US) }
+            typeLabelFor = { n -> LayerTree.typeTag(n) }
         )
     }
 }
@@ -2059,6 +2062,48 @@ private fun SettingRow(
     }
 }
 
+/** Stage 1e: corner wheels are off the canvas, so their settings rows are hidden. */
+internal const val WHEELS_ENABLED = false
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    sub: String,
+    checked: Boolean,
+    pal: WebSheetPalette,
+    tag: String,
+    onChange: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).widthIn(min = 0.dp).padding(end = 8.dp)) {
+            Text(
+                text = title,
+                fontFamily = Jakarta,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = sub,
+                fontFamily = Jakarta,
+                fontSize = 11.sp,
+                lineHeight = 14.5.sp,
+                color = pal.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        MockSwitch(checked, pal, onChange, tag)
+    }
+}
+
 @Composable
 internal fun WebSettingsTab(
     state: StudioUiState,
@@ -2066,43 +2111,92 @@ internal fun WebSettingsTab(
     pal: WebSheetPalette,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    // Settings > Editing > Haptics is stored in AppSettingsStore; load once and save the
+    // loaded copy back so other stored settings stay untouched.
+    var haptics by remember { mutableStateOf(AppSettingsStore.load(context).hapticsEnabled) }
+    fun setHaptics(next: Boolean) {
+        haptics = next
+        runCatching { AppSettingsStore.save(context, AppSettingsStore.load(context).copy(hapticsEnabled = next)) }
+    }
+
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
     ) {
-        // Mockup top segmented theme control. Web has Dark / Light only (no System).
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(33.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(pal.card)
-                .border(1.dp, pal.line, RoundedCornerShape(9.dp))
-                .padding(2.5.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        // Mockup 24: Appearance (theme Dark / Light, dot grid on gridMode).
+        WebLiSec("APPEARANCE", if (state.themeDark) "DARK" else "LIGHT", pal, top = 0.dp)
+        Column(
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
-            listOf("Dark" to true, "Light" to false).forEach { (label, wantDark) ->
-                val on = state.themeDark == wantDark
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(25.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(if (on) pal.ink else Color.Transparent)
-                        .clickable { if (state.themeDark != wantDark) vm.toggleTheme() }
-                        .testTag(if (wantDark) "settings_theme_dark" else "settings_theme_light"),
-                    contentAlignment = Alignment.Center
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).widthIn(min = 0.dp).padding(end = 8.dp)) {
                     Text(
-                        text = label,
+                        text = "Theme",
                         fontFamily = Jakarta,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight(650),
-                        color = if (on) pal.bg else pal.muted
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pal.ink
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = "Dark or light app colours",
+                        fontFamily = Jakarta,
+                        fontSize = 11.sp,
+                        color = pal.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                // Web has Dark / Light only (no System).
+                Row(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(pal.bg.copy(alpha = 0.4f))
+                        .border(1.dp, pal.line, RoundedCornerShape(9.dp))
+                        .padding(2.5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    listOf("Dark" to true, "Light" to false).forEach { (label, wantDark) ->
+                        val on = state.themeDark == wantDark
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(25.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (on) pal.ink else Color.Transparent)
+                                .clickable { if (state.themeDark != wantDark) vm.toggleTheme() }
+                                .testTag(if (wantDark) "settings_theme_dark" else "settings_theme_light"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight(650),
+                                color = if (on) pal.bg else pal.muted
+                            )
+                        }
+                    }
+                }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SettingsSwitchRow(
+                title = "Dot grid",
+                sub = "Canvas background dots",
+                checked = state.gridMode != GridMode.NONE,
+                pal = pal,
+                tag = "settings_dot_grid"
+            ) { vm.setGridMode(if (state.gridMode == GridMode.NONE) GridMode.DOTS else GridMode.NONE) }
         }
 
+        // Stage 1e: wheel-only rows stay behind WHEELS_ENABLED. The stored pref is kept.
+        if (WHEELS_ENABLED) {
         WebLiSec("WHEELS", "PALETTE", pal)
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -2216,7 +2310,9 @@ internal fun WebSettingsTab(
             tag = "wheel_corner_slider",
             onChange = { vm.setWheelSetting(cornerDistance = it) }
         )
+        }
 
+        // GRID keeps the live grid mode controls and preview below Appearance.
         WebLiSec("GRID", "BOARD", pal)
         Row(
             modifier = Modifier
@@ -2309,7 +2405,29 @@ internal fun WebSettingsTab(
             )
         }
 
-        WebLiSec("SNAP", "3 RULES", pal)
+        // Mockup 24: Editing (Snap to guides, Haptics).
+        WebLiSec("EDITING", if (haptics) "HAPTICS ON" else "HAPTICS OFF", pal)
+        Column(
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
+        ) {
+            SettingsSwitchRow(
+                title = "Snap to guides",
+                sub = "Align drags to edges and centres",
+                checked = state.smartGuidesEnabled,
+                pal = pal,
+                tag = "settings_snap_guides"
+            ) { vm.setSmartGuidesEnabled(!state.smartGuidesEnabled) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SettingsSwitchRow(
+                title = "Haptics",
+                sub = "Short tick on pick and step",
+                checked = haptics,
+                pal = pal,
+                tag = "settings_haptics"
+            ) { setHaptics(!haptics) }
+        }
+
+        WebLiSec("SNAP", "RULES", pal)
         Column(
             modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
@@ -2318,9 +2436,6 @@ internal fun WebSettingsTab(
             }
             SettingRow("Snap to pixel", pal, false) {
                 MockSwitch(state.snapToPixel, pal, { vm.setSnapToPixel(!state.snapToPixel) }, "settings_snap_pixel")
-            }
-            SettingRow("Smart guides", pal, false) {
-                MockSwitch(state.smartGuidesEnabled, pal, { vm.setSmartGuidesEnabled(!state.smartGuidesEnabled) }, "settings_snap_guides")
             }
         }
 
@@ -2361,27 +2476,78 @@ internal fun WebSettingsTab(
                 }
             }
         }
-        WebLiSec("HELP", "ONBOARDING", pal)
-        Box(
+        // Mockup 24: Help (replay the first-run guide).
+        WebLiSec("HELP", "SHOWS ONCE", pal)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 7.dp)
-                .height(48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .heightIn(min = 52.dp)
+                .clip(RoundedCornerShape(13.dp))
                 .background(pal.card)
-                .border(1.dp, pal.line, RoundedCornerShape(12.dp))
-                .clickable { vm.showOnboardingTips() }
-                .padding(horizontal = 14.dp)
+                .border(1.dp, pal.line, RoundedCornerShape(13.dp))
+                .clickable {
+                    GuidePrefs.reset(context)
+                    vm.showOnboardingTips()
+                }
+                .padding(horizontal = 12.dp)
                 .testTag("settings_show_tips"),
-            contentAlignment = Alignment.CenterStart
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Show quick tips again",
-                fontFamily = Jakarta,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = pal.ink
-            )
+            Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
+                Text(
+                    text = "First-run guide",
+                    fontFamily = Jakarta,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = "Tips on the Tools pill and pop-up",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = pal.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, mockLine2(pal), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "Show",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink
+                )
+            }
+        }
+        if (!WHEELS_ENABLED) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .webDashedBorder(mockLine2(pal), 11.dp)
+                    .padding(horizontal = 11.dp, vertical = 9.dp)
+                    .testTag("settings_wheels_note")
+            ) {
+                Text(
+                    text = "Wheel palette (Goo · Thermal) is hidden while the corner wheels are off. The saved choice stays.",
+                    fontFamily = Jakarta,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = pal.muted
+                )
+            }
         }
         Spacer(Modifier.height(28.dp))
     }
