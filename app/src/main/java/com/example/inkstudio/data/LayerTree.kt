@@ -37,6 +37,47 @@ object LayerTree {
         val selectedNodeIds: List<String>
     )
 
+    enum class LayerFilter(val id: String, val label: String) {
+        ALL("all", "All"),
+        TEXT("text", "Text"),
+        SHAPE("shape", "Shape"),
+        BLOCK("block", "Block"),
+        MEDIA("media", "Media")
+    }
+
+    /** Filters layer nodes by case-insensitive search query and type category filter. */
+    fun filterNodes(
+        nodes: List<SceneNode>,
+        query: String,
+        filter: LayerFilter
+    ): List<SceneNode> {
+        val q = query.trim()
+        return nodes.filter { n ->
+            val matchesFilter = when (filter) {
+                LayerFilter.ALL -> true
+                LayerFilter.TEXT -> n.type == com.example.inkstudio.model.NodeType.TEXT
+                LayerFilter.SHAPE -> n.type in setOf(
+                    com.example.inkstudio.model.NodeType.RECT,
+                    com.example.inkstudio.model.NodeType.ELLIPSE,
+                    com.example.inkstudio.model.NodeType.POLYGON,
+                    com.example.inkstudio.model.NodeType.STAR,
+                    com.example.inkstudio.model.NodeType.LINE,
+                    com.example.inkstudio.model.NodeType.PATH
+                )
+                LayerFilter.BLOCK -> n.type == com.example.inkstudio.model.NodeType.COMPONENT ||
+                    n.type == com.example.inkstudio.model.NodeType.CARD ||
+                    !n.htmlBlockId.isNullOrBlank() ||
+                    !n.benchoBlock.isNullOrBlank()
+                LayerFilter.MEDIA -> n.type == com.example.inkstudio.model.NodeType.IMAGE
+            }
+            if (!matchesFilter) return@filter false
+            if (q.isEmpty()) return@filter true
+            n.name.contains(q, ignoreCase = true) ||
+                n.type.name.contains(q, ignoreCase = true) ||
+                (n.text?.contains(q, ignoreCase = true) == true)
+        }
+    }
+
     fun nodeKey(id: String) = "n:$id"
     fun groupKey(id: String) = "g:$id"
 

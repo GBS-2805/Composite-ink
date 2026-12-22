@@ -11,7 +11,9 @@ import android.os.Handler
 import android.util.Log
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -49,6 +51,7 @@ import kotlin.math.roundToInt
 /** Serves the bundled real block pages and their JS/CSS/image files over an https app-assets origin. */
 class BlockAssetClient(private val appContext: Context) : WebViewClient() {
     var onFinished: (() -> Unit)? = null
+    var onRenderGone: ((RenderProcessGoneDetail?) -> Unit)? = null
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val uri = request?.url ?: return true
@@ -58,6 +61,16 @@ class BlockAssetClient(private val appContext: Context) : WebViewClient() {
     override fun onPageFinished(view: WebView?, url: String?) {
         super.onPageFinished(view, url)
         onFinished?.invoke()
+    }
+
+    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+        val crashed = detail?.didCrash() == true
+        Log.w("BlockWeb", "WebView render process gone (didCrash=$crashed); tearing down safely")
+        if (view != null) {
+            safeDestroyBlockWebView(view)
+        }
+        onRenderGone?.invoke(detail)
+        return true
     }
 
     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
@@ -127,6 +140,15 @@ class BlockAssetClient(private val appContext: Context) : WebViewClient() {
     }
 }
 
+fun safeDestroyBlockWebView(view: WebView) {
+    runCatching {
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.stopLoading()
+        view.removeJavascriptInterface("InkAndroid")
+        view.destroy()
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 fun configureBlockWebView(context: Context, webView: WebView, softwareLayer: Boolean) {
     webView.settings.javaScriptEnabled = true
@@ -140,7 +162,12 @@ fun configureBlockWebView(context: Context, webView: WebView, softwareLayer: Boo
     webView.setBackgroundColor(AndroidColor.WHITE)
     webView.isVerticalScrollBarEnabled = false
     webView.isHorizontalScrollBarEnabled = false
-    if (softwareLayer) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+    if (softwareLayer) {
+        webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+    } else {
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+    }
     webView.webViewClient = BlockAssetClient(context.applicationContext)
     webView.webChromeClient = object : WebChromeClient() {
         override fun onConsoleMessage(message: ConsoleMessage): Boolean {
@@ -217,6 +244,9 @@ object BlockPreviewEngine {
     private var captureScheduled = false
     private var retries = 0
     private var polls = 0
+    var hasPending by mutableStateOf(false)
+        private set
+    private var webViewFailed = false
 
     fun attach(context: Context, view: WebView) {
         appContext = context.applicationContext
@@ -224,12 +254,20 @@ object BlockPreviewEngine {
         val client = BlockAssetClient(context.applicationContext)
         client.onFinished = {
             if (current != null) {
-                view.evaluateJavascript(
-                    "(function(){var s=document.createElement('style');s.textContent='html,body{background:transparent!important}';document.head&&document.head.appendChild(s);})()",
-                    null
-                )
+                runCatching {
+                    view.evaluateJavascript(
+                        "(function(){var s=document.createElement('style');s.textContent='html,body{background:transparent!important}';document.head&&document.head.appendChild(s);})()",
+                        null
+                    )
+                }
                 poll(generation)
             }
+        }
+        client.onRenderGone = {
+            if (webView === view) {
+                webView = null
+            }
+            markUnavailable()
         }
         view.webViewClient = client
         drain()
@@ -242,52 +280,91 @@ object BlockPreviewEngine {
             generation++
             captureScheduled = false
             queue.clear()
+            hasPending = false
             handler.removeCallbacksAndMessages(null)
         }
     }
 
+    fun markUnavailable() {
+        webViewFailed = true
+        hasPending = false
+        queue.clear()
+        current = null
+        handler.removeCallbacksAndMessages(null)
+    }
+
     fun request(context: Context, record: HtmlBlockRecord) {
+        if (webViewFailed) return
         if (BlockPreviewStore.hasMemory(record.id)) return
         if (current?.id == record.id || queue.any { it.id == record.id }) return
         queue.addLast(record)
+        hasPending = true
         drain()
     }
 
     private fun drain() {
         val view = webView ?: return
         if (current != null) return
-        val record = queue.removeFirstOrNull() ?: return
-        val ctx = appContext ?: return
+        val record = queue.removeFirstOrNull()
+        if (record == null) {
+            hasPending = false
+            return
+        }
+        appContext ?: return
         current = record
+        hasPending = true
         generation++
         captureScheduled = false
         retries = 0
         polls = 0
         val gen = generation
-        view.stopLoading()
-        view.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        runCatching {
+            view.stopLoading()
+            view.loadUrl(HtmlBlockCatalogue.assetUrl(record))
+        }.onFailure {
+            Log.w("BlockWeb", "Failed to load preview URL", it)
+            current = null
+            handler.post { drain() }
+            return
+        }
         handler.postDelayed({ if (gen == generation && current != null && !captureScheduled) poll(gen) }, 100)
-        handler.postDelayed({ if (gen == generation && current?.id == record.id && !BlockPreviewStore.hasMemory(record.id)) capture(gen) }, 8000)
+        // Safety net: if the first poll round stalled, poll again instead of capturing
+        // whatever is on screen (that is how a "Loading…" frame got saved as a preview).
+        handler.postDelayed({ if (gen == generation && current?.id == record.id && !captureScheduled) poll(gen) }, 8000)
     }
 
     private fun poll(gen: Int) {
         if (gen != generation || current == null) return
         val view = webView ?: return
         polls++
-        val js = "(function(){try{var r=document.getElementById('root');var b=document.body;var txt=b?(b.innerText||'').trim():'';return document.readyState==='complete' && !!r && (r.children.length>0 || txt.length>0);}catch(e){return false;}})()"
-        view.evaluateJavascript(js) { value ->
-            if (gen != generation || current == null) return@evaluateJavascript
-            if (value == "true") {
-                if (!captureScheduled) {
+        // "ready": real block content is painted. "pending": the page is up but its
+        // block chunk is still loading (React Suspense fallback, data-preview-pending),
+        // keep waiting so a loading frame is never saved as the block preview.
+        val js = "(function(){try{var r=document.getElementById('root');if(!r)return 'wait';" +
+            "if(document.querySelector('[data-preview-pending]'))return 'pending';" +
+            "if(document.readyState!=='complete')return 'wait';" +
+            "return r.children.length>0?'ready':'wait';}catch(e){return 'wait';}})()"
+        runCatching {
+            view.evaluateJavascript(js) { value ->
+                if (gen != generation || current == null) return@evaluateJavascript
+                val stateValue = value?.trim()?.trim('"') ?: "wait"
+                val limit = if (stateValue == "pending") 130 else 45
+                if (stateValue == "ready") {
+                    if (!captureScheduled) {
+                        captureScheduled = true
+                        handler.postDelayed({ capture(gen) }, 380)
+                    }
+                } else if (polls < limit) {
+                    handler.postDelayed({ poll(gen) }, 140)
+                } else if (!captureScheduled) {
                     captureScheduled = true
-                    handler.postDelayed({ capture(gen) }, 380)
+                    handler.postDelayed({ capture(gen) }, 120)
                 }
-            } else if (polls < 45) {
-                handler.postDelayed({ poll(gen) }, 140)
-            } else if (!captureScheduled) {
-                captureScheduled = true
-                handler.postDelayed({ capture(gen) }, 120)
             }
+        }.onFailure {
+            Log.w("BlockWeb", "Preview poll failed", it)
+            current = null
+            handler.post { drain() }
         }
     }
 
@@ -297,8 +374,8 @@ object BlockPreviewEngine {
         val ctx = appContext ?: return
         val view = webView ?: return
         val density = ctx.resources.displayMetrics.density
-        val w = (520f * density).roundToInt().coerceAtLeast(520)
-        val h = (325f * density).roundToInt().coerceAtLeast(325)
+        val w = (520f * density).roundToInt().coerceIn(520, BlockPreviewStore.PREVIEW_W)
+        val h = (325f * density).roundToInt().coerceIn(325, BlockPreviewStore.PREVIEW_H)
         val bitmap = try {
             view.measure(
                 View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
@@ -351,19 +428,37 @@ object BlockPreviewEngine {
 
 @Composable
 fun BlockPreviewHost() {
-    val context = LocalContext.current
+    if (!BlockPreviewEngine.hasPending) return
+    var hostReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        kotlinx.coroutines.delay(500L)
+        hostReady = true
+    }
+    if (!hostReady) return
+    var unavailable by remember { mutableStateOf(false) }
+    if (unavailable) return
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
-                configureBlockWebView(ctx, this, softwareLayer = true)
-                setBackgroundColor(AndroidColor.TRANSPARENT)
-                BlockPreviewEngine.attach(ctx, this)
+            try {
+                WebView(ctx).apply {
+                    configureBlockWebView(ctx, this, softwareLayer = true)
+                    setBackgroundColor(AndroidColor.TRANSPARENT)
+                    BlockPreviewEngine.attach(ctx, this)
+                }
+            } catch (t: Throwable) {
+                Log.w("BlockWeb", "WebView unavailable for offscreen previews", t)
+                BlockPreviewEngine.markUnavailable()
+                unavailable = true
+                View(ctx)
             }
         },
         update = {},
         onRelease = { view ->
-            BlockPreviewEngine.detach(view)
-            runCatching { view.destroy() }
+            if (view is WebView) {
+                BlockPreviewEngine.detach(view)
+                safeDestroyBlockWebView(view)
+            }
         },
         modifier = Modifier
             .requiredSize(520.dp, 325.dp)

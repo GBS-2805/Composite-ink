@@ -21,7 +21,13 @@ data class AppSettings(
     val fadeUnused: Boolean = true,
     val showIcons: Boolean = true,
     val wheelSize: Float = 1f,
-    val cornerDistance: Float = 4f
+    val cornerDistance: Float = 4f,
+    val favoriteBlockIds: List<String> = emptyList(),
+    val recentBlockIds: List<String> = emptyList(),
+    val onboardingDismissed: Boolean = false,
+    val snapThreshold: Float = 6f,
+    val gridOpacity: Float = 1f,
+    val recentColors: List<String> = emptyList()
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

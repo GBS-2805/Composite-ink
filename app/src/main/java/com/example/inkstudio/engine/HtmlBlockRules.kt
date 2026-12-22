@@ -129,16 +129,34 @@ object HtmlBlockRules {
         artboardId: String,
         zone: HtmlBlockDropZone,
         existing: List<SceneNode>,
-        benchoBlock: String? = null
+        benchoBlock: String? = null,
+        artboard: Artboard? = null,
+        fitClass: com.example.inkstudio.data.BlockFitClass = com.example.inkstudio.data.BlockFitClass.LAYOUT
     ): SceneNode {
+        var nx = DEFAULT_X
+        var ny = DEFAULT_Y
+        var nw = DEFAULT_WIDTH
+        var nh = DEFAULT_HEIGHT
+        if (artboard != null) {
+            if (fitClass == com.example.inkstudio.data.BlockFitClass.LAYOUT) {
+                nw = artboard.width.coerceAtLeast(12f)
+                nx = artboard.x
+                nh = min(DEFAULT_HEIGHT, max(8f, artboard.height))
+            } else {
+                nw = min(DEFAULT_WIDTH, artboard.width.coerceAtLeast(12f))
+                nx = artboard.x + (artboard.width - nw) / 2f
+                nh = min(DEFAULT_HEIGHT, max(8f, artboard.height))
+            }
+            ny = (zone.centerY - nh / 2f).coerceIn(artboard.y, max(artboard.y, artboard.y + artboard.height - nh))
+        }
         val base = SceneNode(
             id = VectorMath.uid("html"),
             name = recordName,
             type = NodeType.COMPONENT,
-            x = DEFAULT_X,
-            y = DEFAULT_Y,
-            width = DEFAULT_WIDTH,
-            height = DEFAULT_HEIGHT,
+            x = nx,
+            y = ny,
+            width = nw,
+            height = nh,
             // True block drop: no wrapper card or browser chrome around the
             // block; only the block's own code paints the node.
             fill = FillValue("transparent"),

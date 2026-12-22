@@ -133,10 +133,67 @@ object ScenePngExporter {
         return Rendered(SvgExporter.pngFileName(artboard, safeScale), output.toByteArray())
     }
 
+    /** Renders one opaque RGB frame scaled to exact even pixel dimensions for MP4 encoding. */
+    fun renderFrameBitmap(
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        outWidth: Int,
+        outHeight: Int,
+        themeDark: Boolean,
+        timeMs: Long,
+        textMeasurer: TextMeasurer,
+        images: Map<String, Bitmap>
+    ): Bitmap {
+        val w = outWidth.coerceAtLeast(16)
+        val h = outHeight.coerceAtLeast(16)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap.asImageBitmap())
+        val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
+        val ml = margins?.left ?: 0f
+        val mt = margins?.top ?: 0f
+        val boxW = (artboard.width + ml + (margins?.right ?: 0f)).coerceAtLeast(1f)
+        val boxH = (artboard.height + mt + (margins?.bottom ?: 0f)).coerceAtLeast(1f)
+        val fit = min(w / boxW, h / boxH)
+        val offX = (w - boxW * fit) / 2f
+        val offY = (h - boxH * fit) / 2f
+        val bgColor = if (
+            artboard.backgroundHex.isBlank() || artboard.backgroundHex.equals("transparent", true)
+        ) {
+            if (themeDark) Color(0xFF0E0E10) else Color.White
+        } else {
+            parseHexColor(artboard.backgroundHex, if (themeDark) Color(0xFF0E0E10) else Color.White)
+        }
+
+        CanvasDrawScope().draw(
+            density = Density(1f),
+            layoutDirection = LayoutDirection.Ltr,
+            canvas = canvas,
+            size = Size(w.toFloat(), h.toFloat())
+        ) {
+            drawRect(color = bgColor, size = Size(w.toFloat(), h.toFloat()))
+            withTransform({
+                translate(offX, offY)
+                scale(fit, fit, pivot = Offset.Zero)
+                translate(-artboard.x + ml, -artboard.y + mt)
+            }) {
+                drawArtboardContent(
+                    artboard = artboard,
+                    nodes = nodes,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = images,
+                    themeDark = themeDark,
+                    drawBackground = true,
+                    skipLiveBlocks = false
+                )
+            }
+        }
+        return bitmap
+    }
+
     /**
-     * The web poster: a fixed 4:5 field, the active artboard fitted and
-     * centred, its own background kept, and a small native word mark added.
-     * The board renderer is the same one used by PNG and SVG export.
+     * Renders the active artboard fitted and centred on a poster canvas with a chosen
+     * aspect preset and optional top-left MY / + HUD badge.
      */
     fun renderPoster(
         artboard: Artboard,
@@ -144,32 +201,34 @@ object ScenePngExporter {
         themeDark: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
-        images: Map<String, Bitmap>
+        images: Map<String, Bitmap>,
+        aspect: LayoutMath.PosterAspect = LayoutMath.PosterAspect.PORTRAIT_4_5,
+        includeHud: Boolean = true
     ): Rendered {
-        val bitmap = Bitmap.createBitmap(POSTER_WIDTH, POSTER_HEIGHT, Bitmap.Config.ARGB_8888)
+        val posterW = aspect.width
+        val posterH = aspect.height
+        val bitmap = Bitmap.createBitmap(posterW, posterH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap.asImageBitmap())
         val dark = if (themeDark) Color(0xFF0D0D0F) else Color(0xFFF7F7F8)
-        val markInk = if (themeDark) Color(0xFFF2EEE6) else Color(0xFF121211)
-        val accent = Color(0xFFEB631B)
         val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
         val ml = margins?.left ?: 0f
         val mt = margins?.top ?: 0f
         val boxW = artboard.width + ml + (margins?.right ?: 0f)
         val boxH = artboard.height + mt + (margins?.bottom ?: 0f)
         val fit = min(
-            POSTER_WIDTH / boxW.coerceAtLeast(1f),
-            POSTER_HEIGHT / boxH.coerceAtLeast(1f)
+            posterW / boxW.coerceAtLeast(1f),
+            posterH / boxH.coerceAtLeast(1f)
         )
-        val offX = (POSTER_WIDTH - boxW * fit) / 2f
-        val offY = (POSTER_HEIGHT - boxH * fit) / 2f
+        val offX = (posterW - boxW * fit) / 2f
+        val offY = (posterH - boxH * fit) / 2f
 
         CanvasDrawScope().draw(
             density = Density(1f),
             layoutDirection = LayoutDirection.Ltr,
             canvas = canvas,
-            size = Size(POSTER_WIDTH.toFloat(), POSTER_HEIGHT.toFloat())
+            size = Size(posterW.toFloat(), posterH.toFloat())
         ) {
-            drawRect(color = dark, size = Size(POSTER_WIDTH.toFloat(), POSTER_HEIGHT.toFloat()))
+            drawRect(color = dark, size = Size(posterW.toFloat(), posterH.toFloat()))
             withTransform({
                 translate(offX, offY)
                 scale(fit, fit, pivot = Offset.Zero)
@@ -187,47 +246,48 @@ object ScenePngExporter {
                 )
             }
 
-            // Web poster clones the live board SVG, so the MY / + HUD pills ride along at top-left.
-            val hudMx = 148f
-            val hudMy = 17f
-            val hudMw = 48f
-            val hudH = 47f
-            drawRoundRect(
-                color = Color(0xFFC8AAE8),
-                topLeft = Offset(hudMx, hudMy),
-                size = Size(hudMw, hudH),
-                cornerRadius = CornerRadius(15f, 15f)
-            )
-            val myText = textMeasurer.measure(
-                AnnotatedString("MY"),
-                TextStyle(color = Color(0xFF2C1B44), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-            )
-            drawText(
-                myText,
-                topLeft = Offset(
-                    hudMx + (hudMw - myText.size.width) / 2f,
-                    hudMy + (hudH - myText.size.height) / 2f
+            if (includeHud) {
+                val hudMx = 148f
+                val hudMy = 17f
+                val hudMw = 48f
+                val hudH = 47f
+                drawRoundRect(
+                    color = Color(0xFFC8AAE8),
+                    topLeft = Offset(hudMx, hudMy),
+                    size = Size(hudMw, hudH),
+                    cornerRadius = CornerRadius(15f, 15f)
                 )
-            )
-            val hudPx = hudMx + hudMw + 4f
-            val hudPw = 42f
-            drawRoundRect(
-                color = Color(0xFF25272A),
-                topLeft = Offset(hudPx, hudMy),
-                size = Size(hudPw, hudH),
-                cornerRadius = CornerRadius(15f, 15f)
-            )
-            drawRoundRect(
-                color = Color(0xFF3A3C40),
-                topLeft = Offset(hudPx, hudMy),
-                size = Size(hudPw, hudH),
-                cornerRadius = CornerRadius(15f, 15f),
-                style = Stroke(width = 2f)
-            )
-            val plusCx = hudPx + hudPw / 2f
-            val plusCy = hudMy + hudH / 2f
-            drawLine(Color(0xFFD3D3D6), Offset(plusCx - 8f, plusCy), Offset(plusCx + 8f, plusCy), strokeWidth = 3.5f, cap = StrokeCap.Round)
-            drawLine(Color(0xFFD3D3D6), Offset(plusCx, plusCy - 8f), Offset(plusCx, plusCy + 8f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                val myText = textMeasurer.measure(
+                    AnnotatedString("MY"),
+                    TextStyle(color = Color(0xFF2C1B44), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                )
+                drawText(
+                    myText,
+                    topLeft = Offset(
+                        hudMx + (hudMw - myText.size.width) / 2f,
+                        hudMy + (hudH - myText.size.height) / 2f
+                    )
+                )
+                val hudPx = hudMx + hudMw + 4f
+                val hudPw = 42f
+                drawRoundRect(
+                    color = Color(0xFF25272A),
+                    topLeft = Offset(hudPx, hudMy),
+                    size = Size(hudPw, hudH),
+                    cornerRadius = CornerRadius(15f, 15f)
+                )
+                drawRoundRect(
+                    color = Color(0xFF3A3C40),
+                    topLeft = Offset(hudPx, hudMy),
+                    size = Size(hudPw, hudH),
+                    cornerRadius = CornerRadius(15f, 15f),
+                    style = Stroke(width = 2f)
+                )
+                val plusCx = hudPx + hudPw / 2f
+                val plusCy = hudMy + hudH / 2f
+                drawLine(Color(0xFFD3D3D6), Offset(plusCx - 8f, plusCy), Offset(plusCx + 8f, plusCy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFFD3D3D6), Offset(plusCx, plusCy - 8f), Offset(plusCx, plusCy + 8f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+            }
         }
 
         val output = ByteArrayOutputStream()
@@ -237,7 +297,8 @@ object ScenePngExporter {
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifBlank { "poster" }
-        return Rendered("$slug-poster-1080x1350.png", output.toByteArray())
+        val suffix = if (includeHud) "" else "-clean"
+        return Rendered("$slug-poster-${posterW}x${posterH}$suffix.png", output.toByteArray())
     }
 
     /** Draws the artboard inside the current transform; device presets clip to the rounded screen and draw the frame on top. */

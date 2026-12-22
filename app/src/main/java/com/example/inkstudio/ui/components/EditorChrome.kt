@@ -5,11 +5,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,19 +26,32 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,6 +65,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -117,7 +140,8 @@ fun EditorLayersChip(
     }
 }
 
-/** Zoom pill (out / fit / in) and the undo-redo row under it, per editor.html. */
+/** Phone one-thumb bar: Undo, Redo, Fit, Layers and Frame, each a 48dp target. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun EditorBottomControls(
     canUndo: Boolean,
@@ -128,104 +152,199 @@ fun EditorBottomControls(
     onZoomOut: () -> Unit,
     onZoomFit: () -> Unit,
     onZoomIn: () -> Unit,
+    onOpenLayers: () -> Unit,
+    onOpenFrame: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Web App.tsx phone controls at 393 x 852: the zoom pill is fixed
-    // bottom-[87px] (y 727-765) and the undo/redo row is fixed bottom-[4px]
-    // (40 px buttons, y 809-849, gap 16). Both are separate fixed layers, not
-    // a stacked column, so the 43 px gap between them matches web.
+    val surface = if (themeDark) Color(0xF217181B) else Color(0xF2FFFFFF)
+    val line = if (themeDark) Color(0x1AFFFFFF) else Color(0x14000000)
+    val ink = if (themeDark) Color(0xFFF1F1F2) else Color(0xFF141414)
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 87.dp)
-                .background(
-                    if (themeDark) Color(0xF026262C) else Color(0xF09B9BA1),
-                    RoundedCornerShape(999.dp)
-                )
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            androidx.compose.foundation.layout.Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)
-            ) {
-                val pillTint = if (themeDark) Color(0xFFA8A8B2) else Color.White
-                androidx.compose.foundation.Canvas(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable(onClick = onZoomOut)
-                        .testTag("zoom_out_button")
-                ) {
-                    val s = 2.dp.toPx()
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width * 6f / 24f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * 18f / 24f, size.height / 2f), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                androidx.compose.foundation.Canvas(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable(onClick = onZoomFit)
-                        .testTag("zoom_fit_button")
-                ) {
-                    val s = 2.dp.toPx()
-                    val w = size.width
-                    val h = size.height
-                    val cx = w / 2f
-                    val cy = h / 2f
-                    drawCircle(pillTint, radius = w * 3.4f / 24f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(s))
-                    val inner = w * 3f / 24f
-                    val outer = w * 9f / 24f
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx, cy - inner), androidx.compose.ui.geometry.Offset(cx, cy - outer), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx, cy + inner), androidx.compose.ui.geometry.Offset(cx, cy + outer), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx - inner, cy), androidx.compose.ui.geometry.Offset(cx - outer, cy), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(cx + inner, cy), androidx.compose.ui.geometry.Offset(cx + outer, cy), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                androidx.compose.foundation.Canvas(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable(onClick = onZoomIn)
-                        .testTag("zoom_in_button")
-                ) {
-                    val s = 2.dp.toPx()
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 5f / 24f), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 19f / 24f), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(pillTint, androidx.compose.ui.geometry.Offset(size.width * 5f / 24f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * 19f / 24f, size.height / 2f), s, androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-            }
-        }
-        androidx.compose.foundation.layout.Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 4.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                .navigationBarsPadding()
+                .padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                .widthIn(max = 360.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(surface)
+                .border(1.dp, line, RoundedCornerShape(26.dp))
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+                .testTag("thumb_bar"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable(enabled = canUndo, onClick = onUndo)
-                    .testTag("undo_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = "Undo",
-                    tint = Color(0xFF8E8A93),
-                    modifier = Modifier.size(22.dp).alpha(if (canUndo) 1f else 0.35f)
-                )
+            ThumbBarItem("Undo", Icons.AutoMirrored.Rounded.Undo, "undo_button", "thumb_undo_word", 30, ink, themeDark, canUndo, onUndo, Modifier.weight(1f))
+            ThumbBarItem("Redo", Icons.AutoMirrored.Rounded.Redo, "redo_button", "thumb_redo_word", 30, ink, themeDark, canRedo, onRedo, Modifier.weight(1f))
+            ThumbBarItem("Fit", Icons.Rounded.CenterFocusStrong, "zoom_fit_button", "thumb_fit_word", 18, ink, themeDark, true, onZoomFit, Modifier.weight(1f))
+            ThumbBarItem("Layers", Icons.Rounded.Layers, "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, true, onOpenLayers, Modifier.weight(1f))
+            ThumbBarItem("Frame", Icons.Rounded.Smartphone, "thumb_frame_button", "thumb_frame_word", 34, ink, themeDark, true, onOpenFrame, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ThumbBarItem(
+    label: String,
+    icon: ImageVector,
+    tag: String,
+    wordTag: String,
+    wordWidth: Int,
+    ink: Color,
+    themeDark: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag(tag)
+            .alpha(if (enabled) 1f else 0.35f)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.height(2.dp))
+        ToolWordCanvas(
+            word = label,
+            themeDark = themeDark,
+            width = wordWidth.dp,
+            height = 14.dp,
+            fontSize = 10.sp,
+            fontWeight = 650,
+            radius = 18.dp,
+            testTagValue = wordTag
+        )
+    }
+}
+
+/** Selection actions above the thumb bar: Edit, Duplicate, Delete and More. */
+@Composable
+fun SelectionActionBar(
+    canGroup: Boolean,
+    canUngroup: Boolean,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onGroup: () -> Unit,
+    onUngroup: () -> Unit,
+    onOpenLayers: () -> Unit,
+    onOpenFrame: () -> Unit,
+    liveBlockFit: String? = null,
+    onFitBlock: (() -> Unit)? = null,
+    onFillBlock: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    var moreOpen by remember { mutableStateOf(false) }
+    val surface = MaterialTheme.colorScheme.surface
+    val line = MaterialTheme.colorScheme.outline
+    val ink = MaterialTheme.colorScheme.onSurface
+    val error = MaterialTheme.colorScheme.error
+    Box(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 72.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(surface.copy(alpha = 0.97f))
+                .border(1.dp, line, RoundedCornerShape(26.dp))
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .testTag("selection_action_bar"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (liveBlockFit == "board" && onFitBlock != null) {
+                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block to board", "sel_action_fit_board", ink, onFitBlock)
             }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable(enabled = canRedo, onClick = onRedo)
-                    .testTag("redo_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Redo,
-                    contentDescription = "Redo",
-                    tint = Color(0xFF8E8A93),
-                    modifier = Modifier.size(22.dp).alpha(if (canRedo) 1f else 0.35f)
-                )
+            if (liveBlockFit == "compact" && onFitBlock != null) {
+                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block content", "sel_action_fit_content", ink, onFitBlock)
+                if (onFillBlock != null) {
+                    SelectionActionItem("Fill", Icons.Rounded.OpenInFull, "Fill board width", "sel_action_fill_width", ink, onFillBlock)
+                }
+            }
+            SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true)
+            SelectionActionItem("Duplicate", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate)
+            SelectionActionItem("Delete", Icons.Rounded.DeleteOutline, "Delete selection", "sel_action_delete", error, onDelete)
+            Box {
+                SelectionActionItem("More", Icons.Rounded.MoreVert, "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen })
+                DropdownMenu(
+                    expanded = moreOpen,
+                    onDismissRequest = { moreOpen = false },
+                    containerColor = surface,
+                    modifier = Modifier.testTag("selection_more_menu")
+                ) {
+                    val itemText: @Composable (String) -> Unit = { label ->
+                        Text(label, fontFamily = Jakarta, fontSize = 12.sp, color = ink, maxLines = 1)
+                    }
+                    if (canGroup) {
+                        DropdownMenuItem(
+                            text = { itemText("Group") },
+                            onClick = { moreOpen = false; onGroup() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_group")
+                        )
+                    }
+                    if (canUngroup) {
+                        DropdownMenuItem(
+                            text = { itemText("Ungroup") },
+                            onClick = { moreOpen = false; onUngroup() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_ungroup")
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { itemText("Arrange in Layers") },
+                        onClick = { moreOpen = false; onOpenLayers() },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_layers")
+                    )
+                    DropdownMenuItem(
+                        text = { itemText("Frame options") },
+                        onClick = { moreOpen = false; onOpenFrame() },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_frame")
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SelectionActionItem(
+    label: String,
+    icon: ImageVector,
+    description: String,
+    tag: String,
+    ink: Color,
+    onClick: () -> Unit,
+    edit: Boolean = false
+) {
+    Column(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (edit) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.height(1.dp))
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ink,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

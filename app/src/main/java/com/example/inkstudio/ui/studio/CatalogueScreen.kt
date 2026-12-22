@@ -34,12 +34,17 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,22 +100,39 @@ fun CatalogueScreen(
     onCopiedInstall: (String) -> Unit,
     onBack: () -> Unit = {},
     onOpenSheet: (SheetTab) -> Unit = {},
+    onToggleFavorite: (String) -> Unit = {},
+    onRecordRecent: (String) -> Unit = {},
     pageTitle: String = "Kits",
     pageMeta: String = "ASSETS / BLOCK KITS",
     activeTab: SheetTab = SheetTab.KITS,
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
+    var collectionFilter by remember { mutableStateOf<String?>(null) } // null | "saved" | "recent"
 
     val filtered = remember(
         state.catalogueItems,
         state.catalogueSearch,
         state.catalogueBrandFilter,
-        state.catalogueCategoryFilter
+        state.catalogueCategoryFilter,
+        collectionFilter,
+        state.favoriteBlockIds,
+        state.recentBlockIds
     ) {
         val q = state.catalogueSearch.trim().lowercase()
-        state.catalogueItems.filter { item ->
-            val brandOk = state.catalogueBrandFilter == null || item.brand == state.catalogueBrandFilter
+        val base = when (collectionFilter) {
+            "saved" -> {
+                val favSet = state.favoriteBlockIds.toSet()
+                state.catalogueItems.filter { it.id in favSet }
+            }
+            "recent" -> {
+                val order = state.recentBlockIds.withIndex().associate { it.value to it.index }
+                state.catalogueItems.filter { it.id in order }.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+            }
+            else -> state.catalogueItems
+        }
+        base.filter { item ->
+            val brandOk = collectionFilter != null || state.catalogueBrandFilter == null || item.brand == state.catalogueBrandFilter
             val catOk = state.catalogueCategoryFilter == null || item.category == state.catalogueCategoryFilter
             val queryOk = q.isEmpty() ||
                 item.name.lowercase().contains(q) ||
@@ -138,7 +160,7 @@ fun CatalogueScreen(
 
     val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val benchPaper = if (darkSurface) PhotoBenchPaper else Color.White
-    val brandName = state.catalogueBrandFilter?.displayName() ?: "Motion Lab"
+    val brandName = state.catalogueBrandFilter?.displayName() ?: "Ink Studio"
     val sources = filtered.map { it.brand }.distinct().size
 
     Column(
@@ -159,15 +181,22 @@ fun CatalogueScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("catalogue_back"),
                 contentAlignment = Alignment.Center
             ) {
-                Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", fontSize = 24.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -187,32 +216,40 @@ fun CatalogueScreen(
             }
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("catalogue_close"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "Close",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
         // Tab row: Kits active, the other tabs open their real sheets.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp),
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val tabs = if (activeTab == SheetTab.BLOCKS) {
                     listOf<Pair<String, SheetTab?>>(
@@ -240,20 +277,27 @@ fun CatalogueScreen(
                     val selected = tab == activeTab
                     Box(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) }
-                            .padding(horizontal = 9.dp),
+                            .minimumInteractiveComponentSize()
+                            .height(48.dp)
+                            .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontFamily = Jakarta,
-                            fontSize = 8.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(
+                            modifier = Modifier
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 8.5.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -270,36 +314,70 @@ fun CatalogueScreen(
                 .padding(horizontal = 16.dp)
                 .padding(top = 15.dp)
         ) {
-            // Brand strip: quick ecosystem switch, same state as the pills below.
+            // Brand + Saved/Recent quick collection strip.
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
-                contentPadding = PaddingValues(end = 24.dp)
+                contentPadding = PaddingValues(end = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 item {
-                    MockupPill(
-                        label = "Motion Lab",
-                        selected = state.catalogueBrandFilter == null,
-                        onClick = { onBrandSelect(null) },
-                        height = 32.dp,
-                        fontSize = 9.sp,
-                        mono = false,
-                        cobaltSelected = true,
-                        testTag = "brand_filter_all"
-                    )
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                        MockupPill(
+                            label = "Ink Studio",
+                            selected = collectionFilter == null && state.catalogueBrandFilter == null,
+                            onClick = { collectionFilter = null; onBrandSelect(null) },
+                            height = 32.dp,
+                            fontSize = 9.sp,
+                            mono = false,
+                            cobaltSelected = true,
+                            testTag = "brand_filter_all"
+                        )
+                    }
+                }
+                item {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                        MockupPill(
+                            label = "Saved ${state.favoriteBlockIds.size}",
+                            selected = collectionFilter == "saved",
+                            onClick = { collectionFilter = if (collectionFilter == "saved") null else "saved" },
+                            height = 32.dp,
+                            fontSize = 9.sp,
+                            mono = false,
+                            cobaltSelected = true,
+                            testTag = "catalogue_filter_saved"
+                        )
+                    }
+                }
+                item {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                        MockupPill(
+                            label = "Recent ${state.recentBlockIds.size}",
+                            selected = collectionFilter == "recent",
+                            onClick = { collectionFilter = if (collectionFilter == "recent") null else "recent" },
+                            height = 32.dp,
+                            fontSize = 9.sp,
+                            mono = false,
+                            cobaltSelected = true,
+                            testTag = "catalogue_filter_recent"
+                        )
+                    }
                 }
                 items(BrandId.entries) { brand ->
-                    MockupPill(
-                        label = brand.displayName(),
-                        selected = state.catalogueBrandFilter == brand,
-                        onClick = {
-                            onBrandSelect(if (state.catalogueBrandFilter == brand) null else brand)
-                        },
-                        height = 32.dp,
-                        fontSize = 9.sp,
-                        mono = false,
-                        cobaltSelected = true,
-                        testTag = "brand_strip_${brand.name}"
-                    )
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                        MockupPill(
+                            label = brand.displayName(),
+                            selected = collectionFilter == null && state.catalogueBrandFilter == brand,
+                            onClick = {
+                                collectionFilter = null
+                                onBrandSelect(if (state.catalogueBrandFilter == brand) null else brand)
+                            },
+                            height = 32.dp,
+                            fontSize = 9.sp,
+                            mono = false,
+                            cobaltSelected = true,
+                            testTag = "brand_strip_${brand.name}"
+                        )
+                    }
                 }
             }
 
@@ -324,33 +402,33 @@ fun CatalogueScreen(
                 )
             }
 
-            // Search: 40 dp, 11 dp radius, 1 dp hairline. No fake key hint.
+            // Search: 48 dp accessible height, 11 dp radius, 1 dp hairline.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .height(40.dp)
+                    .padding(top = 6.dp)
+                    .height(48.dp)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(11.dp))
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(11.dp))
-                    .padding(horizontal = 10.dp),
+                    .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Rounded.Search,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 7.dp)
+                        .padding(start = 8.dp)
                 ) {
                     if (state.catalogueSearch.isEmpty()) {
                         Text(
                             text = "Search blocks",
                             fontFamily = Jakarta,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -360,7 +438,7 @@ fun CatalogueScreen(
                         singleLine = true,
                         textStyle = TextStyle(
                             fontFamily = Jakarta,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier
@@ -371,20 +449,21 @@ fun CatalogueScreen(
                 if (state.catalogueSearch.isNotEmpty()) {
                     IconButton(
                         onClick = { onSearchChange("") },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = "Clear search",
-                            modifier = Modifier.size(13.dp),
+                            modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
                     MockupMono(
                         text = "${state.catalogueItems.size}",
-                        size = 5.8.sp,
-                        tracking = 0.5.sp
+                        size = 7.sp,
+                        tracking = 0.5.sp,
+                        modifier = Modifier.padding(end = 10.dp)
                     )
                 }
             }
@@ -473,12 +552,13 @@ fun CatalogueScreen(
                     label = "Clear filters",
                     selected = true,
                     onClick = {
+                        collectionFilter = null
                         onSearchChange("")
                         onBrandSelect(null)
                         onCategorySelect(null)
                     },
-                    height = 32.dp,
-                    fontSize = 8.sp,
+                    height = 48.dp,
+                    fontSize = 10.sp,
                     inkSelected = true
                 )
             }
@@ -495,16 +575,28 @@ fun CatalogueScreen(
             ) {
                 items(filtered, key = { it.id }) { item ->
                     val defaultStyle = remember(item.id) { CatalogueRepository.defaultStyleFor(item) }
-                    // kits.html previews sit on light paper even for dark-palette brands.
                     val previewStyle = remember(defaultStyle) {
                         defaultStyle.copy(bgHex = "#F7F5EF", surfaceHex = "#FFFFFF", inkHex = "#151513")
                     }
+                    val isFav = item.id in state.favoriteBlockIds
                     CatalogueCard(
                         item = item,
                         style = previewStyle,
                         benchPaper = benchPaper,
-                        onDrop = { onDropToCanvas(item) },
-                        onEdit = { onInspect(item) }
+                        isFavorite = isFav,
+                        onToggleFavorite = { onToggleFavorite(item.id) },
+                        onDrop = {
+                            onRecordRecent(item.id)
+                            onDropToCanvas(item)
+                        },
+                        onEdit = {
+                            onRecordRecent(item.id)
+                            onEditInBench(item)
+                        },
+                        onInspect = {
+                            onRecordRecent(item.id)
+                            onInspect(item)
+                        }
                     )
                 }
             }
@@ -539,23 +631,26 @@ private fun CatalogueCard(
     item: CatalogueItem,
     style: com.example.inkstudio.model.BlockStyle,
     benchPaper: Color,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onDrop: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onInspect: () -> Unit = onEdit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(138.dp)
+            .height(148.dp)
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onDrop, onLongClick = onEdit)
+            .combinedClickable(onClick = onDrop, onLongClick = onInspect)
             .testTag("catalogue_drop_canvas_${item.id}")
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 6.dp, end = 6.dp, top = 6.dp)
-                .height(88.dp)
+                .height(94.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(benchPaper)
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
@@ -567,7 +662,7 @@ private fun CatalogueCard(
                 val density = LocalDensity.current
                 val blockWidth = 320.dp
                 val widthPx = with(density) { blockWidth.toPx() }
-                val targetHeightPx = with(density) { 88.dp.toPx() }
+                val targetHeightPx = with(density) { 94.dp.toPx() }
                 var contentHeightPx by remember(item.id) { mutableStateOf(0) }
                 val fitWidth = constraints.maxWidth.toFloat() / widthPx
                 val fitHeight = if (contentHeightPx > 0) targetHeightPx / contentHeightPx else 1f
@@ -585,6 +680,52 @@ private fun CatalogueCard(
                             transformOrigin = TransformOrigin(0.5f, 0.5f)
                         )
                 )
+            }
+            // Favorite star toggle (48dp touch target)
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .size(48.dp)
+                    .testTag("catalogue_fav_${item.id}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x99121214)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = if (isFavorite) "Remove ${item.name} from favorites" else "Save ${item.name} to favorites",
+                        tint = if (isFavorite) Color(0xFFF59E0B) else Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            // Quick Edit in Bench action (48dp touch target)
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(48.dp)
+                    .testTag("catalogue_bench_${item.id}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x99121214)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Tune,
+                        contentDescription = "Edit ${item.name} in Bench",
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
             }
         }
 

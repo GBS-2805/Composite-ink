@@ -1,6 +1,33 @@
 # Plan status
 
-## Phone layout audit — 393 × 852 — DONE (latest)
+## Sheet sweep (dark + light) and color picker tests — DONE (2026-12-22)
+
+- Swept every top tab (Edit, Layers, Styles, Library + Kits/Shapes/Images/Icons/Plug-ins/Frame, Motion, Timeline, More -> Export/Share/Import/States/Settings) in dark and light on emulator-5554; shots in `proof/sheet-redesign/sweep/`.
+- Fixed 6 defects: Separate pill squeezing the tab row (moved to header); active More-page chip cut at the right edge (scroll effect keys on label + Separate, 8 dp end padding); Motion player row overflow clipping "TIMELINE" to "TIME" (pills on own row, 34 dp); timeline track labels clipped ("OPACIT"/"ROTATI", label column 52 -> 72 dp); Plug-ins header collision + truncated URL placeholder; fixed-height titles clipping descenders in `WebPanelTitle`/`MockTitle`/Styles token title (height caps removed, subtitle 9.5 -> 13 sp).
+- Added `SheetColorPickerTest` (9 tests) for HEX/RGB/CMYK/HSV conversions; picker math is pure Kotlin (no AndroidColor) so it runs on the JVM.
+- Checks: `./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon` BUILD SUCCESSFUL. Notes: `proof/sheet-redesign/README.md`.
+- Not covered: Edit -> Colors sub-tab (no Bencho block on this board), vector inspector, Kits detail, atom piece card, font scale > 1, localized labels, RTL.
+
+
+## Bottom sheet redesign — DONE (2026-12-22)
+
+- **Top tabs:** removed the Design/Assets/Motion/File group row and the second tab strip; one row now: Edit · Layers · Styles · Library · Motion · More. Library holds Kits/Shapes/Images/Icons/Plug-ins/Frame as an in-page filter row; More is a 48 dp menu (Export, Share, Import, States, Settings) and shows the active page name. Kits brands are one source dropdown instead of seven pills; Motion Lab's duplicate brand row is gone.
+- **Type scale:** every sheet font below 13.6 sp remapped up (5–6 sp → 10.5–11, 7 sp → 11.5–12, 8–9 sp → 12–13, 10–12 sp → 13.5–14) in `ui/sheets/*.kt`, `theme/MockupUi.kt`, `ColorContrastBar.kt`, `TextTypographyCard.kt`; line heights scale with the font. Header 19 sp, tabs 13–13.5 sp, footer 11 sp.
+- **Inputs:** Inspector/Vector number boxes are 60 dp with − / + steppers; image Fit/Fill is a segmented control; pills 36 dp, buttons 44 dp, switches 46×28, segmented controls 46 dp; Fill & Stroke card has Fill / Opacity slider + value / Stroke / Stroke width rows that open the picker.
+- **Colour picker:** new `ui/sheets/SheetColorPicker.kt` — HSV wheel (bitmap, no gradient seam), brightness slider, HEX / RGB / CMYK switch with synced editable fields, presets, pinned Cancel/Apply. `ColorPickerDialog` now wraps it, so Colors, Styles tokens, Vector inspector and Layer inspector all use it.
+- **Checked:** `./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon` BUILD SUCCESSFUL. Emulator 393×852 dark: single tab row, Library sub-tabs, source dropdown, layer inspector stepper fields, Fill/Opacity/Stroke card, wheel picker; `#18181B` showed RGB 24/24/27 and CMYK 11/11/0/89; wheel + Apply changed Fill to `#1B011A`, persisted after relaunch. Shots and notes: `proof/sheet-redesign/README.md`.
+- **Not checked:** light theme of the new sheet/picker on screen; Vector inspector top, Timeline, Export body, Share, States, Import, Plug-ins, Shapes, Frame; atom piece card; font scale > 1, long/localized labels, RTL.
+
+
+## Combined plan (AI snapshot + block touch) — DONE (latest)
+
+- **Plan:** `docs/superpowers/plans/2026-12-21-ink-native-combined-plan.md`, 11 phases. Phases 1–5 ported the AI Studio snapshot by hand on our mobile base (kept one-finger UI, Gradle/AGP, `SheetMetrics`, `FRAME` tab in Assets, `SelectionActionBar`, `MobileGuide`, WCAG colours).
+- **Block touch (Phases 6–10):** new `data/BlockFitClasses.kt` (`LAYOUT` / `COMPACT`, curated `fit` in `block_catalogue.json`, runtime safety net); live page measured to `contentBox` (JS computes visible content box, `ScaledBlockContainer` scales/offsets by it, height derives from width); whole block rectangle belongs to the live page; editor chrome sits outside it (corner handles, 48 dp move grip above the top edge drawn as `block_move_grip`, 20 dp outer band, ATOMS pill); multi-pointer touch forwarded to the WebView in its own pixel space; tap and double-tap no longer enter atoms mode (ATOMS pill only, Back exits); LAYOUT blocks fill the board on drop; COMPACT blocks land centred then settle at natural size; resize snaps to board / 75% / 50% (LAYOUT) or natural / board (COMPACT); fit actions in `SelectionActionBar` and Inspector (Fit to board, or Fit content + Fill board width), Inspector width editable with −/+ steps and read-only derived height.
+- **Note:** on a selected live block the move grip takes priority over the old rotate knob in the same spot; rotate from the Inspector or the rotate HUD.
+- **Checked:** `./gradlew testDebugUnitTest --no-daemon` — 168 tests, 0 failures (includes new `BlockTouchTest` and updated live-touch gesture test). `./gradlew lintDebug assembleDebug --no-daemon` — BUILD SUCCESSFUL. APK copied to `ink-one-finger-debug.apk`.
+- **Not checked:** no emulator or device run in this session (no `adb`/emulator in the VM). Live WebView multi-touch, content-box scaling and the new overlay drawings were not seen on screen.
+
+## Phone layout audit — 393 × 852 — DONE
 
 - **Captured:** every screen at 393 × 852 dp (1032 × 2236 px, density 420) with a board loaded. The 25 before shots are in `proof/screens/`; the same 25 names are in `proof/screens/after/`.
 - **The truth about tabs:** all 16 tabs (Import, Inspector, Colors, Shapes, Styles, Kits, Blocks, Images, Export, Icons, Plug-ins, Motion, Layers, Share, States, Settings) are tabs inside one shared `ModalBottomSheet`, not full pages. The phone sheet is 72% high, keeps the board visible at the top, has a drag handle, rounded top, scrim and swipe-down close.
@@ -264,3 +291,44 @@ Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on 
 5. **Expose all 584 blocks in Kits and replace the generic fallback with real block renderers** — rebuild of the existing Kits/Bench renderer. The list part is small; the renderer part is the largest engineering item.
 6. **Add board rename, duplicate, delete and cloud/multi-board** — genuine gap; native has one `project.json` and no board list.
 
+
+### Round 2 - live-block bugs and recolor/image fixes (2026-12-21)
+- Atom hit test and atom overlay now map page CSS through `blockContentBox` (`ux = box.x + fx * box.w`).
+- ATOMS pill: when the tag guard pushes it onto a top-of-board block it moves to the tag row right after the left MY/+ chips, not the right edge under the artboard switcher "+".
+- Content jump: engine `contentBox` is scroll-stable (adds back inner scroller offsets), so a horizontal drag in a block row no longer rescales the page or changes block height.
+- Colour: shared `ColorPickerDialog` (hex field + presets, `internal`); vector Inspector has a COLOR section with FILL/STROKE rows (stroke-only paths recolour the stroke); layer Inspector swatches open the same picker; Styles tab has editable tokens + 4 COLOR SYSTEMS palettes (`vm.updateTokenColor`, `vm.applyTokens`); Colors tab falls back to the token palette when no Bencho block is selected.
+- Images: `insertImageUri` decodes bounds, keeps aspect ratio inside the board and sets `imageFit = "fit"`; Inspector has FIT/FILL for IMAGE nodes; the per-board overlay Box uses `wrapContentSize(TopStart, unbounded = true).requiredSize(...)` so zooming in no longer clips images/live overlays.
+- Verified on emulator (proof/live-test round 2, files 36-65); `testDebugUnitTest lintDebug assembleDebug` passes, 170 tests.
+
+### Round 3 - Animated Breadcrumb atoms (2026-12-21)
+- Round 2 note about a Breadcrumb atom offset was a measurement error (WebView a11y bounds differ from the pixels on that page); boxes and taps match the drawn atoms at 281 and 390 wide (proof/live-test 66-72).
+- `blockAtoms.js` / `blockAtoms.ts`: keep an `<a>` that has its own text node even when it wraps a kept icon, so the "Workspace" crumb gets a box and a text atom.
+- Tabs re-check after the link rule (proof/live-test 73-75): boxes and taps match the drawn tabs; no `<a>` in the Tabs page, so the rule does not touch it. Pre-existing: clipped off-screen tab ("Billing") still gets an atom box over empty canvas; doubled label text ("HomeHome") for the icon row.
+
+### Round 4 - Tabs atom gaps fixed (2026-12-21)
+- `blockAtoms.js` / `blockAtoms.ts`: skip candidates fully outside, or whose centre falls outside, a clipping scroll ancestor (overflow hidden/clip/auto/scroll) - removes the empty box for the clipped "Billing" tab.
+- `blockAtoms.js` / `blockAtoms.ts`: dedupe an exact doubled label ("HomeHome" -> "Home") in atom text, and clear the text of a button whose label was promoted to its own piece.
+- Verified on emulator (proof/live-test 76): no empty box right of the OVERFLOW row; "Home" and "Stats" open the editor with single labels. Build passes, `npx tsc --noEmit` passes.
+
+### Round 5 - sheet sweep 2: Colors, vector inspector, Kits detail, piece card (2026-12-22)
+- Kits catalogue: all four Bencho sections use one `CatalogueGrid` with a full-span `header` item, so the grid has height and scrolls; pills, tagline and search scroll with the cards (`HtmlBlockCatalogueTab.kt`).
+- Edit -> Colors: sub-tabs now show whenever `hasBenchoColors` (were gated on `activeTab == COLORS`); block meta/footer read `INSPECTOR / COLORS`, `BLOCK COLORS`, `BENCHO` (`WebStudioSheet.kt`).
+- Piece card: weight row is a `FlowRow` ("700" no longer clipped), TEXT/FONT/LINE HEIGHT/MOTION fields 42 dp, swatch 36 dp, UNDO/REDO/DONE >= 40 dp (`WebStudioSheet.kt`).
+- Colors rows 44 dp with 44 dp swatch tap target; vector HUD chips 12.5 sp on 32 dp chips, stat and boolean labels 12 sp, values 14 sp, tiles 66 dp (`WebPanelTabs.kt`, `WebPanelsBAssets.kt`); Kits detail title line height 20 sp and action buttons 44 dp (`HtmlBlockCatalogueTab.kt`).
+- Verified on emulator in dark and light theme (proof/sheet-redesign/sweep `dark-*`/`light-*` colors, vector, kits-bench-slider, piece-card); 38 new shots, 124 in `sweep/`; `testDebugUnitTest lintDebug assembleDebug` passes.
+
+### Round 6 - preview capture, vector tool labels, Kits detail Source row (2026-12-22)
+- "Bencho loading forever": the canvas behind an open sheet draws the cached preview bitmap; `BlockPreviewEngine` captured the page's React fallback (`data-preview-pending`) as "ready". Poll now requires no pending element (pending waits ~18 s), the 8 s fallback re-polls, preview dir is `block_previews_v3` (`BlockWebEngine.kt`, `HtmlBlockCatalogue.kt`). Debug builds enable WebView remote debugging (`MainActivity.kt`).
+- Vector inspector: HUD chip highlight follows `state.activeTool` (NODE/DIRECT/PEN) and the sheet meta reads `BOARD / NODE`, `BOARD / DIRECT SELECT` or `BOARD / PEN` (`WebPanelsBAssets.kt`, `WebStudioSheet.kt`).
+- Kits detail `KitDetailInfoRow`: label keeps its width, value is weighted + right-aligned + ellipsis, so long Source paths no longer squeeze the label or run past the card (`HtmlBlockCatalogueTab.kt`).
+- Swept and captured in dark and light: vector NODE/DIRECT/PEN modes; Kits detail for beUI, blocks.so and React Bits. 36 new shots (proof/sheet-redesign/sweep), 160 total.
+
+### Round 7 - vector colour picker, Edit points, Open path sweep (2026-12-22)
+- Swept in dark and light: sheet colour picker opened from the vector FILL / STROKE `EDIT` rows (HEX, RGB and CMYK models, preset pick, Apply), the `Edit points` action (closes sheet, sets Direct Select, anchors shown), and `Open path` / `Close path` (button label flips, open outline on canvas). No clipped text or squeezed controls found; no code change in this round.
+- 20 proof shots added (`proof/sheet-redesign/sweep`, 180 total): `{dark,light}-vector-color-*`, `{dark,light}-vector-openpath-{sheet,canvas}.png`, `{dark,light}-vector-editpoints.png`.
+- Open observations: dark-theme first preset swatch (#17181A) is nearly invisible on the dark card; the canvas pen-draft bar overlaps the artboard tag row.
+
+### Round 8 - review of rounds 5-7 and follow-up fixes (2026-12-22)
+- Review: kept the preview poll pending-check, the tool-aware vector labels and `KitDetailInfoRow`; reverted the debug-only `WebView.setWebContentsDebuggingEnabled(true)` in `MainActivity.onCreate`.
+- Fixed: near-black preset swatch outline in the dark colour picker (`SheetColorPicker.kt`); pen-draft bar now sits under the artboard tag row using the text-HUD guard (`VectorCanvasView.kt`); "Zoom to Fit" menu item reads "Zoom to Selection" when a layer is selected (`WebBoardChrome.kt`, `TopBar.kt`).
+- Verified on emulator in dark theme; 4 proof shots added (184 total). `./gradlew testDebugUnitTest lintDebug assembleDebug` -> BUILD SUCCESSFUL.
