@@ -371,9 +371,23 @@ internal fun WebInspectorTabB(
         muted = pal.muted,
         accent = Color(0xFF3466E8)
     )
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (selectedNodes.size == 1 && selectedNode != null) {
+            // Pinned above the layer title so Layout / Style / Flow / Motion never scroll away.
+            com.example.inkstudio.ui.components.InspectorSubTabBar(
+                selected = state.inspectorSubTab,
+                colors = pass6Colors,
+                onSelect = vm::setInspectorSubTab,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 32.dp)
+        ) {
         if (selectedNodes.size == 1 && selectedNode != null) {
             val isTrueSource = !selectedNode.htmlBlockId.isNullOrBlank() && selectedNode.benchoBlock.isNullOrBlank()
             if (isTrueSource) {
@@ -385,12 +399,6 @@ internal fun WebInspectorTabB(
                 BlockPieceCard(pick, selectedNode, pal, vm)
                 Spacer(Modifier.height(14.dp))
             }
-            com.example.inkstudio.ui.components.InspectorSubTabBar(
-                selected = state.inspectorSubTab,
-                colors = pass6Colors,
-                onSelect = vm::setInspectorSubTab,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
             if (isVectorType(selectedNode.type)) {
                 WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             } else {
@@ -494,6 +502,7 @@ internal fun WebInspectorTabB(
                 }
             }
         }
+        }
     }
 }
 
@@ -521,6 +530,16 @@ private fun WebVectorInspector(
         node.name.lowercase(Locale.US).startsWith("subtract") -> BooleanOp.SUBTRACT
         node.name.lowercase(Locale.US).startsWith("intersect") -> BooleanOp.INTERSECT
         node.name.lowercase(Locale.US).startsWith("exclude") -> BooleanOp.EXCLUDE
+        else -> null
+    }
+    // Live shapes get the five parametric chips (mockup 30). A PATH keeps Rotation + Radius.
+    val shapeKind = when (node.type) {
+        NodeType.RECT -> "Rectangle"
+        NodeType.POLYGON -> "Polygon"
+        NodeType.ELLIPSE -> "Ellipse"
+        NodeType.STAR -> "Star"
+        NodeType.LINE -> "Line"
+        NodeType.BLOB -> "Organic Blob"
         else -> null
     }
 
@@ -757,7 +776,7 @@ private fun WebVectorInspector(
         }
     }
 
-    WebSecRow("GEOMETRY", "SCRUB PX", pal)
+    WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -792,15 +811,6 @@ private fun WebVectorInspector(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            com.example.inkstudio.ui.components.ScrubMetricChip(
-                label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
-                colors = pass6Colors, tag = "vector_field_radius",
-                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
-                modifier = Modifier.weight(1f)
-            )
-            WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -825,6 +835,81 @@ private fun WebVectorInspector(
             ) { Text("Full W", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
         }
     }
+
+    if (shapeKind != null) {
+        // Shape layers: Corner, Sides, Points, Inner and a full-width Rotate chip (mockup 30).
+        WebSecRow("SHAPE", "LIVE SHAPE", pal)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "CORNER", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_corner",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "SIDES", value = node.sides.toFloat(), min = 3f, max = 16f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_sides",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(sides = v.roundToInt()) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "POINTS", value = node.pointsCount.toFloat(), min = 3f, max = 24f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_points",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(pointsCount = v.roundToInt()) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "INNER", value = node.innerRadius * 100f, min = 15f, max = 90f, step = 1f, suffix = "%",
+                    colors = pass6Colors, tag = "inspector_shape_inner",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(innerRadius = v / 100f) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "ROTATE", value = node.rotation, min = -180f, max = 180f, step = 1f, suffix = "°",
+                colors = pass6Colors, tag = "inspector_shape_rotate",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(rotation = v) } },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        WebSecRow("GEOMETRY", "SCRUB PX", pal)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "ROTATION", value = node.rotation, min = -180f, max = 180f, step = 1f, suffix = "°",
+                    colors = pass6Colors, tag = "vector_field_rotation",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(rotation = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    colors = pass6Colors, tag = "vector_field_radius",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
+            }
+        }
+    }
+
+    WebSecRow("ALIGN", "TO BOARD", pal)
+    com.example.inkstudio.ui.components.AlignCard(
+        colors = pass6Colors,
+        onAlign = vm::alignSelection,
+        modifier = Modifier.padding(top = 7.dp).testTag("inspector_align_card")
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
@@ -892,6 +977,15 @@ private fun WebVectorInspector(
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
         onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
     )
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
     } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.FLOW) {
     com.example.inkstudio.ui.components.PrototypeLinkCard(
         node = node,
@@ -903,15 +997,6 @@ private fun WebVectorInspector(
         },
         onSetStartBoard = vm::setPrototypeStartBoard,
         onPreview = { vm.setPrototypePreviewOpen(true) }
-    )
-    com.example.inkstudio.ui.components.StyleAndRepeatCard(
-        hasCopiedStyle = state.copiedStyle != null,
-        colors = pass6Colors,
-        onCopyStyle = vm::copySelectedStyle,
-        onPasteStyle = vm::pasteStyleToSelected,
-        onSaveSymbol = { vm.saveSelectedAsComponent() },
-        onRepeatGrid = vm::repeatSelectedGrid,
-        onRepeatRadial = vm::repeatSelectedRadial
     )
     com.example.inkstudio.ui.components.SavedSymbolsStrip(
         symbols = state.savedComponents,
@@ -1051,38 +1136,6 @@ private fun WebLayerInspector(
 
     when (subTab) {
         com.example.inkstudio.engine.InspectorSubTab.LAYOUT -> {
-    if (node.type == NodeType.TEXT) {
-        val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
-            ?: if (state.themeDark) "#121211" else "#F4F1EA"
-        com.example.inkstudio.ui.components.TextTypographyCard(
-            node = node,
-            backgroundHex = boardBg,
-            recentColors = state.recentColors,
-            onUpdateNode = { record, updater -> vm.updateSelectedNode(record, updater) },
-            onApplyTextColor = { hex ->
-                vm.updateSelectedNode(true) { n -> n.copy(textColorHex = hex) }
-                vm.recordRecentColor(hex)
-                vm.announce("Applied text color $hex")
-            }
-        )
-        Spacer(Modifier.height(12.dp))
-    }
-
-    if (node.type == NodeType.IMAGE) {
-        WebSecRow("IMAGE FIT", if (node.imageFit == "fit") "WHOLE IMAGE" else "FILL BOX", pal)
-        MockSeg(
-            options = listOf("Fit" to (node.imageFit == "fit"), "Fill" to (node.imageFit != "fit")),
-            pal = pal,
-            onSelect = { idx ->
-                vm.updateSelectedNode(true) { it.copy(imageFit = if (idx == 0) "fit" else "fill") }
-                vm.announce(if (idx == 0) "Image fit: whole image" else "Image fit: fill box")
-            },
-            modifier = Modifier.padding(top = 7.dp),
-            tags = listOf("inspector_image_fit", "inspector_image_fill")
-        )
-        Spacer(Modifier.height(10.dp))
-    }
-
     WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal, top = 0.dp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -1236,6 +1289,45 @@ private fun WebLayerInspector(
             }
         }
     }
+
+    if (node.type == NodeType.IMAGE) {
+        WebSecRow("IMAGE FIT", if (node.imageFit == "fit") "WHOLE IMAGE" else "FILL BOX", pal)
+        MockSeg(
+            options = listOf("Fit" to (node.imageFit == "fit"), "Fill" to (node.imageFit != "fit")),
+            pal = pal,
+            onSelect = { idx ->
+                vm.updateSelectedNode(true) { it.copy(imageFit = if (idx == 0) "fit" else "fill") }
+                vm.announce(if (idx == 0) "Image fit: whole image" else "Image fit: fill box")
+            },
+            modifier = Modifier.padding(top = 7.dp),
+            tags = listOf("inspector_image_fit", "inspector_image_fill")
+        )
+    }
+
+    // Mockup 21 order: summary -> scrub grid -> typography -> align.
+    if (node.type == NodeType.TEXT) {
+        val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
+            ?: if (state.themeDark) "#121211" else "#F4F1EA"
+        com.example.inkstudio.ui.components.TextTypographyCard(
+            node = node,
+            backgroundHex = boardBg,
+            recentColors = state.recentColors,
+            onUpdateNode = { record, updater -> vm.updateSelectedNode(record, updater) },
+            onApplyTextColor = { hex ->
+                vm.updateSelectedNode(true) { n -> n.copy(textColorHex = hex) }
+                vm.recordRecentColor(hex)
+                vm.announce("Applied text color $hex")
+            }
+        )
+    }
+
+    WebSecRow("ALIGN", "TO BOARD", pal)
+    com.example.inkstudio.ui.components.AlignCard(
+        colors = pass6Colors,
+        onAlign = vm::alignSelection,
+        modifier = Modifier.padding(top = 7.dp).testTag("inspector_align_card")
+    )
+    Spacer(Modifier.height(10.dp))
 
     WebSecRow("CONSTRAINTS", "PINS", pal)
     Column(
@@ -1558,6 +1650,16 @@ private fun WebLayerInspector(
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
         onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
     )
+    // Style order: Fill & Stroke card -> gradient -> Style & Repeat (one place only).
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
     WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
@@ -1634,15 +1736,6 @@ private fun WebLayerInspector(
         },
         onSetStartBoard = vm::setPrototypeStartBoard,
         onPreview = { vm.setPrototypePreviewOpen(true) }
-    )
-    com.example.inkstudio.ui.components.StyleAndRepeatCard(
-        hasCopiedStyle = state.copiedStyle != null,
-        colors = pass6Colors,
-        onCopyStyle = vm::copySelectedStyle,
-        onPasteStyle = vm::pasteStyleToSelected,
-        onSaveSymbol = { vm.saveSelectedAsComponent() },
-        onRepeatGrid = vm::repeatSelectedGrid,
-        onRepeatRadial = vm::repeatSelectedRadial
     )
     com.example.inkstudio.ui.components.SavedSymbolsStrip(
         symbols = state.savedComponents,
