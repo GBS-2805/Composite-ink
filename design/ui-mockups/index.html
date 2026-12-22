@@ -26,20 +26,20 @@
         <button type="button" data-w-btn="430">430</button>
       </div>
     </div>
-    <span class="tb-note">All <b>12</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
+    <span class="tb-note">All <b>14</b> screens update · height <b>852</b> · link with <b>?theme=light&amp;w=320</b></span>
   </div>
 
   <header class="hero">
     <div>
       <div class="hero-kicker">Ink Studio · Android · UI mockups · Round 2</div>
       <h1>Calmer chrome.<br /><em>Clearer modes.</em> Thumbs first.</h1>
-      <p>Twelve phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, and the 3 × 3 export grid. Design proposals in HTML only — no app source is touched.</p>
+      <p>Fourteen phone screens, 852 px tall, shown at 393 px wide by default. Use the bar above to switch dark and light, and to resize all screens to 320, 343 or 430 px. Round 2 follows AI Studio's commit <span class="mono">a938690</span>: board switcher strip, Inspector sub-tabs with scrub chips, Flow links, prototype player, nudge pad, loop modes, the 3 × 3 export grid, and the new Add / Tools pop-ups that replace the corner wheels. Design proposals in HTML only — no app source is touched.</p>
     </div>
     <div class="hero-meta">
       <span class="chip"><span class="pip"></span><b>Branch</b> design/ui-mockups</span>
       <span class="chip"><b>Dark + light</b></span>
       <span class="chip"><b>320 · 343 · 393 · 430</b> px</span>
-      <span class="chip"><b>12</b> screens</span>
+      <span class="chip"><b>14</b> screens</span>
       <span class="chip"><b>0</b> app files changed</span>
     </div>
   </header>
@@ -53,7 +53,7 @@
     </div>
     <div>
       <h4>Checked and not checked</h4>
-      <p>Checked in Chromium: all twelve screens at 320, 343, 393 and 430 px in dark and light (96 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
+      <p>Checked in Chromium: all fourteen screens at 320, 343, 393 and 430 px in dark and light (112 renders from this one page), with a script for controls past the phone or sheet edge, clipped text, sheets taller than their frame, and overlapping controls. Not checked yet: font scale above 1, long or translated labels, RTL, a real Android device, and Android system bars.</p>
     </div>
   </section>
 
@@ -118,7 +118,13 @@
     pill: S('<rect x="3.5" y="9" width="17" height="6" rx="3"/>'),
     heading: S('<path d="M5 5v14M19 5v14M5 12h14"/>'),
     badge: S('<circle cx="12" cy="12" r="6.5"/><path d="M9.5 12h5"/>'),
-    divider: S('<path d="M4 12h16"/>')
+    divider: S('<path d="M4 12h16"/>'),
+    shapes: S('<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><circle cx="16.6" cy="16.6" r="3.9"/><path d="M16.6 3.6l4 6.6h-8z"/>'),
+    direct: S('<path d="M5 3.6l11.4 6.6-5.1 1.5-1.8 5z"/><circle cx="18.4" cy="18.4" r="2"/>'),
+    curvePen: S('<path d="M4 18c5 0 5-12 10-12 3 0 4 2 6 4"/><circle cx="4" cy="18" r="1.8" fill="currentColor" stroke="none"/><circle cx="14" cy="6" r="1.8" fill="currentColor" stroke="none"/><circle cx="20" cy="10" r="1.8" fill="currentColor" stroke="none"/>'),
+    text: S('<path d="M5 6.5v-2h14v2M12 4.5v15M9 19.5h6"/>'),
+    picker: S('<path d="M14.5 4.5l5 5M16.5 2.5l5 5-2.4 2.4-5-5zM13.5 7.5L4.8 16.2l-1.2 4.4 4.4-1.2 8.7-8.7"/>'),
+    chevUp: S('<path d="M6 14.5l6-6 6 6"/>', 'stroke-width="2.2"')
   };
 
   /* ---------- shared chrome ---------- */
@@ -167,13 +173,30 @@
     return '<div class="pills-row"><button class="tool-pill">' + I.plus + 'Add</button>' +
       '<button class="tool-pill' + (toolsHot ? ' hot' : '') + '">' + (toolsHot ? I.pen + 'Pen' : I.cursor + 'Tools') + '</button></div>';
   };
+  var trayPills = function (open, label, hot) {
+    var row = '<div class="pills-row tray-pills">';
+    if (open === 'add') {
+      row += '<button class="tool-pill open">' + I.plus + 'Add' + I.chevUp + '</button>';
+    } else {
+      row += '<button class="tool-pill">' + I.plus + 'Add</button>';
+    }
+    if (open === 'tools') {
+      row += '<button class="tool-pill open' + (hot ? ' hot' : '') + '">' + I.cursor + label + I.chevUp + '</button>';
+    } else {
+      row += '<button class="tool-pill">' + I.cursor + 'Tools</button>';
+    }
+    return row + '</div>';
+  };
+  var popTile = function (icon, name, on) {
+    return '<button class="pop-tile' + (on ? ' on' : '') + '"><span class="pop-ico">' + icon + '</span><span class="pop-name">' + name + '</span>' + (on ? '<span class="pop-check">' + I.check + '</span>' : '') + '</button>';
+  };
   var artboardBase = function (opts) {
     opts = opts || {};
     var card = opts.sel
       ? '<div class="card"><div class="selbox"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="rot"></i><span class="dim">148 × 92 · Card</span></div><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>'
       : '<div class="card"><b>Weekly report</b><p>Your highlights, summarised every Monday morning.</p><div class="cta">VIEW REPORT →</div></div>';
     return '<div class="artboard"><div class="over">INK STUDIO</div><h3>First board</h3>' +
-      '<p class="copy">Tap any layer to edit it. Drag the corner wheels to switch tools.</p>' +
+      '<p class="copy">Tap any layer to edit it. Use Add and Tools to switch sources and tools.</p>' +
       '<div class="seg"><span class="on">Overview</span><span>Activity</span><span>Settings</span></div>' + card +
       (opts.glow === false ? '' : '<div class="glow"></div>') + (opts.extra || '') + '</div>';
   };
@@ -507,6 +530,52 @@
       '</div>' +
       '<div class="sheet-foot"><span><b>Loop plays forward · Bounce plays back</b></span><span>4 tracks</span></div>' +
       '</div>' + homebar
+  });
+
+  /* ---------- render ---------- */
+  /* 13 Add pop-up */
+  screens.push({
+    id: 'tray-add', num: '13', kicker: 'Canvas · Add pop-up', title: 'Left side: assets, one tap',
+    why: 'The Add pill opens a small pop-up that rises from it. The five asset sources the left wheel used to carry are one tap away; no full sheet, no scrim.',
+    bullets: [
+      '<b>Just the options.</b> A small floating menu rises right above <b>Add</b>. No title, no close button, no bottom panel: only the five picks.',
+      '<b>Five quick picks.</b> Shapes, Kits, Images, Icons and Plug-ins, each with an icon and a name. One tap opens the full sheet on that tab.',
+      '<b>Closes fast.</b> Tap a pick, the pill again, the canvas outside, or Back. The canvas stays at full brightness while the pop-up is open.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ glow: false }) + '</div>' +
+      '<div class="quick-dock">' +
+      '<div class="pop pop-left" role="menu" aria-label="Add options"><div class="pop-grid">' +
+      popTile(I.shapes, 'Shapes', false) +
+      popTile(I.grid, 'Kits', false) +
+      popTile(I.image, 'Images', false) +
+      popTile(I.sparkle, 'Icons', false) +
+      popTile(I.link, 'Plug-ins', false) +
+      '</div></div>' +
+      trayPills('add') + dock(true, true) + '</div>' + homebar
+  });
+
+  /* 14 Tools pop-up */
+  screens.push({
+    id: 'tray-tools', num: '14', kicker: 'Canvas · Tools pop-up', title: 'Right side: tools, one tap',
+    why: 'The Tools pill opens a small pop-up that rises from it. The tools the right wheel used to carry are one tap away, and the old double-tap sub-modes are now their own rows.',
+    bullets: [
+      '<b>Just the options.</b> The same small floating menu rises right above <b>Tools</b>, with only the six tool picks. The pill shows the active tool name.',
+      '<b>Six tools, one tap.</b> Select, Direct Select, Pen, Curvature Pen, Text and Picker. The current tool has the accent row and a check.',
+      '<b>Sub-modes are rows.</b> Select / Direct Select and Pen / Curvature Pen were double-taps on the wheel. Now each is its own row, so it takes one tap. Pen closes the pop-up and shows the mode bar.'
+    ],
+    body: chrome() +
+      '<div class="stage">' + artboardBase({ glow: false }) + '</div>' +
+      '<div class="quick-dock">' +
+      '<div class="pop pop-right" role="menu" aria-label="Tools options"><div class="pop-grid">' +
+      popTile(I.cursor, 'Select', true) +
+      popTile(I.direct, 'Direct Select', false) +
+      popTile(I.pen, 'Pen', false) +
+      popTile(I.curvePen, 'Curvature Pen', false) +
+      popTile(I.text, 'Text', false) +
+      popTile(I.picker, 'Picker', false) +
+      '</div></div>' +
+      trayPills('tools', 'Select', false) + dock(true, true) + '</div>' + homebar
   });
 
   /* ---------- render ---------- */

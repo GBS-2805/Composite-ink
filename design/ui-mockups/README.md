@@ -9,13 +9,13 @@ No file under `app/` is changed.
 
 | File | What it is |
 |---|---|
-| `index.html` | The mockup board. A small inline script builds the twelve phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
+| `index.html` | The mockup board. A small inline script builds the fourteen phones from one `SCREENS` array; the toolbar switches theme and width for all of them. |
 | `mockup.css` | Shared styles. Dark and light tokens follow `ui/theme/Theme.kt` (Plus Jakarta Sans, JetBrains Mono; dark bg `#0A0A0C`, ink `#F2EEE6`, lavender `#E2B6F6`; light bg `#EFECE4`, ink `#121211`, lavender `#B583CE`; orange `#FF6A2B` / `#E75911`; cobalt `#638BFF` / `#2457D6`). |
 | `fonts/` | Copies of `public/fonts/plus-jakarta-sans.ttf` and `jetbrains-mono.ttf` so the page works offline. |
 
 ## Variants
 
-Every screen is the same screen at every setting. The page switches all twelve at once.
+Every screen is the same screen at every setting. The page switches all fourteen at once.
 
 | Setting | Values |
 |---|---|
@@ -97,6 +97,19 @@ mockups are copied under `public/` or opened from disk.
     on, Links on), four one-tap presets (Rise & fade, Pop in, Slide left, Pulse), and a
     compact timeline with the LOOP chip, onion and paths toggles, a ruler, two keyframe
     lanes and a playhead.
+13. **Canvas · Add pop-up (left side).** The `Add` pill opens a small floating menu of
+    options right above it, with only the five asset sources that replace the left wheel:
+    Shapes, Kits, Images, Icons and Plug-ins (icon and name per row). No title, no close
+    button, no bottom panel. One tap opens the existing full sheet on that tab. The pill
+    shows the accent state and an up chevron; the canvas stays at full brightness.
+14. **Canvas · Tools pop-up (right side).** The `Tools` pill opens the same options-only
+    menu above it, with the six tools that replace the right wheel: Select, Direct Select,
+    Pen, Curvature Pen, Text and Picker. The current tool (Select) has the accent row and a
+    check. The old double-tap sub-modes are now their own rows, so each takes one tap. The
+    pill shows the active tool name.
+
+Screens 13 and 14 show the Add / Tools quick pop-ups from the combined plan (Stage 1).
+They use `tray-add` and `tray-tools` as their phone ids.
 
 ## Where each screen maps in Compose
 
@@ -109,6 +122,7 @@ mockups are copied under `public/` or opened from disk.
 | 08 Export | `ui/sheets/WebPanelsB.kt` (Export panel) |
 | 10 Prototype player, 11 Flow map | `ui/components/PrototypePreviewOverlay.kt`, `PhoneFlowComponents.kt`, `engine/QuickFlowMath.kt` |
 | 12 Motion | `ui/sheets/WebPanelsBAssets.kt` (motion controls), `TimelinePocket.kt` |
+| 13 Add pop-up, 14 Tools pop-up | `MainActivity.kt`, `ui/components/EditorChrome.kt`, new `CanvasToolPop.kt` (anchored pop-up); asset picks open `WebStudioSheet.kt` (`SheetTab.SHAPES / KITS / IMAGES / ICONS / FIGMA`) |
 
 ## Merge plan with AI Studio
 
@@ -119,15 +133,16 @@ feature branch, rebased on the latest `origin/main`, and only then pushed to `ma
 
 ## Checked / not checked
 
-Checked in Chromium from this page, 96 renders (12 screens × 2 themes × 4 widths):
+Checked in Chromium from this page, 112 renders (14 screens × 2 themes × 4 widths):
 
 - Each phone was scripted at desktop viewport (so the page's narrow-screen zoom does not
-  skew rects) for: any control past the phone edge; any control past its sheet edge, above
-  the sheet or below its bottom; sheet content taller than the sheet; any leaf element with
-  clipped vertical text (`scrollHeight > clientHeight` under hidden overflow); a `.tabs`
-  row wider than its box; the Flow map note touching the action bar; and pairwise overlap
-  of every control (buttons, tabs, chips, tiles, cards, switches, steppers, D-pad keys,
-  flow links). Result: `[]` at all 8 theme × width settings.
+  skew rects) for: any control past the phone edge; any control past its sheet or pop-up
+  edge, above it or below its bottom; sheet content taller than its frame; any leaf
+  element with clipped vertical or horizontal text under hidden overflow; a `.tabs` row
+  wider than its box; the Flow map note touching the action bar; and pairwise overlap of
+  every control (buttons, tabs, chips, tiles, cards, switches, steppers, D-pad keys, flow
+  links, pop-up rows, pop-ups and pills). Result: `[]` at all 8 theme ×
+  width settings, including the two pop-up screens.
 - Overlaps kept on purpose: the first-run coach card over the dimmed artboard, the coach
   ring on the Tools pill, and the nudge pad over the artboard. These are excluded from the
   control overlap list; their own buttons are still checked for overlap.
@@ -142,9 +157,35 @@ Checked in Chromium from this page, 96 renders (12 screens × 2 themes × 4 widt
 - Looked at: dark 393 shots of Canvas, Inspector Layout, Library, Export, Nudge pad,
   Prototype player, Flow map and Motion; light 393 Canvas, Prototype player and Export;
   dark 393 Flow map; light 320 Motion; light 430 Motion; light 343 Library; light 393
-  editor. Proof images: 96 PNGs at
-  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion}.png`
-  in the workspace root (gitignored there).
+  editor; and the two pop-up screens at dark 393, 430 and 320, light 320, 343, 393 and
+  430.
+  Proof images: 112 PNGs at
+  `proof/ui-mockups/variants/{dark,light}-{320,343,393,430}-{editor,pen,inspector,inspector-style,inspector-flow,library,firstrun,export,nudge,prototype,flowmap,motion,tray-add,tray-tools}.png`
+  in the workspace root (gitignored there). All 112 shots were retaken for this addendum
+  and checked by PNG size (expected 432 / 463 / 531 / 581 × 1150 px): 112 ok, 0 bad. A
+  capture call must set the 1700 px viewport first, or the page's narrow-screen rule
+  scales the phone and the shot is cropped.
+
+### Round 2 addendum: Add / Tools quick pop-ups (2026-12-22)
+
+- Added screens `13 tray-add` and `14 tray-tools`: a small pop-up menu of options that
+  rises from the Add or Tools pill, and picks on one tap. Three drafts: a full-width
+  slide-up tray, then a pop-up card with a title and close button, then the final one —
+  only the options, a plain floating list above the pill. No title, no close button, no
+  bottom panel. Close: tap an option, the pill again, the canvas outside, or Back. The
+  artboard copy now names Add and Tools instead of the corner wheels.
+- Added `.quick-dock`, `.pop`, `.pop-left`, `.pop-right`, `.pop-grid`,
+  `.pop-tile` (`.on`), `.pop-ico`, `.pop-name`, `.pop-check`, `.tray-pills`,
+  `.tool-pill.open` and narrow rules for 343 and 320.
+- Rows are icon + name, one per line: 5 for Add, 6 for Tools. The active tool has the
+  accent row and a check. Fixed along the way: grid tiles shortened `Direct Select` and
+  `Curvature Pen` to `Direct S…` and `Curvatu…`; the list shows both names in full at 320,
+  343, 393 and 430 (seen in the shots).
+- Check extended with `.pop`, `.pop-tile`, a "past pop-up" box rule, a horizontal-clip
+  rule, and rules that the row text stays inside its tile and clear of the check; all 14
+  screens at 8 settings returned `[]`.
+- Proof: the 16 pop-up PNGs were taken again after the list change; the other 96 shots
+  are unchanged (the artboard copy did not change in this pass).
 - Toolbar: exercised earlier in round 1 (Light and 320 clicked; `data-theme`, `data-w`
   and the phone width updated). In round 2 the same listeners and `?theme=&w=` deep link
   code are unchanged; the check set `dataset.theme` / `dataset.w` directly.

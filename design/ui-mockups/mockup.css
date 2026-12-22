@@ -928,6 +928,28 @@ html[data-w="343"] .player-bar, html[data-w="320"] .player-bar { gap: 7px; paddi
 html[data-w="343"] .quick-tile { height: 46px; }
 html[data-w="343"] .block-card + .block-card { margin-top: 6px; }
 
+/* Add / Tools quick pop-ups (mockup screens 13, 14) */
+.quick-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; padding: 0 14px 34px; display: flex; flex-direction: column; gap: 9px; }
+.tray-pills { padding: 0; }
+.tool-pill.open { border-color: var(--sel-border); background: var(--sel-bg); box-shadow: var(--shadow-float), 0 0 0 4px rgba(226, 182, 246, .08); }
+.tool-pill.open svg:last-child { width: 14px; height: 14px; color: var(--lav-text); }
+.pop { position: relative; width: 178px; padding: 6px; border-radius: 18px; background: var(--coach-bg); border: 1px solid var(--line2); box-shadow: 0 22px 44px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.pop-left { align-self: flex-start; }
+.pop-right { align-self: flex-end; }
+.pop-grid { display: flex; flex-direction: column; gap: 2px; }
+.pop-tile { width: 100%; height: 40px; padding: 0 8px 0 7px; border-radius: 11px; border: 1px solid transparent; background: transparent; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); text-align: left; min-width: 0; }
+.pop-ico { flex: none; display: grid; place-items: center; color: var(--muted); }
+.pop-ico svg { width: 15px; height: 15px; display: block; }
+.pop-name { min-width: 0; white-space: nowrap; }
+.pop-check { margin-left: auto; flex: none; display: grid; place-items: center; color: var(--lav-text); }
+.pop-check svg { width: 14px; height: 14px; display: block; }
+.pop-tile.on { border-color: var(--sel-border); background: var(--sel-bg); }
+.pop-tile.on .pop-ico { color: var(--lav-text); }
+html[data-w="343"] .pop { width: 172px; }
+html[data-w="343"] .pop-tile, html[data-w="320"] .pop-tile { height: 38px; }
+html[data-w="320"] .pop { width: 164px; padding: 5px; }
+html[data-w="320"] .pop-tile { font-size: 11.5px; gap: 7px; }
+
 /* ---------- responsive board ---------- */
 
 @media (max-width: 900px) {
