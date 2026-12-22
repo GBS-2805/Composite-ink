@@ -97,8 +97,9 @@ import com.example.inkstudio.ui.components.CanvasBottomState
 import com.example.inkstudio.ui.components.CanvasPopSide
 import com.example.inkstudio.ui.components.CanvasToolDock
 import com.example.inkstudio.ui.components.EditorBottomControls
-import com.example.inkstudio.ui.components.MobileGuide
+import com.example.inkstudio.ui.components.FirstRunTipsOverlay
 import com.example.inkstudio.ui.components.SelectionActionBar
+import com.example.inkstudio.ui.canvas.showsBottomChrome
 import com.example.inkstudio.ui.components.canvasBottomState
 import com.example.inkstudio.ui.components.selectionLeadLabel
 import com.example.inkstudio.ui.components.StudioTopBar
@@ -147,10 +148,10 @@ fun InkStudioApp(
     }
     val hostContext = androidx.compose.ui.platform.LocalContext.current
     var showGuide by rememberSaveable { mutableStateOf(false) }
-    var guideChecked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(isExpanded, state.destination) {
-        if (!guideChecked && !isExpanded && state.destination == StudioDestination.CANVAS) {
-            guideChecked = true
+    // Stage 11: show the coach once. Settings > Help resets GuidePrefs and closes
+    // the sheet, which lands here and shows the guide again.
+    LaunchedEffect(isExpanded, state.destination, state.activeSheet, state.prototypePreviewOpen) {
+        if (!isExpanded && state.destination == StudioDestination.CANVAS && state.activeSheet == null && !state.prototypePreviewOpen) {
             if (!GuidePrefs.isDone(hostContext)) showGuide = true
         }
     }
@@ -178,7 +179,10 @@ fun InkStudioApp(
         selectedNodes[0].pieceClip == null
     val canUngroup = selOneGroup || selBlockOne
     val thumbChromeVisible = !focusMode && state.activeSheet == null && expandedSide == null
-    val showSelectionBar = thumbChromeVisible && state.selectedIds.isNotEmpty() && state.editingTextNodeId == null
+    // Stage 12: the keyboard replaces the pills, dock, selection bar and quick bar
+    // while a text layer or a block atom is edited.
+    val bottomChrome = showsBottomChrome(state)
+    val showSelectionBar = thumbChromeVisible && bottomChrome && state.selectedIds.isNotEmpty() && !state.nudgePadVisible
     val showSnackbar = !focusMode && state.activeSheet == null && expandedSide == null && state.announcement.isNotBlank()
     val zoomOut = {
         vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom / 1.18f)))
@@ -208,7 +212,7 @@ fun InkStudioApp(
     val emptyBoard = bottomState == CanvasBottomState.EMPTY_BOARD
     val hintStartTool = remember { state.activeTool }
     var hintCleared by remember { mutableStateOf(false) }
-    val hintVisible = thumbChromeVisible && bottomState == CanvasBottomState.NO_SELECTION &&
+    val hintVisible = thumbChromeVisible && bottomChrome && bottomState == CanvasBottomState.NO_SELECTION &&
         state.editingTextNodeId == null && openPop == null && !hintCleared &&
         state.activeTool == hintStartTool
     LaunchedEffect(state.activeTool) {
@@ -221,6 +225,10 @@ fun InkStudioApp(
         if (state.selectedIds.isNotEmpty()) hintCleared = true
     }
     LaunchedEffect(state.nudgePadVisible) { if (state.nudgePadVisible) openPop = null }
+    // Stage 4: the pad closes with the last selection.
+    LaunchedEffect(state.selectedIds.isEmpty()) {
+        if (state.selectedIds.isEmpty() && state.nudgePadVisible) vm.setNudgePadVisible(false)
+    }
     LaunchedEffect(singleSelectedNode?.id) {
         rotateDragLast = null
         rotateDragPushed = false
@@ -549,7 +557,7 @@ fun InkStudioApp(
                                 BlankBoardPlaceholder(modifier = Modifier.fillMaxSize())
                             }
 
-                            if (thumbChromeVisible) {
+                            if (thumbChromeVisible && bottomChrome) {
                                 EditorBottomControls(
                                     canUndo = state.canUndo && !emptyBoard,
                                     canRedo = state.canRedo && !emptyBoard,
@@ -610,19 +618,33 @@ fun InkStudioApp(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
-                                if (state.nudgePadVisible) {
-                                    val firstSel = selectedNodes.firstOrNull()
-                                    com.example.inkstudio.ui.components.OnCanvasNudgePad(
-                                        stepPx = state.nudgeStepPx,
-                                        selectionLabel = if (selectedNodes.size == 1 && firstSel != null) firstSel.name else "${selectedNodes.size} layers",
-                                        coordsLabel = firstSel?.let { "X ${Math.round(it.x)} · Y ${Math.round(it.y)}" } ?: "",
-                                        onNudge = vm::nudgeSelected,
-                                        onCycleStep = vm::cycleNudgeStep,
-                                        onCenter = vm::centerSelectedOnArtboard,
-                                        onClose = { vm.setNudgePadVisible(false) },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                            }
+
+                            // Stage 4: the pad sits in its own layer; the selection bar
+                            // and the quick bar hide while it is open.
+                            if (thumbChromeVisible && bottomChrome && state.nudgePadVisible && state.selectedIds.isNotEmpty()) {
+                                val firstSel = selectedNodes.firstOrNull()
+                                val padLabel = if (selectedNodes.size == 1 && firstSel != null) {
+                                    firstSel.name.uppercase()
+                                } else {
+                                    "${selectedNodes.size} LAYERS"
                                 }
+                                val boxX = selectedNodes.minOfOrNull { it.x } ?: 0f
+                                val boxY = selectedNodes.minOfOrNull { it.y } ?: 0f
+                                com.example.inkstudio.ui.components.OnCanvasNudgePad(
+                                    stepPx = state.nudgeStepPx,
+                                    selectionLabel = padLabel,
+                                    coordsLabel = if (selectedNodes.isEmpty()) "" else "X ${Math.round(boxX)} · Y ${Math.round(boxY)}",
+                                    onNudge = vm::nudgeSelected,
+                                    onCycleStep = vm::cycleNudgeStep,
+                                    onCenter = vm::centerSelectedOnArtboard,
+                                    onClose = { vm.setNudgePadVisible(false) },
+                                    onOpenLayers = {
+                                        vm.setNudgePadVisible(false)
+                                        vm.openSheet(SheetTab.LAYERS)
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
 
                             // Stage 1b: tap outside a quick pop-up to close it.
@@ -637,7 +659,7 @@ fun InkStudioApp(
                                         .testTag("canvas_pop_dismiss")
                                 )
                             }
-                            if (thumbChromeVisible) {
+                            if (thumbChromeVisible && bottomChrome) {
                                 CanvasToolDock(
                                     open = openPop,
                                     activeTool = state.activeTool,
@@ -1009,8 +1031,8 @@ fun InkStudioApp(
                 )
             }
 
-            if (showGuide && !isExpanded && state.destination == StudioDestination.CANVAS) {
-                MobileGuide(onDone = {
+            if (showGuide && !isExpanded && state.destination == StudioDestination.CANVAS && state.activeSheet == null) {
+                FirstRunTipsOverlay(onDismiss = {
                     GuidePrefs.markDone(hostContext)
                     showGuide = false
                 })

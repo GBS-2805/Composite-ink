@@ -44,6 +44,14 @@ class GuidePrefsTest {
     }
 
     @Test
+    fun oldV1KeyDoesNotHideTheRebuiltCoach() {
+        clearPrefs()
+        // A user who finished the old guide keeps that old key; Stage 11 bumped to v2.
+        app.getSharedPreferences("ink-prefs", Context.MODE_PRIVATE).edit().putBoolean("mobile_guide_v1", true).commit()
+        assertFalse(GuidePrefs.isDone(app))
+    }
+
+    @Test
     fun resetMakesItUndoneAgain() {
         clearPrefs()
         GuidePrefs.markDone(app)
