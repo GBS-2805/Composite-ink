@@ -448,7 +448,13 @@ data class DesignTokens(
     val inkHex: String,
     val mutedHex: String,
     val radius: Float,
-    val spacing: Float
+    val spacing: Float,
+    val gridSize: Float = 8f,
+    val displayFont: String = "Space Grotesk",
+    val bodyFont: String = "Inter",
+    val monoFont: String = "JetBrains Mono",
+    val strokeWidth: Float = 1.5f,
+    val paperBgHex: String = "#EFECE4"
 )
 
 data class CanvasViewport(

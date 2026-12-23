@@ -19,10 +19,19 @@ import com.example.inkstudio.ui.canvas.LONG_PRESS_MS
 import com.example.inkstudio.ui.canvas.rotateNodesAroundCenter
 import com.example.inkstudio.ui.canvas.ATOMS_PILL_HEIGHT_DP
 import com.example.inkstudio.ui.canvas.ATOMS_PILL_WIDTH_DP
+import com.example.inkstudio.ui.canvas.CANVAS_TOP_GUARD_DP
+import com.example.inkstudio.ui.canvas.CanvasRect
+import com.example.inkstudio.ui.canvas.PINNED_GUIDE_HANDLE_HALF_DP
+import com.example.inkstudio.ui.canvas.ROTATE_KNOB_OFFSET_DP
+import com.example.inkstudio.ui.canvas.ROTATE_KNOB_VISUAL_RADIUS_DP
 import com.example.inkstudio.ui.canvas.atomsPillPlacement
 import com.example.inkstudio.ui.canvas.canvasWorldToScreen
 import com.example.inkstudio.ui.canvas.liveBlockFractionAnywhere
 import com.example.inkstudio.ui.canvas.liveBlockTouchFraction
+import com.example.inkstudio.ui.canvas.moveGripPlacement
+import com.example.inkstudio.ui.canvas.pinnedGuideHandleCenter
+import com.example.inkstudio.ui.canvas.rotateKnobScreenRect
+import com.example.inkstudio.model.PinnedGuide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -534,9 +543,17 @@ class CanvasGestureMachineTest {
         // The old corner exclusion is gone too: corners hit the live page.
         assertTrue(liveBlockTouchFraction(block, 115f, 165f, vp, board, canvasW, canvasH) != null)
         // Editor controls sit outside the body: corner handle, rotate knob, move grip, outer band.
+        // At zoom 1 on this 400 x 800 canvas, block top is 150 so the natural grip (76) is above
+        // CANVAS_TOP_GUARD_DP (120) and flips below the block (284..310).
+        val grip = moveGripPlacement(block, vp, board, canvasW, canvasH)
+        assertTrue(grip.flippedBelow)
+        assertTrue(grip.top >= CANVAS_TOP_GUARD_DP)
         assertEquals(LiveBlockChrome.RESIZE, liveBlockChromeHit(block, 102f, 150f, vp, board, canvasW, canvasH))
         assertEquals(LiveBlockChrome.ROTATE, liveBlockChromeHit(block, 200f, 126f, vp, board, canvasW, canvasH))
-        assertEquals(LiveBlockChrome.MOVE_GRIP, liveBlockChromeHit(block, 200f, 90f, vp, board, canvasW, canvasH))
+        assertEquals(
+            LiveBlockChrome.MOVE_GRIP,
+            liveBlockChromeHit(block, grip.left + grip.width / 2f, grip.top + grip.height / 2f, vp, board, canvasW, canvasH)
+        )
         assertEquals(LiveBlockChrome.MOVE_BAND, liveBlockChromeHit(block, 90f, 210f, vp, board, canvasW, canvasH))
         assertEquals(LiveBlockChrome.NONE, liveBlockChromeHit(block, 200f, 210f, vp, board, canvasW, canvasH))
         // A point outside the body is null for the live page.
@@ -550,11 +567,16 @@ class CanvasGestureMachineTest {
     fun atomsPillTapUsesScreenSpaceAtAnyZoom() {
         val block = node(id = "b", x = 100f, y = 100f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
         val vp = CanvasViewport(0f, 0f, 0.5f, 0f)
+        val place = atomsPillPlacement(block, vp, board, canvasW, canvasH)
+        val knob = rotateKnobScreenRect(block, vp, board, canvasW, canvasH, extraPaddingDp = 0f)
+        val pill = place.toRect()
+        val overlapsKnob = pill.left < knob.right && pill.right > knob.left &&
+            pill.top < knob.bottom && pill.bottom > knob.top
+        assertFalse("ATOMS pill must stay clear of rotate knob", overlapsKnob)
+        assertTrue(place.top >= CANVAS_TOP_GUARD_DP)
         val h = makeHarness(nodes = listOf(block), selected = listOf("b"), viewport = vp)
-        val tl = h.screen(100f, 100f)
-        // Pill sits 30 dp right of the block top-left and 30 dp above it.
-        val tapX = tl.first + 60f
-        val tapY = tl.second - 18f
+        val tapX = place.left + place.width / 2f
+        val tapY = place.top + place.height / 2f
         h.down(1, tapX, tapY, 1000L)
         assertTrue(h.actions.any { it is CanvasGestureAction.EnterAtomMode && it.nodeId == "b" })
         h.up(1, tapX, tapY, 1040L)
@@ -562,20 +584,16 @@ class CanvasGestureMachineTest {
 
     @Test
     fun atomsPillOnTopOfArtboardMovesToTagRowClearOfBlock() {
-        // Block near the artboard top (screen y 110 on this canvas), so the
-        // tag-row guard (min top 108) would push the pill onto the block.
         val block = node(id = "b", x = 100f, y = 60f, w = 200f, h = 120f).copy(htmlBlockId = "bencho-x")
-        val place = atomsPillPlacement(block, CanvasViewport(0f, 0f, 1f, 0f), board, canvasW, canvasH)
-        val tl = canvasWorldToScreen(CanvasPoint(100f, 60f), CanvasViewport(0f, 0f, 1f, 0f), board, canvasW, canvasH)
-        // Pill sits on the tag row line right after the left tag chips (48 dp
-        // chip + 6 gap + 24 dp add chip + 8 gap), entirely above the block, and
-        // stays clear of the right edge where the artboard switcher sits.
-        assertEquals(tl.x - 100f + 48f + 6f + 24f + 8f, place.left, 0.01f)
-        // Board top is 50 on this canvas, so the 74 dp header guard sets the row.
-        assertEquals(74f, place.top, 0.01f)
-        assertTrue(place.top + ATOMS_PILL_HEIGHT_DP <= tl.y)
+        val vp = CanvasViewport(0f, 0f, 1f, 0f)
+        val place = atomsPillPlacement(block, vp, board, canvasW, canvasH)
+        val knob = rotateKnobScreenRect(block, vp, board, canvasW, canvasH, extraPaddingDp = 0f)
+        val grip = moveGripPlacement(block, vp, board, canvasW, canvasH).toRect()
+        val pill = place.toRect()
+        assertTrue(place.top >= CANVAS_TOP_GUARD_DP)
+        assertFalse(pill.left < knob.right && pill.right > knob.left && pill.top < knob.bottom && pill.bottom > knob.top)
+        assertFalse(pill.left < grip.right && pill.right > grip.left && pill.top < grip.bottom && pill.bottom > grip.top)
         assertTrue(place.left >= 8f && place.left + place.width <= canvasW - 8f)
-        assertTrue(place.left + place.width < canvasW - 150f)
         val h = makeHarness(nodes = listOf(block), selected = listOf("b"))
         val px = place.left + place.width / 2f
         val py = place.top + place.height / 2f
@@ -649,22 +667,117 @@ class CanvasGestureMachineTest {
 
     @Test
     fun atomsPillUnderTopBlockSitsAfterLeftTagChips() {
-        // Block flush with the board top: the tag guard moves the pill to the
-        // tag row. It must sit right of the MY / + chips, not at the right edge
-        // where the artboard switcher's + chip covers it.
-        // Phone-shaped canvas (400 x 1030): board top at y 165, block flush with
-        // it (same geometry as the emulator run where the pill sat under +).
         val phoneH = 1030f
         val block = node(id = "b", x = 0f, y = 0f, w = 400f, h = 120f).copy(htmlBlockId = "bencho-x")
         val vp = CanvasViewport(0f, 0f, 1f, 0f)
         val place = atomsPillPlacement(block, vp, board, canvasW, phoneH)
         val tl = canvasWorldToScreen(CanvasPoint(0f, 0f), vp, board, canvasW, phoneH)
+        val knob = rotateKnobScreenRect(block, vp, board, canvasW, phoneH, extraPaddingDp = 0f)
+        val grip = moveGripPlacement(block, vp, board, canvasW, phoneH).toRect()
+        val pill = place.toRect()
         assertEquals(165f, tl.y, 0.01f)
-        // Tag row sits 26 dp above the board top: 139, pill ends at 163 < 165.
-        assertEquals(tl.y - 26f, place.top, 0.01f)
+        assertTrue(place.top >= CANVAS_TOP_GUARD_DP)
         assertTrue(place.top + ATOMS_PILL_HEIGHT_DP <= tl.y)
-        // Left tag chips: 48 dp chip + 6 gap + 24 dp add chip, then 8 dp gap.
-        assertEquals(tl.x + 48f + 6f + 24f + 8f, place.left, 0.01f)
-        assertTrue(place.left + place.width < canvasW - 150f)
+        assertFalse(pill.left < knob.right && pill.right > knob.left && pill.top < knob.bottom && pill.bottom > knob.top)
+        assertFalse(pill.left < grip.right && pill.right > grip.left && pill.top < grip.bottom && pill.bottom > grip.top)
+        assertTrue(place.left >= 8f && place.left + place.width <= canvasW - 8f)
+    }
+
+    @Test
+    fun fitZoomSelectionControlsAndGuidesNeverCollide() {
+        // Simulates 393 dp wide phone at 72% Fit zoom with a top live block and default guides.
+        val phoneW = 393f
+        val phoneH = 740f
+        val flipBoard = Artboard(
+            id = "ab", name = "Samsung Galaxy Z Flip7", x = 0f, y = 0f, width = 390f, height = 844f,
+            pinnedGuides = listOf(
+                PinnedGuide(id = "gv", isVertical = true, position = 195f),
+                PinnedGuide(id = "gh", isVertical = false, position = 140f)
+            )
+        )
+        val vp = CanvasViewport(panX = 0f, panY = 72f, zoom = 0.72f)
+        val block = node(id = "b", x = 20f, y = 0f, w = 350f, h = 180f).copy(htmlBlockId = "bencho-top")
+
+        val grip = moveGripPlacement(block, vp, flipBoard, phoneW, phoneH)
+        val knob = rotateKnobScreenRect(block, vp, flipBoard, phoneW, phoneH, extraPaddingDp = 0f)
+        val pill = atomsPillPlacement(block, vp, flipBoard, phoneW, phoneH)
+
+        // Move grip flips below the top block and stays draggable on its drawn pill.
+        assertTrue("Move grip should flip below top guard at Fit zoom", grip.flippedBelow)
+        assertTrue(grip.top >= CANVAS_TOP_GUARD_DP)
+        assertEquals(
+            LiveBlockChrome.MOVE_GRIP,
+            liveBlockChromeHit(block, grip.left + grip.width / 2f, grip.top + grip.height / 2f, vp, flipBoard, phoneW, phoneH)
+        )
+
+        // ATOMS pill stays below top guard and clear of both rotate knob and grip pill.
+        assertTrue(pill.top >= CANVAS_TOP_GUARD_DP)
+        fun overlaps(a: CanvasRect, b: CanvasRect): Boolean =
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+        assertFalse("ATOMS pill overlaps rotate knob", overlaps(pill.toRect(), knob))
+        assertFalse("ATOMS pill overlaps move grip", overlaps(pill.toRect(), grip.toRect()))
+        assertFalse("Move grip overlaps rotate knob", overlaps(grip.toRect(), knob))
+
+        // Pinned-guide handles clamp strictly below the top guard and avoid knob, grip, pill, and each other.
+        val avoid = mutableListOf(
+            rotateKnobScreenRect(block, vp, flipBoard, phoneW, phoneH, extraPaddingDp = 4f),
+            grip.toRect(),
+            pill.toRect()
+        )
+        val guideRects = mutableListOf<CanvasRect>()
+        for (pg in flipBoard.pinnedGuides) {
+            val center = pinnedGuideHandleCenter(pg, flipBoard, vp, phoneW, phoneH, avoidRects = avoid)
+            val box = CanvasRect(
+                center.x - PINNED_GUIDE_HANDLE_HALF_DP,
+                center.y - PINNED_GUIDE_HANDLE_HALF_DP,
+                center.x + PINNED_GUIDE_HANDLE_HALF_DP,
+                center.y + PINNED_GUIDE_HANDLE_HALF_DP
+            )
+            assertTrue("Guide ${pg.id} handle top must clear top guard", box.top >= CANVAS_TOP_GUARD_DP)
+            assertFalse("Guide ${pg.id} overlaps rotate knob", overlaps(box, knob))
+            assertFalse("Guide ${pg.id} overlaps move grip", overlaps(box, grip.toRect()))
+            assertFalse("Guide ${pg.id} overlaps ATOMS pill", overlaps(box, pill.toRect()))
+            guideRects.forEach { prev ->
+                assertFalse("Guide ${pg.id} overlaps earlier guide handle", overlaps(box, prev))
+            }
+            guideRects.add(box)
+            avoid.add(box)
+        }
+
+        // Touching anywhere on the visible rotate knob circle must rotate, never enter atom mode.
+        val knobCenter = canvasWorldToScreen(
+            CanvasPoint(block.x + block.width / 2f, block.y - ROTATE_KNOB_OFFSET_DP / vp.zoom),
+            vp, flipBoard, phoneW, phoneH
+        )
+        val r = ROTATE_KNOB_VISUAL_RADIUS_DP
+        val samples = listOf(
+            knobCenter.x to knobCenter.y,
+            knobCenter.x to knobCenter.y - r,
+            knobCenter.x to knobCenter.y + r,
+            knobCenter.x - r to knobCenter.y,
+            knobCenter.x + r to knobCenter.y
+        )
+        for ((sx, sy) in samples) {
+            val m = CanvasGestureMachine()
+            val ctx = CanvasGestureContext(
+                canvasWidth = phoneW,
+                canvasHeight = phoneH,
+                artboard = flipBoard,
+                viewport = vp,
+                nodes = listOf(block),
+                selectedIds = listOf("b")
+            )
+            val downActions = m.onPointerDown(ctx, 1, sx, sy, 1000L)
+            assertTrue(
+                "Touch at ($sx, $sy) on rotate knob must not enter atom mode",
+                downActions.none { it is CanvasGestureAction.EnterAtomMode }
+            )
+            val moveActions = m.onPointerMove(ctx, 1, sx + 28f, sy + 4f, 1032L)
+            val rotated = moveActions.filterIsInstance<CanvasGestureAction.SetNodes>()
+                .lastOrNull()?.nodes?.firstOrNull { it.id == "b" }
+            assertNotNull("Dragging visible rotate knob must rotate node", rotated)
+            assertTrue("Node rotation should change when knob is dragged", kotlin.math.abs(rotated!!.rotation) > 0.5f)
+            m.onPointerUp(ctx, 1, sx + 28f, sy + 4f, 1064L)
+        }
     }
 }

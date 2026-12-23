@@ -135,6 +135,9 @@ data class StudioUiState(
     val gridMode: GridMode = GridMode.DOTS,
     val gridSize: Float = 8f,
     val gridOpacity: Float = 1f,
+    val defaultBoardPresetId: String = "ab-first",
+    val exportIncludeCropMarks: Boolean = false,
+    val exportBackgroundMode: String = "paper",
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = true,
     val smartGuidesEnabled: Boolean = true,
@@ -280,6 +283,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     onboardingDismissed = appSettings.onboardingDismissed,
                     snapThreshold = appSettings.snapThreshold.coerceIn(1f, 32f),
                     gridOpacity = appSettings.gridOpacity.coerceIn(0f, 1f),
+                    gridMode = appSettings.gridMode,
+                    gridSize = appSettings.gridSize.coerceIn(1f, 256f),
+                    defaultBoardPresetId = appSettings.defaultBoardPresetId,
+                    exportIncludeCropMarks = appSettings.exportIncludeCropMarks,
+                    exportBackgroundMode = appSettings.exportBackgroundMode,
                     recentColors = appSettings.recentColors.take(12),
                     savedComponents = appSettings.savedComponents,
                     liveTokenSyncEnabled = appSettings.liveTokenSyncEnabled,
@@ -609,10 +617,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Zoomed to selection")
     }
 
-    fun setGridMode(mode: GridMode) = _uiState.update { it.copy(gridMode = mode) }
+    fun setGridMode(mode: GridMode) {
+        _uiState.update { it.copy(gridMode = mode) }
+        persistSettings()
+    }
     fun setGridSize(v: Float) {
         val next = v.coerceIn(1f, 256f)
         _uiState.update { it.copy(gridSize = next) }
+        persistSettings()
+    }
+    fun setDefaultBoardPresetId(presetId: String) {
+        _uiState.update { it.copy(defaultBoardPresetId = presetId) }
+        persistSettings()
+    }
+    fun setExportIncludeCropMarks(include: Boolean) {
+        _uiState.update { it.copy(exportIncludeCropMarks = include) }
+        persistSettings()
+    }
+    fun setExportBackgroundMode(mode: String) {
+        _uiState.update { it.copy(exportBackgroundMode = mode) }
+        persistSettings()
     }
     fun setSnapToGrid(v: Boolean) {
         _uiState.update { it.copy(snapToGrid = v) }
@@ -829,9 +853,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             s.copy(
                 tokens = tokens,
                 activeColorHex = tokens.primaryHex,
+                gridSize = tokens.gridSize.coerceIn(1f, 256f),
                 nodes = updatedNodes
             )
         }
+        persistSettings()
         announce("Applied ${tokens.name} tokens")
     }
 
@@ -923,6 +949,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             onboardingDismissed = s.onboardingDismissed,
             snapThreshold = s.snapThreshold,
             gridOpacity = s.gridOpacity,
+            gridMode = s.gridMode,
+            gridSize = s.gridSize,
+            defaultBoardPresetId = s.defaultBoardPresetId,
+            exportIncludeCropMarks = s.exportIncludeCropMarks,
+            exportBackgroundMode = s.exportBackgroundMode,
             recentColors = s.recentColors,
             savedComponents = s.savedComponents,
             liveTokenSyncEnabled = s.liveTokenSyncEnabled,
@@ -1781,8 +1812,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             height = h,
             fill = FillValue(if (line) "transparent" else state.activeColorHex),
             strokeHex = if (line) state.activeColorHex else "transparent",
-            strokeWidth = if (line) 3f else 0f,
-            cornerRadius = if (shapeId == "rect") 8f else 0f,
+            strokeWidth = if (line) state.tokens.strokeWidth.coerceAtLeast(1f) else 0f,
+            cornerRadius = if (shapeId == "rect") state.tokens.radius else 0f,
             sides = if (shapeId == "polygon") state.polygonSides else 6,
             pointsCount = 5,
             innerRadius = 0.45f,
@@ -2953,7 +2984,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             height = 100f,
             fill = if (closed) FillValue(_uiState.value.activeColorHex) else FillValue("transparent"),
             strokeHex = if (closed) "transparent" else _uiState.value.activeColorHex,
-            strokeWidth = if (closed) 0f else 3f,
+            strokeWidth = if (closed) 0f else _uiState.value.tokens.strokeWidth.coerceAtLeast(1f),
             anchors = finalAnchors,
             closed = closed
         )

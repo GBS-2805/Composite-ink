@@ -557,16 +557,16 @@ fun VectorCanvasView(
                                 // pointers are ignored while a live gesture is active,
                                 // so the canvas never starts pinch, pan or marquee.
                                 fun liveFractionFor(node: SceneNode): Pair<Float, Float>? {
-                                    val onAtomsPill = st.activeSheet == null &&
-                                        st.atomModeNodeId == null &&
-                                        atomsPillContains(node, st.viewport, st.artboard, layoutW, layoutH, x, y)
-                                    if (onAtomsPill) return null
                                     val chrome = liveBlockChromeHit(
                                         node, x, y, st.viewport, st.artboard, layoutW, layoutH
                                     )
                                     if (chrome == LiveBlockChrome.RESIZE || chrome == LiveBlockChrome.ROTATE ||
                                         chrome == LiveBlockChrome.MOVE_GRIP || chrome == LiveBlockChrome.MOVE_BAND
                                     ) return null
+                                    val onAtomsPill = st.activeSheet == null &&
+                                        st.atomModeNodeId == null &&
+                                        atomsPillContains(node, st.viewport, st.artboard, layoutW, layoutH, x, y)
+                                    if (onAtomsPill) return null
                                     return liveBlockTouchFraction(node, x, y, st.viewport, st.artboard, layoutW, layoutH)
                                 }
                                 if (livePointers.isNotEmpty()) {
@@ -885,14 +885,13 @@ fun VectorCanvasView(
                     state.atomModeNodeId == null && state.activeSheet == null && !focusMode
             }
             if (gripNode != null) {
-                val topCenter = canvasWorldToScreen(
-                    CanvasPoint(gripNode.x + gripNode.width / 2f, gripNode.y),
-                    state.viewport, activeBoard, canvasWidthDp, canvasHeightDp
+                val grip = moveGripPlacement(
+                    gripNode, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 74f).dp)
-                        .size(72.dp, 26.dp)
+                        .offset(x = grip.left.dp, y = grip.top.dp)
+                        .size(grip.width.dp, grip.height.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(Color(0xFF1A1917).copy(alpha = 0.92f))
                         .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
@@ -1261,21 +1260,45 @@ fun VectorCanvasView(
 
         // Draggable 48dp handle pills for pinned ruler guides on the active artboard (above gesture overlay; double-tap to delete).
         if (activeBoard.pinnedGuides.isNotEmpty()) {
-            activeBoard.pinnedGuides.forEach { pg ->
-                val handleWorld = if (pg.isVertical) {
-                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
-                } else {
-                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
+            val baseAvoidRects = buildList {
+                val sel = selectedNodes.singleOrNull()?.takeIf {
+                    it.visible && !it.locked && state.atomModeNodeId == null &&
+                        state.activeSheet == null && !focusMode
                 }
-                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
-                val hx = (screenDp.x - 24f).dp
-                val hy = (screenDp.y - 24f).dp
+                if (sel != null) {
+                    add(rotateKnobScreenRect(sel, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp, extraPaddingDp = 4f))
+                    if (!sel.htmlBlockId.isNullOrBlank()) {
+                        add(moveGripPlacement(sel, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp).toRect())
+                        add(atomsPillPlacement(sel, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp).toRect())
+                    }
+                }
+            }
+            val placedGuideRects = baseAvoidRects.toMutableList()
+            activeBoard.pinnedGuides.forEach { pg ->
+                val centerDp = pinnedGuideHandleCenter(
+                    guide = pg,
+                    artboard = activeBoard,
+                    viewport = state.viewport,
+                    canvasWidth = canvasWidthDp,
+                    canvasHeight = canvasHeightDp,
+                    avoidRects = placedGuideRects
+                )
+                placedGuideRects.add(
+                    CanvasRect(
+                        centerDp.x - PINNED_GUIDE_HANDLE_HALF_DP,
+                        centerDp.y - PINNED_GUIDE_HANDLE_HALF_DP,
+                        centerDp.x + PINNED_GUIDE_HANDLE_HALF_DP,
+                        centerDp.y + PINNED_GUIDE_HANDLE_HALF_DP
+                    )
+                )
+                val hx = (centerDp.x - PINNED_GUIDE_HANDLE_HALF_DP).dp
+                val hy = (centerDp.y - PINNED_GUIDE_HANDLE_HALF_DP).dp
                 val guidePosRef by rememberUpdatedState(pg.position)
                 val zoomRef by rememberUpdatedState(zoom)
                 Box(
                     modifier = Modifier
                         .offset(x = hx, y = hy)
-                        .size(48.dp)
+                        .size(PINNED_GUIDE_HANDLE_SIZE_DP.dp)
                         .pointerInput(pg.id, pg.isVertical) {
                             detectDragGestures(
                                 onDrag = { change, dragAmount ->
@@ -1949,7 +1972,8 @@ private fun createShapeNode(
         )
         ToolId.LINE -> SceneNode(
             VectorMath.uid("line"), "Line", NodeType.LINE, x, y, max(4f, w), max(4f, h),
-            fill = FillValue("transparent"), strokeHex = state.activeColorHex, strokeWidth = 3f
+            fill = FillValue("transparent"), strokeHex = state.activeColorHex,
+            strokeWidth = state.tokens.strokeWidth.coerceAtLeast(1f)
         )
         ToolId.POLYGON -> SceneNode(
             VectorMath.uid("poly"), "Polygon", NodeType.POLYGON, x, y, w, h,
@@ -1966,7 +1990,11 @@ private fun createShapeNode(
         ToolId.CARD -> SceneNode(
             VectorMath.uid("card"), "Token Card", NodeType.CARD, x, y, max(180f, w), max(120f, h),
             fill = FillValue(state.tokens.surfaceHex),
+            strokeHex = state.tokens.mutedHex,
+            strokeWidth = state.tokens.strokeWidth,
             cornerRadius = state.tokens.radius,
+            fontFamily = state.tokens.bodyFont,
+            textColorHex = state.tokens.inkHex,
             tokenBound = true,
             kitId = "kit-card",
             cardEyebrow = "INK STUDIO",
@@ -1977,6 +2005,8 @@ private fun createShapeNode(
         ToolId.TEXT -> SceneNode(
             VectorMath.uid("txt"), "Text", NodeType.TEXT, x, y, max(140f, w), max(38f, h),
             fill = FillValue(state.tokens.surfaceHex),
+            fontFamily = state.tokens.displayFont,
+            textColorHex = state.tokens.inkHex,
             text = "Double-tap to edit",
             fontSize = 22f
         )
