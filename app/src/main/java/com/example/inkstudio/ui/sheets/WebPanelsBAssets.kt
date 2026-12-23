@@ -73,18 +73,15 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.ExportFiles
@@ -1944,9 +1941,6 @@ internal fun WebExportTab(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fontResolver = LocalFontFamilyResolver.current
-    val textMeasurer = remember(fontResolver) {
-        TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr)
-    }
     var xpFormat by remember { mutableStateOf("png") }
     var formatMenuOpen by remember { mutableStateOf(false) }
     var pngScale by remember { mutableStateOf(2) }
@@ -1979,7 +1973,7 @@ internal fun WebExportTab(
                 nodes = state.nodes,
                 durationMs = state.motion.durationMs,
                 themeDark = state.themeDark,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 resolution = mp4Resolution,
                 fps = mp4Fps,
                 loopMode = exportLoopMode,
@@ -2009,7 +2003,7 @@ internal fun WebExportTab(
                 durationMs = state.motion.durationMs,
                 loopMode = exportLoopMode,
                 themeDark = state.themeDark,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 fps = 12,
                 onProgress = { p -> mp4Progress = p }
             )
@@ -2033,7 +2027,7 @@ internal fun WebExportTab(
                     nodes = state.nodes,
                     themeDark = state.themeDark,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer,
+                    fontResolver = fontResolver,
                     aspect = posterAspect,
                     includeHud = includePosterHud
                 )
@@ -2099,7 +2093,7 @@ internal fun WebExportTab(
                         scale = pngScale,
                         includeBackground = !pngTransparent,
                         timeMs = state.motion.currentTimeMs,
-                        textMeasurer = textMeasurer
+                        fontResolver = fontResolver
                     )
                 }.getOrNull()
                 if (file != null) {
@@ -2118,7 +2112,7 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    fontResolver = fontResolver
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -2146,7 +2140,7 @@ internal fun WebExportTab(
                 includeBackground = true,
                 themeDark = state.themeDark,
                 timeMs = state.motion.currentTimeMs,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 startFirst = true,
                 onProgress = { p -> mp4Progress = p }
             )
@@ -2176,7 +2170,7 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    fontResolver = fontResolver
                 )
             }
             encodingMp4 = false
@@ -2205,7 +2199,7 @@ internal fun WebExportTab(
                 includeBackground = true,
                 themeDark = state.themeDark,
                 timeMs = state.motion.currentTimeMs,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
@@ -2235,7 +2229,7 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    fontResolver = fontResolver
                 )
             }
             encodingMp4 = false

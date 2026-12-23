@@ -7,6 +7,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.FileProvider
 import com.example.inkstudio.engine.AiExporter
 import com.example.inkstudio.engine.AnimatedGifExporter
@@ -30,6 +34,14 @@ import java.io.File
 object ExportFiles {
 
     fun directory(context: Context): File = File(context.cacheDir, "exports").apply { mkdirs() }
+
+    /**
+     * A text measurer that belongs to one export run only. Exports draw on their own thread,
+     * so they never use the measurer of the open sheet. The layout cache is off (cacheSize = 0)
+     * because the cache is not thread-safe and would let one render pick up another's text.
+     */
+    private fun exportTextMeasurer(fontResolver: FontFamily.Resolver): TextMeasurer =
+        TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr, cacheSize = 0)
 
     fun write(context: Context, name: String, bytes: ByteArray): File {
         val safe = name.replace(Regex("[^A-Za-z0-9._@-]"), "-")
@@ -99,8 +111,9 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): List<File> {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associateWith { artboard -> ScenePngExporter.loadImages(context, nodes, artboard) }
         }
@@ -127,10 +140,11 @@ object ExportFiles {
         nodes: List<SceneNode>,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect = com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5,
         includeHud: Boolean = true
     ): File {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val rendered = ScenePngExporter.renderPoster(
             artboard = artboard,
@@ -174,9 +188,9 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): File {
-        val pngs = pngFiles(context, artboards, nodes, scale, includeBackground, timeMs, textMeasurer)
+        val pngs = pngFiles(context, artboards, nodes, scale, includeBackground, timeMs, fontResolver)
         val svgs = svgFiles(context, artboards, nodes, includeBackground, timeMs)
         val entries = withContext(Dispatchers.IO) {
             pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
@@ -224,8 +238,9 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): File {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
         val layout = ExportLayout.layout(artboards, activeArtboardId, safeScale)
         val imagesByBoard = withContext(Dispatchers.IO) {
@@ -273,9 +288,10 @@ object ExportFiles {
         includeBackground: Boolean,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associate { board -> board.id to ScenePngExporter.loadImages(context, nodes, board) }
         }
@@ -314,8 +330,9 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): File = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
         val boards = if (allBoards && artboards.size > 1) {
             artboards
@@ -379,10 +396,11 @@ object ExportFiles {
         includeBackground: Boolean,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         startFirst: Boolean = true,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associate { board ->
                 board.id to ScenePngExporter.loadImages(context, nodes, board)
@@ -414,12 +432,13 @@ object ExportFiles {
         nodes: List<SceneNode>,
         durationMs: Long,
         themeDark: Boolean,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         resolution: SceneVideoExporter.ExportResolution = SceneVideoExporter.ExportResolution.HD_720,
         fps: Int = 24,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val target = File(directory(context), SceneVideoExporter.fileName(artboard, resolution))
         try {
@@ -448,10 +467,11 @@ object ExportFiles {
         durationMs: Long,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         themeDark: Boolean,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         fps: Int = 12,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val target = File(directory(context), AnimatedGifExporter.fileName(artboard))
         try {
