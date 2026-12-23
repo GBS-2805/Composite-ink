@@ -135,13 +135,12 @@ object ScenePngExporter {
         return Rendered(SvgExporter.pngFileName(artboard, safeScale), output.toByteArray())
     }
 
-    /** Renders one opaque RGB frame scaled to exact even pixel dimensions for MP4 encoding. */
+    /** Renders one opaque RGB frame scaled to exact even pixel dimensions for MP4 and GIF encoding. */
     fun renderFrameBitmap(
         artboard: Artboard,
         nodes: List<SceneNode>,
         outWidth: Int,
         outHeight: Int,
-        themeDark: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
@@ -159,12 +158,14 @@ object ScenePngExporter {
         val fit = min(w / boxW, h / boxH)
         val offX = (w - boxW * fit) / 2f
         val offY = (h - boxH * fit) / 2f
+        // Same fill as the still PNG export: a transparent artboard sits on white and the
+        // device screen uses the light screen fill, independent of the app theme.
         val bgColor = if (
             artboard.backgroundHex.isBlank() || artboard.backgroundHex.equals("transparent", true)
         ) {
-            if (themeDark) Color(0xFF0E0E10) else Color.White
+            Color.White
         } else {
-            parseHexColor(artboard.backgroundHex, if (themeDark) Color(0xFF0E0E10) else Color.White)
+            parseHexColor(artboard.backgroundHex, Color.White)
         }
 
         CanvasDrawScope().draw(
@@ -186,7 +187,7 @@ object ScenePngExporter {
                     textMeasurer = textMeasurer,
                     images = images,
                     htmlPreviews = htmlPreviews,
-                    themeDark = themeDark,
+                    themeDark = false,
                     drawBackground = true,
                     skipLiveBlocks = false
                 )
