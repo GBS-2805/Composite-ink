@@ -443,7 +443,9 @@ object CanvasRenderer {
         textMeasurer: TextMeasurer,
         themeDark: Boolean,
         fontScale: Float,
-        htmlPreview: ImageBitmap? = null
+        htmlPreview: ImageBitmap? = null,
+        artboardBgHex: String = if (themeDark) "#0E0E10" else "#FFFFFF",
+        backdropHex: String? = null
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -597,7 +599,14 @@ object CanvasRenderer {
                     }
                 }
                 NodeType.TEXT -> {
-                    val txtColor = if (node.textColorHex.isNullOrBlank()) solidColor else parseHexColor(node.textColorHex, solidColor)
+                    val rawHex = if (node.textColorHex.isNullOrBlank()) node.fill.solidHex else node.textColorHex
+                    val displayHex = com.example.inkstudio.engine.CanvasContrastMath.resolveDisplayTextHex(
+                        textHex = rawHex,
+                        artboardBgHex = artboardBgHex,
+                        themeDark = themeDark,
+                        backdropHex = backdropHex
+                    )
+                    val txtColor = parseHexColor(displayHex, solidColor)
                     val fam = com.example.inkstudio.ui.theme.StudioFonts.resolve(node.fontFamily)
                     val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
                     val fs = node.fontSize.coerceIn(10f, 96f)

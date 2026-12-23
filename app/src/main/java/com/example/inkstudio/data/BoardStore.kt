@@ -115,6 +115,15 @@ object BoardStore {
     fun loadBoard(context: Context, id: String): BoardFile? = readBoard(context, id)
 
     fun saveBoard(context: Context, file: BoardFile): Boolean {
+        val ok = writeBoardFile(context, file)
+        if (ok) BoardCloud.onLocalBoardSaved(context, file)
+        return ok
+    }
+
+    fun saveBoardFromCloud(context: Context, file: BoardFile): Boolean =
+        writeBoardFile(context, file)
+
+    private fun writeBoardFile(context: Context, file: BoardFile): Boolean {
         if (!safeId(file.id)) return false
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
         val target = File(dir, "${file.id}.json")
@@ -142,7 +151,9 @@ object BoardStore {
 
     fun deleteBoard(context: Context, id: String): Boolean {
         if (!safeId(id)) return false
-        return runCatching { file(context, id).delete() }.getOrDefault(false)
+        val ok = runCatching { file(context, id).delete() }.getOrDefault(false)
+        if (ok) BoardCloud.onLocalBoardDeleted(context, id)
+        return ok
     }
 
     fun readIndex(context: Context): BoardIndex? {

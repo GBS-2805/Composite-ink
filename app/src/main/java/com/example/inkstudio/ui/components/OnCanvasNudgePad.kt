@@ -63,12 +63,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.inkstudio.ui.canvas.CoachRect
+import com.example.inkstudio.ui.canvas.NudgePadCorner
+import com.example.inkstudio.ui.canvas.chooseNudgePadCorner
+import com.example.inkstudio.ui.canvas.nudgePadRectForCorner
+
 /**
  * Thumb-friendly floating D-pad for pixel-accurate nudging (Stage 4, mockup 09).
  *
- * Header: layer label + live X / Y and a 48 dp close. D-pad: 3 x 3 grid with the
+ * Header: layer label + live X / Y, dock-flip and 48 dp close. D-pad: 3 x 3 grid with the
  * step chip in the middle (tap cycles 1 / 4 / 8 / 16). Footer: Center and Layers.
- * Tap or press-and-hold repeat on the arrows.
+ * Automatically dodges live HTML blocks (AndroidView/WebView) so text never shows over it.
  */
 @Composable
 fun OnCanvasNudgePad(
@@ -82,6 +96,8 @@ fun OnCanvasNudgePad(
     onOpenLayers: (() -> Unit)? = null,
     /** Measured top edge of the Add / Tools pill row, in window pixels. */
     pillTopPx: Float? = null,
+    /** Screen-space rects (in this overlay's coordinate space) of visible live HTML blocks. */
+    liveBlockRects: List<CoachRect> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -95,14 +111,17 @@ fun OnCanvasNudgePad(
 
     val density = LocalDensity.current
     var boxTopPx by remember { mutableFloatStateOf(0f) }
+    var padSizePx by remember { mutableStateOf(IntSize(with(density) { 196.dp.roundToPx() }, with(density) { 290.dp.roundToPx() })) }
+    var preferredCorner by remember { mutableStateOf(NudgePadCorner.BOTTOM_END) }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned { coords -> boxTopPx = coords.boundsInWindow().top }
     ) {
-        // Sit 18 dp above the measured pill row; fall back to the old fixed offset.
-        // The pad layer can start below the window top, so compare in window pixels.
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val boxW = constraints.maxWidth.toFloat()
+        val boxH = constraints.maxHeight.toFloat()
         val boxHeightDp = with(density) { constraints.maxHeight.toDp() }
         val pillTopFromBox = pillTopPx?.let { px -> with(density) { (px - boxTopPx).toDp() } }
         val bottomPad = if (pillTopFromBox != null) {
@@ -110,32 +129,65 @@ fun OnCanvasNudgePad(
         } else {
             132.dp
         }
+        val sideMarginPx = with(density) { 12.dp.toPx() }
+        val topSafePx = with(density) { 116.dp.toPx() }
+        val bottomSafePx = with(density) { (bottomPad + navBottom).toPx() }
+
+        val activeCorner = remember(boxW, boxH, padSizePx, topSafePx, bottomSafePx, liveBlockRects, preferredCorner) {
+            chooseNudgePadCorner(
+                containerW = boxW,
+                containerH = boxH,
+                padW = padSizePx.width.toFloat(),
+                padH = padSizePx.height.toFloat(),
+                sideMargin = sideMarginPx,
+                topSafe = topSafePx,
+                bottomSafe = bottomSafePx,
+                liveBlockRects = liveBlockRects,
+                preferred = preferredCorner
+            )
+        }
+        val targetRect = nudgePadRectForCorner(
+            corner = activeCorner,
+            containerW = boxW,
+            containerH = boxH,
+            padW = padSizePx.width.toFloat(),
+            padH = padSizePx.height.toFloat(),
+            sideMargin = sideMarginPx,
+            topSafe = topSafePx,
+            bottomSafe = bottomSafePx
+        )
+        val animatedOffset by animateIntOffsetAsState(
+            targetValue = IntOffset(targetRect.left.roundToInt(), targetRect.top.roundToInt()),
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+            label = "nudgePadOffset"
+        )
+        val dodged = activeCorner != preferredCorner && liveBlockRects.isNotEmpty()
+
         Column(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 12.dp, bottom = bottomPad)
-                .widthIn(min = 176.dp)
-                .shadow(14.dp, RoundedCornerShape(22.dp))
+                .offset { animatedOffset }
+                .onSizeChanged { padSizePx = it }
+                .widthIn(min = 180.dp)
+                .shadow(16.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
-                .background(surface.copy(alpha = 0.97f))
+                .background(surface)
                 .border(1.dp, line, RoundedCornerShape(22.dp))
                 .padding(8.dp)
                 .testTag("nudge_pad_overlay"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Header: layer label, live X / Y, close.
+            // Header: layer label, live X / Y, flip side, close.
             Row(
                 modifier = Modifier.padding(start = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = selectionLabel,
+                        text = if (dodged) "$selectionLabel · AUTO" else selectionLabel,
                         fontFamily = Mono,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp,
                         color = accent,
@@ -148,6 +200,19 @@ fun OnCanvasNudgePad(
                         color = muted,
                         maxLines = 1
                     )
+                }
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        preferredCorner = activeCorner.flipHorizontal()
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(card)
+                        .testTag("nudge_pad_flip")
+                ) {
+                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Move nudge pad side", tint = ink, modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                     onClick = onClose,

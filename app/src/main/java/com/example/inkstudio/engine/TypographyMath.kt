@@ -24,14 +24,26 @@ object TypographyMath {
     val GOOGLE_FONTS: List<FontOption> = listOf(
         FontOption("Plus Jakarta Sans", "Jakarta Sans", "Sans", "'Plus Jakarta Sans', sans-serif", isGoogleFont = true),
         FontOption("Inter", "Inter", "Sans", "'Inter', sans-serif", isGoogleFont = true),
+        FontOption("Roboto", "Roboto", "Sans", "'Roboto', sans-serif", isGoogleFont = true),
+        FontOption("Open Sans", "Open Sans", "Sans", "'Open Sans', sans-serif", isGoogleFont = true),
+        FontOption("DM Sans", "DM Sans", "Sans", "'DM Sans', sans-serif", isGoogleFont = true),
+        FontOption("Poppins", "Poppins", "Sans", "'Poppins', sans-serif", isGoogleFont = true),
+        FontOption("Manrope", "Manrope", "Sans", "'Manrope', sans-serif", isGoogleFont = true),
         FontOption("Montserrat", "Montserrat", "Sans", "'Montserrat', sans-serif", isGoogleFont = true),
         FontOption("Space Grotesk", "Space Grotesk", "Display", "'Space Grotesk', sans-serif", isGoogleFont = true),
         FontOption("Outfit", "Outfit", "Display", "'Outfit', sans-serif", isGoogleFont = true),
+        FontOption("Bebas Neue", "Bebas Neue", "Display", "'Bebas Neue', sans-serif", isGoogleFont = true),
+        FontOption("Syne", "Syne", "Display", "'Syne', sans-serif", isGoogleFont = true),
+        FontOption("Righteous", "Righteous", "Display", "'Righteous', sans-serif", isGoogleFont = true),
+        FontOption("Pacifico", "Pacifico", "Display", "'Pacifico', cursive", isGoogleFont = true),
         FontOption("Playfair Display", "Playfair", "Serif", "'Playfair Display', Georgia, serif", isGoogleFont = true),
         FontOption("Lora", "Lora", "Serif", "'Lora', Georgia, serif", isGoogleFont = true),
-        FontOption("Pacifico", "Pacifico", "Display", "'Pacifico', cursive", isGoogleFont = true),
+        FontOption("Merriweather", "Merriweather", "Serif", "'Merriweather', Georgia, serif", isGoogleFont = true),
+        FontOption("Fraunces", "Fraunces", "Serif", "'Fraunces', Georgia, serif", isGoogleFont = true),
+        FontOption("Cormorant Garamond", "Cormorant", "Serif", "'Cormorant Garamond', Georgia, serif", isGoogleFont = true),
         FontOption("JetBrains Mono", "JetBrains Mono", "Mono", "'JetBrains Mono', monospace", isGoogleFont = true),
-        FontOption("Roboto Mono", "Roboto Mono", "Mono", "'Roboto Mono', monospace", isGoogleFont = true)
+        FontOption("Roboto Mono", "Roboto Mono", "Mono", "'Roboto Mono', monospace", isGoogleFont = true),
+        FontOption("IBM Plex Mono", "IBM Plex Mono", "Mono", "'IBM Plex Mono', monospace", isGoogleFont = true)
     )
 
     val ALL_FONTS: List<FontOption> = listOf(
@@ -41,9 +53,19 @@ object TypographyMath {
         FontOption("Cursive", "Cursive", "Display", "Cursive, cursive")
     ) + GOOGLE_FONTS
 
-    fun filterGoogleFonts(category: String): List<FontOption> {
-        if (category.isBlank() || category.equals("All", ignoreCase = true)) return GOOGLE_FONTS
-        return GOOGLE_FONTS.filter { it.category.equals(category, ignoreCase = true) }
+    fun filterGoogleFonts(category: String, query: String = ""): List<FontOption> {
+        val byCat = if (category.isBlank() || category.equals("All", ignoreCase = true)) {
+            GOOGLE_FONTS
+        } else {
+            GOOGLE_FONTS.filter { it.category.equals(category, ignoreCase = true) }
+        }
+        val q = query.trim().lowercase(Locale.US)
+        if (q.isEmpty()) return byCat
+        return byCat.filter {
+            it.id.lowercase(Locale.US).contains(q) ||
+                it.label.lowercase(Locale.US).contains(q) ||
+                it.category.lowercase(Locale.US).contains(q)
+        }
     }
 
     fun isGoogleFont(familyId: String): Boolean =

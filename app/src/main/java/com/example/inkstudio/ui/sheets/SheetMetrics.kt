@@ -30,4 +30,35 @@ object SheetMetrics {
         val delta = (startY - currentY) / containerHeightPx * 100f
         return (startPercent + delta).coerceIn(MIN_PERCENT, MAX_PERCENT)
     }
+
+    /**
+     * Velocity-aware snap on release: a brisk upward fling jumps to the next taller
+     * detent, a brisk downward fling jumps to the next shorter detent, otherwise
+     * snaps to the nearest detent.
+     */
+    fun snapWithVelocity(percent: Float, velocityPxPerSec: Float): Float {
+        val current = snapPercent(percent)
+        val idx = SNAP_PERCENTS.indexOf(current).coerceAtLeast(0)
+        return when {
+            velocityPxPerSec < -650f && idx < SNAP_PERCENTS.lastIndex -> SNAP_PERCENTS[idx + 1]
+            velocityPxPerSec > 650f && idx > 0 -> SNAP_PERCENTS[idx - 1]
+            else -> current
+        }
+    }
+
+    /** Tap-to-cycle order: Peek (30%) -> Half (50%) -> Full (92%) -> Half (50%). */
+    fun nextDetent(percent: Float): Float {
+        val current = snapPercent(percent)
+        return when (current) {
+            SNAP_PERCENTS[0] -> SNAP_PERCENTS[1]
+            SNAP_PERCENTS[1] -> SNAP_PERCENTS[2]
+            else -> SNAP_PERCENTS[1]
+        }
+    }
+
+    fun detentLabel(percent: Float): String = when (snapPercent(percent)) {
+        SNAP_PERCENTS[0] -> "Peek"
+        SNAP_PERCENTS[1] -> "Half"
+        else -> "Full"
+    }
 }
