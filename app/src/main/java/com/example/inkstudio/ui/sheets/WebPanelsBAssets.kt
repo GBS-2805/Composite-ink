@@ -1972,7 +1972,6 @@ internal fun WebExportTab(
                 artboard = artboard,
                 nodes = state.nodes,
                 durationMs = state.motion.durationMs,
-                themeDark = state.themeDark,
                 fontResolver = fontResolver,
                 resolution = mp4Resolution,
                 fps = mp4Fps,
@@ -2002,7 +2001,6 @@ internal fun WebExportTab(
                 nodes = state.nodes,
                 durationMs = state.motion.durationMs,
                 loopMode = exportLoopMode,
-                themeDark = state.themeDark,
                 fontResolver = fontResolver,
                 fps = 12,
                 onProgress = { p -> mp4Progress = p }
