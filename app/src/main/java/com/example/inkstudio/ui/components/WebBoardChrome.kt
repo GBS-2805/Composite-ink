@@ -9,18 +9,44 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.GridOff
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.SaveAs
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +74,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +88,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.inkstudio.R
+import com.example.inkstudio.data.BoardCloud
+import com.example.inkstudio.data.CloudSyncStatus
 import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
@@ -71,6 +106,7 @@ import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.MockupSheetHandle
 import com.example.inkstudio.viewmodel.StudioUiState
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /* Web tokens from src/styles.css :root[data-theme='dark'] / light defaults. */
@@ -254,6 +290,7 @@ fun SiteChromeBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(chromeCanvas(themeDark))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .testTag("site_chrome")
     ) {
         Row(
@@ -553,6 +590,7 @@ fun WebBoardChromeTopBar(
     onExportSvg: () -> Unit = {},
     onOpenWheelSettings: () -> Unit = {},
     onToggleFocusMode: () -> Unit = {},
+    onToggleGridMode: (() -> Unit)? = null,
     showArtboards: Boolean,
     onShowArtboardsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -560,7 +598,12 @@ fun WebBoardChromeTopBar(
     var showBoards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var importMode by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val cloudState by BoardCloud.uiState.collectAsStateWithLifecycle()
     val surface = chromeSurface(state.themeDark)
+    val ink = chromeInk(state.themeDark)
+    val muted = chromeMuted(state.themeDark)
     val line = chromeLine(state.themeDark)
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -588,52 +631,112 @@ fun WebBoardChromeTopBar(
                 DropdownMenu(
                     expanded = showMoreMenu,
                     onDismissRequest = { showMoreMenu = false },
+                    scrollState = rememberScrollState(),
                     containerColor = surface
                 ) {
                     @Composable
-                    fun Item(label: String, enabled: Boolean = true, action: () -> Unit) {
+                    fun MenuItem(
+                        icon: ImageVector,
+                        label: String,
+                        trailing: String? = null,
+                        enabled: Boolean = true,
+                        action: () -> Unit
+                    ) {
                         DropdownMenuItem(
-                            text = { Text(label, fontFamily = Jakarta, fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = muted,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = label,
+                                    fontFamily = Jakarta,
+                                    fontSize = 12.5.sp,
+                                    color = ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            trailingIcon = if (trailing != null) {
+                                {
+                                    Text(
+                                        text = trailing,
+                                        fontFamily = Mono,
+                                        fontSize = 11.sp,
+                                        color = muted,
+                                        maxLines = 1
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             enabled = enabled,
                             onClick = { showMoreMenu = false; action() }
                         )
                     }
-                    Item("Artboards") { onShowArtboardsChange(true) }
-                    Item("Boards") { showBoards = true }
-                    Item("Inspector") { onToggleSheet(SheetTab.INSPECTOR) }
-                    Item("Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
-                    Item("Focus mode") { onToggleFocusMode() }
-                    HorizontalDivider()
-                    Item("Shapes") { onToggleSheet(SheetTab.SHAPES) }
-                    Item("Wheel settings") { onOpenWheelSettings() }
-                    Item("Icons") { onToggleSheet(SheetTab.ICONS) }
-                    Item("Plug-ins") { onToggleSheet(SheetTab.FIGMA) }
-                    Item("Text tool") { onSelectTool(ToolId.TEXT) }
-                    Item("Eyedropper") { onSelectTool(ToolId.EYEDROPPER) }
-                    HorizontalDivider()
-                    Item("Bench") { onDestinationChange(StudioDestination.BENCH) }
-                    Item("Catalogue") { onDestinationChange(StudioDestination.CATALOGUE) }
-                    HorizontalDivider()
-                    Item("Undo", enabled = state.canUndo) { onUndo() }
-                    Item("Redo", enabled = state.canRedo) { onRedo() }
-                    // The action fits the selection when there is one, else the whole board.
-                    Item(if (state.selectedIds.isEmpty()) "Zoom to Fit" else "Zoom to Selection") { onZoomFit() }
-                    Item("Zoom out") { onZoomOut() }
-                    Item("Zoom in") { onZoomIn() }
-                    Item("Save project") { onSave() }
-                    Item("Save as…") { onSaveAs() }
-                    Item("Save board file") { onExportBoardFile() }
-                    Item("Open board file") { onOpenBoardFile() }
-                    Item("Export poster") { onExportPoster() }
-                    Item("Export SVG") { onExportSvg() }
-                    Item("Export") { onToggleSheet(SheetTab.EXPORT) }
-                    Item("Share board") { onToggleSheet(SheetTab.SHARE) }
-                    Item("Share code") { onToggleSheet(SheetTab.MOTION) }
-                    Item("Motion Studio") { onToggleSheet(SheetTab.MOTION) }
-                    Item(if (state.showTimelinePocket) "Hide Timeline" else "Show Timeline") { onToggleTimelinePocket() }
-                    if (state.selectedIds.isNotEmpty()) {
-                        Item("Delete selection") { onDeleteSelected() }
-                        Item("Duplicate selection") { onDuplicateSelected() }
+                    MenuItem(Icons.Rounded.Save, "Save") { onSave() }
+                    MenuItem(Icons.Rounded.SaveAs, "Save as…") { onSaveAs() }
+                    MenuItem(
+                        icon = Icons.Rounded.FitScreen,
+                        label = "Fit Board",
+                        trailing = "${(state.viewport.zoom * 100).roundToInt()}%"
+                    ) { onZoomFit() }
+                    MenuItem(Icons.Rounded.ZoomOut, "Zoom out") { onZoomOut() }
+                    MenuItem(Icons.Rounded.ZoomIn, "Zoom in") { onZoomIn() }
+                    MenuItem(Icons.Rounded.Fullscreen, "Focus mode") { onToggleFocusMode() }
+                    if (onToggleGridMode != null) {
+                        val gridOn = state.gridMode != GridMode.NONE
+                        MenuItem(
+                            icon = if (gridOn) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
+                            label = "Grid Mode",
+                            trailing = if (gridOn) "ON" else "OFF"
+                        ) { onToggleGridMode() }
+                    }
+                    HorizontalDivider(color = line)
+                    MenuItem(Icons.Rounded.Layers, "Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
+                    MenuItem(Icons.Rounded.Animation, "Motion & Export") { onToggleSheet(SheetTab.MOTION) }
+                    MenuItem(Icons.Rounded.Image, "Export poster") { onExportPoster() }
+                    MenuItem(Icons.Rounded.Code, "Export SVG") { onExportSvg() }
+                    MenuItem(Icons.Rounded.Download, "Save board file") { onExportBoardFile() }
+                    MenuItem(Icons.Rounded.FileOpen, "Open board file") { onOpenBoardFile() }
+                    MenuItem(Icons.Rounded.Settings, "Wheel settings") { onOpenWheelSettings() }
+                    HorizontalDivider(color = line)
+                    MenuItem(
+                        icon = if (state.themeDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        label = if (state.themeDark) "Light mode" else "Dark mode"
+                    ) { onToggleTheme() }
+                    if (cloudState.account.isSignedIn) {
+                        val cloudIcon = when (cloudState.status) {
+                            CloudSyncStatus.SYNCING -> Icons.Rounded.CloudSync
+                            CloudSyncStatus.SYNCED -> Icons.Rounded.CloudDone
+                            CloudSyncStatus.OFFLINE, CloudSyncStatus.SIGNED_OUT -> Icons.Rounded.CloudOff
+                        }
+                        MenuItem(
+                            icon = cloudIcon,
+                            label = cloudState.account.displayLabel.ifBlank {
+                                stringResource(R.string.cloud_account_fallback)
+                            },
+                            trailing = stringResource(R.string.cloud_sign_out),
+                            enabled = !cloudState.busy
+                        ) {
+                            scope.launch { BoardCloud.signOut(context) }
+                        }
+                    } else {
+                        MenuItem(
+                            icon = Icons.Rounded.CloudQueue,
+                            label = if (cloudState.busy) {
+                                stringResource(R.string.cloud_signing_in)
+                            } else {
+                                stringResource(R.string.cloud_sign_in_google)
+                            },
+                            enabled = !cloudState.busy
+                        ) {
+                            scope.launch { BoardCloud.signInWithGoogle(context) }
+                        }
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package com.example.inkstudio.ui.canvas
 
+import com.example.inkstudio.ui.components.rememberGatedHaptic
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -93,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -110,6 +114,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.BlockAtomsState
+import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
 import com.example.inkstudio.ui.sheets.SwapIconSheet
@@ -234,7 +239,7 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     var lastRotationSnapStep by remember { mutableStateOf<Int?>(null) }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
@@ -708,6 +713,16 @@ fun VectorCanvasView(
                                     }
                                 }
                             }
+                            val boardNodesForContrast = state.nodes.filter {
+                                it.artboardId.ifBlank { state.activeArtboardId } == board.id
+                            }
+                            val boardBgHex = if (board.device.isNotBlank()) {
+                                com.example.inkstudio.data.DeviceFrames.screenFillHex(board.backgroundHex, state.themeDark)
+                            } else if (board.backgroundHex.equals("transparent", ignoreCase = true)) {
+                                if (state.themeDark) "#0E0E10" else "#F9F9F9"
+                            } else {
+                                board.backgroundHex
+                            }
                             state.nodes.forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
@@ -729,7 +744,19 @@ fun VectorCanvasView(
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
                                     val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, preview)
+                                    val backdropHex = if (!state.themeDark && node.type == NodeType.TEXT) {
+                                        com.example.inkstudio.engine.CanvasContrastMath.backdropHexBehind(node, boardNodesForContrast)
+                                    } else null
+                                    drawSceneNode(
+                                        node = node,
+                                        eval = eval,
+                                        textMeasurer = textMeasurer,
+                                        themeDark = state.themeDark,
+                                        fontScale = densityScale,
+                                        htmlPreview = preview,
+                                        artboardBgHex = boardBgHex,
+                                        backdropHex = backdropHex
+                                    )
                                 }
                             }
                         }
@@ -849,9 +876,9 @@ fun VectorCanvasView(
         if (state.atomModeNodeId != null) {
             BackHandler { latestOnExitAtomMode() }
         }
-        // Move grip overlay: a 72 x 26 dp pill centred just above a single
-        // selected live block. Touches on it are handled by the gesture machine
-        // (liveBlockChromeHit MOVE_GRIP); this Box only draws.
+        // Move grip overlay: a 72 x 26 dp pill centred above the rotate knob
+        // (-74..-48 dp), leaving the knob at -24 dp free. Touches are handled
+        // by the gesture machine (liveBlockChromeHit MOVE_GRIP); this Box only draws.
         run {
             val gripNode = selectedNodes.singleOrNull()?.takeIf {
                 !it.htmlBlockId.isNullOrBlank() && it.visible && !it.locked &&
@@ -864,7 +891,7 @@ fun VectorCanvasView(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 44f).dp)
+                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 74f).dp)
                         .size(72.dp, 26.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(Color(0xFF1A1917).copy(alpha = 0.92f))
@@ -879,68 +906,6 @@ fun VectorCanvasView(
                         fontWeight = FontWeight.Bold,
                         lineHeight = 13.sp
                     )
-                }
-            }
-        }
-        // Draggable 48dp handle pills for pinned ruler guides on the active artboard (double-tap to delete).
-        if (activeBoard.pinnedGuides.isNotEmpty()) {
-            activeBoard.pinnedGuides.forEach { pg ->
-                val handleWorld = if (pg.isVertical) {
-                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
-                } else {
-                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
-                }
-                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
-                val hx = (screenDp.x - 24f).dp
-                val hy = (screenDp.y - 24f).dp
-                val guidePosRef by rememberUpdatedState(pg.position)
-                val zoomRef by rememberUpdatedState(zoom)
-                Box(
-                    modifier = Modifier
-                        .offset(x = hx, y = hy)
-                        .size(48.dp)
-                        .pointerInput(pg.id, pg.isVertical) {
-                            detectDragGestures(
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val deltaWorld = if (pg.isVertical) {
-                                        dragAmount.x / (density.density * zoomRef.coerceAtLeast(0.1f))
-                                    } else {
-                                        dragAmount.y / (density.density * zoomRef.coerceAtLeast(0.1f))
-                                    }
-                                    latestOnMoveGuide(pg.id, guidePosRef + deltaWorld, false)
-                                }
-                            )
-                        }
-                        .pointerInput(pg.id) {
-                            detectTapGestures(onDoubleTap = { latestOnRemoveGuide(pg.id) })
-                        }
-                        .semantics {
-                            contentDescription = if (pg.isVertical) {
-                                "Vertical guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
-                            } else {
-                                "Horizontal guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
-                            }
-                        }
-                        .testTag("pinned_guide_handle_${pg.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = if (pg.isVertical) 24.dp else 30.dp, height = 18.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF06B6D4))
-                            .border(1.dp, Color.White, RoundedCornerShape(999.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (pg.isVertical) "↕${pg.position.roundToInt()}" else "↔${pg.position.roundToInt()}",
-                            fontSize = 7.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
         }
@@ -1294,6 +1259,69 @@ fun VectorCanvasView(
             }
         }
 
+        // Draggable 48dp handle pills for pinned ruler guides on the active artboard (above gesture overlay; double-tap to delete).
+        if (activeBoard.pinnedGuides.isNotEmpty()) {
+            activeBoard.pinnedGuides.forEach { pg ->
+                val handleWorld = if (pg.isVertical) {
+                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
+                } else {
+                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
+                }
+                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+                val hx = (screenDp.x - 24f).dp
+                val hy = (screenDp.y - 24f).dp
+                val guidePosRef by rememberUpdatedState(pg.position)
+                val zoomRef by rememberUpdatedState(zoom)
+                Box(
+                    modifier = Modifier
+                        .offset(x = hx, y = hy)
+                        .size(48.dp)
+                        .pointerInput(pg.id, pg.isVertical) {
+                            detectDragGestures(
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val deltaWorld = if (pg.isVertical) {
+                                        dragAmount.x / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    } else {
+                                        dragAmount.y / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    }
+                                    latestOnMoveGuide(pg.id, guidePosRef + deltaWorld, false)
+                                }
+                            )
+                        }
+                        .pointerInput(pg.id) {
+                            detectTapGestures(onDoubleTap = { latestOnRemoveGuide(pg.id) })
+                        }
+                        .semantics {
+                            contentDescription = if (pg.isVertical) {
+                                "Vertical guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            } else {
+                                "Horizontal guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            }
+                        }
+                        .testTag("pinned_guide_handle_${pg.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = if (pg.isVertical) 24.dp else 30.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF06B6D4))
+                            .border(1.dp, Color.White, RoundedCornerShape(999.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (pg.isVertical) "↕${pg.position.roundToInt()}" else "↔${pg.position.roundToInt()}",
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
         // Web variant chip (App.tsx 500-521): only for a single node in a variant
         // group that has 2+ distinct iconOverrides configs.
         val variantChip: Triple<Int, Int, String>? = run {
@@ -1492,10 +1520,12 @@ fun VectorCanvasView(
             latestOnToolReturnSelect()
         }
 
-        // Pen Draft action bar
-        if (state.penDraftAnchors.isNotEmpty()) {
-            // Same guard as the text edit HUD: artboard tags hang 26 dp above the frame and
-            // are pushed below the 74 dp header guard, so sit 10 dp under their bottom edge.
+        // Stage 2: the PEN bar is always on while a pen tool is active, not only
+        // when a draft has points. Open needs 2 points, Close Path needs 3.
+        val penBar = PenBarState(state.penDraftAnchors.size)
+        if (penModeActive) {
+            // Same guard as the text edit bar: artboard tags hang 26 dp above the frame
+            // and are pushed below the 74 dp header guard, so sit 10 dp under their edge.
             val board = state.artboard
             val tagTop = maxOf(
                 canvasWorldToScreen(
@@ -1504,39 +1534,73 @@ fun VectorCanvasView(
                 74f
             )
             val barTop = (tagTop + 24f + 10f).coerceIn(106f, 300f)
+            val compact = canvasWidthDp < 340f
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = barTop.dp)
+                    .padding(top = barTop.dp, start = 8.dp, end = 8.dp)
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(999.dp))
+                    .testTag("pen_mode_bar")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${state.penDraftAnchors.size} pts", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = onCancelPenDraft, modifier = Modifier.height(48.dp)) {
-                        Text("Cancel", fontSize = 11.sp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Text(
+                            text = "PEN",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
                     }
-                    if (state.penDraftAnchors.size >= 2) {
-                        OutlinedButton(
-                            onClick = { onCommitPenDraft(false) },
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text("Open", fontSize = 11.sp)
-                        }
+                    Text(
+                        text = penBar.countLabel(compact),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    OutlinedButton(
+                        onClick = { onCommitPenDraft(false) },
+                        enabled = penBar.canOpen,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(48.dp).testTag("pen_open_button")
+                    ) {
+                        Text("Open", fontSize = 11.sp, maxLines = 1)
                     }
-                    if (state.penDraftAnchors.size >= 3) {
-                        Button(
-                            onClick = { onCommitPenDraft(true) },
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text("Close Path", fontSize = 11.sp)
-                        }
+                    OutlinedButton(
+                        onClick = { onCommitPenDraft(true) },
+                        enabled = penBar.canClose,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(48.dp).testTag("pen_close_button")
+                    ) {
+                        Text("Close Path", fontSize = 11.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = {
+                            if (penBar.doneCommits) onCommitPenDraft(false) else onCancelPenDraft()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(48.dp).testTag("pen_done_button")
+                    ) {
+                        Text("Done", fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
@@ -1638,16 +1702,16 @@ fun CanvasTextEditHud(
             widthDp,
             heightDp
         )
-        // Web artboard tags hang 26 dp above the frame and are pushed below
-        // the 74 dp canvas header guard (ArtboardTagRow). Stay 10 dp under
-        // their bottom edge; keep the HUD in the upper part of the canvas.
+        // The bar sits at the top, under the board strip. The inline field stays
+        // below the artboard tag row, like the old HUD did.
         val tagTop = maxOf(boardTop.y - 26f, 74f)
-        val hudTop = (tagTop + 24f + 10f).coerceIn(106f, 300f)
+        val fieldTop = (tagTop + 24f + 10f).coerceIn(106f, 300f)
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
-                .padding(top = hudTop.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 6.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             if (editingNode != null) {
@@ -1656,48 +1720,27 @@ fun CanvasTextEditHud(
                 LaunchedEffect(editingNode.id) {
                     runCatching { editorFocus.requestFocus() }
                 }
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 10.dp,
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                        .testTag("text_edit_hud")
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    TextEditTopBar(
+                        tag = "text_edit_hud",
+                        title = textBarLabel(editingNode),
+                        doneTag = "text_bar_done",
+                        onDone = { onStartTextEdit(null) }
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .padding(top = (fieldTop - 6f).coerceAtLeast(0f).dp, start = 12.dp, end = 12.dp)
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (editingNode.type == NodeType.CARD) "Edit Card Title" else "Edit Text",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedButton(
-                                onClick = {
-                                    onStartTextEdit(null)
-                                    onOpenEditSheet()
-                                },
-                                modifier = Modifier.height(40.dp)
-                            ) {
-                                Text("Fonts & Style", fontSize = 11.sp)
-                            }
-                            Button(
-                                onClick = { onStartTextEdit(null) },
-                                modifier = Modifier.height(40.dp)
-                            ) {
-                                Text("Done", fontSize = 11.sp)
-                            }
-                        }
                         BasicTextField(
                             value = editingNode.text.orEmpty(),
                             onValueChange = { onCommitTextEdit(editingNode.id, it) },
@@ -1713,14 +1756,13 @@ fun CanvasTextEditHud(
                                 .fillMaxWidth()
                                 .focusRequester(editorFocus)
                                 .testTag("inline_text_editor")
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                                .padding(10.dp)
+                                .padding(12.dp)
                         )
                     }
                 }
             } else if (atomEdit != null && atomEditNode != null) {
                 // Web LKLayer inline text edit: a tapped text atom in atoms mode opens
-                // a keyboard HUD. Done or the IME action saves the text to atomEdits.
+                // the top TEXT bar and keypad. Done or the IME action saves the text.
                 BackHandler { onCancelAtomTextEdit() }
                 val atomEditorFocus = remember(atomEdit.nodeId, atomEdit.atomId) { FocusRequester() }
                 var atomText by remember(atomEdit.nodeId, atomEdit.atomId) { mutableStateOf(atomEdit.initialText) }
@@ -1728,39 +1770,27 @@ fun CanvasTextEditHud(
                 LaunchedEffect(atomEdit.nodeId, atomEdit.atomId) {
                     runCatching { atomEditorFocus.requestFocus() }
                 }
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 10.dp,
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                        .testTag("atom_edit_hud")
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    TextEditTopBar(
+                        tag = "atom_edit_hud",
+                        title = ATOM_TEXT_BAR_LABEL,
+                        doneTag = "atom_text_done",
+                        onDone = { commitAtom() }
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .padding(top = (fieldTop - 6f).coerceAtLeast(0f).dp, start = 12.dp, end = 12.dp)
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Edit block text",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = { commitAtom() },
-                                modifier = Modifier.height(40.dp).testTag("atom_text_done")
-                            ) {
-                                Text("Done", fontSize = 11.sp)
-                            }
-                        }
                         BasicTextField(
                             value = atomText,
                             onValueChange = { atomText = it },
@@ -1776,11 +1806,69 @@ fun CanvasTextEditHud(
                                 .fillMaxWidth()
                                 .focusRequester(atomEditorFocus)
                                 .testTag("atom_text_editor")
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                                .padding(10.dp)
+                                .padding(12.dp)
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Stage 12: full-width top bar while text is edited. One TEXT badge, the
+ * edited layer name, and one filled Done. No Cancel.
+ */
+@Composable
+private fun TextEditTopBar(tag: String, title: String, doneTag: String, onDone: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .padding(horizontal = 8.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+            .testTag(tag)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "TEXT",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = title,
+                fontFamily = Jakarta,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = onDone,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                modifier = Modifier.height(48.dp).testTag(doneTag)
+            ) {
+                Text("Done", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

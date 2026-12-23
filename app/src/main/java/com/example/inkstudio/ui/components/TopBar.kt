@@ -120,6 +120,7 @@ fun StudioTopBar(
     onExportSvg: () -> Unit = {},
     onOpenWheelSettings: () -> Unit = {},
     onToggleFocusMode: () -> Unit = {},
+    onToggleGridMode: (() -> Unit)? = null,
     showArtboards: Boolean = false,
     onShowArtboardsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -159,6 +160,7 @@ fun StudioTopBar(
             onExportSvg = onExportSvg,
             onOpenWheelSettings = onOpenWheelSettings,
             onToggleFocusMode = onToggleFocusMode,
+            onToggleGridMode = onToggleGridMode,
             showArtboards = showArtboards,
             onShowArtboardsChange = onShowArtboardsChange,
             modifier = modifier

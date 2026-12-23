@@ -41,7 +41,9 @@ import com.example.inkstudio.model.BlockDomSnapshot
 import com.example.inkstudio.model.HtmlBlockRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -52,6 +54,9 @@ import kotlin.math.roundToInt
 class BlockAssetClient(private val appContext: Context) : WebViewClient() {
     var onFinished: (() -> Unit)? = null
     var onRenderGone: ((RenderProcessGoneDetail?) -> Unit)? = null
+
+    /** Non-zero: HTML pages are served with a viewport meta of this CSS width (export capture). */
+    var viewportWidthCss: Int = 0
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val uri = request?.url ?: return true
@@ -99,13 +104,26 @@ class BlockAssetClient(private val appContext: Context) : WebViewClient() {
         }
         if (rel.contains("..")) return notFound()
         return try {
-            val stream = appContext.assets.open("blocks/$rel")
             val mime = mimeOf(rel)
+            if (mime == "text/html" && viewportWidthCss > 0) {
+                val html = appContext.assets.open("blocks/$rel").bufferedReader().use { it.readText() }
+                return WebResourceResponse(mime, "utf-8", 200, "OK", responseHeaders(), ByteArrayInputStream(withViewportMeta(html, viewportWidthCss)))
+            }
+            val stream = appContext.assets.open("blocks/$rel")
             val encoding = if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) "utf-8" else null
             WebResourceResponse(mime, encoding, 200, "OK", responseHeaders(), stream)
         } catch (_: Throwable) {
             notFound()
         }
+    }
+
+    /** Replaces any viewport meta so the page lays out in a fixed CSS-px wide viewport. */
+    private fun withViewportMeta(html: String, widthCss: Int): ByteArray {
+        val meta = "<meta name=\"viewport\" content=\"width=$widthCss,initial-scale=1\">"
+        val cleaned = Regex("<meta[^>]*name=[\"']viewport[\"'][^>]*>", RegexOption.IGNORE_CASE).replace(html, "")
+        val head = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(cleaned)
+        val out = if (head != null) cleaned.substring(0, head.range.last + 1) + meta + cleaned.substring(head.range.last + 1) else meta + cleaned
+        return out.toByteArray(Charsets.UTF_8)
     }
 
     private fun responseHeaders(): Map<String, String> = mapOf(
@@ -247,13 +265,73 @@ object BlockPreviewEngine {
     var hasPending by mutableStateOf(false)
         private set
     private var webViewFailed = false
+    private var assetClient: BlockAssetClient? = null
+
+    /** One offline export capture: the block page laid out like the live surface, cropped to its content box. */
+    class ExportRequest(
+        val record: HtmlBlockRecord,
+        val configJson: String,
+        val widthPx: Int,
+        val heightPx: Int,
+        val cssHeight: Float,
+        val onDone: (Bitmap?) -> Unit
+    )
+
+    private val exportQueue = ArrayDeque<ExportRequest>()
+    @Volatile
+    private var currentExport: ExportRequest? = null
+    @Volatile
+    private var exportState: BlockAtomsState? = null
+
+    /** Viewport size in dp for the offscreen WebView while an export capture runs (null otherwise). */
+    var requestSize by mutableStateOf<Pair<Float, Float>?>(null)
+        private set
 
     fun attach(context: Context, view: WebView) {
         appContext = context.applicationContext
         webView = view
+        runCatching {
+            view.addJavascriptInterface(
+                BlockAtomsBridge(
+                    onJson = { json ->
+                        if (currentExport != null) {
+                            val parsed = parseBlockAtomsState(json)
+                            if (parsed != null) handler.post {
+                                if (currentExport != null) exportState = parsed
+                            }
+                        }
+                    }
+                ),
+                "InkAndroid"
+            )
+        }
         val client = BlockAssetClient(context.applicationContext)
+        assetClient = client
         client.onFinished = {
-            if (current != null) {
+            val exp = currentExport
+            if (exp != null) {
+                // Same layout as LiveBlockWebSurface: the page was served with a 520 CSS-px
+                // wide viewport meta, and gets the block atoms engine with the node's saved config.
+                val gen = generation
+                handler.postDelayed({
+                    if (gen == generation && currentExport === exp) {
+                        runCatching {
+                            view.evaluateJavascript(
+                                "(function(){var s=document.createElement('style');s.textContent='html,body{background:transparent!important}';document.head&&document.head.appendChild(s);})()",
+                                null
+                            )
+                        }
+                        runCatching { view.evaluateJavascript(BLOCK_ATOMS_ENGINE_JS, null) }
+                        runCatching {
+                            view.evaluateJavascript(
+                                "window.__inkEngineSetConfig && window.__inkEngineSetConfig(${JSONObject.quote(exp.configJson)});",
+                                null
+                            )
+                        }
+                        poll(gen)
+                    }
+                }, 180)
+            } else if (current != null) {
                 runCatching {
                     view.evaluateJavascript(
                         "(function(){var s=document.createElement('style');s.textContent='html,body{background:transparent!important}';document.head&&document.head.appendChild(s);})()",
@@ -276,21 +354,37 @@ object BlockPreviewEngine {
     fun detach(view: WebView) {
         if (webView === view) {
             webView = null
+            assetClient = null
+            failExports()
             current = null
             generation++
             captureScheduled = false
             queue.clear()
             hasPending = false
-            handler.removeCallbacksAndMessages(null)
+            // Pending handler messages are not removed here: a queued export request may be
+            // posted after the host unmounts, and stale poll/capture callbacks are ignored
+            // by the generation check.
         }
     }
 
     fun markUnavailable() {
         webViewFailed = true
+        assetClient = null
+        failExports()
         hasPending = false
         queue.clear()
         current = null
-        handler.removeCallbacksAndMessages(null)
+    }
+
+    private fun failExports() {
+        val pending = ArrayList<ExportRequest>()
+        currentExport?.let { pending.add(it) }
+        pending.addAll(exportQueue)
+        currentExport = null
+        exportState = null
+        requestSize = null
+        exportQueue.clear()
+        pending.forEach { req -> runCatching { req.onDone(null) } }
     }
 
     fun request(context: Context, record: HtmlBlockRecord) {
@@ -302,29 +396,124 @@ object BlockPreviewEngine {
         drain()
     }
 
+    /** Adds a live-layout export capture to the queue; [ExportRequest.onDone] gets the picture or null. */
+    fun requestExport(context: Context, req: ExportRequest) {
+        if (webViewFailed) {
+            runCatching { req.onDone(null) }
+            return
+        }
+        exportQueue.addLast(req)
+        hasPending = true
+        drain()
+    }
+
+    private fun finishExport(req: ExportRequest, bitmap: Bitmap?) {
+        if (currentExport === req) {
+            currentExport = null
+            exportState = null
+            requestSize = null
+            current = null
+            captureScheduled = false
+            generation++
+            handler.post { drain() }
+        }
+        runCatching { req.onDone(bitmap) }
+    }
+
+    private fun cancelExport(req: ExportRequest) {
+        if (exportQueue.remove(req)) return
+        if (currentExport === req) finishExport(req, null)
+    }
+
+    /**
+     * Draws the live block page into a picture the size of the node: the page is laid out in a
+     * 520 CSS-px viewport, its content box is fitted to the node width, and the result is cropped
+     * to the node height. This matches what LiveBlockWebSurface shows on the canvas.
+     */
+    suspend fun captureForExport(
+        context: Context,
+        record: HtmlBlockRecord,
+        configJson: String,
+        nodeWidth: Float,
+        nodeHeight: Float
+    ): Bitmap? = suspendCancellableCoroutine { cont ->
+        val appCtx = context.applicationContext
+        val density = appCtx.resources.displayMetrics.density
+        val outW = (nodeWidth * density).roundToInt().coerceIn(8, 4096)
+        val outH = (nodeHeight * density).roundToInt().coerceIn(8, 4096)
+        val cssHeight = nodeHeight * 520f / maxOf(1f, nodeWidth)
+        val req = ExportRequest(record, configJson, outW, outH, cssHeight) { bitmap ->
+            if (cont.isActive) cont.resume(bitmap)
+        }
+        handler.post { requestExport(appCtx, req) }
+        // Bounded wait: the export keeps going with the stored preview if the page never settles.
+        handler.postDelayed({
+            if (cont.isActive) {
+                handler.post { cancelExport(req) }
+                cont.resume(null)
+            }
+        }, 12_000)
+    }
+
     private fun drain() {
         val view = webView ?: return
         if (current != null) return
-        val record = queue.removeFirstOrNull()
+        val exp = exportQueue.removeFirstOrNull()
+        val record = exp?.record ?: queue.removeFirstOrNull()
         if (record == null) {
             hasPending = false
             return
         }
-        appContext ?: return
+        val ctx = appContext ?: return
         current = record
+        currentExport = exp
+        exportState = null
         hasPending = true
         generation++
         captureScheduled = false
         retries = 0
         polls = 0
         val gen = generation
+        assetClient?.viewportWidthCss = if (exp != null) 520 else 0
+        // Export pages get the 520 CSS-px wide viewport from their viewport meta and are
+        // zoomed out to fit the smaller physical WebView (the renderer tile budget is limited
+        // on software GPUs). Catalogue captures keep the default viewport.
+        runCatching {
+            view.settings.useWideViewPort = exp != null
+            view.settings.loadWithOverviewMode = exp != null
+        }
+        if (exp != null) {
+            // Lay the page out in a 520 CSS-px wide viewport before load, like the live surface.
+            // The view stays under ~650k pixels so the software WebView renderer keeps its tiles.
+            val density = ctx.resources.displayMetrics.density
+            val cssH = maxOf(325f, exp.cssHeight + 24f)
+            val pxPerCss = kotlin.math.sqrt(650_000f / (520f * cssH)).coerceIn(1f, 2f)
+            val vpW = (520f * pxPerCss).roundToInt()
+            val vpH = (cssH * pxPerCss).roundToInt()
+            requestSize = (vpW / density) to (vpH / density)
+            // Zoom the 520 CSS-px page out to fit the physical WebView width.
+            runCatching { view.setInitialScale((100f * vpW / (520f * density)).roundToInt().coerceIn(10, 400)) }
+            runCatching {
+                view.measure(
+                    View.MeasureSpec.makeMeasureSpec(vpW, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(vpH, View.MeasureSpec.EXACTLY)
+                )
+                view.layout(0, 0, vpW, vpH)
+                view.scrollTo(0, 0)
+            }
+            handler.postDelayed({
+                if (gen == generation && currentExport === exp) finishExport(exp, null)
+            }, 9000)
+        }
         runCatching {
             view.stopLoading()
             view.loadUrl(HtmlBlockCatalogue.assetUrl(record))
         }.onFailure {
             Log.w("BlockWeb", "Failed to load preview URL", it)
-            current = null
-            handler.post { drain() }
+            if (exp != null) finishExport(exp, null) else {
+                current = null
+                handler.post { drain() }
+            }
             return
         }
         handler.postDelayed({ if (gen == generation && current != null && !captureScheduled) poll(gen) }, 100)
@@ -352,7 +541,10 @@ object BlockPreviewEngine {
                 if (stateValue == "ready") {
                     if (!captureScheduled) {
                         captureScheduled = true
-                        handler.postDelayed({ capture(gen) }, 380)
+                        // Export captures wait a little longer so block entry animations and
+                        // image-load handlers (slider split, counters) settle before the draw.
+                        val settleMs = if (currentExport != null) 1500L else 380L
+                        handler.postDelayed({ capture(gen) }, settleMs)
                     }
                 } else if (polls < limit) {
                     handler.postDelayed({ poll(gen) }, 140)
@@ -370,6 +562,10 @@ object BlockPreviewEngine {
 
     private fun capture(gen: Int) {
         if (gen != generation) return
+        currentExport?.let { exp ->
+            captureExport(gen, exp)
+            return
+        }
         val record = current ?: return
         val ctx = appContext ?: return
         val view = webView ?: return
@@ -401,6 +597,50 @@ object BlockPreviewEngine {
         current = null
         captureScheduled = false
         handler.post { drain() }
+    }
+
+    private fun captureExport(gen: Int, req: ExportRequest) {
+        if (gen != generation) return
+        val view = webView ?: return
+        val box = exportState?.contentBox
+        if (box == null && retries < 10) {
+            retries++
+            captureScheduled = true
+            handler.postDelayed({ if (gen == generation) capture(gen) }, 350)
+            return
+        }
+        val outW = req.widthPx.coerceIn(8, 4096)
+        val outH = req.heightPx.coerceIn(8, 4096)
+        // The page lays out in a 520 CSS-px wide viewport; the visible viewport width in CSS px
+        // gives the physical px per CSS px (the page is zoomed out to fit the view).
+        runCatching {
+            view.evaluateJavascript("(function(){try{var v=window.visualViewport;return JSON.stringify({iw:window.innerWidth,ww:v?Math.round(v.width):0});}catch(e){return 'err';}})()") { value ->
+                if (gen != generation) return@evaluateJavascript
+                val raw = value?.trim()?.trim('"')?.replace("\\\"", "\"")
+                val innerWidth = try { JSONObject(raw ?: "").optDouble("iw", 520.0).toFloat() } catch (_: Throwable) { 520f }
+                val visibleWidth = try { JSONObject(raw ?: "").optDouble("ww", 0.0).toFloat() } catch (_: Throwable) { 0f }
+                val cssWidth = innerWidth.takeIf { it >= 1f } ?: 520f
+                val pxPerCss = if (visibleWidth >= 1f) view.width.coerceAtLeast(1) / visibleWidth
+                else view.width.coerceAtLeast(1) / cssWidth
+                val bitmap = try {
+                    val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bmp)
+                    val bx = box?.x ?: 0f
+                    val by = box?.y ?: 0f
+                    val bw = box?.w?.takeIf { it >= 1f } ?: cssWidth
+                    val scale = outW / (bw * pxPerCss)
+                    canvas.translate(-bx * pxPerCss * scale, -by * pxPerCss * scale)
+                    canvas.scale(scale, scale)
+                    view.draw(canvas)
+                    bmp
+                } catch (_: Throwable) {
+                    null
+                }
+                finishExport(req, bitmap)
+            }
+        }.onFailure {
+            finishExport(req, null)
+        }
     }
 
     private fun countNonWhite(bmp: Bitmap): Int {
@@ -438,6 +678,7 @@ fun BlockPreviewHost() {
     if (!hostReady) return
     var unavailable by remember { mutableStateOf(false) }
     if (unavailable) return
+    val exportSize = BlockPreviewEngine.requestSize
     AndroidView(
         factory = { ctx ->
             try {
@@ -461,7 +702,7 @@ fun BlockPreviewHost() {
             }
         },
         modifier = Modifier
-            .requiredSize(520.dp, 325.dp)
+            .requiredSize((exportSize?.first ?: 520f).dp, (exportSize?.second ?: 325f).dp)
             .offset(x = (-1500).dp, y = (-1100).dp)
     )
 }

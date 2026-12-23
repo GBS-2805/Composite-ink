@@ -73,6 +73,52 @@ object SvgExporter {
         }
     }
 
+    /**
+     * One file with every artboard (Stage 9c). Each board sits in its own
+     * `<g id="board-<slug>">` group placed by [ExportLayout], start board first.
+     * The board's own viewBox origin is removed with a translate so its world
+     * coordinates land at the layout offset.
+     */
+    fun buildAll(
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        options: Options = Options(),
+        activeArtboardId: String = artboards.firstOrNull()?.id.orEmpty(),
+        imagesByBoard: Map<String, Map<String, SvgImage>> = emptyMap(),
+        scale: Int = 1,
+        gap: Float = ExportLayout.DEFAULT_GAP
+    ): String {
+        require(artboards.isNotEmpty()) { "No artboards to export" }
+        val layout = ExportLayout.layout(artboards, activeArtboardId, scale, gap)
+        val usedIds = HashMap<String, Int>()
+        val groups = StringBuilder()
+        layout.placements.forEachIndexed { index, place ->
+            val board = artboards.first { it.id == place.artboardId }
+            val boardOptions = if (imagesByBoard.isEmpty()) options else options.copy(images = imagesByBoard[board.id].orEmpty())
+            val single = build(board, nodes, boardOptions)
+            val inner = single.substring(single.indexOf('>').coerceAtLeast(-1) + 1).substringBeforeLast("</svg>")
+                .replace("device-screen-clip", "device-screen-clip-$index")
+            val viewBox = Regex("viewBox=\"([^\"]+)\"").find(single)?.groupValues?.getOrNull(1)?.trim()?.split(Regex("\\s+"))
+            val originX = viewBox?.getOrNull(0)?.toFloatOrNull() ?: board.x
+            val originY = viewBox?.getOrNull(1)?.toFloatOrNull() ?: board.y
+            val baseSlug = slug(board.name)
+            val count = (usedIds[baseSlug] ?: 0) + 1
+            usedIds[baseSlug] = count
+            val groupId = if (count == 1) "board-$baseSlug" else "board-$baseSlug-$count"
+            groups.append("<g id=\"$groupId\" transform=\"translate(${place.x} ${place.y}) translate(${num(-originX)} ${num(-originY)})\">")
+            groups.append(inner)
+            groups.append("</g>")
+        }
+        return buildString {
+            append("<svg xmlns=\"http://www.w3.org/2000/svg\" ")
+            append("width=\"${layout.width}\" height=\"${layout.height}\" ")
+            append("viewBox=\"0 0 ${layout.width} ${layout.height}\">")
+            append("<title>${escape(artboards.first().name)} · all boards</title>")
+            append(groups)
+            append("</svg>")
+        }
+    }
+
     /** Device export: expand the viewBox to the frame, clip content to the screen, draw the chrome on top. */
     private fun buildDeviceSvg(
         artboard: Artboard,
@@ -398,43 +444,74 @@ object SvgExporter {
                             "rx=\"${num(node.cornerRadius)}\" fill=\"#27272A\"/>"
                     )
                 } else {
-                    val clipId = "clip-${safeId(node.id)}"
-                    defs.append(
-                        "<clipPath id=\"$clipId\"><rect x=\"0\" y=\"0\" width=\"${num(w)}\" " +
-                            "height=\"${num(h)}\" rx=\"${num(node.cornerRadius)}\"/></clipPath>"
-                    )
                     val fit = if (node.imageFit == "fit") "xMidYMid meet" else "xMidYMid slice"
-                    content.append(
-                        "<image x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
-                            "preserveAspectRatio=\"$fit\" clip-path=\"url(#$clipId)\" " +
-                            "href=\"${image.dataUri()}\"/>"
-                    )
+                    content.append(imageTag(node, image, defs, fit))
                 }
             }
             NodeType.COMPONENT -> {
-                val style = node.blockStyle
-                val bg = parseColor(style?.bgHex ?: node.fill.solidHex)
-                val radius = style?.radius?.toFloat() ?: node.cornerRadius
-                content.append(
-                    "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
-                        "rx=\"${num(radius)}\" fill=\"#${rgb(bg)}\"" +
-                        (if (bg.a != 255) " fill-opacity=\"${num(bg.a / 255f)}\"" else "") +
-                        "$strokeAttr/>"
-                )
-                if (style != null) {
-                    val ink = parseColor(style.inkHex)
-                    val accent = parseColor(style.accentHex)
-                    val family = blockFamily(style.font)
-                    val titleSize = style.size.toFloat().coerceIn(10f, 40f)
-                    val weight = style.weight.coerceIn(300, 800)
-                    content.append(textTag(style.title, 14f, 16f, titleSize, ink, weight, family))
-                    content.append(textTag(style.body, 14f, 16f + titleSize * 1.3f, 11f, ink.copy(a = 190), 400, family))
-                    content.append(textTag("EXPORT", 14f, max(16f + titleSize * 1.3f + 20f, h - 24f), 9f, accent, 700, family))
+                // A live HTML block is embedded as its rendered picture under the node id.
+                // A legacy static block (blockStyle) keeps its vector card drawing.
+                val liveImage = options.images[node.id]
+                if (liveImage != null) {
+                    content.append(imageTag(node, liveImage, defs, "xMidYMid meet"))
+                    if (stroke.a != 0 && node.strokeWidth > 0f) {
+                        content.append(
+                            "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                                "rx=\"${num(node.cornerRadius)}\" fill=\"none\"$strokeAttr/>"
+                        )
+                    }
+                } else {
+                    content.append(staticBlockContent(node, strokeAttr))
                 }
             }
         }
 
         return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>${content}</g>"
+    }
+
+    /** One clipped `<image>` tag; the clip path is added to [defs] under the node id. */
+    private fun imageTag(
+        node: SceneNode,
+        image: SvgImage,
+        defs: StringBuilder,
+        fit: String
+    ): String {
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val clipId = "clip-${safeId(node.id)}"
+        defs.append(
+            "<clipPath id=\"$clipId\"><rect x=\"0\" y=\"0\" width=\"${num(w)}\" " +
+                "height=\"${num(h)}\" rx=\"${num(node.cornerRadius)}\"/></clipPath>"
+        )
+        return "<image x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+            "preserveAspectRatio=\"$fit\" clip-path=\"url(#$clipId)\" href=\"${image.dataUri()}\"/>"
+    }
+
+    /** Legacy static block card: a rounded rect with title, body and an EXPORT label. */
+    private fun staticBlockContent(node: SceneNode, strokeAttr: String): String {
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val style = node.blockStyle
+        val bg = parseColor(style?.bgHex ?: node.fill.solidHex)
+        val radius = style?.radius?.toFloat() ?: node.cornerRadius
+        val out = StringBuilder()
+        out.append(
+            "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                "rx=\"${num(radius)}\" fill=\"#${rgb(bg)}\"" +
+                (if (bg.a != 255) " fill-opacity=\"${num(bg.a / 255f)}\"" else "") +
+                "$strokeAttr/>"
+        )
+        if (style != null) {
+            val ink = parseColor(style.inkHex)
+            val accent = parseColor(style.accentHex)
+            val family = blockFamily(style.font)
+            val titleSize = style.size.toFloat().coerceIn(10f, 40f)
+            val weight = style.weight.coerceIn(300, 800)
+            out.append(textTag(style.title, 14f, 16f, titleSize, ink, weight, family))
+            out.append(textTag(style.body, 14f, 16f + titleSize * 1.3f, 11f, ink.copy(a = 190), 400, family))
+            out.append(textTag("EXPORT", 14f, max(16f + titleSize * 1.3f + 20f, h - 24f), 9f, accent, 700, family))
+        }
+        return out.toString()
     }
 
     private fun transform(node: SceneNode, eval: MotionEngine.EvaluatedTransform): String {

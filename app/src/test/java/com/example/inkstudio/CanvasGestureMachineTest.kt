@@ -533,9 +533,10 @@ class CanvasGestureMachineTest {
         assertTrue(liveBlockTouchFraction(block, 102f, 210f, vp, board, canvasW, canvasH) != null)
         // The old corner exclusion is gone too: corners hit the live page.
         assertTrue(liveBlockTouchFraction(block, 115f, 165f, vp, board, canvasW, canvasH) != null)
-        // Editor controls sit outside the body: corner handle, move grip, outer band.
+        // Editor controls sit outside the body: corner handle, rotate knob, move grip, outer band.
         assertEquals(LiveBlockChrome.RESIZE, liveBlockChromeHit(block, 102f, 150f, vp, board, canvasW, canvasH))
-        assertEquals(LiveBlockChrome.MOVE_GRIP, liveBlockChromeHit(block, 200f, 140f, vp, board, canvasW, canvasH))
+        assertEquals(LiveBlockChrome.ROTATE, liveBlockChromeHit(block, 200f, 126f, vp, board, canvasW, canvasH))
+        assertEquals(LiveBlockChrome.MOVE_GRIP, liveBlockChromeHit(block, 200f, 90f, vp, board, canvasW, canvasH))
         assertEquals(LiveBlockChrome.MOVE_BAND, liveBlockChromeHit(block, 90f, 210f, vp, board, canvasW, canvasH))
         assertEquals(LiveBlockChrome.NONE, liveBlockChromeHit(block, 200f, 210f, vp, board, canvasW, canvasH))
         // A point outside the body is null for the live page.

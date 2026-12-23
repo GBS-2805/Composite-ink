@@ -40,6 +40,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,23 +73,21 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.ExportFiles
 import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.TimelineMath
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.EasingType
@@ -371,9 +370,23 @@ internal fun WebInspectorTabB(
         muted = pal.muted,
         accent = Color(0xFF3466E8)
     )
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (selectedNodes.size == 1 && selectedNode != null) {
+            // Pinned above the layer title so Layout / Style / Flow / Motion never scroll away.
+            com.example.inkstudio.ui.components.InspectorSubTabBar(
+                selected = state.inspectorSubTab,
+                colors = pass6Colors,
+                onSelect = vm::setInspectorSubTab,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 32.dp)
+        ) {
         if (selectedNodes.size == 1 && selectedNode != null) {
             val isTrueSource = !selectedNode.htmlBlockId.isNullOrBlank() && selectedNode.benchoBlock.isNullOrBlank()
             if (isTrueSource) {
@@ -385,12 +398,6 @@ internal fun WebInspectorTabB(
                 BlockPieceCard(pick, selectedNode, pal, vm)
                 Spacer(Modifier.height(14.dp))
             }
-            com.example.inkstudio.ui.components.InspectorSubTabBar(
-                selected = state.inspectorSubTab,
-                colors = pass6Colors,
-                onSelect = vm::setInspectorSubTab,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
             if (isVectorType(selectedNode.type)) {
                 WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             } else {
@@ -494,6 +501,7 @@ internal fun WebInspectorTabB(
                 }
             }
         }
+        }
     }
 }
 
@@ -521,6 +529,16 @@ private fun WebVectorInspector(
         node.name.lowercase(Locale.US).startsWith("subtract") -> BooleanOp.SUBTRACT
         node.name.lowercase(Locale.US).startsWith("intersect") -> BooleanOp.INTERSECT
         node.name.lowercase(Locale.US).startsWith("exclude") -> BooleanOp.EXCLUDE
+        else -> null
+    }
+    // Live shapes get the five parametric chips (mockup 30). A PATH keeps Rotation + Radius.
+    val shapeKind = when (node.type) {
+        NodeType.RECT -> "Rectangle"
+        NodeType.POLYGON -> "Polygon"
+        NodeType.ELLIPSE -> "Ellipse"
+        NodeType.STAR -> "Star"
+        NodeType.LINE -> "Line"
+        NodeType.BLOB -> "Organic Blob"
         else -> null
     }
 
@@ -757,7 +775,7 @@ private fun WebVectorInspector(
         }
     }
 
-    WebSecRow("GEOMETRY", "SCRUB PX", pal)
+    WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -792,15 +810,6 @@ private fun WebVectorInspector(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            com.example.inkstudio.ui.components.ScrubMetricChip(
-                label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
-                colors = pass6Colors, tag = "vector_field_radius",
-                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
-                modifier = Modifier.weight(1f)
-            )
-            WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -825,6 +834,81 @@ private fun WebVectorInspector(
             ) { Text("Full W", fontFamily = Jakarta, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink) }
         }
     }
+
+    if (shapeKind != null) {
+        // Shape layers: Corner, Sides, Points, Inner and a full-width Rotate chip (mockup 30).
+        WebSecRow("SHAPE", "LIVE SHAPE", pal)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "CORNER", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_corner",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "SIDES", value = node.sides.toFloat(), min = 3f, max = 16f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_sides",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(sides = v.roundToInt()) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "POINTS", value = node.pointsCount.toFloat(), min = 3f, max = 24f, step = 1f,
+                    colors = pass6Colors, tag = "inspector_shape_points",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(pointsCount = v.roundToInt()) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "INNER", value = node.innerRadius * 100f, min = 15f, max = 90f, step = 1f, suffix = "%",
+                    colors = pass6Colors, tag = "inspector_shape_inner",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(innerRadius = v / 100f) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "ROTATE", value = node.rotation, min = -180f, max = 180f, step = 1f, suffix = "°",
+                colors = pass6Colors, tag = "inspector_shape_rotate",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(rotation = v) } },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        WebSecRow("GEOMETRY", "SCRUB PX", pal)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "ROTATION", value = node.rotation, min = -180f, max = 180f, step = 1f, suffix = "°",
+                    colors = pass6Colors, tag = "vector_field_rotation",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(rotation = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    colors = pass6Colors, tag = "vector_field_radius",
+                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WebFieldBox("POINTS", anchors.size.toString(), pal, Modifier.weight(1f), tag = "vector_field_points")
+            }
+        }
+    }
+
+    WebSecRow("ALIGN", "TO BOARD", pal)
+    com.example.inkstudio.ui.components.AlignCard(
+        colors = pass6Colors,
+        onAlign = vm::alignSelection,
+        modifier = Modifier.padding(top = 7.dp).testTag("inspector_align_card")
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
@@ -892,6 +976,15 @@ private fun WebVectorInspector(
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
         onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
     )
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
     } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.FLOW) {
     com.example.inkstudio.ui.components.PrototypeLinkCard(
         node = node,
@@ -903,15 +996,6 @@ private fun WebVectorInspector(
         },
         onSetStartBoard = vm::setPrototypeStartBoard,
         onPreview = { vm.setPrototypePreviewOpen(true) }
-    )
-    com.example.inkstudio.ui.components.StyleAndRepeatCard(
-        hasCopiedStyle = state.copiedStyle != null,
-        colors = pass6Colors,
-        onCopyStyle = vm::copySelectedStyle,
-        onPasteStyle = vm::pasteStyleToSelected,
-        onSaveSymbol = { vm.saveSelectedAsComponent() },
-        onRepeatGrid = vm::repeatSelectedGrid,
-        onRepeatRadial = vm::repeatSelectedRadial
     )
     com.example.inkstudio.ui.components.SavedSymbolsStrip(
         symbols = state.savedComponents,
@@ -956,6 +1040,13 @@ private fun WebVectorInspector(
                 isProp = false
             ),
             onDismiss = { colorTarget = null },
+            alpha = node.opacity,
+            onAlphaChange = { v -> vm.updateSelectedNode(false) { it.copy(opacity = v.coerceIn(0.05f, 1f)) } },
+            onStartPick = {
+                colorTarget = null
+                vm.selectTool(ToolId.EYEDROPPER)
+                vm.announce("Tap a layer to sample its colour")
+            },
             onPick = { hex ->
                 colorTarget = null
                 if (which == "stroke") {
@@ -1051,38 +1142,6 @@ private fun WebLayerInspector(
 
     when (subTab) {
         com.example.inkstudio.engine.InspectorSubTab.LAYOUT -> {
-    if (node.type == NodeType.TEXT) {
-        val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
-            ?: if (state.themeDark) "#121211" else "#F4F1EA"
-        com.example.inkstudio.ui.components.TextTypographyCard(
-            node = node,
-            backgroundHex = boardBg,
-            recentColors = state.recentColors,
-            onUpdateNode = { record, updater -> vm.updateSelectedNode(record, updater) },
-            onApplyTextColor = { hex ->
-                vm.updateSelectedNode(true) { n -> n.copy(textColorHex = hex) }
-                vm.recordRecentColor(hex)
-                vm.announce("Applied text color $hex")
-            }
-        )
-        Spacer(Modifier.height(12.dp))
-    }
-
-    if (node.type == NodeType.IMAGE) {
-        WebSecRow("IMAGE FIT", if (node.imageFit == "fit") "WHOLE IMAGE" else "FILL BOX", pal)
-        MockSeg(
-            options = listOf("Fit" to (node.imageFit == "fit"), "Fill" to (node.imageFit != "fit")),
-            pal = pal,
-            onSelect = { idx ->
-                vm.updateSelectedNode(true) { it.copy(imageFit = if (idx == 0) "fit" else "fill") }
-                vm.announce(if (idx == 0) "Image fit: whole image" else "Image fit: fill box")
-            },
-            modifier = Modifier.padding(top = 7.dp),
-            tags = listOf("inspector_image_fit", "inspector_image_fill")
-        )
-        Spacer(Modifier.height(10.dp))
-    }
-
     WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal, top = 0.dp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -1236,6 +1295,45 @@ private fun WebLayerInspector(
             }
         }
     }
+
+    if (node.type == NodeType.IMAGE) {
+        WebSecRow("IMAGE FIT", if (node.imageFit == "fit") "WHOLE IMAGE" else "FILL BOX", pal)
+        MockSeg(
+            options = listOf("Fit" to (node.imageFit == "fit"), "Fill" to (node.imageFit != "fit")),
+            pal = pal,
+            onSelect = { idx ->
+                vm.updateSelectedNode(true) { it.copy(imageFit = if (idx == 0) "fit" else "fill") }
+                vm.announce(if (idx == 0) "Image fit: whole image" else "Image fit: fill box")
+            },
+            modifier = Modifier.padding(top = 7.dp),
+            tags = listOf("inspector_image_fit", "inspector_image_fill")
+        )
+    }
+
+    // Mockup 21 order: summary -> scrub grid -> typography -> align.
+    if (node.type == NodeType.TEXT) {
+        val boardBg = state.artboard.backgroundHex.takeIf { it.startsWith("#") }
+            ?: if (state.themeDark) "#121211" else "#F4F1EA"
+        com.example.inkstudio.ui.components.TextTypographyCard(
+            node = node,
+            backgroundHex = boardBg,
+            recentColors = state.recentColors,
+            onUpdateNode = { record, updater -> vm.updateSelectedNode(record, updater) },
+            onApplyTextColor = { hex ->
+                vm.updateSelectedNode(true) { n -> n.copy(textColorHex = hex) }
+                vm.recordRecentColor(hex)
+                vm.announce("Applied text color $hex")
+            }
+        )
+    }
+
+    WebSecRow("ALIGN", "TO BOARD", pal)
+    com.example.inkstudio.ui.components.AlignCard(
+        colors = pass6Colors,
+        onAlign = vm::alignSelection,
+        modifier = Modifier.padding(top = 7.dp).testTag("inspector_align_card")
+    )
+    Spacer(Modifier.height(10.dp))
 
     WebSecRow("CONSTRAINTS", "PINS", pal)
     Column(
@@ -1558,6 +1656,16 @@ private fun WebLayerInspector(
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
         onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
     )
+    // Style order: Fill & Stroke card -> gradient -> Style & Repeat (one place only).
+    com.example.inkstudio.ui.components.StyleAndRepeatCard(
+        hasCopiedStyle = state.copiedStyle != null,
+        colors = pass6Colors,
+        onCopyStyle = vm::copySelectedStyle,
+        onPasteStyle = vm::pasteStyleToSelected,
+        onSaveSymbol = { vm.saveSelectedAsComponent() },
+        onRepeatGrid = vm::repeatSelectedGrid,
+        onRepeatRadial = vm::repeatSelectedRadial
+    )
     WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
@@ -1635,15 +1743,6 @@ private fun WebLayerInspector(
         onSetStartBoard = vm::setPrototypeStartBoard,
         onPreview = { vm.setPrototypePreviewOpen(true) }
     )
-    com.example.inkstudio.ui.components.StyleAndRepeatCard(
-        hasCopiedStyle = state.copiedStyle != null,
-        colors = pass6Colors,
-        onCopyStyle = vm::copySelectedStyle,
-        onPasteStyle = vm::pasteStyleToSelected,
-        onSaveSymbol = { vm.saveSelectedAsComponent() },
-        onRepeatGrid = vm::repeatSelectedGrid,
-        onRepeatRadial = vm::repeatSelectedRadial
-    )
     com.example.inkstudio.ui.components.SavedSymbolsStrip(
         symbols = state.savedComponents,
         colors = pass6Colors,
@@ -1705,6 +1804,13 @@ private fun WebLayerInspector(
                 isProp = false
             ),
             onDismiss = { fillPick = false },
+            alpha = node.opacity,
+            onAlphaChange = { v -> vm.updateSelectedNode(false) { it.copy(opacity = v.coerceIn(0.05f, 1f)) } },
+            onStartPick = {
+                fillPick = false
+                vm.selectTool(ToolId.EYEDROPPER)
+                vm.announce("Tap a layer to sample its colour")
+            },
             onPick = { hex ->
                 fillPick = false
                 vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(solidHex = hex)) }
@@ -1823,6 +1929,8 @@ private fun InlineColorRow(label: String, value: String, pal: WebSheetPalette) {
     }
 }
 
+private data class WebExportFormat(val id: String, val label: String, val kind: String, val glyph: String)
+
 @Composable
 internal fun WebExportTab(
     state: StudioUiState,
@@ -1833,10 +1941,11 @@ internal fun WebExportTab(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fontResolver = LocalFontFamilyResolver.current
-    val textMeasurer = remember(fontResolver) {
-        TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr)
-    }
-    var xpFormat by remember { mutableStateOf("poster") }
+    var xpFormat by remember { mutableStateOf("png") }
+    var formatMenuOpen by remember { mutableStateOf(false) }
+    var pngScale by remember { mutableStateOf(2) }
+    var pngTransparent by remember { mutableStateOf(false) }
+    var exportAllBoards by remember { mutableStateOf(false) }
     var posterAspect by remember { mutableStateOf(com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5) }
     var includePosterHud by remember { mutableStateOf(true) }
     var output by remember { mutableStateOf<WebCodeOutput?>(null) }
@@ -1848,6 +1957,9 @@ internal fun WebExportTab(
     var exportLoopMode by remember { mutableStateOf(state.motion.loopMode) }
     val poster = rememberPosterBitmap(state)
     val artboard = state.artboard
+    val scopedFormats = setOf("pdf", "svg", "png", "zip", "ai", "psd")
+    val multiBoard = state.artboards.size > 1
+    val scopeAll = xpFormat in scopedFormats && exportAllBoards && multiBoard
 
     fun exportMp4() {
         if (encodingMp4) return
@@ -1860,8 +1972,7 @@ internal fun WebExportTab(
                 artboard = artboard,
                 nodes = state.nodes,
                 durationMs = state.motion.durationMs,
-                themeDark = state.themeDark,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 resolution = mp4Resolution,
                 fps = mp4Fps,
                 loopMode = exportLoopMode,
@@ -1890,8 +2001,7 @@ internal fun WebExportTab(
                 nodes = state.nodes,
                 durationMs = state.motion.durationMs,
                 loopMode = exportLoopMode,
-                themeDark = state.themeDark,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 fps = 12,
                 onProgress = { p -> mp4Progress = p }
             )
@@ -1915,7 +2025,7 @@ internal fun WebExportTab(
                     nodes = state.nodes,
                     themeDark = state.themeDark,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer,
+                    fontResolver = fontResolver,
                     aspect = posterAspect,
                     includeHud = includePosterHud
                 )
@@ -1931,6 +2041,25 @@ internal fun WebExportTab(
 
     fun exportSvg() {
         scope.launch {
+            if (scopeAll) {
+                val all = runCatching {
+                    ExportFiles.svgAllFile(
+                        context = context,
+                        artboards = state.artboards,
+                        nodes = state.nodes,
+                        activeArtboardId = state.activeArtboardId,
+                        includeBackground = true,
+                        timeMs = state.motion.currentTimeMs
+                    )
+                }.getOrNull()
+                if (all != null) {
+                    ExportFiles.share(context, listOf(all.first), "image/svg+xml", "Export SVG")
+                    vm.announce("Exported ${all.first.name}")
+                } else {
+                    vm.announce("Could not export SVG")
+                }
+                return@launch
+            }
             val files = runCatching {
                 ExportFiles.svgFiles(
                     context = context,
@@ -1952,15 +2081,36 @@ internal fun WebExportTab(
 
     fun exportPng() {
         scope.launch {
+            if (scopeAll) {
+                val file = runCatching {
+                    ExportFiles.pngAllFile(
+                        context = context,
+                        artboards = state.artboards,
+                        nodes = state.nodes,
+                        activeArtboardId = state.activeArtboardId,
+                        scale = pngScale,
+                        includeBackground = !pngTransparent,
+                        timeMs = state.motion.currentTimeMs,
+                        fontResolver = fontResolver
+                    )
+                }.getOrNull()
+                if (file != null) {
+                    ExportFiles.share(context, listOf(file), "image/png", "Export PNG")
+                    vm.announce("Exported ${file.name}")
+                } else {
+                    vm.announce("Could not export PNG")
+                }
+                return@launch
+            }
             val files = runCatching {
                 ExportFiles.pngFiles(
                     context = context,
                     artboards = listOf(artboard),
                     nodes = state.nodes,
-                    scale = 2,
-                    includeBackground = true,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    fontResolver = fontResolver
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -1975,29 +2125,118 @@ internal fun WebExportTab(
 
     fun exportPdf() {
         if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
         encodingMp4 = true
-        encodingLabel = "PDF (${state.artboards.size} board${if (state.artboards.size == 1) "" else "s"})"
+        encodingLabel = "PDF (${boards.size} page${if (boards.size == 1) "" else "s"})"
         mp4Progress = 0f
         scope.launch {
             val result = ExportFiles.pdfFile(
                 context = context,
-                artboards = state.artboards,
+                artboards = boards,
                 nodes = state.nodes,
                 activeArtboardId = state.activeArtboardId,
                 includeBackground = true,
                 themeDark = state.themeDark,
                 timeMs = state.motion.currentTimeMs,
-                textMeasurer = textMeasurer,
+                fontResolver = fontResolver,
                 startFirst = true,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
             mp4Progress = 0f
             result.onSuccess { file ->
-                ExportFiles.share(context, listOf(file), "application/pdf", "Export multi-page PDF")
+                ExportFiles.share(context, listOf(file), "application/pdf", "Export PDF")
                 vm.announce("Exported ${file.name}")
             }.onFailure { err ->
                 vm.announce("PDF export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportZip() {
+        if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
+        encodingMp4 = true
+        encodingLabel = "ZIP"
+        mp4Progress = 0f
+        scope.launch {
+            val result = runCatching {
+                ExportFiles.zipFiles(
+                    context = context,
+                    artboards = boards,
+                    nodes = state.nodes,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
+                    timeMs = state.motion.currentTimeMs,
+                    fontResolver = fontResolver
+                )
+            }
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "application/zip", "Export ZIP")
+                vm.announce("Exported ${file.name}")
+            }.onFailure { err ->
+                vm.announce("ZIP export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportAi() {
+        if (encodingMp4) return
+        val boards = if (scopeAll) state.artboards else listOf(artboard)
+        encodingMp4 = true
+        encodingLabel = "AI (PDF-compatible · ${boards.size} page${if (boards.size == 1) "" else "s"})"
+        mp4Progress = 0f
+        scope.launch {
+            val result = ExportFiles.aiFile(
+                context = context,
+                artboards = boards,
+                nodes = state.nodes,
+                activeArtboardId = state.activeArtboardId,
+                includeBackground = true,
+                themeDark = state.themeDark,
+                timeMs = state.motion.currentTimeMs,
+                fontResolver = fontResolver,
+                onProgress = { p -> mp4Progress = p }
+            )
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "application/postscript", "Export AI")
+                vm.announce("Exported PDF-compatible ${file.name}")
+            }.onFailure { err ->
+                vm.announce("AI export failed: ${err.message ?: "export failed"}")
+            }
+        }
+    }
+
+    fun exportPsd() {
+        if (encodingMp4) return
+        encodingMp4 = true
+        encodingLabel = "PSD (${if (scopeAll) "${state.artboards.size} layers" else "1 layer"} · ${pngScale}×)"
+        mp4Progress = 0f
+        scope.launch {
+            val result = runCatching {
+                ExportFiles.psdFile(
+                    context = context,
+                    artboards = state.artboards,
+                    nodes = state.nodes,
+                    activeArtboardId = state.activeArtboardId,
+                    allBoards = scopeAll,
+                    scale = pngScale,
+                    includeBackground = !pngTransparent,
+                    timeMs = state.motion.currentTimeMs,
+                    fontResolver = fontResolver
+                )
+            }
+            encodingMp4 = false
+            mp4Progress = 0f
+            result.onSuccess { file ->
+                ExportFiles.share(context, listOf(file), "image/vnd.adobe.photoshop", "Export PSD")
+                vm.announce("Exported ${file.name} (raster layers only)")
+            }.onFailure { err ->
+                vm.announce("PSD export failed: ${err.message ?: "export failed"}")
             }
         }
     }
@@ -2020,7 +2259,7 @@ internal fun WebExportTab(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp)
         ) {
-            WebPanelTitle("Take it with you.", pal, "Poster, SVG, PNG, GSAP or Lottie. One board at a time.")
+            WebPanelTitle("Take it with you.", pal, "Twelve formats in one pull-down. One board, or one file for every board.")
             val wrapShape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
@@ -2095,52 +2334,130 @@ internal fun WebExportTab(
                 }
             }
 
-            WebSecRow("FORMAT", "EXPORT", pal)
+            WebSecRow("FORMAT", "12 FORMATS", pal)
             val exportFormats = listOf(
-                Triple("poster", "Poster", "download"),
-                Triple("pdf", "PDF", "download"),
-                Triple("mp4", "MP4", "play"),
-                Triple("gif", "GIF", "play"),
-                Triple("svg", "SVG", "code"),
-                Triple("png", "PNG", "download"),
-                Triple("gsap", "GSAP", "code"),
-                Triple("lottie", "Lottie", "fileJson"),
-                Triple("board", "Board", "fileJson")
+                WebExportFormat("poster", "Poster", "print", "download"),
+                WebExportFormat("pdf", "PDF", "pages", "download"),
+                WebExportFormat("mp4", "MP4", "video", "play"),
+                WebExportFormat("gif", "GIF", "loop", "play"),
+                WebExportFormat("svg", "SVG", "vector", "code"),
+                WebExportFormat("png", "PNG", "still", "download"),
+                WebExportFormat("zip", "ZIP", "archive", "fileJson"),
+                WebExportFormat("ai", "AI", "vector", "code"),
+                WebExportFormat("psd", "PSD", "layers", "fileJson"),
+                WebExportFormat("gsap", "GSAP", "code", "code"),
+                WebExportFormat("lottie", "Lottie", "motion", "fileJson"),
+                WebExportFormat("board", "Board", "app", "fileJson")
             )
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+            val pickedFormat = exportFormats.firstOrNull { it.id == xpFormat } ?: exportFormats.first()
+            val fieldShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 7.dp)
+                    .height(52.dp)
+                    .clip(fieldShape)
+                    .background(if (formatMenuOpen) pal.ink.copy(alpha = 0.08f) else pal.card)
+                    .border(1.dp, if (formatMenuOpen) pal.ink else pal.line, fieldShape)
+                    .clickable { formatMenuOpen = !formatMenuOpen }
+                    .padding(horizontal = 10.dp)
+                    .testTag("export_format_field"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                exportFormats.chunked(3).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        rowItems.forEach { (id, label, icon) ->
-                            val on = xpFormat == id
-                            val shape = RoundedCornerShape(10.dp)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(shape)
-                                    .background(if (on) pal.ink else pal.card)
-                                    .border(1.dp, if (on) Color.Transparent else pal.line, shape)
-                                    .clickable { xpFormat = id }
-                                    .testTag("export_fmt_$id"),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                WebGlyph(icon, 11.dp, if (on) pal.bg else pal.muted)
-                                Spacer(Modifier.height(3.dp))
+                val icoShape = RoundedCornerShape(9.dp)
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(icoShape)
+                        .background(pal.bg)
+                        .border(1.dp, pal.line, icoShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    WebGlyph(pickedFormat.glyph, 14.dp, pal.ink)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = pickedFormat.label,
+                        fontFamily = Jakarta,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.ink,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = pickedFormat.kind.uppercase(Locale.US) + if (xpFormat == "png") " · ${pngScale}×" else "",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.5.sp,
+                        color = pal.muted,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = if (formatMenuOpen) "▴" else "▾",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    color = pal.muted
+                )
+            }
+            if (formatMenuOpen) {
+                val listShape = RoundedCornerShape(14.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(listShape)
+                        .background(pal.card)
+                        .border(1.dp, pal.line, listShape)
+                        .padding(5.dp)
+                        .testTag("export_format_list"),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    exportFormats.forEach { fmt ->
+                        val on = xpFormat == fmt.id
+                        val rowShape = RoundedCornerShape(9.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(rowShape)
+                                .background(if (on) pal.ink.copy(alpha = 0.08f) else Color.Transparent)
+                                .border(1.dp, if (on) pal.ink else Color.Transparent, rowShape)
+                                .clickable {
+                                    xpFormat = fmt.id
+                                    formatMenuOpen = false
+                                }
+                                .padding(horizontal = 8.dp)
+                                .testTag("export_fmt_${fmt.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WebGlyph(fmt.glyph, 13.dp, if (on) pal.ink else pal.muted)
+                            Text(
+                                text = fmt.label,
+                                fontFamily = Jakarta,
+                                fontSize = 13.sp,
+                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                color = pal.ink,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = fmt.kind.uppercase(Locale.US),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp,
+                                color = pal.muted,
+                                maxLines = 1
+                            )
+                            if (on) {
                                 Text(
-                                    text = label,
+                                    text = "✓",
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 0.25.sp,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (on) pal.bg else pal.muted,
-                                    maxLines = 1
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pal.ink
                                 )
                             }
                         }
@@ -2301,6 +2618,102 @@ internal fun WebExportTab(
                 InlineColorRow("POSTER", "${posterAspect.width} × ${posterAspect.height}", pal)
                 Spacer(Modifier.height(6.dp))
             }
+            if (xpFormat == "png") {
+                Text(
+                    text = "PNG SCALE & BACKGROUND",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.896.sp,
+                    color = pal.muted,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    listOf(1, 2, 3).forEach { sc ->
+                        val active = pngScale == sc
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .clickable { pngScale = sc }
+                                .testTag("export_png_scale_$sc"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${sc}×",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted
+                            )
+                        }
+                    }
+                    val bgShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1.5f)
+                            .height(44.dp)
+                            .clip(bgShape)
+                            .background(if (pngTransparent) pal.ink else pal.card)
+                            .border(1.dp, if (pngTransparent) Color.Transparent else pal.line, bgShape)
+                            .clickable { pngTransparent = !pngTransparent }
+                            .testTag("export_png_transparent"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (pngTransparent) "TRANSPARENT" else "WITH BG",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (pngTransparent) pal.bg else pal.muted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            if (xpFormat in scopedFormats) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val picks = listOf(
+                        Triple(false, "This board", "export_scope_this"),
+                        Triple(true, "All boards · ${state.artboards.size}", "export_scope_all")
+                    )
+                    picks.forEach { (all, label, tag) ->
+                        val active = scopeAll == all
+                        val enabled = !all || multiBoard
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(shape)
+                                .background(if (active) pal.ink else pal.card)
+                                .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                                .alpha(if (enabled) 1f else 0.45f)
+                                .clickable(enabled = enabled) { exportAllBoards = all }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) pal.bg else pal.muted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
             InlineColorRow("CANVAS", "${Math.round(artboard.width)} × ${Math.round(artboard.height)}", pal)
             Spacer(Modifier.height(11.dp))
             Row(
@@ -2395,6 +2808,9 @@ internal fun WebExportTab(
                             "gif" -> exportGif()
                             "svg" -> exportSvg()
                             "png" -> exportPng()
+                            "zip" -> exportZip()
+                            "ai" -> exportAi()
+                            "psd" -> exportPsd()
                             "gsap" -> {
                                 output = WebCodeOutput(
                                     "GSAP 3 Timeline Code",
@@ -2423,9 +2839,14 @@ internal fun WebExportTab(
                     text = when {
                         encodingMp4 -> "Encoding $encodingLabel…"
                         xpFormat == "poster" -> "Export poster"
-                        xpFormat == "pdf" -> "Export PDF (${state.artboards.size} page${if (state.artboards.size == 1) "" else "s"})"
+                        xpFormat == "pdf" -> "Export PDF (${if (scopeAll) state.artboards.size else 1} page${if ((if (scopeAll) state.artboards.size else 1) == 1) "" else "s"})"
                         xpFormat == "mp4" -> "Export MP4 ${mp4Resolution.label} (${String.format(Locale.US, "%.1fs", state.motion.durationMs / 1000f)})"
                         xpFormat == "gif" -> "Export GIF (${exportLoopMode.label})"
+                        xpFormat == "svg" -> if (scopeAll) "Export one SVG (all boards)" else "Export SVG"
+                        xpFormat == "png" -> "Export PNG ${pngScale}×" + if (scopeAll) " (all boards)" else ""
+                        xpFormat == "zip" -> "Export ZIP (${if (scopeAll) "all boards" else "this board"})"
+                        xpFormat == "ai" -> "Export AI (PDF-compatible)"
+                        xpFormat == "psd" -> "Export PSD (${if (scopeAll) "all boards" else "this board"})"
                         xpFormat == "board" -> "Export board file"
                         else -> "Export ${xpFormat.uppercase(Locale.US)}"
                     },
@@ -2453,7 +2874,7 @@ internal fun WebExportTab(
                 Text("Share poster", fontFamily = Jakarta, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             }
             Text(
-                text = "Poster · PDF · MP4 · GIF · SVG · PNG · GSAP · Lottie · JSON",
+                text = "Poster · PDF · MP4 · GIF · SVG · PNG · ZIP · AI · PSD · GSAP · Lottie · Board",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 letterSpacing = 0.464.sp,
@@ -2490,8 +2911,15 @@ internal fun WebMotionTab(
     var output by remember { mutableStateOf<WebCodeOutput?>(null) }
     val cobalt = Color(0xFF3466E8)
     val cobaltInk = Color(0xFFF7F4FF)
-    val beatMs = 60000.0 / motion.bpm.toDouble()
-    val beatTimes = (0..(motion.durationMs / beatMs).toInt().coerceAtLeast(0)).map { i -> Math.round(i * beatMs) }
+    // Stage 7: the last picked kinetic preset stays lit until the selection changes or Clear. A marker, not saved state.
+    var pickedPreset by remember { mutableStateOf<MotionEngine.KineticPresetId?>(null) }
+    LaunchedEffect(selectedNode?.id) { pickedPreset = null }
+    val lanes = remember(state.nodes, selectedNode?.id) { TimelineMath.timelineLanes(state.nodes, selectedNode?.id) }
+    val animatedCount = remember(state.nodes) { TimelineMath.animatedNodes(state.nodes).size }
+    val seek: (Float, Int) -> Unit = { x, w ->
+        val fraction = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f)
+        vm.setTimelineScrub(TimelineMath.timeForFraction(fraction, duration, motion.beatSnap, motion.bpm))
+    }
 
     Box(modifier = modifier) {
         Column(
@@ -2502,15 +2930,173 @@ internal fun WebMotionTab(
         ) {
             WebPanelTitle("Set it in motion.", pal, "Play the beat. Shape the spring. Send the timeline.")
 
-            val playerShape = RoundedCornerShape(14.dp)
+            // 2. Playback: loop mode pills.
+            WebSecRow("PLAYBACK", "Loop · Bounce · Once", pal)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                com.example.inkstudio.model.PlaybackLoopMode.entries.forEach { mode ->
+                    val active = motion.loopMode == mode
+                    val shape = RoundedCornerShape(999.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(shape)
+                            .background(if (active) cobalt else pal.card)
+                            .border(1.dp, if (active) Color.Transparent else pal.line, shape)
+                            .clickable { vm.setPlaybackLoopMode(mode) }
+                            .testTag("motion_loop_${mode.name.lowercase(Locale.US)}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = mode.label,
+                            fontFamily = Jakarta,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            color = if (active) cobaltInk else pal.muted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // 3. Canvas overlays: three icon pills and a live "N on" count.
+            val overlaysOn = listOf(state.showMotionPaths, state.showOnionSkin, state.showPrototypeLinks).count { it }
+            WebSecRow("CANVAS OVERLAYS", "$overlaysOn on", pal)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    Triple("PATHS", state.showMotionPaths, vm::toggleMotionPaths),
+                    Triple("ONION SKIN", state.showOnionSkin, vm::toggleOnionSkin),
+                    Triple("LINKS", state.showPrototypeLinks, vm::togglePrototypeLinks)
+                ).forEach { (label, on, action) ->
+                    val shape = RoundedCornerShape(999.dp)
+                    val tint = if (on) cobaltInk else pal.muted
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(shape)
+                            .background(if (on) cobalt else pal.card)
+                            .border(1.dp, if (on) Color.Transparent else pal.line, shape)
+                            .clickable(onClick = action)
+                            .padding(horizontal = 4.dp)
+                            .testTag("motion_overlay_${label.lowercase(Locale.US).replace(' ', '_')}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                    ) {
+                        when (label) {
+                            "PATHS" -> WebGlyph("eye", 12.dp, tint)
+                            "ONION SKIN" -> OnionRingsGlyph(13.dp, tint)
+                            else -> WebGlyph("link", 12.dp, tint)
+                        }
+                        Text(
+                            text = label,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // 4. One-tap presets: 2 x 2 kinetic grid with meta, then the simple presets card below it.
+            WebSecRow("ONE-TAP PRESETS", MotionEngine.KineticPresetId.entries.size.toString(), pal)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MotionEngine.KineticPresetId.entries.toList().chunked(2).forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { preset ->
+                            val on = pickedPreset == preset
+                            val shape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 50.dp)
+                                    .clip(shape)
+                                    .background(if (on) cobalt.copy(alpha = 0.16f) else pal.card)
+                                    .border(if (on) 1.5.dp else 1.dp, if (on) cobalt else pal.line, shape)
+                                    .clickable {
+                                        vm.applyKineticPresetToSelected(preset)
+                                        if (selectedNode != null) {
+                                            pickedPreset = preset
+                                            ensurePlaying(vm)
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    .testTag("motion_kinetic_${preset.name.lowercase(Locale.US)}"),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = preset.label,
+                                    fontFamily = Jakarta,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pal.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = TimelineMath.kineticPresetMeta(preset),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.2.sp,
+                                    color = if (on) cobalt else pal.muted,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (selectedNode != null) {
+                com.example.inkstudio.ui.components.OneTapAnimationPresetsCard(
+                    colors = com.example.inkstudio.ui.components.Pass6CardColors(
+                        bg = pal.bg,
+                        card = pal.card,
+                        line = pal.line,
+                        ink = pal.ink,
+                        muted = pal.muted,
+                        accent = cobalt
+                    ),
+                    onApplySimple = { preset ->
+                        vm.applySimpleAnimationPreset(preset)
+                        ensurePlaying(vm)
+                    },
+                    onApplyKinetic = { preset ->
+                        vm.applyKineticPresetToSelected(preset)
+                        pickedPreset = preset
+                        ensurePlaying(vm)
+                    },
+                    onClear = {
+                        vm.clearSelectedKeyframes()
+                        pickedPreset = null
+                    }
+                )
+            }
+
+            // 5. Timeline: compact card with the LOOP chip, toggles, ruler, up to two lanes and a playhead.
+            WebSecRow("TIMELINE", TimelineMath.formatSeconds(motion.currentTimeMs), pal)
+            val trackShape = RoundedCornerShape(14.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clip(playerShape)
+                    .padding(top = 7.dp)
+                    .clip(trackShape)
                     .background(pal.card)
-                    .border(1.dp, pal.line, playerShape)
-                    .padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
+                    .border(1.dp, pal.line, trackShape)
+                    .padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2519,279 +3105,299 @@ internal fun WebMotionTab(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(cobalt)
                             .clickable { vm.togglePlayback() }
-                            .padding(start = 10.dp, end = 13.dp)
+                            .padding(horizontal = 11.dp)
                             .testTag("motion_play"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        WebGlyph(if (motion.isPlaying) "pause" else "play", 12.dp, cobaltInk)
+                        WebGlyph(if (motion.isPlaying) "pause" else "play", 11.dp, cobaltInk)
                         Text(
                             text = if (motion.isPlaying) "Pause" else "Play",
                             fontFamily = Jakarta,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = cobaltInk,
                             maxLines = 1
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = String.format(Locale.US, "%.2fs", motion.currentTimeMs / 1000f),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.28.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = "Card · ${lanes.size} of $animatedCount tracks",
+                            fontFamily = Jakarta,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
                             color = pal.ink,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = " / ${String.format(Locale.US, "%.2fs", motion.durationMs / 1000f)}",
+                            text = "Timeline · ${TimelineMath.formatSeconds(motion.currentTimeMs)} / ${TimelineMath.formatSeconds(duration)}",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.28.sp,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.2.sp,
                             color = pal.muted,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                // Pills get their own row: larger type no longer fits beside Play and the clock.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    val cutShape = RoundedCornerShape(7.dp)
-                    Row(
+                    val loopOn = motion.loopMode != com.example.inkstudio.model.PlaybackLoopMode.ONCE
+                    val loopShape = RoundedCornerShape(8.dp)
+                    Box(
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(cutShape)
-                            .background(if (motion.cutOnMotion) pal.ink else Color.Transparent)
-                            .border(1.dp, if (motion.cutOnMotion) Color.Transparent else pal.line, cutShape)
-                            .clickable { vm.setMotionParams(cutOnMotion = !motion.cutOnMotion) }
-                            .padding(horizontal = 10.dp)
-                            .testTag("motion_cut"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .heightIn(min = 36.dp)
+                            .clip(loopShape)
+                            .background(if (loopOn) cobalt.copy(alpha = 0.16f) else Color.Transparent)
+                            .border(1.dp, if (loopOn) cobalt else pal.line, loopShape)
+                            .clickable { vm.cyclePlaybackLoopMode() }
+                            .padding(horizontal = 9.dp)
+                            .testTag("motion_loop_chip"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
                         Text(
-                            text = "CUT-ON-MOTION",
+                            text = "LOOP",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             letterSpacing = 0.4.sp,
-                            color = if (motion.cutOnMotion) pal.bg else pal.muted,
+                            fontWeight = FontWeight.Bold,
+                            color = if (loopOn) pal.ink else pal.muted,
                             maxLines = 1
                         )
+                    }
+                    val tcShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(tcShape)
+                            .background(if (state.showOnionSkin) cobalt.copy(alpha = 0.16f) else Color.Transparent)
+                            .border(1.dp, if (state.showOnionSkin) cobalt else pal.line, tcShape)
+                            .clickable { vm.toggleOnionSkin() }
+                            .testTag("motion_timeline_onion"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OnionRingsGlyph(14.dp, if (state.showOnionSkin) pal.ink else pal.muted)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(tcShape)
+                            .background(if (state.showMotionPaths) cobalt.copy(alpha = 0.16f) else Color.Transparent)
+                            .border(1.dp, if (state.showMotionPaths) cobalt else pal.line, tcShape)
+                            .clickable { vm.toggleMotionPaths() }
+                            .testTag("motion_timeline_paths"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        WebGlyph("eye", 13.dp, if (state.showMotionPaths) pal.ink else pal.muted)
                     }
                     Spacer(Modifier.weight(1f))
                     Box(
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(cutShape)
-                            .border(1.dp, pal.line, cutShape)
+                            .heightIn(min = 36.dp)
+                            .clip(tcShape)
                             .clickable { onOpenTimeline() }
-                            .padding(horizontal = 11.dp)
+                            .padding(horizontal = 8.dp)
                             .testTag("motion_timeline"),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "TIMELINE",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.4.sp,
-                            color = pal.muted,
+                            text = "Full timeline",
+                            fontFamily = Jakarta,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cobalt,
                             maxLines = 1
                         )
                     }
                 }
-
-                // Loop mode & canvas trail overlay toggles
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    com.example.inkstudio.model.PlaybackLoopMode.entries.forEach { mode ->
-                        val active = motion.loopMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) cobalt else Color.Transparent)
-                                .border(1.dp, if (active) Color.Transparent else pal.line, RoundedCornerShape(8.dp))
-                                .clickable { vm.setPlaybackLoopMode(mode) }
-                                .testTag("motion_loop_${mode.name.lowercase(Locale.US)}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = mode.label.uppercase(Locale.US),
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) cobaltInk else pal.muted
-                            )
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    listOf(
-                        Triple("PATHS", state.showMotionPaths, vm::toggleMotionPaths),
-                        Triple("ONION SKIN", state.showOnionSkin, vm::toggleOnionSkin),
-                        Triple("LINKS", state.showPrototypeLinks, vm::togglePrototypeLinks)
-                    ).forEach { (label, on, action) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (on) pal.ink else Color.Transparent)
-                                .border(1.dp, if (on) Color.Transparent else pal.line, RoundedCornerShape(8.dp))
-                                .clickable(onClick = action)
-                                .testTag("motion_overlay_${label.lowercase(Locale.US).replace(' ', '_')}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                                color = if (on) pal.bg else pal.muted
-                            )
-                        }
-                    }
-                }
-
-                val pct = ((motion.currentTimeMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
-                val trackBoxShape = RoundedCornerShape(3.dp)
-                BoxWithConstraints(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 13.dp, start = 1.dp, end = 1.dp)
-                        .height(23.dp)
-                        .pointerInput(motion.durationMs, motion.beatSnap, motion.bpm) {
-                            val d = max(1L, motion.durationMs)
-                            val step = if (motion.beatSnap) (60000.0 / motion.bpm).roundToInt().coerceAtLeast(1) else 20
-                            fun seek(x: Float) {
-                                val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val raw = f * d
-                                val snapped = (Math.round(raw / step.toDouble()) * step.toLong()).coerceIn(0L, d)
-                                vm.setTimelineScrub(snapped)
-                            }
+                        .height(20.dp)
+                        .pointerInput(duration, motion.beatSnap, motion.bpm) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
-                                seek(down.position.x)
+                                seek(down.position.x, size.width)
                                 down.consume()
-                                drag(down.id) { change ->
-                                    seek(change.position.x)
-                                    change.consume()
+                                drag(down.id) { change -> seek(change.position.x, size.width); change.consume() }
+                            }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        (0..4).forEach { i ->
+                            Text(
+                                text = TimelineMath.formatSeconds(duration * i / 4L),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.2.sp,
+                                color = pal.muted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                if (lanes.isEmpty()) {
+                    WebNote("Add a keyframe to a layer to see its keyframe lanes here.", pal)
+                } else {
+                    lanes.forEach { lane ->
+                        val times = TimelineMath.keyframeTimes(lane)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.width(62.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(cobalt))
+                                Text(
+                                    text = lane.name,
+                                    fontFamily = Jakarta,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = pal.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .pointerInput(lane.id, duration, motion.beatSnap, motion.bpm) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown()
+                                            seek(down.position.x, size.width)
+                                            down.consume()
+                                            drag(down.id) { change -> seek(change.position.x, size.width); change.consume() }
+                                        }
+                                    }
+                            ) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val y = size.height / 2f
+                                    drawLine(
+                                        pal.ink.copy(alpha = 0.18f),
+                                        Offset(0f, y),
+                                        Offset(size.width, y),
+                                        strokeWidth = 2.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                    times.forEach { t ->
+                                        val x = size.width * TimelineMath.fractionFor(t, duration)
+                                        val r = 4.5.dp.toPx()
+                                        val diamond = Path().apply {
+                                            moveTo(x, y - r)
+                                            lineTo(x + r, y)
+                                            lineTo(x, y + r)
+                                            lineTo(x - r, y)
+                                            close()
+                                        }
+                                        drawPath(diamond, pal.ink.copy(alpha = 0.9f))
+                                    }
+                                    val px = size.width * TimelineMath.fractionFor(motion.currentTimeMs, duration)
+                                    drawLine(
+                                        cobalt,
+                                        Offset(px, 3.dp.toPx()),
+                                        Offset(px, size.height - 3.dp.toPx()),
+                                        strokeWidth = 2.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                    drawCircle(cobalt, 3.dp.toPx(), Offset(px, 3.dp.toPx()))
                                 }
                             }
                         }
-                ) {
-                    val trackW = maxWidth
-                    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
-                        drawRoundRect(pal.ink.copy(alpha = 0.10f), size = size, cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()))
-                        if (pct > 0f) {
-                            drawRoundRect(
-                                pal.ink.copy(alpha = 0.85f),
-                                size = Size(size.width * pct, size.height),
-                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                            )
-                        }
-                    }
-                    beatTimes.forEach { bt ->
-                        val bp = ((bt.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
-                        Box(
-                            modifier = Modifier
-                                .offset(x = trackW * bp - 4.dp, y = 1.5.dp - 8.dp)
-                                .size(8.dp, 16.dp)
-                                .clickable { vm.setTimelineScrub(bt.toLong()) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(Modifier.width(1.5.dp).height(9.dp).clip(RoundedCornerShape(2.dp)).background(webLineStrong(pal)))
-                        }
-                    }
-                    Canvas(
-                        Modifier
-                            .offset(x = trackW * pct - 5.5.dp, y = 1.5.dp - 5.5.dp)
-                            .size(11.dp)
-                    ) {
-                        drawCircle(cobalt, radius = size.width / 2f)
-                        drawCircle(pal.bg, radius = size.width / 2f - 1.dp.toPx())
-                        drawCircle(cobalt, radius = size.width / 2f - 3.dp.toPx())
-                    }
-                    Row(
-                        modifier = Modifier
-                            .offset(y = 10.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = 1.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        listOf(0, 500, 1000, 1500, 2000).forEach { ms ->
-                            Text(
-                                text = "${ms}ms",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.224.sp,
-                                color = pal.muted.copy(alpha = 0.85f)
-                            )
-                        }
                     }
                 }
+            }
 
+            // 6. Below the four sections: CUT-ON-MOTION pill, beat grid, easing, keyframe editor, export.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val cutShape = RoundedCornerShape(7.dp)
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 7.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .clickable { vm.setMotionParams(beatSnap = !motion.beatSnap) }
-                        .padding(top = 9.dp)
-                        .testTag("motion_beat_grid"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(34.dp)
+                        .clip(cutShape)
+                        .background(if (motion.cutOnMotion) pal.ink else Color.Transparent)
+                        .border(1.dp, if (motion.cutOnMotion) Color.Transparent else pal.line, cutShape)
+                        .clickable { vm.setMotionParams(cutOnMotion = !motion.cutOnMotion) }
+                        .padding(horizontal = 10.dp)
+                        .testTag("motion_cut"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "BEAT GRID ",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.31.sp,
-                            color = pal.muted
-                        )
-                        Text(
-                            text = "${motion.bpm} BPM",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.31.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = pal.ink
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "BEAT SNAP ",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.31.sp,
-                            color = pal.muted
-                        )
-                        Text(
-                            text = if (motion.beatSnap) "ON" else "OFF",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.31.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = pal.ink
-                        )
-                    }
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
+                    Text(
+                        text = "CUT-ON-MOTION",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.4.sp,
+                        color = if (motion.cutOnMotion) pal.bg else pal.muted,
+                        maxLines = 1
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 7.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .clickable { vm.setMotionParams(beatSnap = !motion.beatSnap) }
+                    .padding(top = 9.dp)
+                    .testTag("motion_beat_grid"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "BEAT GRID ",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.31.sp,
+                        color = pal.muted
+                    )
+                    Text(
+                        text = "${motion.bpm} BPM",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.31.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = pal.ink
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "BEAT SNAP ",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.31.sp,
+                        color = pal.muted
+                    )
+                    Text(
+                        text = if (motion.beatSnap) "ON" else "OFF",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.31.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = pal.ink
+                    )
                 }
             }
 
@@ -2941,60 +3547,7 @@ internal fun WebMotionTab(
                             }
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val kinetics = listOf(
-                            MotionEngine.KineticPresetId.SPLIT_RISE to "Split Rise",
-                            MotionEngine.KineticPresetId.THERMAL_PULSE to "Thermal Pulse",
-                            MotionEngine.KineticPresetId.ELASTIC_POP to "Elastic Pop",
-                            MotionEngine.KineticPresetId.WAVE_STAGGER to "Wave Stagger"
-                        )
-                        kinetics.chunked(2).forEach { row ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                row.forEach { (preset, label) ->
-                                    val shape = RoundedCornerShape(6.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 25.dp)
-                                            .clip(shape)
-                                            .background(pal.card)
-                                            .border(1.dp, pal.line, shape)
-                                            .clickable {
-                                                vm.applyKineticPresetToSelected(preset)
-                                                ensurePlaying(vm)
-                                            }
-                                            .testTag("motion_kinetic_${preset.name.lowercase(Locale.US)}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(label, fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
-            }
-
-            if (selectedNode != null) {
-                com.example.inkstudio.ui.components.OneTapAnimationPresetsCard(
-                    colors = com.example.inkstudio.ui.components.Pass6CardColors(
-                        bg = pal.bg,
-                        card = pal.card,
-                        line = pal.line,
-                        ink = pal.ink,
-                        muted = pal.muted,
-                        accent = cobalt
-                    ),
-                    onApplySimple = { preset ->
-                        vm.applySimpleAnimationPreset(preset)
-                        ensurePlaying(vm)
-                    },
-                    onApplyKinetic = { preset ->
-                        vm.applyKineticPresetToSelected(preset)
-                        ensurePlaying(vm)
-                    },
-                    onClear = vm::clearSelectedKeyframes
-                )
             }
 
             Column(
@@ -3060,6 +3613,18 @@ internal fun WebMotionTab(
         output?.let { out ->
             WebCodeDialog(out, pal, webTwPalette(state.themeDark), onDismiss = { output = null }, onAnnounce = vm::announce)
         }
+    }
+}
+
+/** Three concentric rings for the Onion skin toggle (the WebGlyph set has no rings mark). */
+@Composable
+private fun OnionRingsGlyph(size: Dp, color: Color) {
+    Canvas(Modifier.size(size)) {
+        val stroke = 1.6.dp.toPx()
+        val centre = Offset(this.size.width / 2f, this.size.height / 2f)
+        drawCircle(color, this.size.minDimension * 0.44f, centre, style = Stroke(stroke))
+        drawCircle(color, this.size.minDimension * 0.28f, centre, style = Stroke(stroke))
+        drawCircle(color, this.size.minDimension * 0.12f, centre)
     }
 }
 

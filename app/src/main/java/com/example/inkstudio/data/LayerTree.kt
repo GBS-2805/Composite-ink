@@ -81,6 +81,19 @@ object LayerTree {
     fun nodeKey(id: String) = "n:$id"
     fun groupKey(id: String) = "g:$id"
 
+    /**
+     * Short mono type tag for a layer row (mockup 22): CARD, TEXT, CTA, IMAGE, or the
+     * shape type. Blocks (Bencho / HTML) count as CARD; components count as CTA.
+     */
+    fun typeTag(node: SceneNode): String = when {
+        node.benchoBlock != null || !node.htmlBlockId.isNullOrBlank() -> "CARD"
+        node.type == com.example.inkstudio.model.NodeType.TEXT -> "TEXT"
+        node.type == com.example.inkstudio.model.NodeType.CARD -> "CARD"
+        node.type == com.example.inkstudio.model.NodeType.COMPONENT -> "CTA"
+        node.type == com.example.inkstudio.model.NodeType.IMAGE -> "IMAGE"
+        else -> node.type.name.uppercase(java.util.Locale.US)
+    }
+
     /** All node ids inside a group, including groups nested inside it. */
     fun descendantNodeIds(nodes: List<SceneNode>, groups: List<LayerGroup>, groupId: String): Set<String> {
         val groupIds = descendantGroupIds(groups, groupId)
