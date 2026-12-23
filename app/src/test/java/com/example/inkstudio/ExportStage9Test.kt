@@ -84,6 +84,37 @@ class ExportStage9Test {
         assertEquals(1, layout.placements.size)
     }
 
+    @Test
+    fun layoutBoxIsTheDeviceFrameOuterRect() {
+        // iPhone 16 frame: bezel 11 + button 4.5 left/right, bezel 11 top/bottom => box 424 x 874.
+        val phone = Artboard(id = "p", name = "iPhone 16", x = 600f, y = 0f, width = 393f, height = 852f, device = "iphone-16")
+        val layout = ExportLayout.layout(listOf(boardA, phone), activeArtboardId = "a", scale = 1)
+        assertEquals(listOf("a", "p"), layout.placements.map { it.artboardId })
+        assertEquals(0, layout.placements[0].x)
+        assertEquals(390 + ExportLayout.DEFAULT_GAP.toInt(), layout.placements[1].x)
+        assertEquals(393, layout.placements[1].width)
+        assertEquals(852, layout.placements[1].height)
+        assertEquals(390 + ExportLayout.DEFAULT_GAP.toInt() + 424, layout.width)
+        assertEquals(874, layout.height)
+
+        val at2x = ExportLayout.layout(listOf(boardA, phone), activeArtboardId = "a", scale = 2)
+        assertEquals((390 + ExportLayout.DEFAULT_GAP.toInt() + 424) * 2, at2x.width)
+        assertEquals(1748, at2x.height)
+        assertEquals((390 + ExportLayout.DEFAULT_GAP.toInt()) * 2, at2x.placements[1].x)
+        // Layer left + frame width must end exactly at the canvas edge.
+        assertEquals(at2x.width, at2x.placements[1].x + 848)
+        assertEquals(at2x.height, 1748)
+    }
+
+    @Test
+    fun layoutSingleDeviceBoardIsTheFrameBox() {
+        val phone = Artboard(id = "p", name = "iPhone 16", width = 393f, height = 852f, device = "iphone-16")
+        val layout = ExportLayout.layout(listOf(phone), activeArtboardId = "p", scale = 2)
+        assertEquals(848, layout.width)
+        assertEquals(1748, layout.height)
+        assertEquals(0, layout.placements[0].x)
+    }
+
     // ---------- 9d: file names ----------
 
     @Test

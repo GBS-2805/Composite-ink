@@ -1,5 +1,6 @@
 package com.example.inkstudio.engine
 
+import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.model.Artboard
 import kotlin.math.roundToInt
 
@@ -10,6 +11,11 @@ import kotlin.math.roundToInt
  * [MultiPagePdfExporter.orderedArtboards]). When the next board would push the
  * row past [maxRowWidth] the row wraps to a new line. Offsets are the top-left
  * corner of each board inside the single canvas, in pixels at [scale].
+ *
+ * A board with a device frame is laid out by its outer box: the artboard size
+ * plus the frame margins from [DeviceFrames.margins] (bezel, buttons, hinge,
+ * base). The PNG, SVG and PSD renderers draw that same outer box, so the frame
+ * is never cut by the canvas edge.
  */
 object ExportLayout {
     const val DEFAULT_GAP = 48f
@@ -47,11 +53,20 @@ object ExportLayout {
         val safeMax = maxRowWidth.coerceAtLeast(1f)
         val ordered = MultiPagePdfExporter.orderedArtboards(artboards, activeArtboardId, startFirst)
 
-        val rows = ArrayList<List<Artboard>>()
-        var row = ArrayList<Artboard>()
+        // Outer box of each board: artboard size plus the device-frame margins.
+        data class Box(val board: Artboard, val w: Float, val h: Float)
+        val boxes = ordered.map { board ->
+            val margins = DeviceFrames.forArtboard(board.device, board.deviceFinish)?.let { DeviceFrames.margins(it) }
+            val w = board.width.coerceAtLeast(1f) + (margins?.left ?: 0f) + (margins?.right ?: 0f)
+            val h = board.height.coerceAtLeast(1f) + (margins?.top ?: 0f) + (margins?.bottom ?: 0f)
+            Box(board, w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+        }
+
+        val rows = ArrayList<List<Box>>()
+        var row = ArrayList<Box>()
         var rowWidth = 0f
-        ordered.forEach { board ->
-            val w = board.width.coerceAtLeast(1f)
+        boxes.forEach { box ->
+            val w = box.w
             val next = if (row.isEmpty()) w else rowWidth + safeGap + w
             if (row.isNotEmpty() && next > safeMax) {
                 rows += row
@@ -60,7 +75,7 @@ object ExportLayout {
             } else {
                 rowWidth = next
             }
-            row += board
+            row += box
         }
         if (row.isNotEmpty()) rows += row
 
@@ -70,20 +85,19 @@ object ExportLayout {
         rows.forEach { items ->
             var cursorX = 0f
             var rowHeight = 0f
-            items.forEach { board ->
-                val w = board.width.coerceAtLeast(1f)
-                val h = board.height.coerceAtLeast(1f)
+            items.forEach { box ->
+                val board = box.board
                 placements += Placement(
                     artboardId = board.id,
                     name = board.name,
                     x = (cursorX * safeScale).roundToInt(),
                     y = (cursorY * safeScale).roundToInt(),
-                    width = (w * safeScale).roundToInt().coerceAtLeast(1),
-                    height = (h * safeScale).roundToInt().coerceAtLeast(1),
+                    width = (board.width.coerceAtLeast(1f) * safeScale).roundToInt().coerceAtLeast(1),
+                    height = (board.height.coerceAtLeast(1f) * safeScale).roundToInt().coerceAtLeast(1),
                     scale = safeScale
                 )
-                cursorX += w + safeGap
-                rowHeight = maxOf(rowHeight, h)
+                cursorX += box.w + safeGap
+                rowHeight = maxOf(rowHeight, box.h)
             }
             canvasWidth = maxOf(canvasWidth, cursorX - safeGap)
             cursorY += rowHeight + safeGap
