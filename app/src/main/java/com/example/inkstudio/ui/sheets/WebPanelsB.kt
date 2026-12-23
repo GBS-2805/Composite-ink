@@ -1428,13 +1428,6 @@ internal fun WebShareTab(
     val embed = "<iframe src=\"$link\" width=\"100%\" height=\"640\" style=\"border:0\" title=\"${artboard.name} — Ink Studio board\"></iframe>"
 
     val fontResolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
-    val textMeasurer = remember(fontResolver) {
-        androidx.compose.ui.text.TextMeasurer(
-            fontResolver,
-            androidx.compose.ui.unit.Density(1f, 1f),
-            androidx.compose.ui.unit.LayoutDirection.Ltr
-        )
-    }
     fun doPosterShare(shareTitle: String, announceText: String) {
         scope.launch {
             val file = runCatching {
@@ -1444,7 +1437,7 @@ internal fun WebShareTab(
                     nodes = state.nodes,
                     themeDark = state.themeDark,
                     timeMs = state.motion.currentTimeMs,
-                    textMeasurer = textMeasurer
+                    fontResolver = fontResolver
                 )
             }.getOrNull()
             if (file != null) {

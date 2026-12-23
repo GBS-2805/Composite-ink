@@ -56,14 +56,11 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -783,8 +780,6 @@ internal fun rememberPosterBitmap(
 ): ImageBitmap? {
     val context = LocalContext.current
     val fontResolver = LocalFontFamilyResolver.current
-    val density = remember { Density(1f, 1f) }
-    val textMeasurer = remember(fontResolver) { TextMeasurer(fontResolver, density, LayoutDirection.Ltr) }
     val bitmap by produceState<ImageBitmap?>(null, state.artboard, state.nodes, state.themeDark) {
         value = runCatching {
             val file = ExportFiles.posterFile(
@@ -793,7 +788,7 @@ internal fun rememberPosterBitmap(
                 nodes = state.nodes,
                 themeDark = state.themeDark,
                 timeMs = 3000L,
-                textMeasurer = textMeasurer
+                fontResolver = fontResolver
             )
             val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching null
             bmp.asImageBitmap()
