@@ -3,11 +3,45 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.google.services)
+}
+
+// Cloud save needs app/google-services.json. The file holds project keys and is
+// not committed, so apply the Google Services plugin only when the file exists.
+// Without it, the build still works and the app keeps cloud sync off.
+val hasGoogleServices = file("google-services.json").exists()
+if (hasGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+// When the plugin is absent, nothing defines default_web_client_id. Provide a
+// plain fallback resource so BoardCloud.kt compiles.
+val googleServicesFallbackRes = layout.buildDirectory.dir("generated/googleServicesFallback/res")
+if (!hasGoogleServices) {
+    val generateGoogleServicesFallback = tasks.register("generateGoogleServicesFallback") {
+        val outFile = googleServicesFallbackRes.map { it.file("values/google_services_fallback.xml") }
+        outputs.file(outFile)
+        doLast {
+            val target = outFile.get().asFile
+            target.parentFile.mkdirs()
+            target.writeText(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                    "<resources>\n" +
+                    "    <string name=\"default_web_client_id\" translatable=\"false\"></string>\n" +
+                    "</resources>\n"
+            )
+        }
+    }
+    tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(generateGoogleServicesFallback) }
 }
 
 android {
     namespace = "com.example.inkstudio"
+
+    sourceSets {
+        getByName("main") {
+            if (!hasGoogleServices) res.srcDir(googleServicesFallbackRes)
+        }
+    }
     compileSdk = 36
 
     defaultConfig {
