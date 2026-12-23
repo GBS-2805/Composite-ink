@@ -838,16 +838,17 @@ object CanvasRenderer {
             drawCircle(cross, radius = 2f / z, center = Offset(w / 2f, h / 2f))
 
             if (singleNode != null) {
-                // Rotation stem ends 24 px above the top edge.
-                val rotOffset = 24f / z
+                // Rotation stem ends ROTATE_KNOB_OFFSET_DP above the top edge.
+                val rotOffset = ROTATE_KNOB_OFFSET_DP / z
+                val rotRadius = ROTATE_KNOB_VISUAL_RADIUS_DP / z
                 drawLine(
                     color = accent.copy(alpha = 0.75f),
                     start = Offset(w / 2f, 0f),
                     end = Offset(w / 2f, -rotOffset),
                     strokeWidth = 1.2f / z
                 )
-                drawCircle(Color.White, radius = 6.5f / z, center = Offset(w / 2f, -rotOffset))
-                drawCircle(accent, radius = 6.5f / z, center = Offset(w / 2f, -rotOffset), style = Stroke(2f / z))
+                drawCircle(Color.White, radius = rotRadius, center = Offset(w / 2f, -rotOffset))
+                drawCircle(accent, radius = rotRadius, center = Offset(w / 2f, -rotOffset), style = Stroke(2f / z))
                 if (singleNode.type == NodeType.POLYGON && !singleNode.anchorsModified) {
                     val pHandle = VectorMath.getPolygonSidesHandleLocal(singleNode)
                     drawCircle(WheelChrome.PolygonHandle, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y))
