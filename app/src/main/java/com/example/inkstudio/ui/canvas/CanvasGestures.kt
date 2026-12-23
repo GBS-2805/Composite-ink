@@ -7,6 +7,7 @@ import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
+import com.example.inkstudio.model.PinnedGuide
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
@@ -28,6 +29,31 @@ const val LONG_PRESS_SLOP_DP = 8f
 
 /** Touch target diameter in dp around each selection corner and the rotate knob. */
 const val SELECTION_HANDLE_HIT_DP = 48f
+
+/** Real layout values of ArtboardSwitcherStrip in canvas-local dp (single source of truth). */
+const val ARTBOARD_SWITCHER_TOP_PADDING_DP = 64f
+const val ARTBOARD_SWITCHER_VERTICAL_PADDING_DP = 2f
+const val ARTBOARD_SWITCHER_CHIP_HEIGHT_DP = 48f
+const val ARTBOARD_SWITCHER_BOTTOM_GAP_DP = 4f
+const val CANVAS_TOP_GUARD_DP =
+    ARTBOARD_SWITCHER_TOP_PADDING_DP +
+        ARTBOARD_SWITCHER_VERTICAL_PADDING_DP * 2f +
+        ARTBOARD_SWITCHER_CHIP_HEIGHT_DP +
+        ARTBOARD_SWITCHER_BOTTOM_GAP_DP
+
+/** Move grip pill geometry (dp in screen space). */
+const val MOVE_GRIP_WIDTH_DP = 72f
+const val MOVE_GRIP_HEIGHT_DP = 26f
+const val MOVE_GRIP_TOP_OFFSET_DP = 74f
+const val MOVE_GRIP_BOTTOM_GAP_DP = 14f
+
+/** Rotate knob geometry (dp in screen space). */
+const val ROTATE_KNOB_OFFSET_DP = 24f
+const val ROTATE_KNOB_VISUAL_RADIUS_DP = 6.5f
+
+/** Pinned ruler guide handle Box size (dp in screen space). */
+const val PINNED_GUIDE_HANDLE_SIZE_DP = 48f
+const val PINNED_GUIDE_HANDLE_HALF_DP = PINNED_GUIDE_HANDLE_SIZE_DP / 2f
 
 /** A point in screen dp or world dp. World units are the artboard units. */
 data class CanvasPoint(val x: Float, val y: Float)
@@ -174,33 +200,57 @@ fun canvasWorldToScreen(
  * gesture hit box use this placement. The size is the drawn pill ("ATOMS"
  * text + 9 dp side padding + 1 dp border, 24 dp minimum height).
  */
-data class AtomsPillPlacement(val left: Float, val top: Float, val width: Float, val height: Float)
+data class AtomsPillPlacement(val left: Float, val top: Float, val width: Float, val height: Float) {
+    fun toRect(): CanvasRect = CanvasRect(left, top, left + width, top + height)
+}
+
+data class MoveGripPlacement(
+    val left: Float,
+    val top: Float,
+    val width: Float = MOVE_GRIP_WIDTH_DP,
+    val height: Float = MOVE_GRIP_HEIGHT_DP,
+    val flippedBelow: Boolean = false
+) {
+    fun toRect(): CanvasRect = CanvasRect(left, top, left + width, top + height)
+}
 
 const val ATOMS_PILL_WIDTH_DP = 52f
 const val ATOMS_PILL_HEIGHT_DP = 24f
 
-fun atomsPillPlacement(
+private fun rectsOverlap(a: CanvasRect, b: CanvasRect, gap: Float = 0f): Boolean =
+    a.left - gap < b.right && a.right + gap > b.left &&
+        a.top - gap < b.bottom && a.bottom + gap > b.top
+
+private fun nodeLocalToWorldPoint(node: SceneNode, localX: Float, localY: Float): CanvasPoint {
+    val cx = node.x + node.width / 2f
+    val cy = node.y + node.height / 2f
+    val dx = localX - node.width / 2f
+    val dy = localY - node.height / 2f
+    val rad = VectorMath.degToRad(node.rotation)
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    return CanvasPoint(cx + dx * c - dy * s, cy + dx * s + dy * c)
+}
+
+private fun nodeScreenBounds(
     node: SceneNode,
     viewport: CanvasViewport,
     artboard: Artboard,
     canvasWidth: Float,
     canvasHeight: Float
-): AtomsPillPlacement {
-    // Anchor: top-left of the block's rotated screen bounding box.
-    val cx = node.x + node.width / 2f
-    val cy = node.y + node.height / 2f
-    val rad = VectorMath.degToRad(node.rotation)
-    val c = cos(rad).toFloat()
-    val s = sin(rad).toFloat()
+): CanvasRect {
     var minX = Float.MAX_VALUE
     var minY = Float.MAX_VALUE
     var maxX = -Float.MAX_VALUE
     var maxY = -Float.MAX_VALUE
-    val hw = node.width / 2f
-    val hh = node.height / 2f
-    for ((dx, dy) in listOf(-hw to -hh, hw to -hh, hw to hh, -hw to hh)) {
+    for ((lx, ly) in listOf(
+        0f to 0f,
+        node.width to 0f,
+        node.width to node.height,
+        0f to node.height
+    )) {
         val p = canvasWorldToScreen(
-            CanvasPoint(cx + dx * c - dy * s, cy + dx * s + dy * c),
+            nodeLocalToWorldPoint(node, lx, ly),
             viewport,
             artboard,
             canvasWidth,
@@ -211,6 +261,159 @@ fun atomsPillPlacement(
         if (p.x > maxX) maxX = p.x
         if (p.y > maxY) maxY = p.y
     }
+    return CanvasRect(minX, minY, maxX, maxY)
+}
+
+/** Screen-dp bounding box of the rotate knob circle plus optional padding. */
+fun rotateKnobScreenRect(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    extraPaddingDp: Float = 4f
+): CanvasRect {
+    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val centerWorld = nodeLocalToWorldPoint(node, node.width / 2f, -ROTATE_KNOB_OFFSET_DP / zoom)
+    val centerScreen = canvasWorldToScreen(centerWorld, viewport, artboard, canvasWidth, canvasHeight)
+    val r = ROTATE_KNOB_VISUAL_RADIUS_DP + extraPaddingDp
+    return CanvasRect(centerScreen.x - r, centerScreen.y - r, centerScreen.x + r, centerScreen.y + r)
+}
+
+/**
+ * Placement for the 72 x 26 dp live-block move grip pill.
+ * Keeps the pill above the rotate knob (-74..-48 dp) when below [topGuardDp],
+ * otherwise flips it cleanly below the selected block so ArtboardSwitcherStrip
+ * never covers it at Fit zoom.
+ */
+fun moveGripPlacement(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
+): MoveGripPlacement {
+    val topCenter = canvasWorldToScreen(
+        nodeLocalToWorldPoint(node, node.width / 2f, 0f),
+        viewport,
+        artboard,
+        canvasWidth,
+        canvasHeight
+    )
+    val naturalLeft = topCenter.x - MOVE_GRIP_WIDTH_DP / 2f
+    val naturalTop = topCenter.y - MOVE_GRIP_TOP_OFFSET_DP
+    if (naturalTop >= topGuardDp) {
+        return MoveGripPlacement(
+            left = naturalLeft,
+            top = naturalTop,
+            width = MOVE_GRIP_WIDTH_DP,
+            height = MOVE_GRIP_HEIGHT_DP,
+            flippedBelow = false
+        )
+    }
+    val bottomCenter = canvasWorldToScreen(
+        nodeLocalToWorldPoint(node, node.width / 2f, node.height),
+        viewport,
+        artboard,
+        canvasWidth,
+        canvasHeight
+    )
+    val maxLeft = maxOf(8f, canvasWidth - MOVE_GRIP_WIDTH_DP - 8f)
+    val minTop = topGuardDp
+    val maxTop = maxOf(minTop, canvasHeight - MOVE_GRIP_HEIGHT_DP - 8f)
+    val flippedLeft = (bottomCenter.x - MOVE_GRIP_WIDTH_DP / 2f).coerceIn(8f, maxLeft)
+    val flippedTop = (bottomCenter.y + MOVE_GRIP_BOTTOM_GAP_DP).coerceIn(minTop, maxTop)
+    return MoveGripPlacement(
+        left = flippedLeft,
+        top = flippedTop,
+        width = MOVE_GRIP_WIDTH_DP,
+        height = MOVE_GRIP_HEIGHT_DP,
+        flippedBelow = true
+    )
+}
+
+/**
+ * Computes the screen-dp center of a 48 x 48 dp pinned ruler guide handle.
+ * Clamps inside the canvas and strictly below [topGuardDp], then nudges past
+ * any colliding [avoidRects] (rotate knob, move grip, ATOMS pill, or earlier handles).
+ */
+fun pinnedGuideHandleCenter(
+    guide: PinnedGuide,
+    artboard: Artboard,
+    viewport: CanvasViewport,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP,
+    avoidRects: List<CanvasRect> = emptyList()
+): CanvasPoint {
+    val handleWorld = if (guide.isVertical) {
+        CanvasPoint(artboard.x + guide.position, artboard.y)
+    } else {
+        CanvasPoint(artboard.x, artboard.y + guide.position)
+    }
+    val raw = canvasWorldToScreen(handleWorld, viewport, artboard, canvasWidth, canvasHeight)
+    val minX = PINNED_GUIDE_HANDLE_HALF_DP + 4f
+    val maxX = maxOf(minX, canvasWidth - PINNED_GUIDE_HANDLE_HALF_DP - 4f)
+    val minY = topGuardDp + PINNED_GUIDE_HANDLE_HALF_DP
+    val maxY = maxOf(minY, canvasHeight - PINNED_GUIDE_HANDLE_HALF_DP - 8f)
+
+    var cx = raw.x.coerceIn(minX, maxX)
+    var cy = raw.y.coerceIn(minY, maxY)
+    if (avoidRects.isEmpty()) return CanvasPoint(cx, cy)
+
+    fun boxAt(x: Float, y: Float): CanvasRect = CanvasRect(
+        x - PINNED_GUIDE_HANDLE_HALF_DP,
+        y - PINNED_GUIDE_HANDLE_HALF_DP,
+        x + PINNED_GUIDE_HANDLE_HALF_DP,
+        y + PINNED_GUIDE_HANDLE_HALF_DP
+    )
+
+    // Keep vertical handles on their guide line and push down past obstacles;
+    // keep horizontal handles on their guide line and push right past obstacles.
+    repeat(avoidRects.size + 1) {
+        val box = boxAt(cx, cy)
+        val hit = avoidRects.firstOrNull { rectsOverlap(box, it, gap = 2f) } ?: return CanvasPoint(cx, cy)
+        if (guide.isVertical) {
+            val downY = hit.bottom + PINNED_GUIDE_HANDLE_HALF_DP + 4f
+            if (downY <= maxY) {
+                cy = downY
+            } else {
+                val rightX = hit.right + PINNED_GUIDE_HANDLE_HALF_DP + 4f
+                val leftX = hit.left - PINNED_GUIDE_HANDLE_HALF_DP - 4f
+                cx = when {
+                    rightX <= maxX -> rightX
+                    leftX >= minX -> leftX
+                    else -> cx
+                }
+                return CanvasPoint(cx, cy)
+            }
+        } else {
+            val rightX = hit.right + PINNED_GUIDE_HANDLE_HALF_DP + 4f
+            if (rightX <= maxX) {
+                cx = rightX
+            } else {
+                val downY = hit.bottom + PINNED_GUIDE_HANDLE_HALF_DP + 4f
+                if (downY <= maxY) cy = downY else return CanvasPoint(cx, cy)
+            }
+        }
+    }
+    return CanvasPoint(cx, cy)
+}
+
+fun atomsPillPlacement(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
+): AtomsPillPlacement {
+    val blockRect = nodeScreenBounds(node, viewport, artboard, canvasWidth, canvasHeight)
+    val knobRect = rotateKnobScreenRect(node, viewport, artboard, canvasWidth, canvasHeight, extraPaddingDp = 6f)
+    val gripRect = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp).toRect()
+    val obstacles = listOf(knobRect, gripRect)
+
     val boardTop = canvasWorldToScreen(
         CanvasPoint(artboard.x, artboard.y),
         viewport,
@@ -218,36 +421,78 @@ fun atomsPillPlacement(
         canvasWidth,
         canvasHeight
     )
-    // Same tag guard ArtboardTagRow and CanvasTextEditHud use: tags hang 26 dp
-    // above the artboard and are pushed below the 74 dp header guard. Stay
-    // 10 dp under the tag row so the chip never covers the pill.
-    val tagTop = maxOf(boardTop.y - 26f, 74f)
-    val minTop = tagTop + 24f + 10f
+    // Stay below both the artboard tag row and ArtboardSwitcherStrip top guard.
+    val tagTop = maxOf(boardTop.y - 26f, topGuardDp)
+    val minTop = maxOf(tagTop + 24f + 10f, topGuardDp)
     val maxLeft = maxOf(8f, canvasWidth - ATOMS_PILL_WIDTH_DP - 8f)
     val maxTop = maxOf(minTop, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)
-    val naturalLeft = minX + 30f
-    val naturalTop = minY - 30f
-    val left = naturalLeft.coerceIn(8f, maxLeft)
-    val top = naturalTop.coerceIn(minTop, maxTop)
-    val overlapsBlock = left < maxX && left + ATOMS_PILL_WIDTH_DP > minX &&
-        top < maxY && top + ATOMS_PILL_HEIGHT_DP > minY
-    // Tag guard pushed the pill onto a top-of-artboard block: put it on the
-    // tag row line, right after the left tag chips (MY + add). The right end
-    // of that row holds the artboard switcher strip with its own add chip,
-    // so a pill placed there sits under that button and cannot be tapped.
-    if (naturalTop < minTop && overlapsBlock) {
-        val rowTop = tagTop.coerceIn(0f, maxOf(0f, canvasHeight - ATOMS_PILL_HEIGHT_DP))
-        val tagLabel = (artboard.name.split(' ').firstOrNull() ?: "AB").uppercase()
-        val chipW = maxOf(16f + tagLabel.length * 6.2f, 48f)
-        val afterChips = (boardTop.x + chipW + 6f + 24f + 8f).coerceIn(8f, maxLeft)
-        val candOverlaps = afterChips < maxX && afterChips + ATOMS_PILL_WIDTH_DP > minX &&
-            rowTop < maxY && rowTop + ATOMS_PILL_HEIGHT_DP > minY
-        // If the block also covers that spot (block starts under the header
-        // guard), fall back to the right edge like before.
-        val rowLeft = if (candOverlaps) maxLeft else afterChips
-        return AtomsPillPlacement(rowLeft, rowTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+
+    fun rectFor(left: Float, top: Float): CanvasRect =
+        CanvasRect(left, top, left + ATOMS_PILL_WIDTH_DP, top + ATOMS_PILL_HEIGHT_DP)
+
+    fun isClearOfControls(rect: CanvasRect, gap: Float = 4f): Boolean =
+        rect.top >= topGuardDp - 0.01f && obstacles.none { rectsOverlap(rect, it, gap) }
+
+    val naturalLeft = (blockRect.left + 30f).coerceIn(8f, maxLeft)
+    val naturalTop = blockRect.top - 30f
+    val clampedNaturalTop = naturalTop.coerceIn(minTop, maxTop)
+    val naturalRect = rectFor(naturalLeft, clampedNaturalTop)
+    val naturalOverlapsBlock = rectsOverlap(naturalRect, blockRect)
+
+    if (naturalTop >= minTop && !naturalOverlapsBlock && isClearOfControls(naturalRect)) {
+        return AtomsPillPlacement(naturalLeft, clampedNaturalTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
     }
-    return AtomsPillPlacement(left, top, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+
+    val tagLabel = (artboard.name.split(' ').firstOrNull() ?: "AB").uppercase()
+    val chipW = maxOf(16f + tagLabel.length * 6.2f, 48f)
+    val afterChips = (boardTop.x + chipW + 6f + 24f + 8f).coerceIn(8f, maxLeft)
+    val aboveTop = (blockRect.top - ATOMS_PILL_HEIGHT_DP - 8f).coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f))
+    val belowTop = (blockRect.bottom + 8f).coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f))
+    val belowGripTop = (gripRect.bottom + 8f).coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f))
+
+    val candidates = listOf(
+        // Preferred left/right spots above the block (never covering the centered knob)
+        (blockRect.left).coerceIn(8f, maxLeft) to aboveTop,
+        (blockRect.right - ATOMS_PILL_WIDTH_DP).coerceIn(8f, maxLeft) to aboveTop,
+        // Beside the top edge of the block
+        (blockRect.right + 8f).coerceIn(8f, maxLeft) to blockRect.top.coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)),
+        (blockRect.left - ATOMS_PILL_WIDTH_DP - 8f).coerceIn(8f, maxLeft) to blockRect.top.coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)),
+        // After left tag chips (below topGuardDp)
+        afterChips to tagTop.coerceIn(topGuardDp, maxOf(topGuardDp, canvasHeight - ATOMS_PILL_HEIGHT_DP - 8f)),
+        // Below the block on corners (clear of flipped grip pill)
+        (blockRect.left).coerceIn(8f, maxLeft) to belowTop,
+        (blockRect.right - ATOMS_PILL_WIDTH_DP).coerceIn(8f, maxLeft) to belowTop,
+        // Below the flipped grip pill
+        (blockRect.left).coerceIn(8f, maxLeft) to belowGripTop,
+        (blockRect.right - ATOMS_PILL_WIDTH_DP).coerceIn(8f, maxLeft) to belowGripTop,
+        ((blockRect.left + blockRect.right - ATOMS_PILL_WIDTH_DP) / 2f).coerceIn(8f, maxLeft) to belowGripTop,
+        // Far edges below top guard as last resort
+        8f to aboveTop,
+        maxLeft to aboveTop
+    )
+
+    // First pass: completely clear of block, knob, grip, and top guard.
+    for ((lx, ty) in candidates) {
+        val r = rectFor(lx, ty)
+        if (!rectsOverlap(r, blockRect) && isClearOfControls(r, gap = 4f)) {
+            return AtomsPillPlacement(lx, ty, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+        }
+    }
+    // Second pass: clear of knob, grip, and top guard (allow sitting over the block edge).
+    for ((lx, ty) in candidates) {
+        val r = rectFor(lx, ty)
+        if (isClearOfControls(r, gap = 2f)) {
+            return AtomsPillPlacement(lx, ty, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+        }
+    }
+    // Third pass: guaranteed clear of knob and top guard.
+    for ((lx, ty) in candidates) {
+        val r = rectFor(lx, ty)
+        if (r.top >= topGuardDp - 0.01f && !rectsOverlap(r, knobRect, gap = 2f)) {
+            return AtomsPillPlacement(lx, ty, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
+        }
+    }
+    return AtomsPillPlacement(naturalLeft, clampedNaturalTop, ATOMS_PILL_WIDTH_DP, ATOMS_PILL_HEIGHT_DP)
 }
 
 /** True when a canvas touch at ([x], [y]) dp lands on the ATOMS pill. */
@@ -258,9 +503,10 @@ fun atomsPillContains(
     canvasWidth: Float,
     canvasHeight: Float,
     x: Float,
-    y: Float
+    y: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
 ): Boolean {
-    val place = atomsPillPlacement(node, viewport, artboard, canvasWidth, canvasHeight)
+    val place = atomsPillPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
     return x >= place.left && x <= place.left + place.width &&
         y >= place.top && y <= place.top + place.height
 }
@@ -511,7 +757,17 @@ class CanvasGestureMachine {
         val singleSel = if (ctx.selectedIds.size == 1) {
             ctx.nodes.firstOrNull { it.id == ctx.selectedIds[0] }
         } else null
-        if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank()) {
+        val liveChrome = if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank() &&
+            ctx.activeTool == ToolId.SELECT && !ctx.isPlaying
+        ) {
+            liveBlockChromeHit(
+                singleSel, p.x, p.y, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+            )
+        } else {
+            LiveBlockChrome.NONE
+        }
+        // Rotate knob always wins over the ATOMS pill so touching the visible knob rotates.
+        if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank() && liveChrome != LiveBlockChrome.ROTATE) {
             if (atomsPillContains(
                     singleSel,
                     ctx.viewport,
@@ -533,10 +789,7 @@ class CanvasGestureMachine {
         if (singleSel != null && !singleSel.htmlBlockId.isNullOrBlank() &&
             ctx.activeTool == ToolId.SELECT && !ctx.isPlaying
         ) {
-            val chrome = liveBlockChromeHit(
-                singleSel, p.x, p.y, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
-            )
-            if (chrome == LiveBlockChrome.MOVE_GRIP || chrome == LiveBlockChrome.MOVE_BAND) {
+            if (liveChrome == LiveBlockChrome.MOVE_GRIP || liveChrome == LiveBlockChrome.MOVE_BAND) {
                 interaction = Interaction(
                     mode = CanvasGestureMode.MOVE,
                     startScreen = p,
@@ -1529,7 +1782,8 @@ fun liveBlockChromeHit(
     viewport: CanvasViewport,
     artboard: Artboard,
     canvasWidth: Float,
-    canvasHeight: Float
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
 ): LiveBlockChrome {
     val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
     val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
@@ -1544,12 +1798,21 @@ fun liveBlockChromeHit(
         CanvasPoint(0f, h)
     )
     if (corners.any { hypot(lp.x - it.x, lp.y - it.y) <= hitR }) return LiveBlockChrome.RESIZE
-    // Rotate knob sits at (w / 2, -24 / zoom) and takes priority over the grip.
-    if (hypot(lp.x - w / 2f, lp.y - (-24f / zoom)) <= hitR) return LiveBlockChrome.ROTATE
-    // Move grip sits above the rotate knob so neither control covers the other.
-    if (lp.x >= w / 2f - 36f / zoom && lp.x <= w / 2f + 36f / zoom &&
-        lp.y >= -76f / zoom && lp.y <= -48f / zoom
-    ) return LiveBlockChrome.MOVE_GRIP
+    // Rotate knob sits at (w / 2, -ROTATE_KNOB_OFFSET_DP / zoom) and always wins over the grip.
+    if (hypot(lp.x - w / 2f, lp.y - (-ROTATE_KNOB_OFFSET_DP / zoom)) <= hitR) return LiveBlockChrome.ROTATE
+    // Move grip mirrors moveGripPlacement: above the knob when clear of the top guard,
+    // or flipped below the block at Fit zoom so it stays visible and draggable.
+    val grip = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
+    if (grip.flippedBelow) {
+        if (screenX >= grip.left && screenX <= grip.left + grip.width &&
+            screenY >= grip.top - 2f && screenY <= grip.top + grip.height + 2f
+        ) return LiveBlockChrome.MOVE_GRIP
+    } else {
+        if (lp.x >= w / 2f - (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
+            lp.x <= w / 2f + (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
+            lp.y >= -76f / zoom && lp.y <= -48f / zoom
+        ) return LiveBlockChrome.MOVE_GRIP
+    }
     val band = 20f / zoom
     val inBody = lp.x >= 0f && lp.x <= w && lp.y >= 0f && lp.y <= h
     if (!inBody && lp.x >= -band && lp.x <= w + band && lp.y >= -band && lp.y <= h + band) {
