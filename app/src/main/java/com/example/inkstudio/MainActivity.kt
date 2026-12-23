@@ -69,11 +69,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -159,7 +156,6 @@ fun InkStudioApp(
     }
     val exportScope = rememberCoroutineScope()
     val fontResolver = LocalFontFamilyResolver.current
-    val exportTextMeasurer = remember(fontResolver) { TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr) }
     var showSaveAsDialog by rememberSaveable { mutableStateOf(false) }
     var saveAsName by remember { mutableStateOf("") }
     var focusMode by rememberSaveable { mutableStateOf(false) }
@@ -293,7 +289,7 @@ fun InkStudioApp(
                     nodes = s.nodes,
                     themeDark = s.themeDark,
                     timeMs = s.motion.currentTimeMs,
-                    textMeasurer = exportTextMeasurer
+                    fontResolver = fontResolver
                 )
             }.getOrNull()
             if (file != null) {
