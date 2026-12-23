@@ -43,9 +43,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,13 +56,21 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.inkstudio.data.BoardCloud
+import com.example.inkstudio.data.BoardIndex
 import com.example.inkstudio.data.BoardMeta
+import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.BoardTemplate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupPill
@@ -114,9 +124,30 @@ fun BoardsSheetContent(
     var templatesOpen by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var linkDraft by remember { mutableStateOf("") }
-    val sorted = state.boards.sortedByDescending { it.savedAt }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val cloudState by BoardCloud.uiState.collectAsStateWithLifecycle()
+    var localIndex by remember { mutableStateOf<BoardIndex?>(null) }
+
+    LaunchedEffect(Unit) {
+        BoardCloud.refreshAuthState(context)
+        localIndex = withContext(Dispatchers.IO) { BoardStore.readIndex(context) }
+        if (BoardCloud.uiState.value.account.isSignedIn) {
+            BoardCloud.pullAndMergeAsync(context)
+        }
+    }
+
+    LaunchedEffect(cloudState.revision, state.boards) {
+        localIndex = withContext(Dispatchers.IO) { BoardStore.readIndex(context) }
+    }
+
+    val effectiveBoards = remember(state.boards, localIndex) {
+        val disk = localIndex?.boards
+        if (disk != null && disk.isNotEmpty()) disk else state.boards
+    }
+    val sorted = effectiveBoards.sortedByDescending { it.savedAt }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val active = state.boards.firstOrNull { it.id == state.activeBoardId }
+    val active = effectiveBoards.firstOrNull { it.id == state.activeBoardId }
 
     LazyColumn(
         modifier = Modifier
@@ -152,6 +183,21 @@ fun BoardsSheetContent(
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
+        }
+
+        item(key = "cloud_sync_row") {
+            BoardsCloudRow(
+                cloudState = cloudState,
+                onSignInClick = {
+                    scope.launch { BoardCloud.signInWithGoogle(context) }
+                },
+                onSignOutClick = {
+                    scope.launch { BoardCloud.signOut(context) }
+                },
+                onRetrySyncClick = {
+                    BoardCloud.pullAndMergeAsync(context)
+                }
+            )
         }
 
         items(sorted, key = { it.id }) { board ->

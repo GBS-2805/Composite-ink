@@ -1,0 +1,33 @@
+{
+  "entities": {
+    "CloudBoard": {
+      "title": "Cloud Board",
+      "description": "A user-owned Ink Studio board document synced across devices.",
+      "type": "object",
+      "properties": {
+        "json": {
+          "type": "string",
+          "description": "Exact serialized JSON returned by BoardStore.encodeBoard(file). Max 1,000,000 bytes."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the board."
+        },
+        "savedAt": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp when the board was last saved."
+        }
+      },
+      "required": ["json", "name", "savedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "users/{userId}/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/CloudBoard" },
+      "description": "Per-user private boards collection. Document id matches the local board id."
+    }
+  }
+}

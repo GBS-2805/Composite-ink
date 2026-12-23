@@ -22,6 +22,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -55,7 +56,7 @@ fun ArtboardSwitcherStrip(
     modifier: Modifier = Modifier
 ) {
     if (artboards.isEmpty()) return
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val pillBg = if (themeDark) Color(0xE018181C) else Color(0xF2FFFFFF)
     val pillLine = if (themeDark) Color(0x33F2EEE6) else Color(0x2B121211)
     val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)
@@ -153,15 +154,21 @@ fun ArtboardSwitcherStrip(
         }
 
         if (onPreviewPrototype != null) {
+            // Stage 1f: an empty board has nothing to play; the button is off and dimmed.
+            val activeLayers = nodes.count {
+                it.artboardId == activeArtboardId || (it.artboardId.isBlank() && artboards.firstOrNull()?.id == activeArtboardId)
+            }
+            val playOn = activeLayers > 0
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .clickable {
+                    .alpha(if (playOn) 1f else 0.35f)
+                    .clickable(enabled = playOn) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onPreviewPrototype()
                     }
-                    .semantics { contentDescription = "Play interactive prototype preview" }
+                    .semantics { contentDescription = if (playOn) "Play interactive prototype preview" else "Play prototype preview, board is empty" }
                     .testTag("artboard_switcher_play_prototype"),
                 contentAlignment = Alignment.Center
             ) {

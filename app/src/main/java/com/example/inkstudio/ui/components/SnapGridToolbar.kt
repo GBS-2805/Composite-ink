@@ -84,7 +84,7 @@ fun SnapGridToolbar(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var lastHapticSnap by remember { mutableIntStateOf(snapThreshold.roundToInt()) }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
 
     val chipBg = if (themeDark) Color(0xE618181C) else Color(0xF5FFFFFF)
     val chipLine = if (themeDark) Color(0x33F2EEE6) else Color(0x2B121211)

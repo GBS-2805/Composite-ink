@@ -1,12 +1,22 @@
 package com.example.inkstudio.ui.sheets
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,16 +26,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.components.rememberGatedHaptic
+import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 
@@ -54,7 +77,27 @@ fun StudioSheetOverlay(
         }
     } else {
         val pal = webSheetPalette(state.themeDark)
+        val haptic = rememberGatedHaptic()
         val currentPercent by rememberUpdatedState(state.sheetHeightPercent)
+        var isDragging by remember { mutableStateOf(false) }
+        var dragPercent by remember { mutableFloatStateOf(state.sheetHeightPercent) }
+        val targetPercent = if (isDragging) dragPercent else state.sheetHeightPercent
+        val animatedPercent by animateFloatAsState(
+            targetValue = targetPercent,
+            animationSpec = if (isDragging) {
+                spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
+            } else {
+                spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
+            },
+            label = "sheetHeightPercent"
+        )
+        val pillWidth by animateDpAsState(
+            targetValue = if (isDragging) 54.dp else 38.dp,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "sheetHandlePillWidth"
+        )
+        val activeDetentLabel = SheetMetrics.detentLabel(targetPercent)
+
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             val containerHeightPx = constraints.maxHeight.toFloat()
             Box(
@@ -71,7 +114,7 @@ fun StudioSheetOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .fillMaxHeight(state.sheetHeightPercent / 100f)
+                    .fillMaxHeight((animatedPercent / 100f).coerceIn(0.24f, 0.94f))
                     .testTag("sheet_surface")
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -79,19 +122,32 @@ fun StudioSheetOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
+                            .clickable {
+                                val next = SheetMetrics.nextDetent(currentPercent)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setSheetHeightPercent(next)
+                            }
+                            .semantics {
+                                contentDescription = "Resize sheet: $activeDetentLabel. Tap or drag to adjust"
+                            }
                             .testTag("sheet_handle")
                             .pointerInput(Unit) {
                                 var startPercent = 50f
                                 var totalDrag = 0f
                                 var lastPercent = 50f
+                                val velocityTracker = VelocityTracker()
                                 detectVerticalDragGestures(
                                     onDragStart = {
                                         startPercent = currentPercent
                                         totalDrag = 0f
                                         lastPercent = startPercent
+                                        dragPercent = startPercent
+                                        isDragging = true
+                                        velocityTracker.resetTracking()
                                     },
                                     onVerticalDrag = { change, dragAmount ->
                                         change.consume()
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
                                         totalDrag += dragAmount
                                         lastPercent = SheetMetrics.livePercent(
                                             startPercent,
@@ -99,24 +155,71 @@ fun StudioSheetOverlay(
                                             totalDrag,
                                             containerHeightPx
                                         )
-                                        vm.setSheetHeightPercent(lastPercent)
+                                        dragPercent = lastPercent
                                     },
                                     onDragEnd = {
-                                        vm.setSheetHeightPercent(SheetMetrics.snapPercent(lastPercent))
+                                        val velY = velocityTracker.calculateVelocity().y
+                                        val snapped = SheetMetrics.snapWithVelocity(lastPercent, velY)
+                                        isDragging = false
+                                        if (snapped != SheetMetrics.snapPercent(startPercent)) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        vm.setSheetHeightPercent(snapped)
                                     },
                                     onDragCancel = {
+                                        isDragging = false
                                         vm.setSheetHeightPercent(SheetMetrics.snapPercent(lastPercent))
                                     }
                                 )
-                            },
-                        contentAlignment = Alignment.Center
+                            }
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 36.dp, height = 4.dp)
+                                .align(Alignment.Center)
+                                .size(width = pillWidth, height = 4.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(pal.muted.copy(alpha = 0.6f))
+                                .background(if (isDragging) pal.lav else pal.muted.copy(alpha = 0.65f))
                         )
+                        // Subtle right-aligned quick detent switcher (Peek / Half / Full)
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AnimatedVisibility(
+                                visible = isDragging,
+                                enter = fadeIn(),
+                                exit = fadeOut()
+                            ) {
+                                Text(
+                                    text = "${activeDetentLabel.uppercase()} · ${targetPercent.toInt()}%",
+                                    fontFamily = Mono,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.6.sp,
+                                    color = pal.lav,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(pal.lav.copy(alpha = 0.14f))
+                                        .border(1.dp, pal.lav.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .testTag("sheet_detent_badge")
+                                )
+                            }
+                            if (!isDragging) {
+                                SheetMetrics.SNAP_PERCENTS.forEach { stop ->
+                                    val selected = SheetMetrics.snapPercent(targetPercent) == stop
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (selected) 8.dp else 5.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (selected) pal.lav else pal.muted.copy(alpha = 0.35f))
+                                    )
+                                }
+                            }
+                        }
                     }
                     Box(
                         modifier = Modifier

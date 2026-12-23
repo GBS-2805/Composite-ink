@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -197,43 +200,26 @@ private fun pickerContrastInk(color: Color): Color {
 }
 
 internal val SHEET_COLOR_PRESETS = listOf(
-    "#17181A", "#FFFFFF", "#EB631B", "#C9A6E8", "#638BFF", "#F59E0B",
-    "#F43F5E", "#10B981", "#06B6D4", "#8B5CF6", "#EC4899", "#94A3B8"
+    // Mockup 25: ten Ink presets.
+    "#171614", "#F3EFE6", "#E2B6F6", "#FF6A2B", "#F59E0B",
+    "#638BFF", "#FF6B7A", "#34C759", "#7B3FA6", "#8E8A93"
 )
 
-/** Full-brightness HSV wheel pixels: hue = angle, saturation = radius. */
-private fun makeWheelBitmap(size: Int): ImageBitmap {
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val pixels = IntArray(size * size)
-    val r = size / 2f
-    for (y in 0 until size) {
-        for (x in 0 until size) {
-            val dx = x + 0.5f - r
-            val dy = y + 0.5f - r
-            val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            pixels[y * size + x] = if (dist > r + 0.5f) {
-                0
-            } else {
-                var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                if (deg < 0f) deg += 360f
-                pickerHsvToArgb(deg, (dist / r).coerceIn(0f, 1f), 1f)
-            }
-        }
-    }
-    bmp.setPixels(pixels, 0, size, 0, 0, size, size)
-    return bmp.asImageBitmap()
-}
-
 /**
- * Sheet colour picker: a live HSV wheel (hue around the ring, saturation from
- * the centre), a brightness slider and HEX / RGB / CMYK fields that all edit
- * the same colour. Replaces the old hex-plus-16-swatches dialog.
+ * Sheet colour picker (mockup 25): a bottom sheet with the current swatch and HEX on
+ * top, a shade pad (saturation x brightness), a hue bar, ten Ink presets and a pinned
+ * Apply fill. RGB / CMYK stay reachable behind "More values". Close or Back cancels.
  */
 @Composable
 internal fun SheetColorPickerDialog(
     target: ColorPickTarget,
     onDismiss: () -> Unit,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    /** Layer opacity 0..1 when the caller can change it; shows the OPACITY slider. */
+    alpha: Float? = null,
+    onAlphaChange: ((Float) -> Unit)? = null,
+    /** Arm the canvas eyedropper; shows the Pick button when set. */
+    onStartPick: (() -> Unit)? = null
 ) {
     val initial = colorFromHex(target.current, Color(0xFF7C6CFF))
     val startHsv = remember(target.current) { pickerHsv(initial) }
@@ -245,12 +231,16 @@ internal fun SheetColorPickerDialog(
     val hex = pickerHex(color)
     val rgb = pickerRgb(color)
     val cmyk = pickerCmyk(rgb)
-    val wheelBmp = remember { makeWheelBitmap(256) }
     val hexRegex = remember { Regex("^#[0-9a-fA-F]{6}$") }
+    val hueColor = Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f, 1f)
 
     var model by remember { mutableStateOf(0) } // 0 HEX, 1 RGB, 2 CMYK
+    var moreValues by remember { mutableStateOf(false) }
+    // Local slider value while dragging; follows the caller's alpha when it changes.
+    var alphaDraft by remember(alpha) { mutableStateOf(alpha ?: 1f) }
+    val showOpacity = alpha != null && onAlphaChange != null
 
-    // Text fields follow the wheel; typed values set the wheel.
+    // Text fields follow the picker; typed values set the picker.
     var hexText by remember { mutableStateOf(hex) }
     var rText by remember { mutableStateOf(rgb.r.toString()) }
     var gText by remember { mutableStateOf(rgb.g.toString()) }
@@ -281,6 +271,7 @@ internal fun SheetColorPickerDialog(
     val commit: () -> Unit = {
         if (valid) onPick(normalizeHexInput(hexText).lowercase(Locale.US))
     }
+    val sheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -289,42 +280,57 @@ internal fun SheetColorPickerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xA6000000))
-                .padding(horizontal = 14.dp, vertical = 22.dp),
-            contentAlignment = Alignment.Center
+                .background(Color(0x8F000000)),
+            contentAlignment = Alignment.BottomCenter
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 780.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .fillMaxHeight(0.93f)
+                    .clip(sheetShape)
                     .background(PC.surface)
-                    .border(1.dp, PC.lineStrong, RoundedCornerShape(22.dp))
+                    .border(1.dp, PC.line, sheetShape)
                     .testTag("color_picker_dialog")
             ) {
-                // Header
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(PC.lineStrong)
+                    )
+                }
+
+                // Header: overline "Fill colour" + the picked target ("Card fill").
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
                         Text(
-                            text = "Choose ${target.label} color",
-                            fontFamily = Jakarta,
-                            fontSize = 18.sp,
-                            lineHeight = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PC.textInk,
+                            text = "Fill colour".uppercase(Locale.US),
+                            fontFamily = Mono,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PC.textMuted,
                             maxLines = 1
                         )
+                        Spacer(Modifier.height(3.dp))
                         Text(
-                            text = hex.uppercase(Locale.US),
-                            fontFamily = Mono,
-                            fontSize = 12.5.sp,
-                            lineHeight = 17.sp,
-                            letterSpacing = 0.5.sp,
-                            color = PC.textMuted,
-                            modifier = Modifier.testTag("color_picker_live_hex")
+                            text = target.label,
+                            fontFamily = Jakarta,
+                            fontSize = 22.sp,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PC.textInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Box(
@@ -338,17 +344,16 @@ internal fun SheetColorPickerDialog(
                     ) { WebGlyph("x", 18.dp, PC.textMuted) }
                 }
 
-                // Scrollable content
                 Column(
                     modifier = Modifier
-                        .weight(1f, fill = false)
+                        .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 18.dp)
                 ) {
-                    // Live preview
+                    // Current colour: swatch + live hex + kind.
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -357,107 +362,120 @@ internal fun SheetColorPickerDialog(
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(color)
-                                .border(1.dp, PC.lineStrong, RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
+                                .border(1.dp, PC.lineStrong, RoundedCornerShape(14.dp))
+                                .testTag("color_picker_swatch")
+                        )
+                        Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
                             Text(
-                                text = hex.removePrefix("#").uppercase(Locale.US),
+                                text = hex.uppercase(Locale.US),
                                 fontFamily = Mono,
-                                fontSize = 10.5.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 19.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = pickerContrastInk(color)
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Color wheel",
-                                fontFamily = Jakarta,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PC.textInk
+                                color = PC.textInk,
+                                modifier = Modifier.testTag("color_picker_live_hex")
                             )
                             Text(
-                                "Drag to pick hue and saturation",
+                                text = "${target.label} · ${(value * 100f).roundToInt()}% bright",
                                 fontFamily = Jakarta,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
-                                color = PC.textMuted
+                                color = PC.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-
-                    // HSV wheel: hue = angle, saturation = radius. Value is applied as a black veil.
-                    Box(modifier = Modifier.align(Alignment.CenterHorizontally).size(188.dp)) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val pad = 7.dp.toPx()
-                            val r = min(size.width, size.height) / 2f - pad
-                            val c = Offset(size.width / 2f, size.height / 2f)
-                            drawImage(
-                                image = wheelBmp,
-                                dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()),
-                                dstSize = IntSize((2f * r).roundToInt(), (2f * r).roundToInt())
-                            )
-                            if (value < 0.999f) {
-                                drawCircle(color = Color.Black.copy(alpha = 1f - value), radius = r, center = c)
+                        if (onStartPick != null) {
+                            Box(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(PC.surface2)
+                                    .border(1.dp, PC.lineStrong, RoundedCornerShape(12.dp))
+                                    .clickable(onClick = onStartPick)
+                                    .padding(horizontal = 12.dp)
+                                    .semantics { contentDescription = "Pick colour from the canvas" }
+                                    .testTag("color_picker_pick"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Pick",
+                                    fontFamily = Jakarta,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PC.textInk
+                                )
                             }
-                            drawCircle(color = PC.lineStrong, radius = r, center = c, style = Stroke(1.5.dp.toPx()))
-                            val ang = Math.toRadians(hue.toDouble())
-                            val pos = Offset(
-                                c.x + (cos(ang) * sat * r).toFloat(),
-                                c.y + (sin(ang) * sat * r).toFloat()
-                            )
-                            drawCircle(Color(0x66000000), radius = 12.dp.toPx(), center = pos)
-                            drawCircle(Color.White, radius = 10.dp.toPx(), center = pos)
-                            drawCircle(Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f, 1f), radius = 8.dp.toPx(), center = pos)
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("color_picker_wheel")
-                                .semantics { contentDescription = "Hue and saturation wheel" }
-                                .pointerInput(Unit) {
-                                    fun update(p: Offset) {
-                                        val pad = 7.dp.toPx()
-                                        val r = (min(size.width, size.height) / 2f - pad).coerceAtLeast(1f)
-                                        val dx = p.x - size.width / 2f
-                                        val dy = p.y - size.height / 2f
-                                        sat = (hypot(dx.toDouble(), dy.toDouble()).toFloat() / r).coerceIn(0f, 1f)
-                                        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                                        if (deg < 0f) deg += 360f
-                                        hue = deg
-                                    }
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        update(down.position)
-                                        down.consume()
-                                        drag(down.id) { change ->
-                                            update(change.position)
-                                            change.consume()
-                                        }
-                                    }
-                                }
-                        )
                     }
-                    Spacer(Modifier.height(8.dp))
 
-                    // Brightness slider
-                    Text(
-                        text = "BRIGHTNESS  ·  ${(value * 100f).roundToInt()}%",
-                        fontFamily = Mono,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        letterSpacing = 0.6.sp,
-                        color = PC.textMuted
+                    // HEX stays at the top of the sheet.
+                    PickerField(
+                        label = "HEX",
+                        value = hexText,
+                        onChange = { raw ->
+                            hexText = raw.uppercase(Locale.US).take(9)
+                            val norm = normalizeHexInput(hexText)
+                            if (hexRegex.matches(norm)) setColor(colorFromHex(norm, Color.Black))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        tag = "color_picker_hex",
+                        numeric = false
                     )
+                    Spacer(Modifier.height(12.dp))
+
+                    // Shade pad: saturation on X, brightness on Y.
+                    ColorSectionLabel("SHADE", "SATURATION · BRIGHTNESS")
+                    Spacer(Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
-                            .testTag("color_picker_value")
-                            .semantics { contentDescription = "Brightness" }
+                            .height(148.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, PC.lineStrong, RoundedCornerShape(14.dp))
+                            .testTag("color_picker_sv_pad")
+                            .semantics { contentDescription = "Shade pad: saturation and brightness" }
+                            .pointerInput(Unit) {
+                                fun update(p: Offset) {
+                                    sat = (p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    value = (1f - p.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                }
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
+                                    update(down.position)
+                                    down.consume()
+                                    drag(down.id) { change ->
+                                        update(change.position)
+                                        change.consume()
+                                    }
+                                }
+                            }
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawRect(brush = Brush.horizontalGradient(listOf(Color.White, hueColor)))
+                            drawRect(brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                            val px = sat.coerceIn(0f, 1f) * size.width
+                            val py = (1f - value.coerceIn(0f, 1f)) * size.height
+                            drawCircle(Color(0x66000000), radius = 11.dp.toPx(), center = Offset(px, py))
+                            drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(px, py))
+                            drawCircle(color, radius = 7.dp.toPx(), center = Offset(px, py))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    // Hue bar.
+                    ColorSectionLabel("HUE", "${Math.round(hue).coerceIn(0, 360)}°")
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .testTag("color_picker_hue")
+                            .semantics { contentDescription = "Hue bar" }
                             .pointerInput(Unit) {
                                 fun update(x: Float) {
-                                    value = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    hue = ((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * 360f)
+                                        .coerceIn(0f, 359.99f)
                                 }
                                 awaitEachGesture {
                                     val down = awaitFirstDown()
@@ -473,208 +491,294 @@ internal fun SheetColorPickerDialog(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cy = size.height / 2f
                             val trackH = 14.dp.toPx()
-                            val left = 10.dp.toPx()
-                            val right = size.width - 10.dp.toPx()
-                            val full = Color.hsv(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), 1f, 1f)
                             val radius = CornerRadius(trackH / 2f)
                             drawRoundRect(
                                 brush = Brush.horizontalGradient(
-                                    colors = listOf(Color.Black, full),
-                                    startX = left,
-                                    endX = right
+                                    colors = listOf(
+                                        Color.Red, Color.Yellow, Color.Green, Color.Cyan,
+                                        Color.Blue, Color.Magenta, Color.Red
+                                    ),
+                                    startX = 0f,
+                                    endX = size.width
                                 ),
-                                topLeft = Offset(left, cy - trackH / 2f),
-                                size = Size(right - left, trackH),
+                                topLeft = Offset(0f, cy - trackH / 2f),
+                                size = Size(size.width, trackH),
                                 cornerRadius = radius
                             )
                             drawRoundRect(
                                 color = PC.lineStrong,
-                                topLeft = Offset(left, cy - trackH / 2f),
-                                size = Size(right - left, trackH),
+                                topLeft = Offset(0f, cy - trackH / 2f),
+                                size = Size(size.width, trackH),
                                 cornerRadius = radius,
                                 style = Stroke(1.dp.toPx())
                             )
-                            val cx = left + (right - left) * value.coerceIn(0f, 1f)
-                            drawCircle(Color(0x55000000), radius = 12.dp.toPx(), center = Offset(cx, cy))
-                            drawCircle(Color.White, radius = 10.dp.toPx(), center = Offset(cx, cy))
-                            drawCircle(color, radius = 8.dp.toPx(), center = Offset(cx, cy))
+                            val cx = (hue / 360f).coerceIn(0f, 1f) * size.width
+                            drawCircle(Color(0x55000000), radius = 11.dp.toPx(), center = Offset(cx, cy))
+                            drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(cx, cy))
+                            drawCircle(
+                                Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f, 1f),
+                                radius = 7.dp.toPx(),
+                                center = Offset(cx, cy)
+                            )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-
-                    // Model switch: HEX | RGB | CMYK
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(PC.card)
-                            .border(1.dp, PC.line, RoundedCornerShape(12.dp))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        listOf("HEX", "RGB", "CMYK").forEachIndexed { i, label ->
-                            val on = model == i
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (on) PC.ink else Color.Transparent)
-                                    .clickable { model = i }
-                                    .testTag("color_picker_model_${label.lowercase(Locale.US)}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontFamily = Jakarta,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (on) PC.bg else PC.textMuted
+                    if (showOpacity) {
+                        Spacer(Modifier.height(14.dp))
+                        ColorSectionLabel("OPACITY", "${(alphaDraft * 100f).roundToInt()}%")
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .testTag("color_picker_opacity")
+                                .semantics { contentDescription = "Opacity slider" }
+                                .pointerInput(Unit) {
+                                    fun update(x: Float) {
+                                        val next = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        alphaDraft = next
+                                        onAlphaChange?.invoke(next)
+                                    }
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown()
+                                        update(down.position.x)
+                                        down.consume()
+                                        drag(down.id) { change ->
+                                            update(change.position.x)
+                                            change.consume()
+                                        }
+                                    }
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cy = size.height / 2f
+                                val trackH = 14.dp.toPx()
+                                val radius = CornerRadius(trackH / 2f)
+                                // Checker field under the colour shows how transparent the result is.
+                                drawRoundRect(
+                                    color = Color(0xFF3A3A3F),
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius
                                 )
+                                drawRoundRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(color.copy(alpha = 0.08f), color),
+                                        startX = 0f,
+                                        endX = size.width
+                                    ),
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius
+                                )
+                                drawRoundRect(
+                                    color = PC.lineStrong,
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = radius,
+                                    style = Stroke(1.dp.toPx())
+                                )
+                                val cx = alphaDraft.coerceIn(0f, 1f) * size.width
+                                drawCircle(Color(0x55000000), radius = 11.dp.toPx(), center = Offset(cx, cy))
+                                drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(cx, cy))
+                                drawCircle(color, radius = 7.dp.toPx(), center = Offset(cx, cy))
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(14.dp))
 
-                    when (model) {
-                        0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PickerField(
-                                label = "HEX",
-                                value = hexText,
-                                onChange = { raw ->
-                                    hexText = raw.uppercase(Locale.US).take(9)
-                                    val norm = normalizeHexInput(hexText)
-                                    if (hexRegex.matches(norm)) setColor(colorFromHex(norm, Color.Black))
-                                },
-                                modifier = Modifier.weight(1f),
-                                tag = "color_picker_hex",
-                                numeric = false
-                            )
-                        }
-                        1 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PickerField("R", rText, { raw ->
-                                rText = raw.filter { it.isDigit() }.take(3)
-                                rText.toIntOrNull()?.let { r ->
-                                    val v = r.coerceIn(0, 255)
-                                    setColor(pickerColor(PickerRgb(v, rgb.g, rgb.b)))
+                    // Ten Ink presets.
+                    ColorSectionLabel("PRESETS", "INK SET")
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        SHEET_COLOR_PRESETS.chunked(5).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                row.forEach { preset ->
+                                    val selected = hex.equals(preset, ignoreCase = true)
+                                    val swatch = colorFromHex(preset, Color.Black)
+                                    val darkOnDark = PC.dark &&
+                                        (0.299f * swatch.red + 0.587f * swatch.green + 0.114f * swatch.blue) < 0.25f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(swatch)
+                                            .border(
+                                                width = if (selected) 3.dp else 1.dp,
+                                                color = when {
+                                                    selected -> PC.accent
+                                                    darkOnDark -> Color(0x80FFFFFF)
+                                                    else -> PC.lineStrong
+                                                },
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable { setColor(colorFromHex(preset, Color.Black)) }
+                                            .testTag("color_pick_${preset.removePrefix("#")}")
+                                    )
                                 }
-                            }, Modifier.weight(1f), "color_picker_r")
-                            PickerField("G", gText, { raw ->
-                                gText = raw.filter { it.isDigit() }.take(3)
-                                gText.toIntOrNull()?.let { g ->
-                                    val v = g.coerceIn(0, 255)
-                                    setColor(pickerColor(PickerRgb(rgb.r, v, rgb.b)))
-                                }
-                            }, Modifier.weight(1f), "color_picker_g")
-                            PickerField("B", bText, { raw ->
-                                bText = raw.filter { it.isDigit() }.take(3)
-                                bText.toIntOrNull()?.let { b ->
-                                    val v = b.coerceIn(0, 255)
-                                    setColor(pickerColor(PickerRgb(rgb.r, rgb.g, v)))
-                                }
-                            }, Modifier.weight(1f), "color_picker_b")
-                        }
-                        else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PickerField("C", cText, { raw ->
-                                cText = raw.filter { it.isDigit() }.take(3)
-                                cText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(it.coerceIn(0, 100), cmyk.m, cmyk.y, cmyk.k))) }
-                            }, Modifier.weight(1f), "color_picker_c")
-                            PickerField("M", mText, { raw ->
-                                mText = raw.filter { it.isDigit() }.take(3)
-                                mText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, it.coerceIn(0, 100), cmyk.y, cmyk.k))) }
-                            }, Modifier.weight(1f), "color_picker_m")
-                            PickerField("Y", yText, { raw ->
-                                yText = raw.filter { it.isDigit() }.take(3)
-                                yText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, cmyk.m, it.coerceIn(0, 100), cmyk.k))) }
-                            }, Modifier.weight(1f), "color_picker_y")
-                            PickerField("K", kText, { raw ->
-                                kText = raw.filter { it.isDigit() }.take(3)
-                                kText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, cmyk.m, cmyk.y, it.coerceIn(0, 100)))) }
-                            }, Modifier.weight(1f), "color_picker_k")
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
 
-                    Text(
-                        text = "PRESETS",
-                        fontFamily = Mono,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        letterSpacing = 0.8.sp,
-                        color = PC.textMuted
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    SHEET_COLOR_PRESETS.chunked(6).forEach { row ->
+                    // RGB / CMYK / HEX fields stay reachable behind one row.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, PC.line, RoundedCornerShape(12.dp))
+                            .clickable { moreValues = !moreValues }
+                            .padding(horizontal = 12.dp)
+                            .testTag("color_picker_more"),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = if (moreValues) "Fewer values" else "More values  ·  RGB / CMYK",
+                            fontFamily = Mono,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.4.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PC.textInk,
+                            maxLines = 1
+                        )
+                    }
+                    if (moreValues) {
+                        Spacer(Modifier.height(8.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PC.card)
+                                .border(1.dp, PC.line, RoundedCornerShape(12.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            row.forEach { preset ->
-                                val selected = hex.equals(preset, ignoreCase = true)
-                                val swatch = colorFromHex(preset, Color.Black)
-                                // A near-black swatch (the #17181A preset) vanishes on the dark
-                                // card, so it gets a brighter outline there.
-                                val darkOnDark = PC.dark &&
-                                    (0.299f * swatch.red + 0.587f * swatch.green + 0.114f * swatch.blue) < 0.25f
+                            listOf("HEX", "RGB", "CMYK").forEachIndexed { i, label ->
+                                val on = model == i
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(40.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(swatch)
-                                        .border(
-                                            width = if (selected) 3.dp else 1.dp,
-                                            color = when {
-                                                selected -> PC.accent
-                                                darkOnDark -> Color(0x80FFFFFF)
-                                                else -> PC.lineStrong
-                                            },
-                                            shape = RoundedCornerShape(11.dp)
-                                        )
-                                        .clickable { setColor(colorFromHex(preset, Color.Black)) }
-                                        .testTag("color_pick_${preset.removePrefix("#")}")
+                                        .height(38.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (on) PC.ink else Color.Transparent)
+                                        .clickable { model = i }
+                                        .testTag("color_picker_model_${label.lowercase(Locale.US)}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontFamily = Jakarta,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (on) PC.bg else PC.textMuted
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        when (model) {
+                            0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PickerField(
+                                    label = "HEX",
+                                    value = hexText,
+                                    onChange = { raw ->
+                                        hexText = raw.uppercase(Locale.US).take(9)
+                                        val norm = normalizeHexInput(hexText)
+                                        if (hexRegex.matches(norm)) setColor(colorFromHex(norm, Color.Black))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    tag = "color_picker_hex_field",
+                                    numeric = false
                                 )
+                            }
+                            1 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PickerField("R", rText, { raw ->
+                                    rText = raw.filter { it.isDigit() }.take(3)
+                                    rText.toIntOrNull()?.let { r ->
+                                        setColor(pickerColor(PickerRgb(r.coerceIn(0, 255), rgb.g, rgb.b)))
+                                    }
+                                }, Modifier.weight(1f), "color_picker_r")
+                                PickerField("G", gText, { raw ->
+                                    gText = raw.filter { it.isDigit() }.take(3)
+                                    gText.toIntOrNull()?.let { g ->
+                                        setColor(pickerColor(PickerRgb(rgb.r, g.coerceIn(0, 255), rgb.b)))
+                                    }
+                                }, Modifier.weight(1f), "color_picker_g")
+                                PickerField("B", bText, { raw ->
+                                    bText = raw.filter { it.isDigit() }.take(3)
+                                    bText.toIntOrNull()?.let { b ->
+                                        setColor(pickerColor(PickerRgb(rgb.r, rgb.g, b.coerceIn(0, 255))))
+                                    }
+                                }, Modifier.weight(1f), "color_picker_b")
+                            }
+                            else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PickerField("C", cText, { raw ->
+                                    cText = raw.filter { it.isDigit() }.take(3)
+                                    cText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(it.coerceIn(0, 100), cmyk.m, cmyk.y, cmyk.k))) }
+                                }, Modifier.weight(1f), "color_picker_c")
+                                PickerField("M", mText, { raw ->
+                                    mText = raw.filter { it.isDigit() }.take(3)
+                                    mText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, it.coerceIn(0, 100), cmyk.y, cmyk.k))) }
+                                }, Modifier.weight(1f), "color_picker_m")
+                                PickerField("Y", yText, { raw ->
+                                    yText = raw.filter { it.isDigit() }.take(3)
+                                    yText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, cmyk.m, it.coerceIn(0, 100), cmyk.k))) }
+                                }, Modifier.weight(1f), "color_picker_y")
+                                PickerField("K", kText, { raw ->
+                                    kText = raw.filter { it.isDigit() }.take(3)
+                                    kText.toIntOrNull()?.let { setColor(pickerColor(PickerCmyk(cmyk.c, cmyk.m, cmyk.y, it.coerceIn(0, 100)))) }
+                                }, Modifier.weight(1f), "color_picker_k")
                             }
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
 
-                // Pinned footer: Cancel | Apply
+                // Pinned footer: ghost close + filled Apply fill.
+                Box(Modifier.fillMaxWidth().height(1.dp).background(PC.line))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, PC.lineStrong, RoundedCornerShape(12.dp))
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, PC.lineStrong, RoundedCornerShape(14.dp))
                             .clickable(onClick = onDismiss)
+                            .semantics { contentDescription = "Close color picker" }
                             .testTag("color_picker_cancel"),
                         contentAlignment = Alignment.Center
-                    ) {
-                        Text("Cancel", fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PC.textInk)
-                    }
+                    ) { WebGlyph("x", 18.dp, PC.textInk) }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(if (valid) PC.ink else PC.card)
                             .clickable(enabled = valid) { commit() }
                             .testTag("color_picker_apply"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            "Apply",
-                            fontFamily = Jakarta,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (valid) PC.bg else PC.textMuted
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            WebGlyph("check", 16.dp, if (valid) PC.bg else PC.textMuted)
+                            Text(
+                                text = "Apply fill",
+                                fontFamily = Jakarta,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (valid) PC.bg else PC.textMuted
+                            )
+                        }
                     }
                 }
             }
@@ -682,6 +786,34 @@ internal fun SheetColorPickerDialog(
     }
 }
 
+@Composable
+private fun ColorSectionLabel(title: String, right: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            text = title,
+            fontFamily = Mono,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.Medium,
+            color = PC.textInk.copy(alpha = 0.82f),
+            maxLines = 1
+        )
+        Text(
+            text = right,
+            fontFamily = Mono,
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.textMuted,
+            maxLines = 1
+        )
+    }
+}
 @Composable
 private fun PickerField(
     label: String,

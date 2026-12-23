@@ -5,7 +5,8 @@ import android.content.Context
 /** Local, show-once state for the phone first-run guide. */
 object GuidePrefs {
     private const val PREFS = "ink-prefs"
-    private const val KEY = "mobile_guide_v1"
+    // Stage 11 bumped this key so the rebuilt anchored coach shows once more.
+    private const val KEY = "mobile_guide_v2"
 
     fun isDone(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
@@ -14,6 +15,14 @@ object GuidePrefs {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY, true)
+            .apply()
+    }
+
+    /** Settings > Help > First-run guide: clears the show-once key so the guide shows again. */
+    fun reset(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY, false)
             .apply()
     }
 }

@@ -2,18 +2,35 @@ package com.example.inkstudio.data
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.FileProvider
+import com.example.inkstudio.engine.AiExporter
 import com.example.inkstudio.engine.AnimatedGifExporter
 import com.example.inkstudio.engine.ExportArchive
+import com.example.inkstudio.engine.ExportLayout
+import com.example.inkstudio.engine.ExportNames
+import com.example.inkstudio.engine.MultiPagePdfExporter
 import com.example.inkstudio.engine.ScenePngExporter
+import com.example.inkstudio.engine.psd.PsdWriter
 import com.example.inkstudio.engine.SceneVideoExporter
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.studio.BlockPreviewEngine
+import com.example.inkstudio.ui.studio.BlockPreviewStore
+import com.example.inkstudio.ui.studio.WebIcons
+import com.example.inkstudio.ui.studio.blockEngineConfigJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,6 +39,97 @@ import java.io.File
 object ExportFiles {
 
     fun directory(context: Context): File = File(context.cacheDir, "exports").apply { mkdirs() }
+
+    /**
+     * A text measurer that belongs to one export run only. Exports draw on their own thread,
+     * so they never use the measurer of the open sheet. The layout cache is off (cacheSize = 0)
+     * because the cache is not thread-safe and would let one render pick up another's text.
+     */
+    private fun exportTextMeasurer(fontResolver: FontFamily.Resolver): TextMeasurer =
+        TextMeasurer(fontResolver, Density(1f, 1f), LayoutDirection.Ltr, cacheSize = 0)
+
+    /**
+     * Pictures of the live HTML blocks on the board, keyed by node id. Each picture is a fresh
+     * capture of the block page laid out like the live surface, at the node's size. If a capture
+     * fails, the stored catalogue preview stands in so the block still shows in the export.
+     */
+    suspend fun blockPreviews(context: Context, nodes: List<SceneNode>): Map<String, Bitmap> {
+        val live = nodes.filter {
+            it.visible && !it.htmlBlockId.isNullOrBlank() && it.pieceClip == null &&
+                it.width >= 2f && it.height >= 2f
+        }
+        if (live.isEmpty()) return emptyMap()
+        val result = HashMap<String, Bitmap>()
+        val iconPaths by lazy { WebIcons.iconPaths(context) }
+        var stored: Map<String, Bitmap>? = null
+        live.forEach { node ->
+            val record = HtmlBlockCatalogue.find(context, node.htmlBlockId.orEmpty())
+            val shot = record?.let { rec ->
+                val colorVars = BenchoSettings.cssVars(BenchoSettings.spec(context, node.benchoBlock), node.blockColors)
+                val config = blockEngineConfigJson(
+                    node.id, node.pieceIds, node.atomEdits, colorVars, iconPaths
+                )
+                BlockPreviewEngine.captureForExport(
+                    context = context,
+                    record = rec,
+                    configJson = config,
+                    nodeWidth = node.width,
+                    nodeHeight = node.height
+                )
+            }
+            val bitmap = shot ?: run {
+                if (stored == null) stored = storedBlockPreviews(context, live)
+                node.htmlBlockId?.let { stored?.get(it) }
+            }
+            if (bitmap != null) result[node.id] = bitmap
+        }
+        return result
+    }
+
+    /** Stored catalogue previews (memory first, then disk), keyed by block id. */
+    private suspend fun storedBlockPreviews(context: Context, nodes: List<SceneNode>): Map<String, Bitmap> {
+        val ids = nodes.mapNotNull { it.htmlBlockId?.takeIf { id -> id.isNotBlank() } }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val result = HashMap<String, Bitmap>()
+        val memory = BlockPreviewStore.images
+        ids.forEach { id ->
+            runCatching { memory[id]?.asAndroidBitmap() }.getOrNull()?.let { result[id] = it }
+        }
+        val missing = ids.filter { it !in result }
+        if (missing.isEmpty()) return result
+        return withContext(Dispatchers.IO) {
+            missing.forEach { id ->
+                val file = HtmlBlockCatalogue.previewFile(context, id)
+                if (!file.exists()) return@forEach
+                runCatching { BitmapFactory.decodeFile(file.absolutePath) }
+                    .getOrNull()?.let { result[id] = it }
+            }
+            result
+        }
+    }
+
+    /** Embeds each live block picture into the SVG under its node id. */
+    private fun svgBlockImages(
+        previews: Map<String, Bitmap>,
+        nodes: List<SceneNode>,
+        artboard: Artboard
+    ): Map<String, SvgExporter.SvgImage> {
+        if (previews.isEmpty()) return emptyMap()
+        val result = HashMap<String, SvgExporter.SvgImage>()
+        nodes.forEach { node ->
+            val owner = node.artboardId.ifBlank { artboard.id }
+            if (owner != artboard.id || !node.visible) return@forEach
+            if (node.htmlBlockId.isNullOrBlank() || node.pieceClip != null) return@forEach
+            val bitmap = previews[node.id] ?: return@forEach
+            val png = runCatching {
+                val out = java.io.ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }.getOrNull() ?: return@forEach
+            result[node.id] = SvgExporter.SvgImage("image/png", Base64.encodeToString(png, Base64.NO_WRAP))
+        }
+        return result
+    }
 
     fun write(context: Context, name: String, bytes: ByteArray): File {
         val safe = name.replace(Regex("[^A-Za-z0-9._@-]"), "-")
@@ -91,8 +199,10 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): List<File> {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associateWith { artboard -> ScenePngExporter.loadImages(context, nodes, artboard) }
         }
@@ -104,7 +214,8 @@ object ExportFiles {
                 includeBackground = includeBackground,
                 timeMs = timeMs,
                 textMeasurer = textMeasurer,
-                images = imagesByBoard[artboard].orEmpty()
+                images = imagesByBoard[artboard].orEmpty(),
+                htmlPreviews = htmlPreviews
             )
         }
         imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
@@ -119,10 +230,11 @@ object ExportFiles {
         nodes: List<SceneNode>,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect = com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5,
         includeHud: Boolean = true
     ): File {
+        val textMeasurer = exportTextMeasurer(fontResolver)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val rendered = ScenePngExporter.renderPoster(
             artboard = artboard,
@@ -145,6 +257,7 @@ object ExportFiles {
         includeBackground: Boolean,
         timeMs: Long
     ): List<Pair<File, String>> = withContext(Dispatchers.IO) {
+        val htmlPreviews = blockPreviews(context, nodes)
         artboards.map { artboard ->
             val svg = SvgExporter.build(
                 artboard = artboard,
@@ -152,7 +265,7 @@ object ExportFiles {
                 options = SvgExporter.Options(
                     includeBackground = includeBackground,
                     timeMs = timeMs,
-                    images = svgImages(context, nodes, artboard)
+                    images = svgImages(context, nodes, artboard) + svgBlockImages(htmlPreviews, nodes, artboard)
                 )
             )
             write(context, SvgExporter.fileName(artboard), svg.toByteArray(Charsets.UTF_8)) to svg
@@ -166,16 +279,212 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer
+        fontResolver: FontFamily.Resolver
     ): File {
-        val pngs = pngFiles(context, artboards, nodes, scale, includeBackground, timeMs, textMeasurer)
+        val pngs = pngFiles(context, artboards, nodes, scale, includeBackground, timeMs, fontResolver)
         val svgs = svgFiles(context, artboards, nodes, includeBackground, timeMs)
         val entries = withContext(Dispatchers.IO) {
             pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
                 svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }
         }
+        val zipName = if (artboards.size == 1) {
+            ExportNames.slug(artboards.first().name) + "-board.zip"
+        } else {
+            "inkstudio-all-boards.zip"
+        }
         return withContext(Dispatchers.IO) {
-            writeZip(context, entries, "inkstudio-all-boards.zip")
+            writeZip(context, entries, zipName)
+        }
+    }
+
+    /** Stage 9c: one SVG file that holds every board in its own `<g id="board-<slug>">` group. */
+    suspend fun svgAllFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        includeBackground: Boolean,
+        timeMs: Long,
+        scale: Int = 1
+    ): Pair<File, String> = withContext(Dispatchers.IO) {
+        val htmlPreviews = blockPreviews(context, nodes)
+        val imagesByBoard = artboards.associate { board ->
+            board.id to (svgImages(context, nodes, board) + svgBlockImages(htmlPreviews, nodes, board))
+        }
+        val svg = SvgExporter.buildAll(
+            artboards = artboards,
+            nodes = nodes,
+            options = SvgExporter.Options(includeBackground = includeBackground, timeMs = timeMs),
+            activeArtboardId = activeArtboardId,
+            imagesByBoard = imagesByBoard,
+            scale = scale
+        )
+        val name = ExportNames.fileName(artboards, activeArtboardId, allBoards = true, extension = "svg")
+        write(context, name, svg.toByteArray(Charsets.UTF_8)) to svg
+    }
+
+    /** Stage 9c: one PNG at the layout canvas size with every board placed by [ExportLayout]. */
+    suspend fun pngAllFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        scale: Int,
+        includeBackground: Boolean,
+        timeMs: Long,
+        fontResolver: FontFamily.Resolver
+    ): File {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
+        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val layout = ExportLayout.layout(artboards, activeArtboardId, safeScale)
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            artboards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        val canvasBitmap = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(canvasBitmap)
+        try {
+            layout.placements.forEach { place ->
+                val board = artboards.first { it.id == place.artboardId }
+                val rendered = ScenePngExporter.render(
+                    artboard = board,
+                    nodes = nodes,
+                    scale = safeScale,
+                    includeBackground = includeBackground,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = imagesByBoard[board].orEmpty(),
+                    htmlPreviews = htmlPreviews
+                )
+                val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
+                if (bmp != null) {
+                    try {
+                        canvas.drawBitmap(bmp, place.x.toFloat(), place.y.toFloat(), null)
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+            val out = java.io.ByteArrayOutputStream()
+            canvasBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val name = ExportNames.fileName(artboards, activeArtboardId, allBoards = true, extension = "png", suffix = "@${safeScale}x")
+            return withContext(Dispatchers.IO) { write(context, name, out.toByteArray()) }
+        } finally {
+            canvasBitmap.recycle()
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        }
+    }
+
+    /** Stage 10a: PDF-compatible `.ai` file (same PDF content, `.ai` name). */
+    suspend fun aiFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        includeBackground: Boolean,
+        themeDark: Boolean,
+        timeMs: Long,
+        fontResolver: FontFamily.Resolver,
+        onProgress: (Float) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            artboards.associate { board -> board.id to ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        val target = File(directory(context), AiExporter.fileName(artboards))
+        try {
+            MultiPagePdfExporter.renderPdf(
+                outputFile = target,
+                artboards = artboards,
+                nodes = nodes,
+                includeBackground = includeBackground,
+                timeMs = timeMs,
+                textMeasurer = textMeasurer,
+                imagesByBoard = imagesByBoard,
+                htmlPreviews = htmlPreviews,
+                activeArtboardId = activeArtboardId,
+                startFirst = true,
+                themeDark = themeDark,
+                onProgress = onProgress
+            )
+        } finally {
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
+        }
+    }
+
+    /**
+     * Stage 10b: one layered PSD. This board = one layer; all boards = one layer per board on the layout canvas.
+     *
+     * Runs off the caller's thread ([Dispatchers.Default] for the render, [Dispatchers.IO] for the file) and
+     * streams the file with [PsdWriter.writeTo], so no whole-file or multi-plane buffer is held at once.
+     */
+    suspend fun psdFile(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>,
+        activeArtboardId: String,
+        allBoards: Boolean,
+        scale: Int,
+        includeBackground: Boolean,
+        timeMs: Long,
+        fontResolver: FontFamily.Resolver
+    ): File = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
+        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val boards = if (allBoards && artboards.size > 1) {
+            artboards
+        } else {
+            listOf(artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first())
+        }
+        val imagesByBoard = withContext(Dispatchers.IO) {
+            boards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
+        }
+        try {
+            val layout = ExportLayout.layout(boards, activeArtboardId, safeScale)
+            val layers = ArrayList<PsdWriter.Layer>()
+            layout.placements.forEach { place ->
+                val board = boards.first { it.id == place.artboardId }
+                val rendered = ScenePngExporter.render(
+                    artboard = board,
+                    nodes = nodes,
+                    scale = safeScale,
+                    includeBackground = includeBackground,
+                    timeMs = timeMs,
+                    textMeasurer = textMeasurer,
+                    images = imagesByBoard[board].orEmpty(),
+                    htmlPreviews = htmlPreviews
+                )
+                val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
+                if (bmp != null) {
+                    try {
+                        val pixels = IntArray(bmp.width * bmp.height)
+                        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                        layers += PsdWriter.Layer(
+                            name = board.name.ifBlank { "Board" },
+                            left = place.x,
+                            top = place.y,
+                            width = bmp.width,
+                            height = bmp.height,
+                            argb = pixels
+                        )
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+            val name = ExportNames.fileName(boards, activeArtboardId, allBoards = true, extension = "psd")
+            withContext(Dispatchers.IO) {
+                val safe = name.replace(Regex("[^A-Za-z0-9._@-]"), "-")
+                val file = File(directory(context), safe)
+                file.outputStream().buffered(1 shl 16).use { out ->
+                    PsdWriter.writeTo(out, layers, layout.width, layout.height)
+                }
+                file
+            }
+        } finally {
+            imagesByBoard.values.flatMap { it.values }.forEach { it.recycle() }
         }
     }
 
@@ -187,10 +496,12 @@ object ExportFiles {
         includeBackground: Boolean,
         themeDark: Boolean,
         timeMs: Long,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         startFirst: Boolean = true,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associate { board ->
                 board.id to ScenePngExporter.loadImages(context, nodes, board)
@@ -206,6 +517,7 @@ object ExportFiles {
                 timeMs = timeMs,
                 textMeasurer = textMeasurer,
                 imagesByBoard = imagesByBoard,
+                htmlPreviews = htmlPreviews,
                 activeArtboardId = activeArtboardId,
                 startFirst = startFirst,
                 themeDark = themeDark,
@@ -221,13 +533,14 @@ object ExportFiles {
         artboard: Artboard,
         nodes: List<SceneNode>,
         durationMs: Long,
-        themeDark: Boolean,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         resolution: SceneVideoExporter.ExportResolution = SceneVideoExporter.ExportResolution.HD_720,
         fps: Int = 24,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val target = File(directory(context), SceneVideoExporter.fileName(artboard, resolution))
         try {
@@ -236,9 +549,9 @@ object ExportFiles {
                 artboard = artboard,
                 nodes = nodes,
                 durationMs = durationMs,
-                themeDark = themeDark,
                 textMeasurer = textMeasurer,
                 images = images,
+                htmlPreviews = htmlPreviews,
                 resolution = resolution,
                 fps = fps,
                 loopMode = loopMode,
@@ -255,11 +568,12 @@ object ExportFiles {
         nodes: List<SceneNode>,
         durationMs: Long,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
-        themeDark: Boolean,
-        textMeasurer: androidx.compose.ui.text.TextMeasurer,
+        fontResolver: FontFamily.Resolver,
         fps: Int = 12,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        val textMeasurer = exportTextMeasurer(fontResolver)
+        val htmlPreviews = blockPreviews(context, nodes)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
         val target = File(directory(context), AnimatedGifExporter.fileName(artboard))
         try {
@@ -269,9 +583,9 @@ object ExportFiles {
                 nodes = nodes,
                 durationMs = durationMs,
                 loopMode = loopMode,
-                themeDark = themeDark,
                 textMeasurer = textMeasurer,
                 images = images,
+                htmlPreviews = htmlPreviews,
                 fps = fps,
                 onProgress = onProgress
             )

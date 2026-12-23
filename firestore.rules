@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isValidBoard(data) {
+      return data.keys().hasAll(['json', 'name', 'savedAt']) &&
+        data.keys().hasOnly(['json', 'name', 'savedAt']) &&
+        data.json is string &&
+        data.json.size() >= 1 &&
+        data.json.size() <= 1000000 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        (data.savedAt is int || data.savedAt is float) &&
+        data.savedAt >= 0;
+    }
+
+    match /users/{userId}/boards/{boardId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(boardId);
+      allow create, update: if isOwner(userId) &&
+        isValidId(boardId) &&
+        isValidBoard(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

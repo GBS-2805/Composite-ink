@@ -138,6 +138,10 @@ data class StudioUiState(
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = true,
     val smartGuidesEnabled: Boolean = true,
+    /** Settings > Editing > Haptics; read by rememberGatedHaptic(). */
+    val hapticsEnabled: Boolean = true,
+    /** Floating one-handed right-edge tool strip on canvas. */
+    val compactToolStrip: Boolean = false,
     val snapThreshold: Float = 6f,
     val recentColors: List<String> = emptyList(),
     val liveGuides: List<SmartGuide> = emptyList(),
@@ -280,6 +284,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     savedComponents = appSettings.savedComponents,
                     liveTokenSyncEnabled = appSettings.liveTokenSyncEnabled,
                     stayOpenOnDrop = appSettings.stayOpenOnDrop,
+                    hapticsEnabled = appSettings.hapticsEnabled,
+                    smartGuidesEnabled = appSettings.snapToGuides,
+                    snapToGrid = appSettings.snapToGrid,
+                    snapToPixel = appSettings.snapToPixel,
+                    compactToolStrip = appSettings.compactToolStrip,
                     styleSets = styleSets
                 )
             }
@@ -607,12 +616,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun setSnapToGrid(v: Boolean) {
         _uiState.update { it.copy(snapToGrid = v) }
+        persistSettings()
     }
     fun setSnapToPixel(v: Boolean) {
         _uiState.update { it.copy(snapToPixel = v) }
+        persistSettings()
     }
     fun setSmartGuidesEnabled(v: Boolean) {
         _uiState.update { it.copy(smartGuidesEnabled = v) }
+        persistSettings()
+    }
+    fun setHapticsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(hapticsEnabled = enabled) }
+        persistSettings()
     }
     fun setSnapThreshold(v: Float) {
         _uiState.update { it.copy(snapThreshold = v.coerceIn(1f, 32f)) }
@@ -910,7 +926,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             recentColors = s.recentColors,
             savedComponents = s.savedComponents,
             liveTokenSyncEnabled = s.liveTokenSyncEnabled,
-            stayOpenOnDrop = s.stayOpenOnDrop
+            stayOpenOnDrop = s.stayOpenOnDrop,
+            hapticsEnabled = s.hapticsEnabled,
+            snapToGuides = s.smartGuidesEnabled,
+            snapToGrid = s.snapToGrid,
+            snapToPixel = s.snapToPixel,
+            compactToolStrip = s.compactToolStrip
         )
         viewModelScope.launch {
             val context = getApplication<Application>()
@@ -1018,6 +1039,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 atomModeNodeId = atomMode,
                 atomSelectedId = if (pick != null) s.atomSelectedId else null,
                 atomInlineEdit = s.atomInlineEdit?.takeIf { it.nodeId in nextIds },
+                // Stage 4: the nudge pad closes with the last selection.
+                nudgePadVisible = s.nudgePadVisible && nextIds.isNotEmpty(),
                 testerContrast = if (nextIds == s.selectedIds) s.testerContrast else emptyList()
             )
         }
@@ -1815,6 +1838,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce(if (next) "Drawer stays open when dropping items" else "Drawer closes after dropping")
     }
 
+    fun toggleCompactToolStrip() {
+        val next = !_uiState.value.compactToolStrip
+        _uiState.update { it.copy(compactToolStrip = next) }
+        persistSettings()
+        announce(if (next) "Tool strip pinned" else "Tool strip hidden")
+    }
+
     fun dropQuickItem(kind: QuickItemKind) {
         val s = _uiState.value
         val item = QuickFlowMath.createQuickItem(
@@ -1837,6 +1867,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchFill(s.nodes, ids, hex)) }
         recordRecentColor(hex)
         announce("Applied $hex to ${ids.size} layer(s)")
+    }
+
+    fun setSelectedOpacity(value: Float) {
+        if (_uiState.value.selectedIds.isEmpty()) return
+        val v = value.coerceIn(0.05f, 1f)
+        updateSelectedNode(true) { it.copy(opacity = v) }
     }
 
     fun cycleSelectedOpacity() {
@@ -2774,6 +2810,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             })
         }
         announce("${mode.label} aligned")
+    }
+
+    /** Matches every selected layer's width (or height) to the first selected layer. */
+    fun matchSelectionSize(matchWidth: Boolean) {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.size < 2) return
+        val ref = s.nodes.firstOrNull { it.id == s.selectedIds.first() } ?: return
+        val targetVal = if (matchWidth) ref.width else ref.height
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                if (n.id !in st.selectedIds || n.id == ref.id) n
+                else if (matchWidth) n.copy(width = targetVal)
+                else n.copy(height = targetVal)
+            })
+        }
+        announce(if (matchWidth) "Matched widths" else "Matched heights")
     }
 
     fun distributeSelection(horizontal: Boolean) {

@@ -745,7 +745,7 @@ fun CornerThermalWheelsOverlay(
     wheelClockOverrideMs: Long? = null,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     val leftItems = remember {
         listOf(
             WheelItemUi("shapes", "Shapes", IconShapes, asset = LeftWheelAsset.SHAPES),

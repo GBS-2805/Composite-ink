@@ -122,7 +122,7 @@ fun TimelinePocketAndHistory(
     onToggleOnionSkin: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberGatedHaptic()
     var tracksExpanded by remember { mutableStateOf(false) }
     val animatedNodes = remember(state.nodes) { TimelineMath.animatedNodes(state.nodes) }
 

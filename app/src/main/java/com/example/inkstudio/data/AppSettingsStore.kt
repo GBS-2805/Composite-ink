@@ -31,7 +31,16 @@ data class AppSettings(
     val recentColors: List<String> = emptyList(),
     val savedComponents: List<SavedComponent> = emptyList(),
     val liveTokenSyncEnabled: Boolean = true,
-    val stayOpenOnDrop: Boolean = false
+    val stayOpenOnDrop: Boolean = false,
+    /** Settings > Editing > Haptics. Short tick on pick and step. */
+    val hapticsEnabled: Boolean = true,
+    /** Settings > Editing > Snap to guides. */
+    val snapToGuides: Boolean = true,
+    /** Settings > Snap > Snap to grid and Snap to pixel. */
+    val snapToGrid: Boolean = true,
+    val snapToPixel: Boolean = true,
+    /** Floating one-handed right-edge canvas tool strip. */
+    val compactToolStrip: Boolean = false
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

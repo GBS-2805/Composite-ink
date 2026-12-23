@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -123,9 +124,9 @@ private fun hexArgb(hex: String, fallback: Color = Color.Transparent): Color =
 
 /* ============================================================== SHAPES */
 
-private data class ShapeItem(val id: String, val label: String)
+internal data class ShapeItem(val id: String, val label: String)
 
-private val WEB_SHAPES = listOf(
+internal val WEB_SHAPES = listOf(
     ShapeItem("rect", "Rectangle"),
     ShapeItem("polygon", "Polygon"),
     ShapeItem("ellipse", "Ellipse"),
@@ -134,12 +135,72 @@ private val WEB_SHAPES = listOf(
     ShapeItem("blob", "Organic Blob")
 )
 
+/** Live parameters a shape is inserted with (Stage 8, mockup 29 Adjust card). */
+internal data class ShapeParams(
+    val cornerRadius: Float,
+    val sides: Int,
+    val pointsCount: Int,
+    val innerRadius: Float,
+    val rotation: Float
+)
+
+internal fun shapeParamsFor(
+    corner: Float,
+    sides: Int,
+    points: Int,
+    innerPercent: Float,
+    rotation: Float
+): ShapeParams = ShapeParams(
+    cornerRadius = corner.coerceIn(0f, 40f),
+    sides = sides.coerceIn(3, 24),
+    pointsCount = points.coerceIn(3, 12),
+    innerRadius = innerPercent.coerceIn(15f, 90f) / 100f,
+    rotation = ((rotation % 360f) + 360f) % 360f
+)
+
+internal fun filterWebShapes(query: String, all: List<ShapeItem> = WEB_SHAPES): List<ShapeItem> {
+    val q = query.trim()
+    return if (q.isEmpty()) all else all.filter { it.label.contains(q, ignoreCase = true) }
+}
+
 @Composable
 internal fun WebShapesTab(
     state: StudioUiState,
     vm: StudioViewModel,
     modifier: Modifier = Modifier
 ) {
+    var pickedId by remember { mutableStateOf("star") }
+    var query by remember { mutableStateOf("") }
+    var corner by remember { mutableStateOf(8f) }
+    var points by remember { mutableStateOf(5f) }
+    var innerPct by remember { mutableStateOf(45f) }
+    var rotate by remember { mutableStateOf(0f) }
+    val picked = WEB_SHAPES.firstOrNull { it.id == pickedId } ?: WEB_SHAPES.first()
+    val visible = filterWebShapes(query)
+    val shapesPass6Colors = com.example.inkstudio.ui.components.Pass6CardColors(
+        bg = PC.surface2,
+        card = PC.surface2,
+        line = PC.tailLine,
+        ink = PC.textInk,
+        muted = PC.textMuted,
+        accent = PC.accent
+    )
+    val insertShape: (ShapeItem) -> Unit = { item ->
+        pickedId = item.id
+        val params = shapeParamsFor(corner, state.polygonSides, points.roundToInt(), innerPct, rotate)
+        vm.dropWebShape(item.id, item.label)
+        vm.updateSelectedNode(recordHistory = false) { n ->
+            val next = n.copy(
+                cornerRadius = params.cornerRadius,
+                sides = params.sides,
+                pointsCount = params.pointsCount,
+                innerRadius = params.innerRadius,
+                rotation = params.rotation
+            )
+            next.copy(anchors = VectorMath.nodeToAnchors(next).first)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -214,14 +275,6 @@ internal fun WebShapesTab(
         }
         Spacer(Modifier.height(16.dp))
 
-        val shapesPass6Colors = com.example.inkstudio.ui.components.Pass6CardColors(
-            bg = PC.surface2,
-            card = PC.surface2,
-            line = PC.tailLine,
-            ink = PC.textInk,
-            muted = PC.textMuted,
-            accent = PC.accent
-        )
         com.example.inkstudio.ui.components.QuickItemsStrip(
             stayOpen = state.stayOpenOnDrop,
             colors = shapesPass6Colors,
@@ -240,140 +293,218 @@ internal fun WebShapesTab(
             Spacer(Modifier.height(12.dp))
         }
 
-        Column(
+        // Source chip + search (same rule as Kits: filter the active source by name).
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            WEB_SHAPES.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    pair.forEach { item ->
-                        val active = when (item.id) {
-                            "rect" -> state.activeTool == ToolId.RECT
-                            "polygon" -> state.activeTool == ToolId.POLYGON
-                            "ellipse" -> state.activeTool == ToolId.ELLIPSE
-                            "star" -> state.activeTool == ToolId.STAR
-                            "line" -> state.activeTool == ToolId.LINE
-                            else -> state.activeTool == ToolId.BLOB
-                        }
-                        val meta = when (item.id) {
-                            "rect" -> "4-pt path"
-                            "polygon" -> "${state.polygonSides}-pt · scrub 3–24"
-                            "ellipse" -> "4-pt cubic"
-                            "star" -> "10-pt star"
-                            "line" -> "2-pt stroke"
-                            else -> "Goo path"
-                        }
-                        val shape = RoundedCornerShape(12.dp)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(97.6.dp)
-                                .clip(shape)
-                                .background(if (active) PC.surface2 else PC.surface)
-                                .border(0.8.dp, if (active) PC.accent else PC.tailLine, shape)
-                                .padding(10.dp)
-                                .testTag("shape_card_${item.id}"),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(32.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(PC.surface)
+                    .border(0.8.dp, PC.lineStrong, RoundedCornerShape(11.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Basic shapes ${WEB_SHAPES.size}",
+                    fontFamily = Jakarta,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PC.textInk,
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(PC.surface)
+                    .border(0.8.dp, PC.line, RoundedCornerShape(11.dp))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    Text("Search shapes", fontFamily = Jakarta, fontSize = 13.5.sp, color = PC.textMuted)
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = Jakarta, fontSize = 13.5.sp, color = PC.textInk),
+                    modifier = Modifier.fillMaxWidth().testTag("shapes_search")
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (visible.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("No shapes match", fontFamily = Jakarta, fontSize = 14.sp, color = PC.textMuted)
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().testTag("shapes_grid"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                visible.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            val active = item.id == pickedId
+                            val shape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(76.dp)
+                                    .clip(shape)
+                                    .background(if (active) PC.surface2 else PC.surface)
+                                    .border(0.8.dp, if (active) PC.accent else PC.tailLine, shape)
+                                    .clickable { insertShape(item) }
+                                    .padding(6.dp)
+                                    .testTag("shape_card_${item.id}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(PC.surface2),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    ShapeGlyph(item.id, Color(0xFFF1F1F2), Modifier.size(16.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.label,
-                                        fontFamily = Jakarta,
-                                        fontSize = 14.sp,
-                                        lineHeight = 18.7.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PC.textInk,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = meta,
-                                        fontFamily = Mono,
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 20.2.sp,
-                                        color = PC.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    ShapeGlyph(
+                                        id = item.id,
+                                        tint = if (active) PC.accent else PC.textInk,
+                                        modifier = Modifier.size(20.dp),
+                                        corner = corner,
+                                        sides = state.polygonSides,
+                                        points = points.roundToInt(),
+                                        innerPct = innerPct,
+                                        rotate = rotate
                                     )
                                 }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(36.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(PC.accent)
-                                        .clickable { vm.dropWebShape(item.id, item.label) }
-                                        .testTag("shape_drop_${item.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Drop",
-                                        fontFamily = Jakarta,
-                                        fontSize = 14.sp,
-                                        lineHeight = 21.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF18181B)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .border(0.8.dp, PC.lineStrong, RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            val tool = when (item.id) {
-                                                "polygon" -> ToolId.POLYGON
-                                                "ellipse" -> ToolId.ELLIPSE
-                                                "star" -> ToolId.STAR
-                                                "line" -> ToolId.LINE
-                                                "blob" -> ToolId.BLOB
-                                                else -> ToolId.RECT
-                                            }
-                                            vm.selectTool(tool)
-                                            vm.openSheet(null)
-                                            vm.announce("Drag on board to draw ${item.label}")
-                                        }
-                                        .testTag("shape_draw_${item.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Draw",
-                                        fontFamily = Jakarta,
-                                        fontSize = 14.sp,
-                                        lineHeight = 21.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = PC.textInk
-                                    )
-                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    text = item.label.uppercase(Locale.US),
+                                    fontFamily = Mono,
+                                    fontSize = 12.sp,
+                                    lineHeight = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.5.sp,
+                                    color = if (active) PC.accent else PC.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
+                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+
+        // Adjust card: the same scrub chips as the Inspector shape screen (Stage 3b).
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "ADJUST · ${picked.label.uppercase(Locale.US)}",
+                fontFamily = Mono,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.7.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = PC.textMuted,
+                maxLines = 1
+            )
+            Text(
+                text = "LIVE SHAPE",
+                fontFamily = Mono,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.7.sp,
+                color = PC.textInk,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "CORNER",
+                    value = corner,
+                    min = 0f,
+                    max = 40f,
+                    step = 1f,
+                    colors = shapesPass6Colors,
+                    tag = "shape_scrub_corner",
+                    onValueChange = { corner = it },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "SIDES",
+                    value = state.polygonSides.toFloat(),
+                    min = 3f,
+                    max = 24f,
+                    step = 1f,
+                    colors = shapesPass6Colors,
+                    tag = "shape_scrub_sides",
+                    onValueChange = { vm.setPolygonSides(it.roundToInt()) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "POINTS",
+                    value = points,
+                    min = 3f,
+                    max = 12f,
+                    step = 1f,
+                    colors = shapesPass6Colors,
+                    tag = "shape_scrub_points",
+                    onValueChange = { points = it },
+                    modifier = Modifier.weight(1f)
+                )
+                com.example.inkstudio.ui.components.ScrubMetricChip(
+                    label = "INNER",
+                    value = innerPct,
+                    min = 15f,
+                    max = 90f,
+                    step = 1f,
+                    suffix = "%",
+                    colors = shapesPass6Colors,
+                    tag = "shape_scrub_inner",
+                    onValueChange = { innerPct = it },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "ROTATE",
+                value = rotate,
+                min = 0f,
+                max = 360f,
+                step = 15f,
+                suffix = "°",
+                colors = shapesPass6Colors,
+                tag = "shape_scrub_rotate",
+                onValueChange = { rotate = it },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         Spacer(Modifier.height(16.dp))
 
@@ -407,15 +538,13 @@ internal fun WebShapesTab(
 
         Text(
             text = buildAnnotatedString {
-                append("Every shape stores real path vertices underneath. Double-tap ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = PC.textInk)) { append("Select") }
-                append(" on the right wheel to switch to Direct Select and pull any vertex or handle.")
+                append("Every shape stores real path vertices underneath. Open ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = PC.textInk)) { append("Direct Select") }
+                append(" from the Tools pop-up to pull any vertex or handle.")
             },
             fontFamily = Jakarta,
             fontSize = 14.sp,
             lineHeight = 22.8.sp,
-            // Android rounds 11 sp glyph advances ~4 % tighter than Chromium; +0.2 sp
-            // restores web line widths so the copy breaks into the same 3 lines.
             letterSpacing = 0.2.sp,
             color = PC.textMuted
         )
@@ -492,57 +621,75 @@ private fun WebRangeSlider(
 }
 
 @Composable
-private fun ShapeGlyph(id: String, tint: Color, modifier: Modifier = Modifier) {
+private fun ShapeGlyph(
+    id: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    corner: Float = 8f,
+    sides: Int = 6,
+    points: Int = 5,
+    innerPct: Float = 45f,
+    rotate: Float = 0f
+) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val sw = 1.6.dp.toPx()
         val stroke = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        when (id) {
-            "rect" -> drawRoundRect(
-                color = tint,
-                topLeft = Offset(w * 0.17f, h * 0.17f),
-                size = CanvasSize(w * 0.66f, h * 0.66f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f),
-                style = stroke
-            )
-            "polygon" -> {
-                val cx = w / 2f; val cy = h / 2f; val r = w * 0.38f
-                val path = androidx.compose.ui.graphics.Path()
-                for (i in 0 until 6) {
-                    val a = Math.toRadians((60.0 * i - 90.0))
-                    val x = cx + (r * kotlin.math.cos(a)).toFloat()
-                    val y = cy + (r * kotlin.math.sin(a)).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, tint, style = stroke)
-            }
-            "ellipse" -> drawCircle(tint, radius = w * 0.33f, center = Offset(w / 2f, h / 2f), style = stroke)
-            "star" -> {
-                val cx = w / 2f; val cy = h / 2f; val ro = w * 0.38f; val ri = ro * 0.42f
-                val path = androidx.compose.ui.graphics.Path()
-                for (i in 0 until 10) {
-                    val a = Math.toRadians(36.0 * i - 90.0)
-                    val r = if (i % 2 == 0) ro else ri
-                    val x = cx + (r * kotlin.math.cos(a)).toFloat()
-                    val y = cy + (r * kotlin.math.sin(a)).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, tint, style = stroke)
-            }
-            "line" -> drawLine(tint, Offset(w * 0.12f, h / 2f), Offset(w * 0.88f, h / 2f), sw, StrokeCap.Round)
-            else -> {
-                // Lucide waves glyph: two short wavy strokes.
-                for (row in 0..1) {
-                    val y0 = h * (0.35f + row * 0.3f)
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(w * 0.08f, y0)
-                        cubicTo(w * 0.25f, y0 - h * 0.2f, w * 0.35f, y0 - h * 0.2f, w * 0.5f, y0)
-                        cubicTo(w * 0.65f, y0 + h * 0.2f, w * 0.75f, y0 + h * 0.2f, w * 0.92f, y0)
+        rotate(rotate, pivot = Offset(w / 2f, h / 2f)) {
+            when (id) {
+                "rect" -> drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.17f, h * 0.17f),
+                    size = CanvasSize(w * 0.66f, h * 0.66f),
+                    cornerRadius = CornerRadius(w * (0.08f + 0.30f * (corner.coerceIn(0f, 40f) / 40f))),
+                    style = stroke
+                )
+                "polygon" -> {
+                    val n = sides.coerceIn(3, 24)
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    val r = w * 0.38f
+                    val path = androidx.compose.ui.graphics.Path()
+                    for (i in 0 until n) {
+                        val a = Math.toRadians(360.0 * i / n - 90.0)
+                        val x = cx + (r * kotlin.math.cos(a)).toFloat()
+                        val y = cy + (r * kotlin.math.sin(a)).toFloat()
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
+                    path.close()
                     drawPath(path, tint, style = stroke)
+                }
+                "ellipse" -> drawCircle(tint, radius = w * 0.33f, center = Offset(w / 2f, h / 2f), style = stroke)
+                "star" -> {
+                    val n = points.coerceIn(3, 12)
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    val ro = w * 0.38f
+                    val ri = ro * (innerPct.coerceIn(15f, 90f) / 100f)
+                    val path = androidx.compose.ui.graphics.Path()
+                    for (i in 0 until n * 2) {
+                        val a = Math.toRadians(180.0 * i / n - 90.0)
+                        val r = if (i % 2 == 0) ro else ri
+                        val x = cx + (r * kotlin.math.cos(a)).toFloat()
+                        val y = cy + (r * kotlin.math.sin(a)).toFloat()
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    path.close()
+                    drawPath(path, tint, style = stroke)
+                }
+                "line" -> drawLine(tint, Offset(w * 0.12f, h / 2f), Offset(w * 0.88f, h / 2f), sw, StrokeCap.Round)
+                else -> {
+                    // Lucide waves glyph: two short wavy strokes.
+                    for (row in 0..1) {
+                        val y0 = h * (0.35f + row * 0.3f)
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(w * 0.08f, y0)
+                            cubicTo(w * 0.25f, y0 - h * 0.2f, w * 0.35f, y0 - h * 0.2f, w * 0.5f, y0)
+                            cubicTo(w * 0.65f, y0 + h * 0.2f, w * 0.75f, y0 + h * 0.2f, w * 0.92f, y0)
+                        }
+                        drawPath(path, tint, style = stroke)
+                    }
                 }
             }
         }
@@ -1498,9 +1645,19 @@ internal fun TokenPaletteSection(
 internal fun ColorPickerDialog(
     target: ColorPickTarget,
     onDismiss: () -> Unit,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    alpha: Float? = null,
+    onAlphaChange: ((Float) -> Unit)? = null,
+    onStartPick: (() -> Unit)? = null
 ) {
-    SheetColorPickerDialog(target = target, onDismiss = onDismiss, onPick = onPick)
+    SheetColorPickerDialog(
+        target = target,
+        onDismiss = onDismiss,
+        onPick = onPick,
+        alpha = alpha,
+        onAlphaChange = onAlphaChange,
+        onStartPick = onStartPick
+    )
 }
 
 /* ============================================================== STYLES */

@@ -79,7 +79,8 @@ object ScenePngExporter {
         includeBackground: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
-        images: Map<String, Bitmap>
+        images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap()
     ): Rendered {
         val safeScale = scale.coerceIn(1, 4)
         val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
@@ -120,6 +121,7 @@ object ScenePngExporter {
                     timeMs = timeMs,
                     textMeasurer = textMeasurer,
                     images = images,
+                    htmlPreviews = htmlPreviews,
                     themeDark = false,
                     drawBackground = false,
                     skipLiveBlocks = false
@@ -133,16 +135,16 @@ object ScenePngExporter {
         return Rendered(SvgExporter.pngFileName(artboard, safeScale), output.toByteArray())
     }
 
-    /** Renders one opaque RGB frame scaled to exact even pixel dimensions for MP4 encoding. */
+    /** Renders one opaque RGB frame scaled to exact even pixel dimensions for MP4 and GIF encoding. */
     fun renderFrameBitmap(
         artboard: Artboard,
         nodes: List<SceneNode>,
         outWidth: Int,
         outHeight: Int,
-        themeDark: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
-        images: Map<String, Bitmap>
+        images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap()
     ): Bitmap {
         val w = outWidth.coerceAtLeast(16)
         val h = outHeight.coerceAtLeast(16)
@@ -156,12 +158,14 @@ object ScenePngExporter {
         val fit = min(w / boxW, h / boxH)
         val offX = (w - boxW * fit) / 2f
         val offY = (h - boxH * fit) / 2f
+        // Same fill as the still PNG export: a transparent artboard sits on white and the
+        // device screen uses the light screen fill, independent of the app theme.
         val bgColor = if (
             artboard.backgroundHex.isBlank() || artboard.backgroundHex.equals("transparent", true)
         ) {
-            if (themeDark) Color(0xFF0E0E10) else Color.White
+            Color.White
         } else {
-            parseHexColor(artboard.backgroundHex, if (themeDark) Color(0xFF0E0E10) else Color.White)
+            parseHexColor(artboard.backgroundHex, Color.White)
         }
 
         CanvasDrawScope().draw(
@@ -182,7 +186,8 @@ object ScenePngExporter {
                     timeMs = timeMs,
                     textMeasurer = textMeasurer,
                     images = images,
-                    themeDark = themeDark,
+                    htmlPreviews = htmlPreviews,
+                    themeDark = false,
                     drawBackground = true,
                     skipLiveBlocks = false
                 )
@@ -308,6 +313,7 @@ object ScenePngExporter {
         timeMs: Long,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap(),
         themeDark: Boolean,
         drawBackground: Boolean,
         skipLiveBlocks: Boolean
@@ -338,12 +344,15 @@ object ScenePngExporter {
                     return@forEachIndexed
                 }
                 val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
+                // Live HTML blocks draw from their rendered block picture, keyed by node id.
+                // A live block without a picture keeps the legacy vector card below.
+                val htmlPreview = htmlPreviews[node.id]?.asImageBitmap()
                 with(CanvasRenderer) {
-                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
+                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f, htmlPreview = htmlPreview)
                 }
                 if (node.type == NodeType.IMAGE) {
                     images[node.id]?.let { image -> drawImageNode(node, eval, image) }
-                } else if (node.type == NodeType.COMPONENT) {
+                } else if (node.type == NodeType.COMPONENT && htmlPreview == null) {
                     drawComponentFallback(node, eval, textMeasurer)
                 }
             }
