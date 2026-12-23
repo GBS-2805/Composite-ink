@@ -1544,13 +1544,12 @@ fun liveBlockChromeHit(
         CanvasPoint(0f, h)
     )
     if (corners.any { hypot(lp.x - it.x, lp.y - it.y) <= hitR }) return LiveBlockChrome.RESIZE
-    // Move grip: 48 dp tall bar centred on the top edge, just outside the block.
-    // It takes priority over the rotate knob that sits in the same spot; live
-    // blocks rotate from the Inspector or the rotate HUD.
-    if (lp.x >= w / 2f - 36f / zoom && lp.x <= w / 2f + 36f / zoom &&
-        lp.y >= -48f / zoom && lp.y <= 0f
-    ) return LiveBlockChrome.MOVE_GRIP
+    // Rotate knob sits at (w / 2, -24 / zoom) and takes priority over the grip.
     if (hypot(lp.x - w / 2f, lp.y - (-24f / zoom)) <= hitR) return LiveBlockChrome.ROTATE
+    // Move grip sits above the rotate knob so neither control covers the other.
+    if (lp.x >= w / 2f - 36f / zoom && lp.x <= w / 2f + 36f / zoom &&
+        lp.y >= -76f / zoom && lp.y <= -48f / zoom
+    ) return LiveBlockChrome.MOVE_GRIP
     val band = 20f / zoom
     val inBody = lp.x >= 0f && lp.x <= w && lp.y >= 0f && lp.y <= h
     if (!inBody && lp.x >= -band && lp.x <= w + band && lp.y >= -band && lp.y <= h + band) {

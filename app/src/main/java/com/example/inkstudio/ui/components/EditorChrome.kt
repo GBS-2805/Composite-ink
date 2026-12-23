@@ -43,6 +43,15 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.AlignHorizontalCenter
+import androidx.compose.material.icons.rounded.AlignHorizontalLeft
+import androidx.compose.material.icons.rounded.AlignHorizontalRight
+import androidx.compose.material.icons.rounded.AlignVerticalBottom
+import androidx.compose.material.icons.rounded.AlignVerticalCenter
+import androidx.compose.material.icons.rounded.AlignVerticalTop
+import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -430,6 +439,155 @@ fun SelectionActionBar(
                 }
             }
         )
+    }
+}
+
+/**
+ * Floating phone-first quick-edit pill bar shown directly above SelectionActionBar when
+ * 2 or more layers are selected. Gives one-tap Align, Distribute (3+), Match W/H, and Group.
+ */
+@Composable
+fun MultiSelectQuickEditBar(
+    selectedCount: Int,
+    canGroup: Boolean,
+    onAlign: (com.example.inkstudio.model.AlignMode) -> Unit,
+    onDistribute: (horizontal: Boolean) -> Unit,
+    onMatchWidth: () -> Unit,
+    onMatchHeight: () -> Unit,
+    onGroup: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (selectedCount < 2) return
+    var alignMenuOpen by remember { mutableStateOf(false) }
+    val surface = MaterialTheme.colorScheme.surface
+    val line = MaterialTheme.colorScheme.outline
+    val ink = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val haptic = rememberGatedHaptic()
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                // Floats directly above SelectionActionBar (which sits at 128 dp).
+                .padding(bottom = 188.dp, start = 12.dp, end = 12.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(surface)
+                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .testTag("multi_select_quick_bar"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$selectedCount SEL",
+                fontFamily = Mono,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = accent,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 8.dp, end = 6.dp)
+                    .testTag("multi_sel_count")
+            )
+            Box {
+                SelectionActionItem(
+                    label = "Align",
+                    icon = Icons.Rounded.AlignHorizontalCenter,
+                    description = "Align selected layers",
+                    tag = "multi_sel_align",
+                    ink = ink,
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        alignMenuOpen = true
+                    }
+                )
+                DropdownMenu(
+                    expanded = alignMenuOpen,
+                    onDismissRequest = { alignMenuOpen = false },
+                    containerColor = surface,
+                    modifier = Modifier.testTag("multi_sel_align_menu")
+                ) {
+                    listOf(
+                        Triple(com.example.inkstudio.model.AlignMode.LEFT, "Align left", Icons.Rounded.AlignHorizontalLeft),
+                        Triple(com.example.inkstudio.model.AlignMode.CENTER_X, "Center horizontal", Icons.Rounded.AlignHorizontalCenter),
+                        Triple(com.example.inkstudio.model.AlignMode.RIGHT, "Align right", Icons.Rounded.AlignHorizontalRight),
+                        Triple(com.example.inkstudio.model.AlignMode.TOP, "Align top", Icons.Rounded.AlignVerticalTop),
+                        Triple(com.example.inkstudio.model.AlignMode.CENTER_Y, "Center vertical", Icons.Rounded.AlignVerticalCenter),
+                        Triple(com.example.inkstudio.model.AlignMode.BOTTOM, "Align bottom", Icons.Rounded.AlignVerticalBottom)
+                    ).forEach { (mode, label, icon) ->
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) },
+                            text = { Text(label, fontFamily = Jakarta, fontSize = 12.5.sp, color = ink) },
+                            onClick = {
+                                alignMenuOpen = false
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onAlign(mode)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("multi_align_${mode.name.lowercase()}")
+                        )
+                    }
+                    if (selectedCount >= 3) {
+                        DropdownMenuItem(
+                            text = { Text("Distribute horizontally", fontFamily = Jakarta, fontSize = 12.5.sp, color = accent) },
+                            onClick = {
+                                alignMenuOpen = false
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onDistribute(true)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("multi_dist_h")
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Distribute vertically", fontFamily = Jakarta, fontSize = 12.5.sp, color = accent) },
+                            onClick = {
+                                alignMenuOpen = false
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onDistribute(false)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("multi_dist_v")
+                        )
+                    }
+                }
+            }
+            SelectionActionItem(
+                label = "Match W",
+                icon = Icons.Rounded.SwapHoriz,
+                description = "Match widths",
+                tag = "multi_sel_match_w",
+                ink = ink,
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onMatchWidth()
+                }
+            )
+            SelectionActionItem(
+                label = "Match H",
+                icon = Icons.Rounded.Height,
+                description = "Match heights",
+                tag = "multi_sel_match_h",
+                ink = ink,
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onMatchHeight()
+                }
+            )
+            if (canGroup) {
+                SelectionActionItem(
+                    label = "Group",
+                    icon = Icons.Rounded.Workspaces,
+                    description = "Group selected layers",
+                    tag = "multi_sel_group",
+                    ink = accent,
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onGroup()
+                    }
+                )
+            }
+        }
     }
 }
 

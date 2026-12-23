@@ -23,21 +23,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SmartButton
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -225,6 +229,8 @@ fun CanvasToolDock(
     onPickAsset: (String) -> Unit,
     onPickTool: (ToolId) -> Unit,
     onToolsPillRect: ((Rect) -> Unit)? = null,
+    compactStripPinned: Boolean = false,
+    onToggleCompactStrip: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -272,14 +278,52 @@ fun CanvasToolDock(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    CanvasPopCard(
-                        rows = CanvasToolPopModel.toolRows(),
-                        icons = TOOL_ICONS,
-                        activeId = CanvasToolPopModel.activeToolRow(activeTool),
-                        tagPrefix = "pop_tool_",
-                        onPick = { rowId -> CanvasToolPopModel.toolForRow(rowId)?.let(onPickTool) },
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (onToggleCompactStrip != null) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .shadow(8.dp, RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (compactStripPinned) cs.primary.copy(alpha = 0.16f) else cs.surface)
+                                    .border(1.dp, if (compactStripPinned) cs.primary else cs.outline, RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onToggleCompactStrip)
+                                    .padding(horizontal = 14.dp)
+                                    .semantics {
+                                        contentDescription = if (compactStripPinned) "Hide one-handed tool strip" else "Pin one-handed tool strip"
+                                    }
+                                    .testTag("pop_toggle_tool_strip"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.PushPin,
+                                    contentDescription = null,
+                                    tint = if (compactStripPinned) cs.primary else cs.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (compactStripPinned) "Tool strip on" else "Pin tool strip",
+                                    fontFamily = Jakarta,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (compactStripPinned) cs.primary else cs.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        CanvasPopCard(
+                            rows = CanvasToolPopModel.toolRows(),
+                            icons = TOOL_ICONS,
+                            activeId = CanvasToolPopModel.activeToolRow(activeTool),
+                            tagPrefix = "pop_tool_",
+                            onPick = { rowId -> CanvasToolPopModel.toolForRow(rowId)?.let(onPickTool) }
+                        )
+                    }
                 }
             }
             Row(
@@ -497,3 +541,121 @@ fun BlankBoardPlaceholder(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Compact one-handed canvas tool strip docked along the right edge in the thumb zone.
+ * Gives instant single-tap switching between core tools without reopening the Tools pop-up.
+ */
+@Composable
+fun CompactOneHandToolStrip(
+    activeTool: ToolId,
+    canUndo: Boolean,
+    onPickTool: (ToolId) -> Unit,
+    onOpenShapes: () -> Unit,
+    onUndo: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    val haptic = rememberGatedHaptic()
+    val tools = listOf(
+        Triple(ToolId.SELECT, "Select tool", Icons.Rounded.NearMe),
+        Triple(ToolId.DIRECT_SELECT, "Direct select tool", Icons.Rounded.TouchApp),
+        Triple(ToolId.PEN, "Pen tool", Icons.Rounded.Edit),
+        Triple(ToolId.TEXT, "Text tool", Icons.Rounded.Title),
+        Triple(ToolId.EYEDROPPER, "Color picker tool", Icons.Rounded.Tune)
+    )
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 10.dp)
+                .shadow(12.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(cs.surface)
+                .border(1.dp, cs.outline, RoundedCornerShape(24.dp))
+                .padding(vertical = 4.dp, horizontal = 2.dp)
+                .testTag("compact_tool_strip"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            tools.forEach { (tool, desc, icon) ->
+                val active = activeTool == tool
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onPickTool(tool)
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (active) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .testTag("strip_tool_${tool.name.lowercase()}")
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = desc,
+                        tint = if (active) cs.primary else cs.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(1.dp)
+                    .background(cs.outline)
+            )
+            IconButton(
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onOpenShapes()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("strip_shapes")
+            ) {
+                Icon(
+                    Icons.Rounded.GridView,
+                    contentDescription = "Open shapes",
+                    tint = cs.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onUndo()
+                },
+                enabled = canUndo,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("strip_undo")
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Undo,
+                    contentDescription = "Undo",
+                    tint = if (canUndo) cs.onSurface else cs.onSurface.copy(alpha = 0.35f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onClose()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("strip_close")
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Hide tool strip",
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+    }
+}
+

@@ -93,7 +93,8 @@ class BlockTouchTest {
         }
         assertEquals(LiveBlockChrome.RESIZE, chrome(40f, 100f))
         assertEquals(LiveBlockChrome.RESIZE, chrome(240f, 220f))
-        assertEquals(LiveBlockChrome.MOVE_GRIP, chrome(140f, 94f))
+        assertEquals(LiveBlockChrome.ROTATE, chrome(140f, 76f))
+        assertEquals(LiveBlockChrome.MOVE_GRIP, chrome(140f, 38f))
         assertEquals(LiveBlockChrome.MOVE_BAND, chrome(30f, 160f))
         assertEquals(LiveBlockChrome.NONE, chrome(140f, 160f))
     }

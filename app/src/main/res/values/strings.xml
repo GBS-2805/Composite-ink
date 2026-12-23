@@ -15,4 +15,13 @@
     <string name="action_close_path">Close Path</string>
     <string name="action_add_anchor">Add Anchor</string>
     <string name="action_cancel">Cancel</string>
+    <string name="cloud_sign_in_google">Sign in with Google</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_status_syncing">Syncing...</string>
+    <string name="cloud_status_synced">Synced</string>
+    <string name="cloud_status_offline">Offline. Saved on this phone.</string>
+    <string name="cloud_signing_in">Signing in...</string>
+    <string name="cloud_account_fallback">Google account</string>
+    <string name="cloud_sync_now_cd">Sync boards</string>
+    <string name="cloud_sign_out_cd">Sign out of Google account</string>
 </resources>

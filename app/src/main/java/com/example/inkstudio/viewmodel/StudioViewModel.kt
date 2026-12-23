@@ -140,6 +140,8 @@ data class StudioUiState(
     val smartGuidesEnabled: Boolean = true,
     /** Settings > Editing > Haptics; read by rememberGatedHaptic(). */
     val hapticsEnabled: Boolean = true,
+    /** Floating one-handed right-edge tool strip on canvas. */
+    val compactToolStrip: Boolean = false,
     val snapThreshold: Float = 6f,
     val recentColors: List<String> = emptyList(),
     val liveGuides: List<SmartGuide> = emptyList(),
@@ -286,6 +288,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     smartGuidesEnabled = appSettings.snapToGuides,
                     snapToGrid = appSettings.snapToGrid,
                     snapToPixel = appSettings.snapToPixel,
+                    compactToolStrip = appSettings.compactToolStrip,
                     styleSets = styleSets
                 )
             }
@@ -927,7 +930,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             hapticsEnabled = s.hapticsEnabled,
             snapToGuides = s.smartGuidesEnabled,
             snapToGrid = s.snapToGrid,
-            snapToPixel = s.snapToPixel
+            snapToPixel = s.snapToPixel,
+            compactToolStrip = s.compactToolStrip
         )
         viewModelScope.launch {
             val context = getApplication<Application>()
@@ -1832,6 +1836,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(stayOpenOnDrop = next) }
         persistSettings()
         announce(if (next) "Drawer stays open when dropping items" else "Drawer closes after dropping")
+    }
+
+    fun toggleCompactToolStrip() {
+        val next = !_uiState.value.compactToolStrip
+        _uiState.update { it.copy(compactToolStrip = next) }
+        persistSettings()
+        announce(if (next) "Tool strip pinned" else "Tool strip hidden")
     }
 
     fun dropQuickItem(kind: QuickItemKind) {
@@ -2799,6 +2810,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             })
         }
         announce("${mode.label} aligned")
+    }
+
+    /** Matches every selected layer's width (or height) to the first selected layer. */
+    fun matchSelectionSize(matchWidth: Boolean) {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.size < 2) return
+        val ref = s.nodes.firstOrNull { it.id == s.selectedIds.first() } ?: return
+        val targetVal = if (matchWidth) ref.width else ref.height
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                if (n.id !in st.selectedIds || n.id == ref.id) n
+                else if (matchWidth) n.copy(width = targetVal)
+                else n.copy(height = targetVal)
+            })
+        }
+        announce(if (matchWidth) "Matched widths" else "Matched heights")
     }
 
     fun distributeSelection(horizontal: Boolean) {

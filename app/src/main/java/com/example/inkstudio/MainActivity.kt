@@ -19,7 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,9 +100,12 @@ import com.example.inkstudio.ui.components.BlankBoardPlaceholder
 import com.example.inkstudio.ui.components.CanvasBottomState
 import com.example.inkstudio.ui.components.CanvasPopSide
 import com.example.inkstudio.ui.components.CanvasToolDock
+import com.example.inkstudio.ui.components.CompactOneHandToolStrip
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.FirstRunTipsOverlay
+import com.example.inkstudio.ui.components.MultiSelectQuickEditBar
 import com.example.inkstudio.ui.components.SelectionActionBar
+import com.example.inkstudio.ui.canvas.liveBlockScreenRects
 import com.example.inkstudio.ui.canvas.showsBottomChrome
 import com.example.inkstudio.ui.components.canvasBottomState
 import com.example.inkstudio.ui.components.selectionLeadLabel
@@ -377,7 +385,7 @@ fun InkStudioApp(
       ) {
         val view = LocalView.current
         if (!view.isInEditMode) {
-            val hideStatusBars = isPhase2Sheet || state.destination == StudioDestination.CANVAS
+            val hideStatusBars = isPhase2Sheet
             LaunchedEffect(state.themeDark, hideStatusBars) {
                 var ctx: android.content.Context? = view.context
                 while (ctx is android.content.ContextWrapper && ctx !is Activity) {
@@ -387,9 +395,8 @@ fun InkStudioApp(
                 val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
                 bars.isAppearanceLightStatusBars = !state.themeDark
                 bars.isAppearanceLightNavigationBars = !state.themeDark
-                // Web sheets and the board canvas start at the top of the
-                // 393x852 viewport with no Android status bar pushing the
-                // web-copied SiteChrome header down.
+                // Keep the status bar visible on the canvas so the top bar sits
+                // clear of the camera cutout; Phase 2 web sheets keep full height.
                 if (hideStatusBars) {
                     bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 } else {
@@ -414,7 +421,8 @@ fun InkStudioApp(
                             ) {
                                 // SiteChrome row: 56dp + 1dp bottom border, matching web.
                                 if (!focusMode) {
-                                    Spacer(modifier = Modifier.fillMaxWidth().height(57.dp))
+                                    val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+                                    Spacer(modifier = Modifier.fillMaxWidth().height(57.dp + topInset))
                                 }
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                             VectorCanvasView(
@@ -639,6 +647,18 @@ fun InkStudioApp(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
+                                if (state.selectedIds.size >= 2) {
+                                    MultiSelectQuickEditBar(
+                                        selectedCount = state.selectedIds.size,
+                                        canGroup = canGroup,
+                                        onAlign = vm::alignSelection,
+                                        onDistribute = vm::distributeSelection,
+                                        onMatchWidth = { vm.matchSelectionSize(matchWidth = true) },
+                                        onMatchHeight = { vm.matchSelectionSize(matchWidth = false) },
+                                        onGroup = vm::groupSelected,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                             }
 
                             // Stage 4: the pad sits in its own layer; the selection bar
@@ -652,6 +672,37 @@ fun InkStudioApp(
                                 }
                                 val boxX = selectedNodes.minOfOrNull { it.x } ?: 0f
                                 val boxY = selectedNodes.minOfOrNull { it.y } ?: 0f
+                                val densityPx = androidx.compose.ui.platform.LocalDensity.current.density
+                                val liveRectsPx = remember(
+                                    state.nodes,
+                                    state.activeArtboardId,
+                                    state.artboard,
+                                    state.viewport,
+                                    state.canvasWidthDp,
+                                    state.canvasHeightDp,
+                                    densityPx
+                                ) {
+                                    liveBlockScreenRects(
+                                        nodes = state.nodes,
+                                        artboardId = state.activeArtboardId,
+                                        boardX = state.artboard.x,
+                                        boardY = state.artboard.y,
+                                        boardW = state.artboard.width,
+                                        boardH = state.artboard.height,
+                                        panX = state.viewport.panX,
+                                        panY = state.viewport.panY,
+                                        zoom = state.viewport.zoom,
+                                        canvasW = state.canvasWidthDp,
+                                        canvasH = state.canvasHeightDp
+                                    ).map { r ->
+                                        com.example.inkstudio.ui.canvas.CoachRect(
+                                            left = r.left * densityPx,
+                                            top = r.top * densityPx,
+                                            right = r.right * densityPx,
+                                            bottom = r.bottom * densityPx
+                                        )
+                                    }
+                                }
                                 com.example.inkstudio.ui.components.OnCanvasNudgePad(
                                     stepPx = state.nudgeStepPx,
                                     selectionLabel = padLabel,
@@ -665,6 +716,25 @@ fun InkStudioApp(
                                         vm.openSheet(SheetTab.LAYERS)
                                     },
                                     pillTopPx = toolsPillRect?.top,
+                                    liveBlockRects = liveRectsPx,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            if (thumbChromeVisible && bottomChrome && state.compactToolStrip && !state.nudgePadVisible) {
+                                CompactOneHandToolStrip(
+                                    activeTool = state.activeTool,
+                                    canUndo = state.canUndo && !emptyBoard,
+                                    onPickTool = { tool ->
+                                        openPop = null
+                                        vm.selectTool(tool)
+                                    },
+                                    onOpenShapes = {
+                                        openPop = null
+                                        vm.openSheet(SheetTab.SHAPES)
+                                    },
+                                    onUndo = vm::undo,
+                                    onClose = vm::toggleCompactToolStrip,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -705,6 +775,11 @@ fun InkStudioApp(
                                         vm.selectTool(tool)
                                     },
                                     onToolsPillRect = { toolsPillRect = it },
+                                    compactStripPinned = state.compactToolStrip,
+                                    onToggleCompactStrip = {
+                                        openPop = null
+                                        vm.toggleCompactToolStrip()
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -852,13 +927,7 @@ fun InkStudioApp(
                 StudioTopBar(
                     state = state,
                     onDestinationChange = { dest ->
-                        if (dest == StudioDestination.CATALOGUE) {
-                            // Phase 3A: the catalogue entry opens the real beUI / blocks.so catalogue.
-                            vm.setDestination(StudioDestination.CANVAS)
-                            vm.openSheet(SheetTab.KITS)
-                        } else {
-                            vm.setDestination(dest)
-                        }
+                        vm.setDestination(dest)
                     },
                     onSwitchArtboard = vm::selectArtboard,
                     onAddArtboard = vm::addArtboard,
@@ -894,6 +963,15 @@ fun InkStudioApp(
                     onExportSvg = { exportSvgShortcut() },
                     onOpenWheelSettings = { vm.openSheet(SheetTab.SETTINGS) },
                     onToggleFocusMode = { focusMode = !focusMode },
+                    onToggleGridMode = {
+                        vm.setGridMode(
+                            if (state.gridMode == com.example.inkstudio.model.GridMode.NONE) {
+                                com.example.inkstudio.model.GridMode.DOTS
+                            } else {
+                                com.example.inkstudio.model.GridMode.NONE
+                            }
+                        )
+                    },
                     showArtboards = showArtboardsSheet,
                     onShowArtboardsChange = { showArtboardsSheet = it },
                     modifier = Modifier.align(Alignment.TopCenter)

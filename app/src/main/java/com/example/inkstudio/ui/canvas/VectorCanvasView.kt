@@ -713,6 +713,16 @@ fun VectorCanvasView(
                                     }
                                 }
                             }
+                            val boardNodesForContrast = state.nodes.filter {
+                                it.artboardId.ifBlank { state.activeArtboardId } == board.id
+                            }
+                            val boardBgHex = if (board.device.isNotBlank()) {
+                                com.example.inkstudio.data.DeviceFrames.screenFillHex(board.backgroundHex, state.themeDark)
+                            } else if (board.backgroundHex.equals("transparent", ignoreCase = true)) {
+                                if (state.themeDark) "#0E0E10" else "#F9F9F9"
+                            } else {
+                                board.backgroundHex
+                            }
                             state.nodes.forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
@@ -734,7 +744,19 @@ fun VectorCanvasView(
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
                                     val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
-                                    drawSceneNode(node, eval, textMeasurer, state.themeDark, densityScale, preview)
+                                    val backdropHex = if (!state.themeDark && node.type == NodeType.TEXT) {
+                                        com.example.inkstudio.engine.CanvasContrastMath.backdropHexBehind(node, boardNodesForContrast)
+                                    } else null
+                                    drawSceneNode(
+                                        node = node,
+                                        eval = eval,
+                                        textMeasurer = textMeasurer,
+                                        themeDark = state.themeDark,
+                                        fontScale = densityScale,
+                                        htmlPreview = preview,
+                                        artboardBgHex = boardBgHex,
+                                        backdropHex = backdropHex
+                                    )
                                 }
                             }
                         }
@@ -854,9 +876,9 @@ fun VectorCanvasView(
         if (state.atomModeNodeId != null) {
             BackHandler { latestOnExitAtomMode() }
         }
-        // Move grip overlay: a 72 x 26 dp pill centred just above a single
-        // selected live block. Touches on it are handled by the gesture machine
-        // (liveBlockChromeHit MOVE_GRIP); this Box only draws.
+        // Move grip overlay: a 72 x 26 dp pill centred above the rotate knob
+        // (-74..-48 dp), leaving the knob at -24 dp free. Touches are handled
+        // by the gesture machine (liveBlockChromeHit MOVE_GRIP); this Box only draws.
         run {
             val gripNode = selectedNodes.singleOrNull()?.takeIf {
                 !it.htmlBlockId.isNullOrBlank() && it.visible && !it.locked &&
@@ -869,7 +891,7 @@ fun VectorCanvasView(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 44f).dp)
+                        .offset(x = (topCenter.x - 36f).dp, y = (topCenter.y - 74f).dp)
                         .size(72.dp, 26.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(Color(0xFF1A1917).copy(alpha = 0.92f))
@@ -884,68 +906,6 @@ fun VectorCanvasView(
                         fontWeight = FontWeight.Bold,
                         lineHeight = 13.sp
                     )
-                }
-            }
-        }
-        // Draggable 48dp handle pills for pinned ruler guides on the active artboard (double-tap to delete).
-        if (activeBoard.pinnedGuides.isNotEmpty()) {
-            activeBoard.pinnedGuides.forEach { pg ->
-                val handleWorld = if (pg.isVertical) {
-                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
-                } else {
-                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
-                }
-                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
-                val hx = (screenDp.x - 24f).dp
-                val hy = (screenDp.y - 24f).dp
-                val guidePosRef by rememberUpdatedState(pg.position)
-                val zoomRef by rememberUpdatedState(zoom)
-                Box(
-                    modifier = Modifier
-                        .offset(x = hx, y = hy)
-                        .size(48.dp)
-                        .pointerInput(pg.id, pg.isVertical) {
-                            detectDragGestures(
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val deltaWorld = if (pg.isVertical) {
-                                        dragAmount.x / (density.density * zoomRef.coerceAtLeast(0.1f))
-                                    } else {
-                                        dragAmount.y / (density.density * zoomRef.coerceAtLeast(0.1f))
-                                    }
-                                    latestOnMoveGuide(pg.id, guidePosRef + deltaWorld, false)
-                                }
-                            )
-                        }
-                        .pointerInput(pg.id) {
-                            detectTapGestures(onDoubleTap = { latestOnRemoveGuide(pg.id) })
-                        }
-                        .semantics {
-                            contentDescription = if (pg.isVertical) {
-                                "Vertical guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
-                            } else {
-                                "Horizontal guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
-                            }
-                        }
-                        .testTag("pinned_guide_handle_${pg.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = if (pg.isVertical) 24.dp else 30.dp, height = 18.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF06B6D4))
-                            .border(1.dp, Color.White, RoundedCornerShape(999.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (pg.isVertical) "↕${pg.position.roundToInt()}" else "↔${pg.position.roundToInt()}",
-                            fontSize = 7.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
         }
@@ -1293,6 +1253,69 @@ fun VectorCanvasView(
                             singleNode = selection.single,
                             accent = selAccent,
                             isPlaying = state.motion.isPlaying
+                        )
+                    }
+                }
+            }
+        }
+
+        // Draggable 48dp handle pills for pinned ruler guides on the active artboard (above gesture overlay; double-tap to delete).
+        if (activeBoard.pinnedGuides.isNotEmpty()) {
+            activeBoard.pinnedGuides.forEach { pg ->
+                val handleWorld = if (pg.isVertical) {
+                    CanvasPoint(activeBoard.x + pg.position, activeBoard.y)
+                } else {
+                    CanvasPoint(activeBoard.x, activeBoard.y + pg.position)
+                }
+                val screenDp = canvasWorldToScreen(handleWorld, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+                val hx = (screenDp.x - 24f).dp
+                val hy = (screenDp.y - 24f).dp
+                val guidePosRef by rememberUpdatedState(pg.position)
+                val zoomRef by rememberUpdatedState(zoom)
+                Box(
+                    modifier = Modifier
+                        .offset(x = hx, y = hy)
+                        .size(48.dp)
+                        .pointerInput(pg.id, pg.isVertical) {
+                            detectDragGestures(
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val deltaWorld = if (pg.isVertical) {
+                                        dragAmount.x / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    } else {
+                                        dragAmount.y / (density.density * zoomRef.coerceAtLeast(0.1f))
+                                    }
+                                    latestOnMoveGuide(pg.id, guidePosRef + deltaWorld, false)
+                                }
+                            )
+                        }
+                        .pointerInput(pg.id) {
+                            detectTapGestures(onDoubleTap = { latestOnRemoveGuide(pg.id) })
+                        }
+                        .semantics {
+                            contentDescription = if (pg.isVertical) {
+                                "Vertical guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            } else {
+                                "Horizontal guide at ${pg.position.roundToInt()}, drag to move, double tap to remove"
+                            }
+                        }
+                        .testTag("pinned_guide_handle_${pg.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = if (pg.isVertical) 24.dp else 30.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF06B6D4))
+                            .border(1.dp, Color.White, RoundedCornerShape(999.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (pg.isVertical) "↕${pg.position.roundToInt()}" else "↔${pg.position.roundToInt()}",
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
                         )
                     }
                 }

@@ -38,7 +38,9 @@ data class AppSettings(
     val snapToGuides: Boolean = true,
     /** Settings > Snap > Snap to grid and Snap to pixel. */
     val snapToGrid: Boolean = true,
-    val snapToPixel: Boolean = true
+    val snapToPixel: Boolean = true,
+    /** Floating one-handed right-edge canvas tool strip. */
+    val compactToolStrip: Boolean = false
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */
