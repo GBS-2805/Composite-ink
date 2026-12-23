@@ -270,7 +270,7 @@ fun blockEngineConfigJson(
 }
 
 /** Web LKLayer.tsx STRIP_CSS + BG_STRIP_CSS, and the blockAtoms engine loader. */
-private const val BLOCK_ATOMS_ENGINE_JS = """
+internal const val BLOCK_ATOMS_ENGINE_JS = """
 (function(){
   if (window.__inkEngineBooted) {
     if (window.__inkEngineCollect) window.__inkEngineCollect();

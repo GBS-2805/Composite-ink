@@ -80,6 +80,7 @@ object MultiPagePdfExporter {
         timeMs: Long,
         textMeasurer: TextMeasurer,
         imagesByBoard: Map<String, Map<String, Bitmap>>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap(),
         activeArtboardId: String = artboards.firstOrNull()?.id.orEmpty(),
         startFirst: Boolean = true,
         themeDark: Boolean = false,
@@ -106,7 +107,8 @@ object MultiPagePdfExporter {
                         includeBackground = includeBackground,
                         timeMs = timeMs,
                         textMeasurer = textMeasurer,
-                        images = imagesByBoard[board.id].orEmpty()
+                        images = imagesByBoard[board.id].orEmpty(),
+                        htmlPreviews = htmlPreviews
                     )
                     val bmp = BitmapFactory.decodeByteArray(rendered.bytes, 0, rendered.bytes.size)
                     if (bmp != null) {
