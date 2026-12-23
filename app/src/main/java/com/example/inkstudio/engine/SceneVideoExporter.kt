@@ -1,6 +1,7 @@
 package com.example.inkstudio.engine
 
 import android.graphics.Bitmap
+import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -173,13 +174,22 @@ object SceneVideoExporter {
 
                 val inIdx = codec.dequeueInputBuffer(TIMEOUT_US)
                 if (inIdx >= 0) {
-                    val inBuf = codec.getInputBuffer(inIdx)
-                    if (inBuf != null) {
-                        inBuf.clear()
-                        val copyLen = min(inBuf.remaining(), yuv.size)
-                        inBuf.put(yuv, 0, copyLen)
-                        val ptsUs = frameIdx * frameDurationUs
-                        codec.queueInputBuffer(inIdx, 0, copyLen, ptsUs, 0)
+                    val ptsUs = frameIdx * frameDurationUs
+                    // A flexible YUV buffer keeps the codec's own plane layout (planar or
+                    // semi-planar, with row padding). Fill the Image planes so the chroma
+                    // lands where the encoder reads it; packed bytes lose the color.
+                    val inputImage = runCatching { codec.getInputImage(inIdx) }.getOrNull()
+                    if (inputImage != null) {
+                        argbToYuvImage(argb, spec.width, spec.height, inputImage)
+                        codec.queueInputBuffer(inIdx, 0, spec.width * spec.height * 3 / 2, ptsUs, 0)
+                    } else {
+                        val inBuf = codec.getInputBuffer(inIdx)
+                        if (inBuf != null) {
+                            inBuf.clear()
+                            val copyLen = min(inBuf.remaining(), yuv.size)
+                            inBuf.put(yuv, 0, copyLen)
+                            codec.queueInputBuffer(inIdx, 0, copyLen, ptsUs, 0)
+                        }
                     }
                 }
                 drain(endOfStream = false)
@@ -209,6 +219,44 @@ object SceneVideoExporter {
     }
 
     private fun evenFloor(v: Int): Int = if (v % 2 == 0) v else v - 1
+
+    private fun argbToYuvImage(pixels: IntArray, width: Int, height: Int, image: Image) {
+        val planes = image.planes
+        if (planes.size < 3) return
+        val yPlane = planes[0]
+        val uPlane = planes[1]
+        val vPlane = planes[2]
+        val yBuf = yPlane.buffer
+        val uBuf = uPlane.buffer
+        val vBuf = vPlane.buffer
+
+        var i = 0
+        for (y in 0 until height) {
+            var yPos = y * yPlane.rowStride
+            val chromaRow = (y and 1) == 0
+            val cy = y / 2
+            val uRow = cy * uPlane.rowStride
+            val vRow = cy * vPlane.rowStride
+            for (x in 0 until width) {
+                val pixel = pixels[i++]
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+
+                val luma = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255)
+                yBuf.put(yPos, luma.toByte())
+                yPos += yPlane.pixelStride
+
+                if (chromaRow && (x and 1) == 0) {
+                    val u = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255)
+                    val v = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255)
+                    val cx = x / 2
+                    uBuf.put(uRow + cx * uPlane.pixelStride, u.toByte())
+                    vBuf.put(vRow + cx * vPlane.pixelStride, v.toByte())
+                }
+            }
+        }
+    }
 
     private fun argbToYuv420(
         argb: IntArray,
