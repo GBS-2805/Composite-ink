@@ -444,43 +444,74 @@ object SvgExporter {
                             "rx=\"${num(node.cornerRadius)}\" fill=\"#27272A\"/>"
                     )
                 } else {
-                    val clipId = "clip-${safeId(node.id)}"
-                    defs.append(
-                        "<clipPath id=\"$clipId\"><rect x=\"0\" y=\"0\" width=\"${num(w)}\" " +
-                            "height=\"${num(h)}\" rx=\"${num(node.cornerRadius)}\"/></clipPath>"
-                    )
                     val fit = if (node.imageFit == "fit") "xMidYMid meet" else "xMidYMid slice"
-                    content.append(
-                        "<image x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
-                            "preserveAspectRatio=\"$fit\" clip-path=\"url(#$clipId)\" " +
-                            "href=\"${image.dataUri()}\"/>"
-                    )
+                    content.append(imageTag(node, image, defs, fit))
                 }
             }
             NodeType.COMPONENT -> {
-                val style = node.blockStyle
-                val bg = parseColor(style?.bgHex ?: node.fill.solidHex)
-                val radius = style?.radius?.toFloat() ?: node.cornerRadius
-                content.append(
-                    "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
-                        "rx=\"${num(radius)}\" fill=\"#${rgb(bg)}\"" +
-                        (if (bg.a != 255) " fill-opacity=\"${num(bg.a / 255f)}\"" else "") +
-                        "$strokeAttr/>"
-                )
-                if (style != null) {
-                    val ink = parseColor(style.inkHex)
-                    val accent = parseColor(style.accentHex)
-                    val family = blockFamily(style.font)
-                    val titleSize = style.size.toFloat().coerceIn(10f, 40f)
-                    val weight = style.weight.coerceIn(300, 800)
-                    content.append(textTag(style.title, 14f, 16f, titleSize, ink, weight, family))
-                    content.append(textTag(style.body, 14f, 16f + titleSize * 1.3f, 11f, ink.copy(a = 190), 400, family))
-                    content.append(textTag("EXPORT", 14f, max(16f + titleSize * 1.3f + 20f, h - 24f), 9f, accent, 700, family))
+                // A live HTML block is embedded as its rendered picture under the node id.
+                // A legacy static block (blockStyle) keeps its vector card drawing.
+                val liveImage = options.images[node.id]
+                if (liveImage != null) {
+                    content.append(imageTag(node, liveImage, defs, "xMidYMid meet"))
+                    if (stroke.a != 0 && node.strokeWidth > 0f) {
+                        content.append(
+                            "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                                "rx=\"${num(node.cornerRadius)}\" fill=\"none\"$strokeAttr/>"
+                        )
+                    }
+                } else {
+                    content.append(staticBlockContent(node, strokeAttr))
                 }
             }
         }
 
         return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>${content}</g>"
+    }
+
+    /** One clipped `<image>` tag; the clip path is added to [defs] under the node id. */
+    private fun imageTag(
+        node: SceneNode,
+        image: SvgImage,
+        defs: StringBuilder,
+        fit: String
+    ): String {
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val clipId = "clip-${safeId(node.id)}"
+        defs.append(
+            "<clipPath id=\"$clipId\"><rect x=\"0\" y=\"0\" width=\"${num(w)}\" " +
+                "height=\"${num(h)}\" rx=\"${num(node.cornerRadius)}\"/></clipPath>"
+        )
+        return "<image x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+            "preserveAspectRatio=\"$fit\" clip-path=\"url(#$clipId)\" href=\"${image.dataUri()}\"/>"
+    }
+
+    /** Legacy static block card: a rounded rect with title, body and an EXPORT label. */
+    private fun staticBlockContent(node: SceneNode, strokeAttr: String): String {
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val style = node.blockStyle
+        val bg = parseColor(style?.bgHex ?: node.fill.solidHex)
+        val radius = style?.radius?.toFloat() ?: node.cornerRadius
+        val out = StringBuilder()
+        out.append(
+            "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                "rx=\"${num(radius)}\" fill=\"#${rgb(bg)}\"" +
+                (if (bg.a != 255) " fill-opacity=\"${num(bg.a / 255f)}\"" else "") +
+                "$strokeAttr/>"
+        )
+        if (style != null) {
+            val ink = parseColor(style.inkHex)
+            val accent = parseColor(style.accentHex)
+            val family = blockFamily(style.font)
+            val titleSize = style.size.toFloat().coerceIn(10f, 40f)
+            val weight = style.weight.coerceIn(300, 800)
+            out.append(textTag(style.title, 14f, 16f, titleSize, ink, weight, family))
+            out.append(textTag(style.body, 14f, 16f + titleSize * 1.3f, 11f, ink.copy(a = 190), 400, family))
+            out.append(textTag("EXPORT", 14f, max(16f + titleSize * 1.3f + 20f, h - 24f), 9f, accent, 700, family))
+        }
+        return out.toString()
     }
 
     private fun transform(node: SceneNode, eval: MotionEngine.EvaluatedTransform): String {

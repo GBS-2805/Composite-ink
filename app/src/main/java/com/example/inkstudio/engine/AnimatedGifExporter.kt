@@ -67,6 +67,7 @@ object AnimatedGifExporter {
         themeDark: Boolean,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap(),
         fps: Int = DEFAULT_FPS,
         maxDim: Int = DEFAULT_MAX_DIM,
         onProgress: (Float) -> Unit = {}
@@ -104,7 +105,8 @@ object AnimatedGifExporter {
                 themeDark = themeDark,
                 timeMs = rawFrameMs,
                 textMeasurer = textMeasurer,
-                images = images
+                images = images,
+                htmlPreviews = htmlPreviews
             )
             val pixels = IntArray(spec.width * spec.height)
             bmp.getPixels(pixels, 0, spec.width, 0, 0, spec.width, spec.height)

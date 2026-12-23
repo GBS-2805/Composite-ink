@@ -71,6 +71,7 @@ object SceneVideoExporter {
         themeDark: Boolean,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap(),
         resolution: ExportResolution = ExportResolution.HD_720,
         fps: Int = 24,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
@@ -165,7 +166,8 @@ object SceneVideoExporter {
                     themeDark = themeDark,
                     timeMs = timeMs,
                     textMeasurer = textMeasurer,
-                    images = images
+                    images = images,
+                    htmlPreviews = htmlPreviews
                 )
                 bmp.getPixels(argb, 0, spec.width, 0, 0, spec.width, spec.height)
                 bmp.recycle()

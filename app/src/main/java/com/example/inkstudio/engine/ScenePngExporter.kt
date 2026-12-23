@@ -79,7 +79,8 @@ object ScenePngExporter {
         includeBackground: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
-        images: Map<String, Bitmap>
+        images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap()
     ): Rendered {
         val safeScale = scale.coerceIn(1, 4)
         val margins = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)?.let { DeviceFrames.margins(it) }
@@ -120,6 +121,7 @@ object ScenePngExporter {
                     timeMs = timeMs,
                     textMeasurer = textMeasurer,
                     images = images,
+                    htmlPreviews = htmlPreviews,
                     themeDark = false,
                     drawBackground = false,
                     skipLiveBlocks = false
@@ -142,7 +144,8 @@ object ScenePngExporter {
         themeDark: Boolean,
         timeMs: Long,
         textMeasurer: TextMeasurer,
-        images: Map<String, Bitmap>
+        images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap()
     ): Bitmap {
         val w = outWidth.coerceAtLeast(16)
         val h = outHeight.coerceAtLeast(16)
@@ -182,6 +185,7 @@ object ScenePngExporter {
                     timeMs = timeMs,
                     textMeasurer = textMeasurer,
                     images = images,
+                    htmlPreviews = htmlPreviews,
                     themeDark = themeDark,
                     drawBackground = true,
                     skipLiveBlocks = false
@@ -308,6 +312,7 @@ object ScenePngExporter {
         timeMs: Long,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
+        htmlPreviews: Map<String, Bitmap> = emptyMap(),
         themeDark: Boolean,
         drawBackground: Boolean,
         skipLiveBlocks: Boolean
@@ -338,12 +343,15 @@ object ScenePngExporter {
                     return@forEachIndexed
                 }
                 val eval = MotionEngine.evaluateNodeAtTime(node, timeMs, index)
+                // Live HTML blocks draw from their rendered block picture, keyed by node id.
+                // A live block without a picture keeps the legacy vector card below.
+                val htmlPreview = htmlPreviews[node.id]?.asImageBitmap()
                 with(CanvasRenderer) {
-                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f)
+                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f, htmlPreview = htmlPreview)
                 }
                 if (node.type == NodeType.IMAGE) {
                     images[node.id]?.let { image -> drawImageNode(node, eval, image) }
-                } else if (node.type == NodeType.COMPONENT) {
+                } else if (node.type == NodeType.COMPONENT && htmlPreview == null) {
                     drawComponentFallback(node, eval, textMeasurer)
                 }
             }
