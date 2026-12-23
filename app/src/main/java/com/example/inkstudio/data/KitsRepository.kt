@@ -103,20 +103,120 @@ object KitsRepository {
         inkHex = "#F4F4F5",
         mutedHex = "#71717A",
         radius = 4f,
-        spacing = 12f
+        spacing = 8f,
+        gridSize = 8f,
+        displayFont = "Space Grotesk",
+        bodyFont = "Inter",
+        monoFont = "JetBrains Mono",
+        strokeWidth = 1.5f,
+        paperBgHex = "#0F1115"
     )
 
     val COLOR_SYSTEMS = listOf(
         STARTER_TOKENS,
-        DesignTokens("Hazard Amber", "#EB631B", "#F59E0B", "#F4F4F5", "#111214", "#52525B", 4f, 12f),
-        DesignTokens("Blueprint Mono", "#3B82F6", "#0EA5E9", "#0F172A", "#F8FAFC", "#64748B", 4f, 12f),
-        DesignTokens("Obsidian Cream", "#EB631B", "#2563EB", "#F4EFE6", "#18181B", "#71717A", 16f, 16f)
+        DesignTokens(
+            name = "Hazard Amber",
+            primaryHex = "#EB631B",
+            accentHex = "#F59E0B",
+            surfaceHex = "#F4F4F5",
+            inkHex = "#111214",
+            mutedHex = "#52525B",
+            radius = 4f,
+            spacing = 8f,
+            gridSize = 8f,
+            displayFont = "Bebas Neue",
+            bodyFont = "DM Sans",
+            monoFont = "Roboto Mono",
+            strokeWidth = 1.5f,
+            paperBgHex = "#F7F5EF"
+        ),
+        DesignTokens(
+            name = "Blueprint Mono",
+            primaryHex = "#3B82F6",
+            accentHex = "#0EA5E9",
+            surfaceHex = "#0F172A",
+            inkHex = "#F8FAFC",
+            mutedHex = "#64748B",
+            radius = 4f,
+            spacing = 12f,
+            gridSize = 12f,
+            displayFont = "Space Grotesk",
+            bodyFont = "Inter",
+            monoFont = "IBM Plex Mono",
+            strokeWidth = 1.25f,
+            paperBgHex = "#0F172A"
+        ),
+        DesignTokens(
+            name = "Obsidian Cream",
+            primaryHex = "#EB631B",
+            accentHex = "#2563EB",
+            surfaceHex = "#F4EFE6",
+            inkHex = "#18181B",
+            mutedHex = "#71717A",
+            radius = 16f,
+            spacing = 16f,
+            gridSize = 16f,
+            displayFont = "Fraunces",
+            bodyFont = "Plus Jakarta Sans",
+            monoFont = "IBM Plex Mono",
+            strokeWidth = 1.5f,
+            paperBgHex = "#EFECE4"
+        ),
+        DesignTokens(
+            name = "Riso Zine",
+            primaryHex = "#FF3B1F",
+            accentHex = "#7CFF00",
+            surfaceHex = "#EFECE4",
+            inkHex = "#141210",
+            mutedHex = "#665E55",
+            radius = 0f,
+            spacing = 12f,
+            gridSize = 12f,
+            displayFont = "Syne",
+            bodyFont = "DM Sans",
+            monoFont = "Roboto Mono",
+            strokeWidth = 2f,
+            paperBgHex = "#EFECE4"
+        ),
+        DesignTokens(
+            name = "Hardware Radio",
+            primaryHex = "#4CC9A6",
+            accentHex = "#F59E0B",
+            surfaceHex = "#141618",
+            inkHex = "#F4F4F5",
+            mutedHex = "#8E9299",
+            radius = 12f,
+            spacing = 8f,
+            gridSize = 8f,
+            displayFont = "Space Grotesk",
+            bodyFont = "Inter",
+            monoFont = "JetBrains Mono",
+            strokeWidth = 1.25f,
+            paperBgHex = "#141618"
+        ),
+        DesignTokens(
+            name = "Terminal Teal",
+            primaryHex = "#5EEAD4",
+            accentHex = "#2DD4BF",
+            surfaceHex = "#0B1D1B",
+            inkHex = "#D7F2EE",
+            mutedHex = "#6DA6A0",
+            radius = 6f,
+            spacing = 8f,
+            gridSize = 8f,
+            displayFont = "JetBrains Mono",
+            bodyFont = "JetBrains Mono",
+            monoFont = "IBM Plex Mono",
+            strokeWidth = 1f,
+            paperBgHex = "#0B1D1B"
+        )
     )
 
     /**
-     * Board (1), Phone (11), Tablet (4), Laptop (2), Canvas & Print (6) — 24 presets.
+     * Board (1), Phone (11), Tablet (4), Laptop (2), Canvas & Print (8) — 26 presets.
      * Device presets use real models and their true logical screen size: pt on iOS,
      * dp on Android, default scaled points on macOS. Their frame comes from DeviceFrames.
+     * Plain boards and print presets carry explicit surface/paper colors instead of transparent.
      */
     private fun devicePreset(id: String, name: String, device: String, group: String, tags: List<String>): Artboard {
         val frame = DeviceFrames.find(device) ?: error("Unknown device frame: $device")
@@ -124,7 +224,7 @@ object KitsRepository {
     }
 
     val ARTBOARD_PRESETS = listOf(
-        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "transparent", "Board", listOf("board")),
+        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "#0F1115", "Board", listOf("board", "ui")),
         devicePreset("ab-iphone-15-pro", "iPhone 15 Pro", "iphone-15-pro", "Phone", listOf("phone", "iphone")),
         devicePreset("ab-iphone-15-pro-max", "iPhone 15 Pro Max", "iphone-15-pro-max", "Phone", listOf("phone", "iphone")),
         devicePreset("ab-iphone-16", "iPhone 16", "iphone-16", "Phone", listOf("phone", "iphone")),
@@ -142,12 +242,14 @@ object KitsRepository {
         devicePreset("ab-galaxy-tab-s9-landscape", "Samsung Galaxy Tab S9 Landscape", "galaxy-tab-s9-landscape", "Tablet", listOf("tablet", "samsung")),
         devicePreset("ab-macbook-air-13", "MacBook Air 13-inch (M3)", "macbook-air-13-m3", "Laptop", listOf("laptop", "macbook")),
         devicePreset("ab-macbook-pro-14", "MacBook Pro 14-inch (M3)", "macbook-pro-14-m3", "Laptop", listOf("laptop", "macbook")),
-        Artboard("ab-square", "Square", 0f, 0f, 512f, 512f, "transparent", "Canvas & Print", listOf("canvas", "square")),
-        Artboard("ab-poster", "Poster", 0f, 0f, 1080f, 1080f, "transparent", "Canvas & Print", listOf("print", "poster")),
-        Artboard("ab-story", "Story", 0f, 0f, 1080f, 1920f, "transparent", "Canvas & Print", listOf("social", "story")),
-        Artboard("ab-feed", "Feed post", 0f, 0f, 1080f, 1350f, "transparent", "Canvas & Print", listOf("social", "feed")),
-        Artboard("ab-a4", "A4 print", 0f, 0f, 595f, 842f, "transparent", "Canvas & Print", listOf("print", "a4")),
-        Artboard("ab-banner", "Banner", 0f, 0f, 1500f, 500f, "transparent", "Canvas & Print", listOf("web", "banner"))
+        Artboard("ab-square", "Square", 0f, 0f, 1080f, 1080f, "#F7F5EF", "Canvas & Print", listOf("canvas", "square", "social")),
+        Artboard("ab-poster", "Poster 2:3", 0f, 0f, 800f, 1200f, "#EFECE4", "Canvas & Print", listOf("print", "poster")),
+        Artboard("ab-a4", "A4 print", 0f, 0f, 595f, 842f, "#EFECE4", "Canvas & Print", listOf("print", "a4", "poster")),
+        Artboard("ab-a3", "A3 poster", 0f, 0f, 842f, 1191f, "#EFECE4", "Canvas & Print", listOf("print", "a3", "poster")),
+        Artboard("ab-feed", "Feed post 4:5", 0f, 0f, 1080f, 1350f, "#F7F5EF", "Canvas & Print", listOf("social", "feed")),
+        Artboard("ab-story", "Story 9:16", 0f, 0f, 1080f, 1920f, "#0F1115", "Canvas & Print", listOf("social", "story")),
+        Artboard("ab-slide", "Slide 16:9", 0f, 0f, 1280f, 720f, "#0F1115", "Canvas & Print", listOf("web", "slide", "presentation")),
+        Artboard("ab-banner", "Banner", 0f, 0f, 1500f, 500f, "#0F1115", "Canvas & Print", listOf("web", "banner"))
     )
 
     /** The preset that owns a device frame, used for the board's model name, group and tags. */

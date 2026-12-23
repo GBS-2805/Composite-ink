@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.canvas.ARTBOARD_SWITCHER_CHIP_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.ARTBOARD_SWITCHER_VERTICAL_PADDING_DP
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 
@@ -65,7 +67,7 @@ fun ArtboardSwitcherStrip(
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .padding(horizontal = 12.dp, vertical = ARTBOARD_SWITCHER_VERTICAL_PADDING_DP.dp)
             .testTag("artboard_switcher_strip"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -78,7 +80,7 @@ fun ArtboardSwitcherStrip(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .height(48.dp)
+                    .height(ARTBOARD_SWITCHER_CHIP_HEIGHT_DP.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelectArtboard(board.id)
@@ -132,7 +134,7 @@ fun ArtboardSwitcherStrip(
         Box(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
-                .size(48.dp)
+                .size(ARTBOARD_SWITCHER_CHIP_HEIGHT_DP.dp)
                 .clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onOpenBoardsManager()
@@ -162,7 +164,7 @@ fun ArtboardSwitcherStrip(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(48.dp)
+                    .size(ARTBOARD_SWITCHER_CHIP_HEIGHT_DP.dp)
                     .alpha(if (playOn) 1f else 0.35f)
                     .clickable(enabled = playOn) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

@@ -43,7 +43,7 @@ class DeviceArtboardSizeTest {
         assertEquals(700f, start.height, 0.001f)
         assertEquals("My first board", start.name)
         assertEquals("Board", start.group)
-        assertEquals(listOf("board"), start.tags)
+        assertEquals(listOf("board", "ui"), start.tags)
 
         vm.setDevice("iphone-16-pro")
         shadowOf(Looper.getMainLooper()).idle()
@@ -80,7 +80,7 @@ class DeviceArtboardSizeTest {
     fun devicePresetsUseTheFrameSizeAndPlainPresetsDoNot() {
         val vm = loadedVm()
         vm.setArtboard(KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-square" })
-        assertEquals(512f, vm.uiState.value.artboard.width, 0.001f)
+        assertEquals(1080f, vm.uiState.value.artboard.width, 0.001f)
         vm.updateActiveArtboard { it.copy(width = 640f, height = 480f) }
         assertEquals(640f, vm.uiState.value.artboard.width, 0.001f)
 
@@ -155,7 +155,7 @@ class DeviceArtboardSizeTest {
         assertEquals("Renamed board", board.name)
         assertEquals(390f, board.width, 0.001f)
         assertEquals(700f, board.height, 0.001f)
-        assertEquals(listOf("board"), board.tags)
+        assertEquals(listOf("board", "ui"), board.tags)
         assertTrue(vm.uiState.value.announcement.contains("Renamed board"))
         assertTrue(vm.uiState.value.announcementUndoable)
     }

@@ -86,6 +86,7 @@ import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.ARTBOARD_SWITCHER_TOP_PADDING_DP
 import com.example.inkstudio.ui.canvas.CanvasAtomsPill
 import com.example.inkstudio.ui.canvas.CanvasQuickMenuKind
 import com.example.inkstudio.ui.canvas.CanvasQuickMenuOverlay
@@ -549,7 +550,7 @@ fun InkStudioApp(
                                     onPreviewPrototype = { vm.setPrototypePreviewOpen(true) },
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(top = 64.dp)
+                                        .padding(top = ARTBOARD_SWITCHER_TOP_PADDING_DP.dp)
                                 )
 
                                 com.example.inkstudio.ui.components.SnapGridToolbar(
