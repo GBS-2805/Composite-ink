@@ -47,6 +47,7 @@ import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.data.SavedStyleSet
 import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
+import com.example.inkstudio.data.TextFlow
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.BlendMath
 import com.example.inkstudio.engine.ImageTrace
@@ -76,6 +77,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.LayoutGrid
 import com.example.inkstudio.model.LayoutGridType
 import com.example.inkstudio.model.PinnedGuide
+import com.example.inkstudio.model.TextStory
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
@@ -158,6 +160,10 @@ data class StudioUiState(
     /** Phase G1: document pages, one per artboard, in page order. */
     val pages: List<Page> = emptyList(),
     val pageSheetOpen: Boolean = false,
+    /** Phase G2: text stories held by text frames. */
+    val stories: List<TextStory> = emptyList(),
+    /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
+    val linkCandidate: FrameLinkCandidate? = null,
     val boards: List<BoardMeta> = emptyList(),
     val activeBoardId: String = "",
     val selectedIds: List<String> = emptyList(),
@@ -346,6 +352,12 @@ data class AtomInlineEdit(
     val initialText: String
 )
 
+/** Phase G2: a full frame next to a newly drawn frame; the chip links the two. */
+data class FrameLinkCandidate(
+    val fromFrameId: String,
+    val newFrameId: String
+)
+
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(StudioUiState())
@@ -381,6 +393,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     tokens = loaded.file.project.tokens,
                     groups = loaded.file.project.groups,
                     pages = PageModel.normalize(ArtboardScene.sizedAll(loaded.file.project.artboards), loaded.file.project.pages),
+                    stories = loaded.file.project.stories,
                     motion = loaded.file.project.motion.toState(),
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
@@ -469,7 +482,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         tokens = state.tokens,
         groups = state.groups,
         motion = MotionSnapshot.from(state.motion),
-        pages = PageModel.normalize(state.artboards, state.pages)
+        pages = PageModel.normalize(state.artboards, state.pages),
+        stories = state.stories
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -1534,7 +1548,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages))
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
@@ -1560,7 +1574,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages))
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories))
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1571,6 +1585,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 tokens = prev.tokens,
                 groups = prev.groups,
                 pages = PageModel.normalize(prev.artboards, prev.pages),
+                stories = prev.stories,
+                linkCandidate = null,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -1584,7 +1600,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages))
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1595,6 +1611,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 tokens = next.tokens,
                 groups = next.groups,
                 pages = PageModel.normalize(next.artboards, next.pages),
+                stories = next.stories,
+                linkCandidate = null,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -2906,16 +2924,106 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setEditingTextNode(nodeId: String?) {
-        _uiState.update { it.copy(editingTextNodeId = nodeId) }
+        val s0 = _uiState.value
+        // Phase G2: editing a text frame edits its story. The whole edit is one undo step.
+        val frame = nodeId?.let { id -> s0.nodes.firstOrNull { it.id == id && it.storyId != null } }
+        if (frame != null && s0.editingTextNodeId != nodeId) pushSnapshot()
+        _uiState.update { it.copy(editingTextNodeId = nodeId, linkCandidate = null) }
     }
 
     fun commitTextEdit(nodeId: String, newText: String) {
         _uiState.update { s ->
-            val nextNodes = s.nodes.map { n ->
-                if (n.id == nodeId) n.copy(text = newText, name = newText.take(22).ifBlank { "Text" }) else n
+            val node = s.nodes.firstOrNull { it.id == nodeId } ?: return@update s
+            val storyId = node.storyId
+            if (storyId != null) {
+                // A frame edits its story; the box is separate from the text.
+                s.copy(stories = s.stories.map { if (it.id == storyId) it.copy(text = newText) else it })
+            } else {
+                val nextNodes = s.nodes.map { n ->
+                    if (n.id == nodeId) n.copy(text = newText, name = newText.take(22).ifBlank { "Text" }) else n
+                }
+                s.copy(nodes = nextNodes)
             }
-            s.copy(nodes = nextNodes)
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Phase G2: text frames, story links and the flow
+    // ------------------------------------------------------------------
+
+    /** Story text shown by a frame, or the plain text of a text layer. */
+    fun storyTextOf(s: StudioUiState, node: SceneNode): String =
+        node.storyId?.let { id -> s.stories.firstOrNull { it.id == id }?.text } ?: node.text.orEmpty()
+
+    /** Flows for every story right now (same engine the canvas draws with). */
+    fun textFlowsNow(): Map<String, com.example.inkstudio.data.StoryFlow> {
+        val s = _uiState.value
+        return TextFlow.flowsOf(s.stories, s.nodes)
+    }
+
+    /** Phase G2: link a frame to the next frame of its story (same page or another page). One undo step. */
+    fun linkFrameToNext(fromFrameId: String, toFrameId: String? = null) {
+        val s = _uiState.value
+        val from = s.nodes.firstOrNull { it.id == fromFrameId } ?: return
+        if (from.type != NodeType.TEXT || from.storyId.isNullOrBlank()) {
+            announce("Select a text frame to link")
+            return
+        }
+        val to = toFrameId ?: s.linkCandidate?.newFrameId ?: return
+        val target = s.nodes.firstOrNull { it.id == to } ?: return
+        if (to == fromFrameId || target.type != NodeType.TEXT || target.storyId.isNullOrBlank()) return
+        val fromStory = from.storyId
+        val oldStoryId = target.storyId
+        var nextStories = s.stories
+        if (oldStoryId != fromStory) {
+            val oldStory = s.stories.firstOrNull { it.id == oldStoryId }
+            if (oldStory != null && oldStory.text.isNotEmpty()) {
+                announce("That frame already holds a story")
+                return
+            }
+            // The new frame joins the story of the frame it follows; its empty story goes away.
+            nextStories = s.stories.filterNot { it.id == oldStoryId }
+        }
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(
+                nodes = st.nodes.map { n ->
+                    when (n.id) {
+                        fromFrameId -> n.copy(nextFrameId = to)
+                        to -> n.copy(storyId = fromStory)
+                        else -> n
+                    }
+                },
+                stories = nextStories,
+                linkCandidate = null
+            )
+        }
+        announce("Linked frames")
+    }
+
+    /** Phase G2: the chip action. Links the offered full frame to the new frame. */
+    fun acceptFrameLink() {
+        val c = _uiState.value.linkCandidate ?: return
+        linkFrameToNext(c.fromFrameId, c.newFrameId)
+    }
+
+    fun dismissFrameLink() {
+        _uiState.update { it.copy(linkCandidate = null) }
+    }
+
+    /** Phase G2: remove the link from a frame. The rest of the story becomes overset there. One undo step. */
+    fun unlinkFrame(frameId: String) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == frameId } ?: return
+        if (node.nextFrameId == null) return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(
+                nodes = st.nodes.map { if (it.id == frameId) it.copy(nextFrameId = null) else it },
+                linkCandidate = null
+            )
+        }
+        announce("Link removed")
     }
 
     fun commitLiveNodeMutation(recordHistory: Boolean, transform: (List<SceneNode>) -> List<SceneNode>) {
@@ -3340,11 +3448,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun addNode(node: SceneNode, selectNew: Boolean = true) {
         val active = _uiState.value.activeArtboardId
         val owned = ArtboardScene.assign(listOf(node), active).first()
+        val storyId = owned.storyId
         pushSnapshot()
         _uiState.update { s ->
+            val nextNodes = s.nodes + owned
+            val nextStories = if (storyId != null && s.stories.none { it.id == storyId }) {
+                s.stories + TextStory(storyId, owned.text.orEmpty())
+            } else s.stories
+            // Phase G2: a frame drawn next to a full frame offers the one-tap link chip.
+            val candidate = if (storyId != null) {
+                TextFlow.linkCandidate(TextFlow.frameOf(owned)!!, nextNodes, nextStories)
+                    ?.let { FrameLinkCandidate(it, owned.id) }
+            } else s.linkCandidate
             s.copy(
-                nodes = s.nodes + owned,
-                selectedIds = if (selectNew) listOf(owned.id) else s.selectedIds
+                nodes = nextNodes,
+                stories = nextStories,
+                selectedIds = if (selectNew) listOf(owned.id) else s.selectedIds,
+                linkCandidate = candidate
             )
         }
     }
@@ -3800,6 +3920,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 tokens = project.tokens,
                 groups = project.groups,
                 pages = PageModel.normalize(ArtboardScene.sizedAll(project.artboards), project.pages),
+                stories = project.stories,
+                linkCandidate = null,
                 pageSheetOpen = false,
                 motion = project.motion.toState(),
                 boards = boards,
@@ -4502,14 +4624,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteSelected() {
         val ids = _uiState.value.selectedIds
         if (ids.isEmpty()) return
+        val idSet = ids.toSet()
         pushSnapshot()
         _uiState.update { s ->
-            val remaining = s.nodes.filterNot { it.id in ids }
+            // Phase G2: a deleted frame takes its links with it; stories with no frame left go too.
+            val remaining = s.nodes.filterNot { it.id in idSet }
+                .map { n -> if (n.nextFrameId in idSet) n.copy(nextFrameId = null) else n }
+            val usedStories = remaining.mapNotNull { it.storyId }.toSet()
             s.copy(
                 nodes = remaining,
                 groups = LayerTree.pruneGroups(s.groups, remaining),
+                stories = s.stories.filter { it.id in usedStories },
                 selectedIds = emptyList(),
-                editingTextNodeId = null
+                editingTextNodeId = null,
+                linkCandidate = s.linkCandidate?.takeIf { it.newFrameId !in idSet && it.fromFrameId !in idSet }
             )
         }
         announce("Deleted ${ids.size} layer(s)")

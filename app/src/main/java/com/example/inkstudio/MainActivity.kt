@@ -107,6 +107,7 @@ import com.example.inkstudio.ui.components.CanvasToolDock
 import com.example.inkstudio.ui.components.SpacingNumberedDots
 import com.example.inkstudio.ui.components.LogoGridPanel
 import com.example.inkstudio.ui.components.SpacingToolsPanel
+import com.example.inkstudio.ui.components.FrameLinkChip
 import com.example.inkstudio.ui.components.CompactOneHandToolStrip
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.FirstRunTipsOverlay
@@ -769,6 +770,33 @@ fun InkStudioApp(
                                     onOpenSheet = { vm.setPageSheetOpen(true) },
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            }
+
+                            // Phase G2: one-tap frame chips above the page pill.
+                            if (thumbChromeVisible && bottomChrome && !state.pageSheetOpen && state.activeSheet == null && state.editingTextNodeId == null) {
+                                val candidate = state.linkCandidate
+                                val selFrame = state.nodes.firstOrNull { it.id == state.selectedIds.singleOrNull() }
+                                if (candidate != null) {
+                                    FrameLinkChip(
+                                        label = "Link to this frame",
+                                        tag = "link_to_frame_chip",
+                                        themeDark = state.themeDark,
+                                        accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                        onClick = { vm.acceptFrameLink() },
+                                        onDismiss = { vm.dismissFrameLink() },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else if (selFrame != null && selFrame.type == com.example.inkstudio.model.NodeType.TEXT && selFrame.nextFrameId != null) {
+                                    FrameLinkChip(
+                                        label = "Unlink frame",
+                                        tag = "unlink_frame_chip",
+                                        themeDark = state.themeDark,
+                                        accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                        onClick = { vm.unlinkFrame(selFrame.id) },
+                                        onDismiss = null,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                             }
 
                             // Stage 4: the pad sits in its own layer; the selection bar

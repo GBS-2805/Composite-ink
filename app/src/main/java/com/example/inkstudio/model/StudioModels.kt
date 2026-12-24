@@ -366,6 +366,10 @@ data class SceneNode(
     val variantGroupId: String? = null,
     /** Web iconOverrides: per-icon swap values (catalog id string or brand object). */
     val iconOverrides: Map<String, JsonElement> = emptyMap(),
+    /** Phase G2: text story held by this frame (null for plain text layers). */
+    val storyId: String? = null,
+    /** Phase G2: next frame of the story chain (same page or another page). */
+    val nextFrameId: String? = null,
     /** Interactive prototype link target artboard id (null = not linked; "__back__" = navigate back). */
     val linkTargetArtboardId: String? = null,
     /** Transition style used by PrototypePreviewOverlay when following this link. */
@@ -578,7 +582,18 @@ data class EditorSnapshot(
     val activeArtboardId: String,
     val tokens: DesignTokens,
     val groups: List<LayerGroup> = emptyList(),
-    val pages: List<Page> = emptyList()
+    val pages: List<Page> = emptyList(),
+    val stories: List<TextStory> = emptyList()
+)
+
+/**
+ * Phase G2: one text story. A frame (TEXT node with a storyId) holds the story in its box;
+ * the story text is separate from the box. Stored once, in document order.
+ */
+@Serializable
+data class TextStory(
+    val id: String,
+    val text: String = ""
 )
 
 /**

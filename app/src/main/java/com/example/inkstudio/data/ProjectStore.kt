@@ -8,6 +8,7 @@ import com.example.inkstudio.model.MotionState
 import com.example.inkstudio.model.Page
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.TextStory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -65,7 +66,9 @@ data class ProjectSnapshot(
     val groups: List<LayerGroup> = emptyList(),
     val motion: MotionSnapshot = MotionSnapshot(),
     /** Phase G1: document pages. Old files decode with an empty list and open as one page per artboard. */
-    val pages: List<Page> = emptyList()
+    val pages: List<Page> = emptyList(),
+    /** Phase G2: text stories held by text frames. Old files decode with an empty list. */
+    val stories: List<TextStory> = emptyList()
 )
 
 object ProjectStore {
