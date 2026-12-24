@@ -577,7 +577,25 @@ data class EditorSnapshot(
     val artboards: List<Artboard>,
     val activeArtboardId: String,
     val tokens: DesignTokens,
-    val groups: List<LayerGroup> = emptyList()
+    val groups: List<LayerGroup> = emptyList(),
+    val pages: List<Page> = emptyList()
+)
+
+/**
+ * Phase G1: one document page. A page owns one artboard (same id, which holds the frame
+ * geometry and its layers) and adds print margins and bleed. Stored in page order.
+ */
+@Serializable
+data class Page(
+    val id: String,
+    val name: String = "Page",
+    val width: Float = 390f,
+    val height: Float = 700f,
+    val marginTop: Float = 24f,
+    val marginRight: Float = 24f,
+    val marginBottom: Float = 24f,
+    val marginLeft: Float = 24f,
+    val bleed: Float = 0f
 )
 
 /** A layer row target: either one group or one scene node. */

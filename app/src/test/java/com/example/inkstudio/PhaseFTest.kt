@@ -262,8 +262,14 @@ class PhaseFTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40))
             Thread.sleep(20)
         }
-        // A new ViewModel reads the saved settings back from disk.
+        // A new ViewModel reads the saved settings back from disk (the app settings load a
+        // moment after the board state, so wait for them).
         val again = readyVm()
+        val settingsDeadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < settingsDeadline && !again.uiState.value.imageTrace.containsKey(imgA.id)) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+            Thread.sleep(30)
+        }
         assertEquals(8, again.traceSettingsOf(imgA.id).colors)
         assertTrue(again.traceSettingsOf(imgA.id).highDetail)
     }

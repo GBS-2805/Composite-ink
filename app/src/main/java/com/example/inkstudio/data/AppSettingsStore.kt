@@ -69,12 +69,15 @@ object AppSettingsStore {
     fun decode(raw: String): AppSettings? =
         runCatching { json.decodeFromString(AppSettings.serializer(), raw) }.getOrNull()
 
+    // Saves run on worker threads; one writer at a time keeps the tmp-file swap atomic.
+    @Synchronized
     fun load(context: Context): AppSettings {
         val target = File(context.filesDir, FILE_NAME)
         if (!target.exists()) return AppSettings()
         return runCatching { target.readText() }.getOrNull()?.let(::decode) ?: AppSettings()
     }
 
+    @Synchronized
     fun save(context: Context, settings: AppSettings): Boolean {
         val target = File(context.filesDir, FILE_NAME)
         val tmp = File(context.filesDir, "$FILE_NAME.tmp")

@@ -111,6 +111,8 @@ import com.example.inkstudio.ui.components.CompactOneHandToolStrip
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.FirstRunTipsOverlay
 import com.example.inkstudio.ui.components.MultiSelectQuickEditBar
+import com.example.inkstudio.ui.components.PagePillBar
+import com.example.inkstudio.ui.components.PageSheet
 import com.example.inkstudio.ui.components.SelectionActionBar
 import com.example.inkstudio.ui.canvas.liveBlockScreenRects
 import com.example.inkstudio.ui.canvas.showsBottomChrome
@@ -755,6 +757,20 @@ fun InkStudioApp(
                                 )
                             }
 
+                            // Phase G1: page pill at the bottom edge and the page sheet.
+                            if (thumbChromeVisible && bottomChrome && !state.pageSheetOpen) {
+                                PagePillBar(
+                                    count = state.pages.size,
+                                    index = state.pages.indexOfFirst { it.id == state.activeArtboardId }.coerceAtLeast(0),
+                                    themeDark = state.themeDark,
+                                    accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                    onPrev = vm::previousPage,
+                                    onNext = vm::nextPage,
+                                    onOpenSheet = { vm.setPageSheetOpen(true) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
                             // Stage 4: the pad sits in its own layer; the selection bar
                             // and the quick bar hide while it is open.
                             if (thumbChromeVisible && bottomChrome && state.nudgePadVisible && state.selectedIds.isNotEmpty()) {
@@ -929,7 +945,32 @@ fun InkStudioApp(
                                 )
                             }
 
+                            if (thumbChromeVisible && bottomChrome && state.pageSheetOpen) {
+                                PageSheet(
+                                    pages = state.pages,
+                                    activeId = state.activeArtboardId,
+                                    artboards = state.artboards,
+                                    nodes = state.nodes,
+                                    themeDark = state.themeDark,
+                                    accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
+                                    onSelect = { i ->
+                                        vm.goToPage(i)
+                                        vm.setPageSheetOpen(false)
+                                    },
+                                    onAdd = vm::addPage,
+                                    onDuplicate = { vm.duplicatePage() },
+                                    onMoveEarlier = { vm.reorderPage(state.activeArtboardId, -1) },
+                                    onMoveLater = { vm.reorderPage(state.activeArtboardId, 1) },
+                                    onDelete = { vm.deletePage() },
+                                    onMargin = { m -> vm.updatePageMargins(state.activeArtboardId, margin = m) },
+                                    onBleed = { b -> vm.updatePageMargins(state.activeArtboardId, bleed = b) },
+                                    onClose = { vm.setPageSheetOpen(false) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
                             quickMenu?.let { menu ->
+
                                 CanvasQuickMenuOverlay(
                                     state = menu,
                                     themeDark = state.themeDark,

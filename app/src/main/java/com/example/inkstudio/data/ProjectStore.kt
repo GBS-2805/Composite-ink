@@ -5,6 +5,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
 import com.example.inkstudio.model.MotionState
+import com.example.inkstudio.model.Page
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import kotlinx.serialization.Serializable
@@ -62,7 +63,9 @@ data class ProjectSnapshot(
     val activeArtboardId: String,
     val tokens: DesignTokens,
     val groups: List<LayerGroup> = emptyList(),
-    val motion: MotionSnapshot = MotionSnapshot()
+    val motion: MotionSnapshot = MotionSnapshot(),
+    /** Phase G1: document pages. Old files decode with an empty list and open as one page per artboard. */
+    val pages: List<Page> = emptyList()
 )
 
 object ProjectStore {
