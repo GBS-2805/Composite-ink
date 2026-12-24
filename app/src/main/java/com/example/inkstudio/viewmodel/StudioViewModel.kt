@@ -42,6 +42,7 @@ import com.example.inkstudio.engine.PsdImporter
 import com.example.inkstudio.engine.QuickFlowMath
 import com.example.inkstudio.engine.QuickItemKind
 import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.engine.imports.ImportGrouping
 import com.example.inkstudio.engine.imports.ImportReport
 import com.example.inkstudio.engine.imports.ImportedArtwork
 import kotlinx.serialization.json.JsonElement
@@ -1786,14 +1787,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun addNodes(newNodes: List<SceneNode>, label: String? = null) {
+    fun addNodes(
+        newNodes: List<SceneNode>,
+        label: String? = null,
+        newGroups: List<LayerGroup> = emptyList()
+    ) {
         if (newNodes.isEmpty()) return
         val active = _uiState.value.activeArtboardId
         val owned = ArtboardScene.assign(newNodes, active)
         pushSnapshot()
         _uiState.update { s ->
+            val nodes = s.nodes + owned
             s.copy(
-                nodes = s.nodes + owned,
+                nodes = nodes,
+                groups = if (newGroups.isEmpty()) s.groups else LayerTree.pruneGroups(s.groups + newGroups, nodes),
                 selectedIds = owned.map { it.id }
             )
         }
@@ -2781,13 +2788,40 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun mergeImported(artwork: ImportedArtwork) {
         pushSnapshot()
         _uiState.update { s ->
-            val nodes = s.nodes + artwork.nodes
+            val nextActive = artwork.artboards.firstOrNull()?.id ?: s.activeArtboardId
+            val fallbackName = artwork.report.fileName.ifBlank { "Import" }
+            // One group per board keeps each page of an import together and still lets
+            // Ungroup work on the active board. PSD layer groups stay inside that group.
+            val boardIds = artwork.nodes.map { it.artboardId.ifBlank { nextActive } }.distinct()
+            var importNodes = artwork.nodes
+            var importGroups = artwork.groups
+            boardIds.forEach { boardId ->
+                val ids = artwork.nodes
+                    .filter { it.artboardId.ifBlank { nextActive } == boardId }
+                    .map { it.id }
+                    .toSet()
+                val boardName = artwork.artboards.firstOrNull { it.id == boardId }?.name
+                val groupName = if (boardIds.size == 1) fallbackName else (boardName ?: fallbackName)
+                val wrapped = ImportGrouping.wrap(
+                    nodes = importNodes,
+                    groups = importGroups,
+                    nodeIds = ids,
+                    groupId = VectorMath.uid("grp"),
+                    groupName = groupName
+                )
+                importNodes = wrapped.nodes
+                importGroups = wrapped.groups
+            }
+            val nodes = s.nodes + importNodes
+            val selected = importNodes.filter { it.artboardId.ifBlank { nextActive } == nextActive }
+                .map { it.id }
+                .ifEmpty { importNodes.map { it.id } }
             s.copy(
                 nodes = nodes,
                 artboards = s.artboards + ArtboardScene.sizedAll(artwork.artboards),
-                groups = LayerTree.pruneGroups(s.groups + artwork.groups, nodes),
-                activeArtboardId = artwork.artboards.firstOrNull()?.id ?: s.activeArtboardId,
-                selectedIds = artwork.nodes.map { it.id },
+                groups = LayerTree.pruneGroups(s.groups + importGroups, nodes),
+                activeArtboardId = nextActive,
+                selectedIds = selected,
                 activeSheet = null,
                 editingTextNodeId = null,
                 lastImportReport = artwork.report
@@ -2868,7 +2902,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 artboardHeight = ab.height
             )
             val placed = created.map { it.copy(x = it.x + shift.dx, y = it.y + shift.dy) }
-            addNodes(placed, "Imported ${placed.size} SVG shapes")
+            val grouped = ImportGrouping.wrap(
+                nodes = placed,
+                groups = emptyList(),
+                nodeIds = placed.map { it.id }.toSet(),
+                groupId = VectorMath.uid("grp"),
+                groupName = displayName
+            )
+            addNodes(grouped.nodes, "Imported ${placed.size} SVG shapes", grouped.groups)
             _uiState.update {
                 it.copy(
                     activeSheet = null,
@@ -3733,7 +3774,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             else -> emptyList()
         }
         if (imported.isNotEmpty()) {
-            addNodes(imported, "Imported ${imported.size} vector(s)")
+            val source = if (trimmed.startsWith("<")) "SVG" else "Figma JSON"
+            val grouped = ImportGrouping.wrap(
+                nodes = imported,
+                groups = emptyList(),
+                nodeIds = imported.map { it.id }.toSet(),
+                groupId = VectorMath.uid("grp"),
+                groupName = "Imported $source"
+            )
+            addNodes(grouped.nodes, "Imported ${imported.size} vector(s)", grouped.groups)
         } else {
             announce("Could not parse Figma JSON or SVG")
         }
@@ -3754,7 +3803,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 s.copy(isFetchingPlugin = false, installedPlugins = updatedPlugins, pluginError = err)
             }
             if (result.importedNodes.isNotEmpty()) {
-                addNodes(result.importedNodes, "Imported ${result.importedNodes.size} node(s) from URL")
+                val nodes = result.importedNodes
+                val grouped = ImportGrouping.wrap(
+                    nodes = nodes,
+                    groups = emptyList(),
+                    nodeIds = nodes.map { it.id }.toSet(),
+                    groupId = VectorMath.uid("grp"),
+                    groupName = result.plugin?.name?.takeIf { it.isNotBlank() } ?: "Link import"
+                )
+                addNodes(grouped.nodes, "Imported ${nodes.size} node(s) from URL", grouped.groups)
             } else if (result.plugin != null) {
                 announce("Installed plugin: ${result.plugin.name}")
             } else {
