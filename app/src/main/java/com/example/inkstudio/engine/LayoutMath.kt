@@ -326,7 +326,12 @@ object LayoutMath {
         fontSize = if (node.type == NodeType.TEXT) node.fontSize else null,
         fontWeight = if (node.type == NodeType.TEXT) node.fontWeight else null,
         fontFamily = if (node.type == NodeType.TEXT) node.fontFamily else null,
-        textColorHex = if (node.type == NodeType.TEXT) node.textColorHex else null
+        textColorHex = if (node.type == NodeType.TEXT) node.textColorHex else null,
+        strokeCap = node.strokeCap,
+        strokeJoin = node.strokeJoin,
+        dashOn = node.dashOn,
+        dashOff = node.dashOff,
+        strokeAlign = node.strokeAlign
     )
 
     /** Applies [style] onto [target], preserving geometry, text content, and links. */
@@ -339,7 +344,12 @@ object LayoutMath {
             cornerRadius = style.cornerRadius,
             shadowBlur = style.shadowBlur,
             shadowColorHex = style.shadowColorHex,
-            blendMode = style.blendMode
+            blendMode = style.blendMode,
+            strokeCap = style.strokeCap,
+            strokeJoin = style.strokeJoin,
+            dashOn = style.dashOn,
+            dashOff = style.dashOff,
+            strokeAlign = style.strokeAlign
         )
         return if (target.type == NodeType.TEXT) {
             base.copy(

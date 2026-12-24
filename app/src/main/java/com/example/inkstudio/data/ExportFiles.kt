@@ -18,7 +18,9 @@ import com.example.inkstudio.engine.AnimatedGifExporter
 import com.example.inkstudio.engine.ExportArchive
 import com.example.inkstudio.engine.ExportLayout
 import com.example.inkstudio.engine.ExportNames
+import com.example.inkstudio.engine.FontFiles
 import com.example.inkstudio.engine.MultiPagePdfExporter
+import com.example.inkstudio.engine.PdfVectorExporter
 import com.example.inkstudio.engine.ScenePngExporter
 import com.example.inkstudio.engine.psd.PsdWriter
 import com.example.inkstudio.engine.SceneVideoExporter
@@ -394,18 +396,20 @@ object ExportFiles {
         }
         val target = File(directory(context), AiExporter.fileName(artboards))
         try {
-            MultiPagePdfExporter.renderPdf(
+            PdfVectorExporter.renderPdf(
                 outputFile = target,
                 artboards = artboards,
                 nodes = nodes,
-                includeBackground = includeBackground,
-                timeMs = timeMs,
-                textMeasurer = textMeasurer,
                 imagesByBoard = imagesByBoard,
                 htmlPreviews = htmlPreviews,
-                activeArtboardId = activeArtboardId,
-                startFirst = true,
-                themeDark = themeDark,
+                options = PdfVectorExporter.Options(
+                    includeBackground = includeBackground,
+                    themeDark = themeDark,
+                    timeMs = timeMs,
+                    activeArtboardId = activeArtboardId,
+                    startFirst = true,
+                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) }
+                ),
                 onProgress = onProgress
             )
         } finally {
@@ -509,18 +513,20 @@ object ExportFiles {
         }
         val target = File(directory(context), com.example.inkstudio.engine.MultiPagePdfExporter.fileName(artboards))
         try {
-            com.example.inkstudio.engine.MultiPagePdfExporter.renderPdf(
+            PdfVectorExporter.renderPdf(
                 outputFile = target,
                 artboards = artboards,
                 nodes = nodes,
-                includeBackground = includeBackground,
-                timeMs = timeMs,
-                textMeasurer = textMeasurer,
                 imagesByBoard = imagesByBoard,
                 htmlPreviews = htmlPreviews,
-                activeArtboardId = activeArtboardId,
-                startFirst = startFirst,
-                themeDark = themeDark,
+                options = PdfVectorExporter.Options(
+                    includeBackground = includeBackground,
+                    themeDark = themeDark,
+                    timeMs = timeMs,
+                    activeArtboardId = activeArtboardId,
+                    startFirst = startFirst,
+                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) }
+                ),
                 onProgress = onProgress
             )
         } finally {

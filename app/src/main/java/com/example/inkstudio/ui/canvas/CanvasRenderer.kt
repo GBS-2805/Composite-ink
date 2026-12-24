@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -465,6 +467,13 @@ object CanvasRenderer {
                 start = Offset(w / 2f - dx, h / 2f - dy),
                 end = Offset(w / 2f + dx, h / 2f + dy)
             )
+        } ?: node.fill.radial?.let { r ->
+            val colors = r.stops.map { parseHexColor(it.colorHex) }.ifEmpty { listOf(StudioColors.PrimaryOrange, StudioColors.ThermalCobalt) }
+            Brush.radialGradient(
+                colors = colors,
+                center = Offset(w * r.cx.coerceIn(-1f, 2f), h * r.cy.coerceIn(-1f, 2f)),
+                radius = max(1f, max(w, h) * r.radius.coerceIn(0.01f, 4f))
+            )
         }
         val solidColor = parseHexColor(node.fill.solidHex, StudioColors.PrimaryOrange)
         val strokeColor = parseHexColor(node.strokeHex, Color.Transparent)
@@ -513,6 +522,8 @@ object CanvasRenderer {
                 )
             }
 
+            val clipShape = node.clip?.let { buildClipPath(it) }
+            val drawNodeBody: () -> Unit = body@{
             if (!node.htmlBlockId.isNullOrBlank()) {
                 // Real block nodes: cached picture while the board moves; live WebView when resting.
                 // Separate pieces are rendered ONLY by their clipped live WebView; drawing the
@@ -551,7 +562,8 @@ object CanvasRenderer {
                         }
                     }
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
-                        drawRoundRect(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), cornerRadius = CornerRadius(node.cornerRadius, node.cornerRadius), style = Stroke(node.strokeWidth))
+                        val rounded = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(node.cornerRadius, node.cornerRadius))) }
+                        drawAlignedStroke(rounded, strokeColor, node, eval.opacity, blend)
                     }
                 }
                 NodeType.ELLIPSE -> {
@@ -563,18 +575,26 @@ object CanvasRenderer {
                         }
                     }
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
-                        drawOval(strokeColor.copy(alpha = eval.opacity), size = Size(w, h), style = Stroke(node.strokeWidth))
+                        val oval = Path().apply { addOval(Rect(0f, 0f, w, h)) }
+                        drawAlignedStroke(oval, strokeColor, node, eval.opacity, blend)
                     }
                 }
                 NodeType.LINE -> {
                     val lineStroke = if (strokeColor != Color.Transparent) strokeColor else solidColor
                     val sw = if (node.strokeWidth > 0f) node.strokeWidth else 3f
-                    drawLine(
+                    val linePath = Path().apply {
+                        moveTo(0f, h / 2f)
+                        lineTo(w, h / 2f)
+                    }
+                    drawPath(
+                        path = linePath,
                         color = lineStroke.copy(alpha = eval.opacity),
-                        start = Offset(0f, h / 2f),
-                        end = Offset(w, h / 2f),
-                        strokeWidth = sw,
-                        cap = StrokeCap.Round
+                        style = Stroke(
+                            width = sw,
+                            cap = strokeCapOf(node.strokeCap),
+                            join = strokeJoinOf(node.strokeJoin),
+                            pathEffect = dashEffectOf(node)
+                        )
                     )
                 }
                 NodeType.POLYGON, NodeType.STAR, NodeType.PATH, NodeType.BLOB -> {
@@ -601,11 +621,7 @@ object CanvasRenderer {
                     }
                     if ((strokeColor != Color.Transparent && node.strokeWidth > 0f) || !closed) {
                         val sCol = if (strokeColor != Color.Transparent) strokeColor else solidColor
-                        drawPath(
-                            path = path,
-                            color = sCol.copy(alpha = eval.opacity),
-                            style = Stroke(width = max(1.5f, node.strokeWidth), cap = StrokeCap.Round)
-                        )
+                        drawAlignedStroke(path, sCol, node, eval.opacity, blend, widthOverride = max(1.5f, node.strokeWidth), allowAlign = closed)
                     }
                 }
                 NodeType.TEXT -> {
@@ -748,10 +764,71 @@ object CanvasRenderer {
                 }
             }
 
+            }
+            if (clipShape != null) clipPath(clipShape) { drawNodeBody() } else drawNodeBody()
+
             if (MotionAtomType.ASCII_MATRIX in node.effects) {
                 val res = textMeasurer.measure(":: ## // **", TextStyle(color = StudioColors.ThermalCyan.copy(alpha = 0.55f), fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace))
                 drawText(res, topLeft = Offset(8f, 8f))
             }
+        }
+    }
+
+    private fun strokeCapOf(name: String): StrokeCap = when (name.lowercase()) {
+        "butt" -> StrokeCap.Butt
+        "square" -> StrokeCap.Square
+        else -> StrokeCap.Round
+    }
+
+    private fun strokeJoinOf(name: String): StrokeJoin = when (name.lowercase()) {
+        "miter" -> StrokeJoin.Miter
+        "bevel" -> StrokeJoin.Bevel
+        else -> StrokeJoin.Round
+    }
+
+    private fun dashEffectOf(node: SceneNode): PathEffect? =
+        if (node.dashOn > 0.1f) PathEffect.dashPathEffect(floatArrayOf(node.dashOn, max(0.1f, node.dashOff)), 0f) else null
+
+    fun strokeStyleOf(node: SceneNode, width: Float): Stroke = Stroke(
+        width = width,
+        cap = strokeCapOf(node.strokeCap),
+        join = strokeJoinOf(node.strokeJoin),
+        pathEffect = dashEffectOf(node)
+    )
+
+    /** Builds the layer's clip mask in its local space (even-odd when the mask has holes). */
+    fun buildClipPath(clip: com.example.inkstudio.model.NodeClip): Path {
+        val path = Path()
+        if (clip.anchors.size >= 2) path.addPath(VectorMath.buildComposePath(clip.anchors, closed = true))
+        clip.extraContours.forEach { contour ->
+            if (contour.size >= 2) path.addPath(VectorMath.buildComposePath(contour, closed = true))
+        }
+        if (clip.evenOdd || clip.extraContours.isNotEmpty()) path.fillType = PathFillType.EvenOdd
+        return path
+    }
+
+    /** Draws a stroke with cap, join, dash and inside/outside/center alignment. */
+    fun DrawScope.drawAlignedStroke(
+        path: Path,
+        color: Color,
+        node: SceneNode,
+        alpha: Float,
+        blend: BlendMode = BlendMode.SrcOver,
+        widthOverride: Float? = null,
+        allowAlign: Boolean = true
+    ) {
+        val width = widthOverride ?: node.strokeWidth
+        if (color == Color.Transparent || width <= 0f) return
+        val paint = color.copy(alpha = color.alpha * alpha)
+        val align = if (allowAlign) node.strokeAlign.lowercase() else "center"
+        when (align) {
+            "inside" -> clipPath(path) {
+                drawPath(path, color = paint, style = strokeStyleOf(node, width * 2f), blendMode = blend)
+            }
+            "outside" -> clipPath(path, clipOp = ClipOp.Difference) {
+                drawPath(path, color = paint, style = strokeStyleOf(node, width * 2f), blendMode = blend)
+            }
+            else -> drawPath(path, color = paint, style = strokeStyleOf(node, width), blendMode = blend)
         }
     }
 

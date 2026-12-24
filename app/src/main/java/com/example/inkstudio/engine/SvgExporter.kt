@@ -7,6 +7,8 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockFont
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
+import com.example.inkstudio.model.RadialGradientFill
+import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.SceneNode
 import java.util.Locale
 import kotlin.math.abs
@@ -331,16 +333,31 @@ object SvgExporter {
         val content = StringBuilder()
         val gradientId = "grad-${index}-${safeId(node.id)}"
         val gradient = node.fill.gradient
+        val radial = node.fill.radial
         if (gradient != null) {
             defs.append(linearGradient(gradientId, w, h, gradient.angle, gradient.stops.map { it.offset to it.colorHex }))
+        } else if (radial != null) {
+            defs.append(radialGradientDef(gradientId, w, h, radial))
         }
         val solid = parseColor(node.fill.solidHex)
-        val fill = if (gradient != null) "url(#$gradientId)" else if (solid.a == 0) "none" else "#${rgb(solid)}"
-        val fillOpacity = if (gradient == null && solid.a != 255) num(solid.a / 255f) else null
+        val hasGradient = gradient != null || radial != null
+        val fill = if (hasGradient) "url(#$gradientId)" else if (solid.a == 0) "none" else "#${rgb(solid)}"
+        val fillOpacity = if (!hasGradient && solid.a != 255) num(solid.a / 255f) else null
         val stroke = parseColor(node.strokeHex)
         val strokeAttr = if (stroke.a == 0 || node.strokeWidth <= 0f) "" else {
-            " stroke=\"#${rgb(stroke)}\" stroke-width=\"${num(max(0.01f, node.strokeWidth))}\"" +
-                (if (stroke.a != 255) " stroke-opacity=\"${num(stroke.a / 255f)}\"" else "")
+            buildString {
+                append(" stroke=\"#${rgb(stroke)}\" stroke-width=\"${num(max(0.01f, node.strokeWidth))}\"")
+                if (stroke.a != 255) append(" stroke-opacity=\"${num(stroke.a / 255f)}\"")
+                val cap = when (node.strokeCap.lowercase()) { "butt" -> "butt"; "square" -> "square"; else -> "round" }
+                val join = when (node.strokeJoin.lowercase()) { "miter" -> "miter"; "bevel" -> "bevel"; else -> "round" }
+                append(" stroke-linecap=\"$cap\" stroke-linejoin=\"$join\"")
+                if (node.dashOn > 0.1f) {
+                    append(" stroke-dasharray=\"${num(node.dashOn)} ${num(max(0.1f, node.dashOff))}\"")
+                }
+                if (node.strokeAlign.equals("inside", true) || node.strokeAlign.equals("outside", true)) {
+                    append(" data-stroke-align=\"${node.strokeAlign.lowercase()}\"")
+                }
+            }
         }
 
         when (node.type) {
@@ -472,6 +489,17 @@ object SvgExporter {
             }
         }
 
+        val clip = node.clip
+        if (clip != null) {
+            val clipId = "mask-${index}-${safeId(node.id)}"
+            val d = buildString {
+                append(pathData(clip.anchors, closed = true, cornerRadius = 0f))
+                clip.extraContours.forEach { contour -> append(pathData(contour, closed = true, cornerRadius = 0f)) }
+            }
+            defs.append("<clipPath id=\"$clipId\"><path d=\"$d\" clip-rule=\"evenodd\"/></clipPath>")
+            return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>" +
+                "<g clip-path=\"url(#$clipId)\">$content</g></g>"
+        }
         return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>${content}</g>"
     }
 
@@ -565,6 +593,25 @@ object SvgExporter {
             " font-family=\"${escape(family)}\" font-size=\"${num(size)}\" font-weight=\"$weight\">" +
             body +
             "</text>"
+    }
+
+    private fun radialGradientDef(
+        id: String,
+        w: Float,
+        h: Float,
+        radial: RadialGradientFill
+    ): String {
+        val stopXml = radial.stops.sortedBy { it.offset }.ifEmpty { listOf(GradientStop(0f, "#EB631B"), GradientStop(1f, "#2E6BFF")) }.joinToString("") { stop ->
+            val c = parseColor(stop.colorHex)
+            "<stop offset=\"${num(stop.offset.coerceIn(0f, 1f))}\" stop-color=\"#${rgb(c)}\" " +
+                (if (c.a != 255) " stop-opacity=\"${num(c.a / 255f)}\" " else "") +
+                "/>"
+        }
+        val cx = w * radial.cx
+        val cy = h * radial.cy
+        val r = max(1f, max(w, h) * radial.radius.coerceAtLeast(0.01f))
+        return "<radialGradient id=\"$id\" gradientUnits=\"userSpaceOnUse\" " +
+            "cx=\"${num(cx)}\" cy=\"${num(cy)}\" r=\"${num(r)}\" fx=\"${num(cx)}\" fy=\"${num(cy)}\">$stopXml</radialGradient>"
     }
 
     private fun linearGradient(

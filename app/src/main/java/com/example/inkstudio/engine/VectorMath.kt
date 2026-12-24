@@ -12,8 +12,10 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import java.util.UUID
+import com.example.inkstudio.model.NodeClip
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -264,6 +266,17 @@ object VectorMath {
         }
     }
 
+    /** Removes one anchor. A closed path with fewer than 3 anchors becomes open. */
+    fun deleteAnchor(
+        anchors: List<PathAnchor>,
+        idx: Int,
+        closed: Boolean
+    ): Pair<List<PathAnchor>, Boolean> {
+        if (idx !in anchors.indices) return anchors to closed
+        val remaining = anchors.toMutableList().apply { removeAt(idx) }
+        return remaining to (closed && remaining.size >= 3)
+    }
+
     fun toggleAnchorCornerSmooth(
         anchors: List<PathAnchor>,
         idx: Int,
@@ -425,6 +438,47 @@ object VectorMath {
         )
     }
 
+    /** Maps a world-space handle offset into the node's local (unrotated, unscaled) space. */
+    fun worldDeltaToLocal(node: SceneNode, dx: Float, dy: Float): Offset {
+        val rad = degToRad(-node.rotation)
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        val sx = if (abs(node.scaleX) < 1e-4f) 1f else node.scaleX
+        val sy = if (abs(node.scaleY) < 1e-4f) 1f else node.scaleY
+        return Offset((dx * c - dy * s) / sx, (dx * s + dy * c) / sy)
+    }
+
+    /**
+     * Turns the mask layer's outline into clip anchors in the target layer's local space.
+     * Returns all contours: the first is the main loop, the rest are holes.
+     */
+    fun clipContoursFor(mask: SceneNode, target: SceneNode): List<List<PathAnchor>> {
+        val contours = maskContours(mask)
+        if (contours.isEmpty()) return emptyList()
+        return contours.map { anchors ->
+            anchors.map { a ->
+                val p = worldToLocal(target, localToWorld(mask, Offset(a.x, a.y)))
+                val inH = worldToLocal(target, localToWorld(mask, Offset(a.inX, a.inY)))
+                val outH = worldToLocal(target, localToWorld(mask, Offset(a.outX, a.outY)))
+                a.copy(x = p.x, y = p.y, inX = inH.x, inY = inH.y, outX = outH.x, outY = outH.y)
+            }
+        }
+    }
+
+    private fun maskContours(node: SceneNode): List<List<PathAnchor>> {
+        val base: List<PathAnchor>
+        if (!node.anchors.isNullOrEmpty()) {
+            base = node.anchors
+        } else {
+            base = when (node.type) {
+                NodeType.RECT, NodeType.ELLIPSE, NodeType.POLYGON, NodeType.STAR, NodeType.BLOB -> nodeToAnchors(node).first
+                else -> return emptyList()
+            }
+        }
+        if (base.size < 2) return emptyList()
+        return listOf(base) + node.extraContours.orEmpty().filter { it.size >= 2 }
+    }
+
     fun worldToLocal(node: SceneNode, world: Offset): Offset {
         val cx = node.width / 2f
         val cy = node.height / 2f
@@ -439,28 +493,6 @@ object VectorMath {
             x = rx / (if (abs(node.scaleX) < 1e-4f) 1f else node.scaleX) + cx,
             y = ry / (if (abs(node.scaleY) < 1e-4f) 1f else node.scaleY) + cy
         )
-    }
-
-    private fun nodeToWorldPolygon(node: SceneNode): List<Offset> {
-        val (anchors, closed) = nodeToAnchors(node)
-        if (!closed || anchors.size < 2) return emptyList()
-        val poly = mutableListOf<Offset>()
-        for (i in anchors.indices) {
-            val curr = anchors[i]
-            val next = anchors[(i + 1) % anchors.size]
-            if (isStraightSegment(curr, next)) {
-                poly.add(localToWorld(node, Offset(curr.x, curr.y)))
-            } else {
-                sampleCubic(
-                    Offset(curr.x, curr.y),
-                    Offset(curr.outX, curr.outY),
-                    Offset(next.inX, next.inY),
-                    Offset(next.x, next.y),
-                    12
-                ).forEach { poly.add(localToWorld(node, it)) }
-            }
-        }
-        return if (signedArea(poly) < 0f) poly.reversed() else poly
     }
 
     private fun signedArea(poly: List<Offset>): Float {
@@ -490,6 +522,147 @@ object VectorMath {
     }
 
     private data class Seg(val ax: Float, val ay: Float, val bx: Float, val by: Float)
+
+    private fun evalBool(inA: Boolean, inB: Boolean, op: BooleanOp): Boolean = when (op) {
+        BooleanOp.UNION -> inA || inB
+        BooleanOp.SUBTRACT -> inA && !inB
+        BooleanOp.INTERSECT -> inA && inB
+        BooleanOp.EXCLUDE -> inA != inB
+    }
+
+    /** Result of a boolean inside test: first shape combined with the rest in selection order. */
+    private fun insideShapes(shapes: List<List<List<Offset>>>, pt: Offset, op: BooleanOp): Boolean {
+        val flags = shapes.map { polys ->
+            var inside = false
+            for (poly in polys) if (pointInPolygon(pt, poly)) inside = !inside
+            inside
+        }
+        return when (op) {
+            BooleanOp.UNION -> flags.any { it }
+            BooleanOp.INTERSECT -> flags.all { it }
+            BooleanOp.SUBTRACT -> flags.firstOrNull() == true && flags.drop(1).none { it }
+            BooleanOp.EXCLUDE -> flags.count { it } % 2 == 1
+        }
+    }
+
+    /** Two-shape boolean (kept for existing callers). */
+    fun performBooleanOp(nodeA: SceneNode, nodeB: SceneNode, op: BooleanOp): SceneNode? =
+        performBooleanOp(listOf(nodeA, nodeB), op)
+
+    /**
+     * Boolean of two or more shapes. Curves are sampled into fine polygons, every
+     * result loop is kept (holes survive as [SceneNode.extraContours]) and loops
+     * are fitted back to smooth curves where the outline turns gently.
+     * Subtract removes every later shape from the first one.
+     */
+    fun performBooleanOp(shapes: List<SceneNode>, op: BooleanOp): SceneNode? {
+        if (shapes.size < 2) return null
+        val regions = shapes.map { nodeToWorldPolygons(it) }.filter { it.isNotEmpty() }
+        if (regions.size < 2) return null
+        val regionSegs = regions.map { polys ->
+            polys.flatMap { poly ->
+                poly.indices.map { i ->
+                    val a = poly[i]
+                    val b = poly[(i + 1) % poly.size]
+                    Seg(a.x, a.y, b.x, b.y)
+                }
+            }
+        }
+        val kept = mutableListOf<Seg>()
+        for (idx in regionSegs.indices) {
+            var split = regionSegs[idx]
+            for (other in regionSegs.indices) {
+                if (other != idx) split = splitSegments(split, regionSegs[other])
+            }
+            for (s in split) {
+                val mx = (s.ax + s.bx) / 2f
+                val my = (s.ay + s.by) / 2f
+                val dx = s.bx - s.ax
+                val dy = s.by - s.ay
+                val len = hypot(dx, dy)
+                if (len < 1e-4f) continue
+                val nx = (-dy / len) * 0.15f
+                val ny = (dx / len) * 0.15f
+                val leftRes = insideShapes(regions, Offset(mx + nx, my + ny), op)
+                val rightRes = insideShapes(regions, Offset(mx - nx, my - ny), op)
+                if (leftRes != rightRes) {
+                    val directed = if (leftRes) s else Seg(s.bx, s.by, s.ax, s.ay)
+                    val dup = kept.any { k ->
+                        (hypot(k.ax - directed.ax, k.ay - directed.ay) < 0.2f &&
+                            hypot(k.bx - directed.bx, k.by - directed.by) < 0.2f) ||
+                            (hypot(k.ax - directed.bx, k.ay - directed.by) < 0.2f &&
+                                hypot(k.bx - directed.ax, k.by - directed.ay) < 0.2f)
+                    }
+                    if (!dup) kept.add(directed)
+                }
+            }
+        }
+        if (kept.size < 3) return null
+
+        val used = BooleanArray(kept.size)
+        val loops = mutableListOf<List<Offset>>()
+        for (i in kept.indices) {
+            if (used[i]) continue
+            used[i] = true
+            val loop = mutableListOf(Offset(kept[i].ax, kept[i].ay), Offset(kept[i].bx, kept[i].by))
+            var guard = 0
+            while (guard++ < kept.size + 2) {
+                val tail = loop.last()
+                if (hypot(tail.x - loop.first().x, tail.y - loop.first().y) < 0.8f && loop.size > 3) {
+                    loop.removeAt(loop.lastIndex)
+                    break
+                }
+                var bestIdx = -1
+                var bestDist = 1.5f
+                for (j in kept.indices) {
+                    if (used[j]) continue
+                    val d = hypot(kept[j].ax - tail.x, kept[j].ay - tail.y)
+                    if (d < bestDist) {
+                        bestDist = d
+                        bestIdx = j
+                    }
+                }
+                if (bestIdx == -1) break
+                used[bestIdx] = true
+                loop.add(Offset(kept[bestIdx].bx, kept[bestIdx].by))
+            }
+            if (loop.size >= 3 && abs(signedArea(loop)) > 0.5f) loops.add(loop)
+        }
+        if (loops.isEmpty()) return null
+
+        val ordered = loops.sortedByDescending { abs(signedArea(it)) }
+        val simplified = ordered.map { simplifyPolygon(it, 0.4f) }
+        val all = simplified.flatMap { it }
+        val minX = all.minOf { it.x }
+        val minY = all.minOf { it.y }
+        val maxX = all.maxOf { it.x }
+        val maxY = all.maxOf { it.y }
+        val w = max(4f, maxX - minX)
+        val h = max(4f, maxY - minY)
+        val fitted = simplified.mapIndexed { index, loop ->
+            fitLoopAnchors(loop, minX, minY, if (index == 0) "a" else "h")
+        }
+        val result = shapes.first().copy(
+            id = uid("path"),
+            name = "${op.label} Path",
+            type = NodeType.PATH,
+            x = minX,
+            y = minY,
+            width = w,
+            height = h,
+            rotation = 0f,
+            scaleX = 1f,
+            scaleY = 1f,
+            anchors = fitted.first(),
+            anchorsModified = true,
+            extraContours = fitted.drop(1).ifEmpty { null },
+            evenOddFill = fitted.size > 1,
+            closed = true,
+            clip = null,
+            keyframes = emptyMap()
+        )
+        return result
+    }
 
     private fun segmentIntersectionT(a: Seg, b: Seg): Pair<Float, Float>? {
         val dax = a.bx - a.ax
@@ -535,107 +708,77 @@ object VectorMath {
         return out
     }
 
-    private fun evalBool(inA: Boolean, inB: Boolean, op: BooleanOp): Boolean = when (op) {
-        BooleanOp.UNION -> inA || inB
-        BooleanOp.SUBTRACT -> inA && !inB
-        BooleanOp.INTERSECT -> inA && inB
-        BooleanOp.EXCLUDE -> inA != inB
+    /** Every closed contour of the node in world space (holes included). */
+    private fun nodeToWorldPolygons(node: SceneNode): List<List<Offset>> {
+        val (anchors, closed) = nodeToAnchors(node)
+        if (!closed || anchors.size < 2) return emptyList()
+        val contours = listOf(anchors) + node.extraContours.orEmpty().filter { it.size >= 2 }
+        return contours.mapNotNull { contour ->
+            val poly = mutableListOf<Offset>()
+            for (i in contour.indices) {
+                val curr = contour[i]
+                val next = contour[(i + 1) % contour.size]
+                if (isStraightSegment(curr, next)) {
+                    poly.add(localToWorld(node, Offset(curr.x, curr.y)))
+                } else {
+                    sampleCubic(
+                        Offset(curr.x, curr.y),
+                        Offset(curr.outX, curr.outY),
+                        Offset(next.inX, next.inY),
+                        Offset(next.x, next.y),
+                        10
+                    ).forEach { poly.add(localToWorld(node, it)) }
+                }
+            }
+            if (poly.size >= 3) (if (signedArea(poly) < 0f) poly.reversed() else poly) else null
+        }
     }
 
-    fun performBooleanOp(nodeA: SceneNode, nodeB: SceneNode, op: BooleanOp): SceneNode? {
-        val polyA = nodeToWorldPolygon(nodeA)
-        val polyB = nodeToWorldPolygon(nodeB)
-        if (polyA.size < 3 || polyB.size < 3) return null
+    fun simplifyLoop(loop: List<Offset>, tolerance: Float = 0.3f): List<Offset> = simplifyPolygon(loop, tolerance)
 
-        val segsA = polyA.mapIndexed { i, p -> Seg(p.x, p.y, polyA[(i + 1) % polyA.size].x, polyA[(i + 1) % polyA.size].y) }
-        val segsB = polyB.mapIndexed { i, p -> Seg(p.x, p.y, polyB[(i + 1) % polyB.size].x, polyB[(i + 1) % polyB.size].y) }
-        val allSegs = splitSegments(segsA, segsB) + splitSegments(segsB, segsA)
+    /** Simplifies and fits a sampled closed loop (for example a glyph outline). */
+    fun fitFreeformLoop(
+        loop: List<Offset>,
+        originX: Float,
+        originY: Float,
+        idPrefix: String = "g"
+    ): List<PathAnchor> = fitLoopAnchors(simplifyPolygon(loop, 0.3f), originX, originY, idPrefix)
 
-        val kept = mutableListOf<Seg>()
-        for (s in allSegs) {
-            val mx = (s.ax + s.bx) / 2f
-            val my = (s.ay + s.by) / 2f
-            val dx = s.bx - s.ax
-            val dy = s.by - s.ay
-            val len = hypot(dx, dy)
-            if (len < 1e-4f) continue
-            val nx = (-dy / len) * 0.15f
-            val ny = (dx / len) * 0.15f
-            val leftPt = Offset(mx + nx, my + ny)
-            val rightPt = Offset(mx - nx, my - ny)
-            val leftRes = evalBool(pointInPolygon(leftPt, polyA), pointInPolygon(leftPt, polyB), op)
-            val rightRes = evalBool(pointInPolygon(rightPt, polyA), pointInPolygon(rightPt, polyB), op)
-            if (leftRes != rightRes) {
-                val directed = if (leftRes) s else Seg(s.bx, s.by, s.ax, s.ay)
-                val dup = kept.any { k ->
-                    (hypot(k.ax - directed.ax, k.ay - directed.ay) < 0.2f &&
-                        hypot(k.bx - directed.bx, k.by - directed.by) < 0.2f) ||
-                        (hypot(k.ax - directed.bx, k.ay - directed.by) < 0.2f &&
-                            hypot(k.bx - directed.ax, k.by - directed.ay) < 0.2f)
+    /** Fits a closed polygon loop with smooth anchors on gentle bends and corners on sharp turns. */
+    fun fitLoopAnchors(
+        loop: List<Offset>,
+        originX: Float,
+        originY: Float,
+        idPrefix: String = "a"
+    ): List<PathAnchor> {
+        val n = loop.size
+        if (n < 3) {
+            return loop.map { p -> PathAnchor(uid(idPrefix), p.x - originX, p.y - originY, p.x - originX, p.y - originY, p.x - originX, p.y - originY, AnchorMode.CORNER) }
+        }
+        return loop.mapIndexed { i, p ->
+            val prev = loop[(i - 1 + n) % n]
+            val next = loop[(i + 1) % n]
+            val v1x = p.x - prev.x
+            val v1y = p.y - prev.y
+            val v2x = next.x - p.x
+            val v2y = next.y - p.y
+            val len1 = hypot(v1x, v1y)
+            val len2 = hypot(v2x, v2y)
+            val x = p.x - originX
+            val y = p.y - originY
+            if (len1 < 0.05f || len2 < 0.05f) {
+                PathAnchor(uid(idPrefix), x, y, x, y, x, y, AnchorMode.CORNER)
+            } else {
+                val turn = acos(clamp((v1x * v2x + v1y * v2y) / (len1 * len2), -1f, 1f))
+                if (turn < 0.5f) {
+                    val dx = (next.x - prev.x) / 6f
+                    val dy = (next.y - prev.y) / 6f
+                    PathAnchor(uid(idPrefix), x, y, x - dx, y - dy, x + dx, y + dy, AnchorMode.SMOOTH)
+                } else {
+                    PathAnchor(uid(idPrefix), x, y, x, y, x, y, AnchorMode.CORNER)
                 }
-                if (!dup) kept.add(directed)
             }
         }
-        if (kept.size < 3) return null
-
-        val used = BooleanArray(kept.size)
-        val loops = mutableListOf<List<Offset>>()
-        for (i in kept.indices) {
-            if (used[i]) continue
-            used[i] = true
-            val loop = mutableListOf(Offset(kept[i].ax, kept[i].ay), Offset(kept[i].bx, kept[i].by))
-            var guard = 0
-            while (guard++ < kept.size + 2) {
-                val tail = loop.last()
-                if (hypot(tail.x - loop.first().x, tail.y - loop.first().y) < 0.8f && loop.size > 3) {
-                    loop.removeAt(loop.lastIndex)
-                    break
-                }
-                var bestIdx = -1
-                var bestDist = 1.5f
-                for (j in kept.indices) {
-                    if (used[j]) continue
-                    val d = hypot(kept[j].ax - tail.x, kept[j].ay - tail.y)
-                    if (d < bestDist) {
-                        bestDist = d
-                        bestIdx = j
-                    }
-                }
-                if (bestIdx == -1) break
-                used[bestIdx] = true
-                loop.add(Offset(kept[bestIdx].bx, kept[bestIdx].by))
-            }
-            if (loop.size >= 3) loops.add(loop)
-        }
-        if (loops.isEmpty()) return null
-
-        val rawLoop = simplifyPolygon(loops.maxBy { abs(signedArea(it)) }, 0.35f)
-        val minX = rawLoop.minOf { it.x }
-        val minY = rawLoop.minOf { it.y }
-        val maxX = rawLoop.maxOf { it.x }
-        val maxY = rawLoop.maxOf { it.y }
-        val w = max(4f, maxX - minX)
-        val h = max(4f, maxY - minY)
-        val anchors = rawLoop.map { p ->
-            val lx = p.x - minX
-            val ly = p.y - minY
-            PathAnchor(uid("a"), lx, ly, lx, ly, lx, ly, AnchorMode.CORNER)
-        }
-        return nodeA.copy(
-            id = uid("path"),
-            name = "${op.label} Path",
-            type = NodeType.PATH,
-            x = minX,
-            y = minY,
-            width = w,
-            height = h,
-            rotation = 0f,
-            scaleX = 1f,
-            scaleY = 1f,
-            anchors = anchors,
-            closed = true,
-            keyframes = emptyMap()
-        )
     }
 
     private fun simplifyPolygon(pts: List<Offset>, tolerance: Float): List<Offset> {

@@ -160,6 +160,24 @@ data class LinearGradientFill(
     val stops: List<GradientStop>
 )
 
+/** Radial gradient with the centre and radius in node-local fractions (0..1 of width/height). */
+@Serializable
+data class RadialGradientFill(
+    val stops: List<GradientStop>,
+    val cx: Float = 0.5f,
+    val cy: Float = 0.5f,
+    val radius: Float = 0.5f
+)
+
+/** Clip mask for one layer. Anchors are in the masked layer's local box (same space as [SceneNode.anchors]). */
+@Serializable
+data class NodeClip(
+    val id: String = "",
+    val anchors: List<PathAnchor>,
+    val extraContours: List<List<PathAnchor>> = emptyList(),
+    val evenOdd: Boolean = true
+)
+
 @Serializable
 enum class PrototypeTransition(val label: String) {
     INSTANT("Instant"),
@@ -191,8 +209,11 @@ enum class PlaybackLoopMode(val label: String) {
 @Serializable
 data class FillValue(
     val solidHex: String = "#EB631B",
-    val gradient: LinearGradientFill? = null
-)
+    val gradient: LinearGradientFill? = null,
+    val radial: RadialGradientFill? = null
+) {
+    val isGradient: Boolean get() = gradient != null || radial != null
+}
 
 @Serializable
 data class SavedComponent(
@@ -214,7 +235,12 @@ data class CopiedLayerStyle(
     val fontSize: Float? = null,
     val fontWeight: Int? = null,
     val fontFamily: String? = null,
-    val textColorHex: String? = null
+    val textColorHex: String? = null,
+    val strokeCap: String = "round",
+    val strokeJoin: String = "round",
+    val dashOn: Float = 0f,
+    val dashOff: Float = 0f,
+    val strokeAlign: String = "center"
 )
 
 enum class KeyframeProperty {
@@ -267,6 +293,18 @@ data class SceneNode(
     val extraContours: List<List<PathAnchor>>? = null,
     /** Use the even-odd fill rule for [anchors] plus [extraContours]. */
     val evenOddFill: Boolean = false,
+    /** Stroke end cap: "butt", "round" or "square". */
+    val strokeCap: String = "round",
+    /** Stroke corner join: "miter", "round" or "bevel". */
+    val strokeJoin: String = "round",
+    /** Dash length in local px. 0 means a solid stroke. */
+    val dashOn: Float = 0f,
+    /** Gap length in local px between dashes. */
+    val dashOff: Float = 0f,
+    /** Stroke position: "center", "inside" or "outside". */
+    val strokeAlign: String = "center",
+    /** Clip mask for this layer (null = no mask). */
+    val clip: NodeClip? = null,
     val text: String? = null,
     val fontSize: Float = 20f,
     val fontWeight: Int = 600,

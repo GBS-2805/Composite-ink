@@ -1,7 +1,9 @@
 package com.example.inkstudio.engine
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.PointF
 import android.graphics.RectF
 import com.example.inkstudio.model.AnchorMode
@@ -9,6 +11,8 @@ import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.LinearGradientFill
+import com.example.inkstudio.model.NodeClip
+import com.example.inkstudio.model.RadialGradientFill
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
@@ -16,13 +20,18 @@ import com.tom_roush.pdfbox.contentstream.PDFGraphicsStreamEngine
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.font.PDFont
+import com.tom_roush.pdfbox.pdmodel.font.PDVectorFont
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImage
 import com.tom_roush.pdfbox.pdmodel.graphics.shading.PDShading
 import com.tom_roush.pdfbox.pdmodel.graphics.shading.PDShadingType2
 import com.tom_roush.pdfbox.pdmodel.graphics.shading.PDShadingType3
+import com.tom_roush.pdfbox.util.Matrix as PdfMatrix
+import com.tom_roush.pdfbox.util.Vector
 import java.io.File
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
@@ -85,12 +94,13 @@ object IllustratorParser {
                 if (page.rotation != 0) {
                     warnings += "Page rotation ${page.rotation}° was not applied."
                 }
-                val fonts = runCatching { page.resources.fontNames.toList() }.getOrDefault(emptyList())
-                if (fonts.isNotEmpty()) {
-                    warnings += "Live PDF text was left out; outline the text in Illustrator or export an SVG to keep it."
+                if (engine.textGlyphCount > 0 && engine.textOutlinedCount == 0) {
+                    warnings += "Live PDF text could not be outlined (the file has no usable TrueType glyphs); outline the text in Illustrator or export an SVG to keep it."
+                } else if (engine.textGlyphCount > engine.textOutlinedCount) {
+                    warnings += "${engine.textGlyphCount - engine.textOutlinedCount} text glyphs could not be outlined; the rest came in as vector outlines."
                 }
                 if (engine.clipSeen) {
-                    warnings += "A clipping path was read, but native editable shapes do not keep a clip mask yet."
+                    warnings += "Clipping paths are imported as rectangular clip masks."
                 }
                 pages += AiPageData(
                     pageNumber = index + 1,
@@ -121,6 +131,11 @@ object IllustratorParser {
         val warnings = mutableListOf<String>()
         var clipSeen = false
             private set
+        var textGlyphCount = 0
+            private set
+        var textOutlinedCount = 0
+            private set
+        private var textOutlineCounter = 0
 
         private val pageHeight = page.cropBox.height
         private val cropX = page.cropBox.lowerLeftX
@@ -192,8 +207,8 @@ object IllustratorParser {
 
         override fun clip(windingRule: Path.FillType) {
             clipSeen = true
-            // Android's editable path model has no clip mask on a scene node yet,
-            // but shading fills still need the clip rectangle as their paint area.
+            // Clipping paths become rectangular clip masks on the painted layers, and
+            // shading fills use the clip rectangle as their paint area.
             val pathBounds = currentPathBounds()
             if (pathBounds != null) {
                 activeClipBounds = activeClipBounds?.let { old ->
@@ -270,12 +285,9 @@ object IllustratorParser {
                 warnings += "A gradient could not be read."
                 return
             }
+            val isRadial = shading is PDShadingType3
             if (shading !is PDShadingType2) {
-                warnings += if (shading is PDShadingType3) {
-                    "A radial gradient was skipped; native can store axial gradients only."
-                } else {
-                    "A non-axial gradient type was skipped; native can store axial gradients only."
-                }
+                warnings += "A non-axial gradient type was skipped; native can store linear and radial gradients only."
                 return
             }
             val colorSpace = runCatching { shading.colorSpace }.getOrNull()
@@ -285,7 +297,7 @@ object IllustratorParser {
                 return
             }
             val coords = runCatching { shading.coords.toFloatArray() }.getOrNull()
-            if (coords == null || coords.size < 4) {
+            if (coords == null || (coords.size < 4 && !isRadial) || (isRadial && coords.size < 6)) {
                 warnings += "A gradient with bad coordinates was skipped."
                 return
             }
@@ -299,25 +311,180 @@ object IllustratorParser {
                     ?: floatArrayOf(0f, 0f, 0f)
                 GradientStop(t, hex(rgb))
             }
-            val dx = end.x - start.x
-            val dy = -(end.y - start.y)
-            val angle = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
             gradientCounter++
-            nodes += SceneNode(
-                id = VectorMath.uid("ai-grad"),
-                name = "Gradient $gradientCounter",
-                type = NodeType.RECT,
-                x = bounds.left,
-                y = bounds.top,
-                width = max(1f, bounds.width()),
-                height = max(1f, bounds.height()),
-                fill = FillValue(
-                    solidHex = stops.first().colorHex,
-                    gradient = LinearGradientFill(angle = angle, stops = stops)
-                ),
-                blendMode = BlendModeType.NORMAL
-            )
+            val boxW = max(1f, bounds.width())
+            val boxH = max(1f, bounds.height())
+            if (isRadial) {
+                val centerPdf = matrix.transformPoint(coords[4], coords[5])
+                val centerX = pageX(centerPdf.x)
+                val centerY = pageY(centerPdf.y)
+                val m = matrix
+                val det = abs(m.getValue(0, 0) * m.getValue(1, 1) - m.getValue(0, 1) * m.getValue(1, 0))
+                val radiusPx = max(1f, coords[4].let { r -> r * kotlin.math.sqrt(det.toDouble()).toFloat() })
+                val node = SceneNode(
+                    id = VectorMath.uid("ai-grad"),
+                    name = "Radial Gradient $gradientCounter",
+                    type = NodeType.RECT,
+                    x = bounds.left,
+                    y = bounds.top,
+                    width = boxW,
+                    height = boxH,
+                    fill = FillValue(
+                        solidHex = stops.first().colorHex,
+                        radial = RadialGradientFill(
+                            stops = stops,
+                            cx = (centerX - bounds.left) / boxW,
+                            cy = (centerY - bounds.top) / boxH,
+                            radius = radiusPx / max(boxW, boxH)
+                        )
+                    ),
+                    blendMode = BlendModeType.NORMAL
+                )
+                nodes += withClip(node)
+            } else {
+                val dx = end.x - start.x
+                val dy = -(end.y - start.y)
+                val angle = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+                val node = SceneNode(
+                    id = VectorMath.uid("ai-grad"),
+                    name = "Gradient $gradientCounter",
+                    type = NodeType.RECT,
+                    x = bounds.left,
+                    y = bounds.top,
+                    width = boxW,
+                    height = boxH,
+                    fill = FillValue(
+                        solidHex = stops.first().colorHex,
+                        gradient = LinearGradientFill(angle = angle, stops = stops)
+                    ),
+                    blendMode = BlendModeType.NORMAL
+                )
+                nodes += withClip(node)
+            }
             endPath()
+        }
+
+        /** Text: every glyph with TrueType outlines becomes an even-odd vector path layer. */
+        override fun showGlyph(
+            textRenderingMatrix: PdfMatrix,
+            font: PDFont,
+            code: Int,
+            unicode: String?,
+            displacement: Vector?
+        ) {
+            textGlyphCount++
+            val vectorFont = font as? PDVectorFont ?: return
+            val glyphPath = runCatching { vectorFont.getPath(code) }.getOrNull() ?: return
+            if (glyphPath.isEmpty) return
+            val glyphBounds = runCatching { android.graphics.RectF().also { glyphPath.computeBounds(it, true) } }.getOrNull()
+            if (glyphBounds == null || glyphBounds.width() <= 0.01f || glyphBounds.height() <= 0.01f) return
+            val fontMatrix = runCatching { font.fontMatrix }.getOrNull() ?: return
+            val combined = runCatching { textRenderingMatrix.multiply(fontMatrix) }.getOrNull() ?: return
+            val at = Matrix()
+            at.setValues(
+                floatArrayOf(
+                    combined.getValue(0, 0), combined.getValue(1, 0), combined.getValue(2, 0) - cropX,
+                    -combined.getValue(0, 1), -combined.getValue(1, 1), pageHeight + cropY - combined.getValue(2, 1),
+                    0f, 0f, 1f
+                )
+            )
+            val placed = Path(glyphPath)
+            placed.transform(at)
+            val contours = pathToContours(placed)
+            if (contours.isEmpty()) return
+            val loops = contours.map { VectorMath.simplifyLoop(it) }.filter { it.size >= 3 }
+            if (loops.isEmpty()) return
+            val ordered = loops.sortedByDescending { abs(signedLoopArea(it)) }
+            val all = ordered.flatten()
+            val minX = all.minOf { it.x }
+            val minY = all.minOf { it.y }
+            val maxX = all.maxOf { it.x }
+            val maxY = all.maxOf { it.y }
+            val fitted = ordered.mapIndexed { index, loop ->
+                VectorMath.fitLoopAnchors(loop, minX, minY, if (index == 0) "t" else "th")
+            }
+            val hex = fillHex(graphicsState.nonStrokingColor)
+            textOutlineCounter++
+            val node = SceneNode(
+                id = VectorMath.uid("ai-text"),
+                name = "Text Outline $textOutlineCounter",
+                type = NodeType.PATH,
+                x = minX,
+                y = minY,
+                width = max(1f, maxX - minX),
+                height = max(1f, maxY - minY),
+                fill = FillValue(hex),
+                strokeHex = "transparent",
+                strokeWidth = 0f,
+                anchors = fitted.first(),
+                anchorsModified = true,
+                extraContours = fitted.drop(1).ifEmpty { null },
+                evenOddFill = fitted.size > 1,
+                closed = true
+            )
+            textOutlinedCount++
+            nodes += withClip(node)
+        }
+
+        private fun signedLoopArea(loop: List<androidx.compose.ui.geometry.Offset>): Float {
+            var area = 0f
+            for (i in loop.indices) {
+                val a = loop[i]
+                val b = loop[(i + 1) % loop.size]
+                area += a.x * b.y - b.x * a.y
+            }
+            return area / 2f
+        }
+
+        private fun pathToContours(path: Path): List<List<androidx.compose.ui.geometry.Offset>> {
+            val out = mutableListOf<List<androidx.compose.ui.geometry.Offset>>()
+            val measure = PathMeasure(path, false)
+            try {
+                var guard = 0
+                do {
+                    val len = measure.length
+                    if (len > 0.25f) {
+                        val steps = (len / 2.5f).roundToInt().coerceIn(8, 400)
+                        val pts = ArrayList<androidx.compose.ui.geometry.Offset>(steps)
+                        val pos = FloatArray(2)
+                        for (i in 0 until steps) {
+                            val d = len * i / steps
+                            if (measure.getPosTan(d, pos, null)) {
+                                pts.add(androidx.compose.ui.geometry.Offset(pos[0], pos[1]))
+                            }
+                        }
+                        if (pts.size >= 3) out.add(pts)
+                    }
+                } while (measure.nextContour() && guard++ < 64)
+            } finally {
+                runCatching { measure.setPath(null, false) }
+            }
+            return out
+        }
+
+        /** Rectangular clip mask for a painted layer when the PDF clip is smaller than the layer. */
+        private fun withClip(node: SceneNode): SceneNode {
+            val clip = currentClipBounds() ?: return node
+            val left = max(node.x, clip.left)
+            val top = max(node.y, clip.top)
+            val right = min(node.x + node.width, clip.right)
+            val bottom = min(node.y + node.height, clip.bottom)
+            if (right - left < 0.5f || bottom - top < 0.5f) return node
+            val covers = left <= node.x + 0.01f && top <= node.y + 0.01f &&
+                right >= node.x + node.width - 0.01f && bottom >= node.y + node.height - 0.01f
+            if (covers) return node
+            val lx = left - node.x
+            val ty = top - node.y
+            val rx = right - node.x
+            val by = bottom - node.y
+            fun a(x: Float, y: Float) = PathAnchor(VectorMath.uid("ai-c"), x, y, x, y, x, y, AnchorMode.CORNER)
+            return node.copy(
+                clip = NodeClip(
+                    id = "ai-clip",
+                    anchors = listOf(a(lx, ty), a(rx, ty), a(rx, by), a(lx, by)),
+                    evenOdd = true
+                )
+            )
         }
 
         private fun paint(fill: Boolean, stroke: Boolean) {
@@ -355,13 +522,14 @@ object IllustratorParser {
                         opacity = 1f
                     )
                 )
-                nodes += if (fill && !stroke) {
+                val styled = if (fill && !stroke) {
                     node.copy(fill = FillValue(fillColor), strokeWidth = 0f)
                 } else if (!fill && stroke) {
                     node.copy(fill = FillValue("transparent"), strokeHex = strokeColor)
                 } else {
                     node
                 }
+                nodes += withClip(styled)
             }
             contours.clear()
             current = null

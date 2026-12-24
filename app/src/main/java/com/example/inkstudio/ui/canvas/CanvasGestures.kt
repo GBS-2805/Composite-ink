@@ -581,6 +581,7 @@ data class CanvasGestureContext(
 sealed class CanvasGestureAction {
     data class SetViewport(val viewport: CanvasViewport) : CanvasGestureAction()
     data class Select(val ids: List<String>) : CanvasGestureAction()
+    data class SelectAnchor(val index: Int) : CanvasGestureAction()
     data class SetNodes(val nodes: List<SceneNode>, val recordHistory: Boolean) : CanvasGestureAction()
     data class SetGuides(val guides: List<SmartGuide>) : CanvasGestureAction()
     data class SetMarquee(val rect: CanvasRect?) : CanvasGestureAction()
@@ -1020,6 +1021,7 @@ class CanvasGestureMachine {
                         return actions
                     }
                     lastAnchorTap = AnchorTapRecord(idx = anchorIdx, time = timeMs)
+                    actions += CanvasGestureAction.SelectAnchor(anchorIdx)
                     interaction = Interaction(
                         mode = CanvasGestureMode.ANCHOR,
                         startScreen = p,
