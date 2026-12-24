@@ -861,12 +861,18 @@ fun VectorCanvasView(
                         )
                     }
                     state.artboards.forEach { board ->
+                        // Phase G1: neighbour pages draw at low detail; the current page draws full detail.
+                        val isNeighbourPage = state.pages.size > 1 && board.id != state.activeArtboardId
                         clipRect(
                             left = board.x,
                             top = board.y,
                             right = board.x + board.width,
                             bottom = board.y + board.height
                         ) {
+                            if (isNeighbourPage) {
+                                drawLowDetailPage(board, state)
+                                return@clipRect
+                            }
                             if (state.showOnionSkin) {
                                 val offsets = listOf(-240L to 0.14f, -120L to 0.24f, 120L to 0.16f)
                                 state.nodes.forEachIndexed { idx, node ->
@@ -2280,4 +2286,55 @@ private fun UriImageLayer(
             Text("IMG", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+
+/**
+ * Phase G1: a neighbour page drawn at low detail: flat fills (no gradients, shadows, strokes
+ * or images) and text as two bars, with a light veil over the page so it reads as a preview.
+ * The current page keeps the full renderer.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLowDetailPage(
+    board: com.example.inkstudio.model.Artboard,
+    state: StudioUiState
+) {
+    val dark = state.themeDark
+    val fallback = if (dark) Color(0xFFF4F4F5) else Color(0xFF121211)
+    state.nodes.forEach { node ->
+        val owner = node.artboardId.ifBlank { state.activeArtboardId }
+        if (owner != board.id || !node.visible) return@forEach
+        val col = runCatching { Color(android.graphics.Color.parseColor(node.fill.solidHex)) }.getOrNull() ?: fallback
+        val alpha = (0.46f * node.opacity.coerceIn(0f, 1f)).coerceAtLeast(0.05f)
+        val dim = col.copy(alpha = alpha)
+        if (node.type == NodeType.TEXT) {
+            val barH = (node.height * 0.32f).coerceAtLeast(2f)
+            drawRoundRect(
+                color = dim,
+                topLeft = Offset(node.x, node.y + node.height * 0.16f),
+                size = Size(node.width * 0.82f, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
+            )
+            drawRoundRect(
+                color = dim.copy(alpha = alpha * 0.7f),
+                topLeft = Offset(node.x, node.y + node.height * 0.60f),
+                size = Size(node.width * 0.56f, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
+            )
+        } else {
+            val r = node.cornerRadius.coerceIn(0f, minOf(node.width, node.height) / 2f)
+            drawRoundRect(
+                color = dim,
+                topLeft = Offset(node.x, node.y),
+                size = Size(node.width.coerceAtLeast(0f), node.height.coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(r, r)
+            )
+        }
+    }
+    // Soft veil over the neighbour page.
+    val veil = if (dark) Color(0xFF0E0E10) else Color(0xFFF9F9F9)
+    drawRect(
+        color = veil.copy(alpha = 0.36f),
+        topLeft = Offset(board.x, board.y),
+        size = Size(board.width, board.height)
+    )
 }

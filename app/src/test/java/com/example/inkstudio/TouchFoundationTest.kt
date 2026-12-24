@@ -222,6 +222,28 @@ class TouchFoundationTest {
     }
 
     @Test
+    fun routerDragKeepsAChildThatWasSelectedAloneByTheLayersSheet() {
+        val r = GestureRouter()
+        val nodes = listOf(node("a", group = "g"), node("b", x = 200f, group = "g"), node("c", x = 400f))
+        // Layers sheet selected child "a" alone; the finger starts on sibling "b".
+        r.down(RouterTool.SELECT, 220f, 120f, 1, 0L, nodes, listOf("a"))
+        val out = r.move(250f, 140f, 1, 20L)
+        assertTrue("no re-selection to the whole group", out.none { it is RouterAction.Select })
+        val move = out.filterIsInstance<RouterAction.MoveSelection>().single()
+        assertEquals(30f, move.dxDp)
+        assertEquals(20f, move.dyDp)
+        // A tap on the group keeps the lone child selected too.
+        val r3 = GestureRouter()
+        val out3 = tap(r3, RouterTool.SELECT, 220f, 120f, 0L, nodes, listOf("a"))
+        assertEquals(listOf("a"), out3.filterIsInstance<RouterAction.Select>().single().ids)
+        // Without a lone child selected, grabbing a member takes the whole group as before.
+        val r2 = GestureRouter()
+        r2.down(RouterTool.SELECT, 220f, 120f, 1, 0L, nodes, listOf("c"))
+        val out2 = r2.move(250f, 120f, 1, 20L)
+        assertEquals(listOf("a", "b"), out2.filterIsInstance<RouterAction.Select>().single().ids)
+    }
+
+    @Test
     fun routerDragUnselectedItemSelectsItFirstThenMovesIt() {
         val r = GestureRouter()
         val nodes = listOf(node("a"), node("b", 200f, 100f))

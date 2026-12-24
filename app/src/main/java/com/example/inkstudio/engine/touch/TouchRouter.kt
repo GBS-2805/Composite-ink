@@ -71,6 +71,8 @@ class GestureRouter {
     private var pendingWasSelected = false
     private var pendingSelection: List<String> = emptyList()
     private var pendingWant: List<String> = emptyList()
+    /** Set when a gesture starts on a group whose one child is already selected alone. */
+    private var pendingLoneChild: String? = null
     private var nodesAtDown: List<RouterNode> = emptyList()
 
     private var marqueeStartX = 0f
@@ -105,6 +107,7 @@ class GestureRouter {
         pending = Pending.NONE
         pendingSelection = emptyList()
         pendingWant = emptyList()
+        pendingLoneChild = null
         hitNodeId = null
         longPressFired = false
         marqueeRect = null
@@ -155,6 +158,7 @@ class GestureRouter {
         lastY = y
         longPressFired = false
         pendingSelection = selectedIds
+        pendingLoneChild = null
         nodesAtDown = nodes
 
         when (tool) {
@@ -184,6 +188,11 @@ class GestureRouter {
 
         if (hit.kind == HitKind.NODE && hit.nodeId != null) {
             val node = nodes.firstOrNull { it.id == hit.nodeId } ?: return actions
+            // A child that the Layers sheet picked alone keeps the drag to itself: pulling on
+            // any part of its group moves that child only. Every other grab takes the group.
+            val alone = selectedIds.singleOrNull()?.let { sel -> nodes.firstOrNull { it.id == sel } }
+                ?.takeIf { it.groupId != null && it.groupId == node.groupId }?.id
+            pendingLoneChild = alone
             val want = if (node.groupId != null) {
                 nodes.filter { it.groupId == node.groupId }.map { it.id }
             } else {
@@ -206,7 +215,7 @@ class GestureRouter {
                 return actions
             }
             hitNodeId = node.id
-            pendingWasSelected = node.id in selectedIds
+            pendingWasSelected = alone != null || node.id in selectedIds
             pendingWant = want
             pending = Pending.ITEM
             mode = Mode.PENDING
@@ -387,7 +396,7 @@ class GestureRouter {
                     Pending.ITEM -> {
                         val id = hitNodeId
                         if (id != null) {
-                            actions += RouterAction.Select(pendingWant)
+                            actions += RouterAction.Select(pendingLoneChild?.let { listOf(it) } ?: pendingWant)
                             lastTap = TapRecord(timeMs, downX, downY, id, valid = true)
                             lastEmptyTap = TapRecord()
                         }
@@ -457,6 +466,7 @@ class GestureRouter {
         pending = Pending.NONE
         pendingSelection = emptyList()
         pendingWant = emptyList()
+        pendingLoneChild = null
         hitNodeId = null
         longPressFired = false
         marqueeRect = null

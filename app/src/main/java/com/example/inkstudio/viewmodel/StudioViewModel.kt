@@ -41,6 +41,7 @@ import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.data.LoadedBoard
 import com.example.inkstudio.data.MotionSnapshot
+import com.example.inkstudio.data.PageModel
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.data.SavedStyleSet
@@ -105,6 +106,7 @@ import com.example.inkstudio.model.PrototypeTransition
 import com.example.inkstudio.model.SavedComponent
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.LayerGroup
+import com.example.inkstudio.model.Page
 import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.MotionAtomType
@@ -153,6 +155,9 @@ data class StudioUiState(
     val nodes: List<SceneNode> = KitsRepository.createInitialScene(KitsRepository.STARTER_TOKENS)
         .map { it.copy(artboardId = KitsRepository.ARTBOARD_PRESETS.first().id) },
     val groups: List<LayerGroup> = emptyList(),
+    /** Phase G1: document pages, one per artboard, in page order. */
+    val pages: List<Page> = emptyList(),
+    val pageSheetOpen: Boolean = false,
     val boards: List<BoardMeta> = emptyList(),
     val activeBoardId: String = "",
     val selectedIds: List<String> = emptyList(),
@@ -375,6 +380,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     activeArtboardId = loaded.file.project.activeArtboardId,
                     tokens = loaded.file.project.tokens,
                     groups = loaded.file.project.groups,
+                    pages = PageModel.normalize(ArtboardScene.sizedAll(loaded.file.project.artboards), loaded.file.project.pages),
                     motion = loaded.file.project.motion.toState(),
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
@@ -462,7 +468,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         activeArtboardId = state.activeArtboardId,
         tokens = state.tokens,
         groups = state.groups,
-        motion = MotionSnapshot.from(state.motion)
+        motion = MotionSnapshot.from(state.motion),
+        pages = PageModel.normalize(state.artboards, state.pages)
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -1527,7 +1534,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups))
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
@@ -1553,7 +1560,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages))
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1563,6 +1570,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeArtboardId = prev.activeArtboardId,
                 tokens = prev.tokens,
                 groups = prev.groups,
+                pages = PageModel.normalize(prev.artboards, prev.pages),
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -1576,7 +1584,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1586,6 +1594,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeArtboardId = next.activeArtboardId,
                 tokens = next.tokens,
                 groups = next.groups,
+                pages = PageModel.normalize(next.artboards, next.pages),
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 editingTextNodeId = null
@@ -1705,9 +1714,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val vp = CanvasViewportMath.fitBoard(
             metrics.widthPixels / metrics.density,
             metrics.heightPixels / metrics.density,
-            _uiState.value.artboard
+            fitTargetFor(_uiState.value)
         )
         _uiState.update { it.copy(viewport = vp) }
+    }
+
+    /**
+     * Phase G1: a single-page document fits its page exactly as before. With more pages the
+     * fit leaves a peek of the neighbour page on each existing side, so neighbours show at
+     * low detail beside the current page.
+     */
+    private fun fitTargetFor(s: StudioUiState): Artboard {
+        val ab = s.artboard
+        if (s.pages.size <= 1) return ab
+        val idx = PageModel.indexOf(s.pages, ab.id)
+        if (idx < 0) return ab
+        // A peek of a neighbour on both sides keeps the page centred and the neighbours visible
+        // (the first page has no left neighbour and the last page has no right neighbour).
+        val peek = ab.width * 0.24f
+        return ab.copy(x = ab.x - peek, width = ab.width + peek * 2f)
     }
 
     fun toggleSheet(tab: SheetTab) {
@@ -1739,7 +1764,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val vp = CanvasViewportMath.fitBoard(
             metrics.widthPixels / metrics.density,
             metrics.heightPixels / metrics.density,
-            _uiState.value.artboard
+            fitTargetFor(_uiState.value)
         )
         _uiState.update { it.copy(viewport = vp) }
         if (announce) announce("Zoomed to fit board")
@@ -2004,7 +2029,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             device = frame?.id ?: "",
             deviceFinish = ""
         )
-        _uiState.update { it.copy(artboards = next) }
+        _uiState.update { it.copy(artboards = next, pages = PageModel.normalize(next, it.pages)) }
         if (frame != null) rememberDevice(frame.id)
         // A device preset changes the board size and adds a frame around it;
         // refit so the whole mockup stays visible right away.
@@ -2055,6 +2080,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val added = next.last()
             s.copy(
                 artboards = next,
+                pages = PageModel.normalize(next, s.pages),
                 activeArtboardId = added.id,
                 selectedIds = emptyList(),
                 editingTextNodeId = null
@@ -2082,6 +2108,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val remaining = cur.nodes.filterNot { it.artboardId == id }
             cur.copy(
                 artboards = left,
+                pages = PageModel.normalize(left, cur.pages),
                 activeArtboardId = nextActive,
                 nodes = remaining,
                 groups = LayerTree.pruneGroups(cur.groups, remaining),
@@ -2096,6 +2123,199 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun selectArtboard(id: String) {
         if (_uiState.value.artboards.none { it.id == id }) return
         _uiState.update { it.copy(activeArtboardId = id, selectedIds = emptyList(), editingTextNodeId = null) }
+    }
+
+    // ---- Phase G1: pages ----------------------------------------------------------------
+
+    /** Opens or closes the page sheet (thumbnails and page actions). */
+    fun setPageSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(pageSheetOpen = open) }
+    }
+
+    fun togglePageSheet() {
+        _uiState.update { it.copy(pageSheetOpen = !it.pageSheetOpen) }
+    }
+
+    /** Index of the active page (0-based), or 0 when the list is empty. */
+    fun activePageIndex(): Int = PageModel.indexOf(_uiState.value.pages, _uiState.value.activeArtboardId).coerceAtLeast(0)
+
+    /** Switches to page [index], clears the selection and refits. Out of range does nothing. */
+    fun goToPage(index: Int) {
+        val s = _uiState.value
+        val target = s.pages.getOrNull(index) ?: return
+        if (target.id == s.activeArtboardId) return
+        _uiState.update { it.copy(activeArtboardId = target.id, selectedIds = emptyList(), editingTextNodeId = null, activeSheet = null) }
+        fitBoard(announce = false)
+        announce("Page ${index + 1} of ${s.pages.size}")
+    }
+
+    fun previousPage() {
+        goToPage(activePageIndex() - 1)
+    }
+
+    fun nextPage() {
+        goToPage(activePageIndex() + 1)
+    }
+
+    /** Adds a page of the same size as the current one at the end of the document. One undo step. */
+    fun addPage() {
+        val s = _uiState.value
+        val src = s.artboard
+        val id = VectorMath.uid("pg")
+        val name = PageModel.uniqueName("Page ${s.pages.size + 1}", s.pages)
+        val preset = Artboard(
+            id = id,
+            name = name,
+            width = src.width,
+            height = src.height,
+            backgroundHex = src.backgroundHex,
+            group = src.group,
+            tags = src.tags
+        )
+        pushSnapshot()
+        val artboards = PageModel.layOut(ArtboardScene.add(s.artboards, preset, id))
+        val newPage = PageModel.newPage(id, name, src.width, src.height)
+        val pages = PageModel.normalize(artboards, s.pages + newPage)
+        _uiState.update {
+            it.copy(
+                artboards = artboards,
+                pages = pages,
+                activeArtboardId = id,
+                selectedIds = emptyList(),
+                editingTextNodeId = null,
+                activeSheet = null
+            )
+        }
+        fitBoard(announce = false)
+        announce("Added page ${PageModel.indexOf(pages, id) + 1} of ${pages.size}", undoable = true)
+    }
+
+    /** Copies the page, its layers and its groups right after it. One undo step. */
+    fun duplicatePage(sourceId: String = _uiState.value.activeArtboardId) {
+        val s = _uiState.value
+        val ordered = PageModel.normalize(s.artboards, s.pages)
+        val srcIdx = PageModel.indexOf(ordered, sourceId)
+        if (srcIdx < 0) return
+        val srcBoard = s.artboards.first { it.id == sourceId }
+        val srcPage = ordered[srcIdx]
+        val newId = VectorMath.uid("pg")
+        val baseName = "${srcPage.name} copy"
+        val used = s.pages.map { it.name } + s.artboards.map { it.name }
+        var name = baseName
+        var suffix = 2
+        while (name in used) { name = "$baseName $suffix"; suffix++ }
+
+        val firstBoardId = s.artboards.first().id
+        val copies = s.nodes.filter { it.artboardId == sourceId || (it.artboardId.isBlank() && sourceId == firstBoardId) }
+        val groupRemap = LinkedHashMap<String, String>()
+        copies.forEach { n -> n.groupId?.let { if (it !in groupRemap) groupRemap[it] = VectorMath.uid("grp") } }
+        val newGroups = s.groups.filter { it.id in groupRemap }.map { g ->
+            g.copy(
+                id = groupRemap[g.id]!!,
+                parentGroupId = g.parentGroupId?.let { p -> groupRemap[p] ?: p },
+                collapsed = false
+            )
+        }
+        // The copy sits at its own place on the board: shift the copied layers by the move
+        // of their page so they stay inside the new page frame.
+        val rawBoards = s.artboards.toMutableList().also { it.add(srcIdx + 1, srcBoard.copy(id = newId, name = name)) }
+        val artboards = PageModel.layOut(rawBoards)
+        val newBoard = artboards.first { it.id == newId }
+        val dx = newBoard.x - srcBoard.x
+        val dy = newBoard.y - srcBoard.y
+        val newNodes = copies.map { n ->
+            val prefix = n.id.substringBefore('_').ifBlank { "n" }
+            n.copy(
+                id = VectorMath.uid(prefix),
+                x = n.x + dx,
+                y = n.y + dy,
+                artboardId = newId,
+                groupId = n.groupId?.let { groupRemap[it] }
+            )
+        }
+
+        pushSnapshot()
+        val rawPages = ordered.toMutableList().also { it.add(srcIdx + 1, srcPage.copy(id = newId, name = name)) }
+        val pages = PageModel.normalize(artboards, rawPages)
+        _uiState.update { cur ->
+            cur.copy(
+                artboards = artboards,
+                pages = pages,
+                nodes = cur.nodes + newNodes,
+                groups = cur.groups + newGroups,
+                activeArtboardId = newId,
+                selectedIds = emptyList(),
+                editingTextNodeId = null,
+                activeSheet = null
+            )
+        }
+        fitBoard(announce = false)
+        announce("Duplicated ${srcPage.name}", undoable = true)
+    }
+
+    /** Moves page [id] by [by] places (-1 earlier, +1 later). One undo step. */
+    fun reorderPage(id: String, by: Int) {
+        val s = _uiState.value
+        val pages0 = PageModel.normalize(s.artboards, s.pages)
+        val from = PageModel.indexOf(pages0, id)
+        if (from < 0) return
+        val to = (from + by).coerceIn(0, pages0.lastIndex)
+        if (to == from) return
+        pushSnapshot()
+        val artboards = PageModel.layOut(PageModel.reorderArtboards(s.artboards, id, to))
+        val pages = PageModel.normalize(artboards, PageModel.reorder(pages0, id, to))
+        _uiState.update { it.copy(artboards = artboards, pages = pages) }
+        fitBoard(announce = false)
+        announce("Moved page to position ${to + 1} of ${pages.size}", undoable = true)
+    }
+
+    /** Deletes page [id] with its layers. The last page cannot be deleted. One undo step. */
+    fun deletePage(id: String = _uiState.value.activeArtboardId) {
+        val s = _uiState.value
+        val ordered = PageModel.normalize(s.artboards, s.pages)
+        val idx = PageModel.indexOf(ordered, id)
+        if (idx < 0) return
+        if (ordered.size <= 1) {
+            announce("Keep at least one page")
+            return
+        }
+        val target = ordered[idx]
+        val firstBoardId = s.artboards.first().id
+        pushSnapshot()
+        val left = PageModel.layOut(s.artboards.filterNot { it.id == id })
+        val pages = PageModel.normalize(left, ordered.filterNot { it.id == id })
+        val remaining = s.nodes.filterNot { it.artboardId == id || (it.artboardId.isBlank() && id == firstBoardId) }
+        val nextActive = if (s.activeArtboardId == id) pages.getOrNull(idx.coerceAtMost(pages.lastIndex))?.id ?: pages.first().id else s.activeArtboardId
+        _uiState.update { cur ->
+            cur.copy(
+                artboards = left,
+                pages = pages,
+                activeArtboardId = nextActive,
+                nodes = remaining,
+                groups = LayerTree.pruneGroups(cur.groups, remaining),
+                selectedIds = emptyList(),
+                editingTextNodeId = null
+            )
+        }
+        fitBoard(announce = false)
+        announce("Deleted ${target.name}", undoable = true)
+    }
+
+    /** Sets print margins and bleed on page [id]. One undo step. */
+    fun updatePageMargins(id: String, margin: Float? = null, bleed: Float? = null) {
+        val s = _uiState.value
+        val pages0 = PageModel.normalize(s.artboards, s.pages)
+        val idx = PageModel.indexOf(pages0, id)
+        if (idx < 0) return
+        val old = pages0[idx]
+        val m = (margin ?: old.marginTop).coerceIn(0f, 400f)
+        val b = (bleed ?: old.bleed).coerceIn(0f, 100f)
+        if (old.marginTop == m && old.marginLeft == m && old.marginRight == m && old.marginBottom == m && old.bleed == b) return
+        pushSnapshot()
+        val next = pages0.toMutableList()
+        next[idx] = old.copy(marginTop = m, marginRight = m, marginBottom = m, marginLeft = m, bleed = b)
+        _uiState.update { it.copy(pages = next) }
+        announce("Page margins ${Math.round(m)} px, bleed ${Math.round(b)} px", undoable = true)
     }
 
     fun applyTokens(tokens: DesignTokens) {
@@ -3579,6 +3799,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeArtboardId = activeId,
                 tokens = project.tokens,
                 groups = project.groups,
+                pages = PageModel.normalize(ArtboardScene.sizedAll(project.artboards), project.pages),
+                pageSheetOpen = false,
                 motion = project.motion.toState(),
                 boards = boards,
                 activeBoardId = file.id,
@@ -3692,6 +3914,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 artboards = if (id == s.activeBoardId) {
                     s.artboards.mapIndexed { index, board -> if (index == 0) board.copy(name = name) else board }
                 } else s.artboards
+                , pages = if (id == s.activeBoardId) {
+                    PageModel.normalize(s.artboards.mapIndexed { index, board -> if (index == 0) board.copy(name = name) else board }, s.pages)
+                } else s.pages
             )
         }
         viewModelScope.launch {
@@ -4158,9 +4383,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val selected = importNodes.filter { it.artboardId.ifBlank { nextActive } == nextActive }
                 .map { it.id }
                 .ifEmpty { importNodes.map { it.id } }
+            val nextArtboards = s.artboards + ArtboardScene.sizedAll(artwork.artboards)
             s.copy(
                 nodes = nodes,
-                artboards = s.artboards + ArtboardScene.sizedAll(artwork.artboards),
+                artboards = nextArtboards,
+                pages = PageModel.normalize(nextArtboards, s.pages),
                 groups = LayerTree.pruneGroups(s.groups + importGroups, nodes),
                 activeArtboardId = nextActive,
                 selectedIds = selected,
