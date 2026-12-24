@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -468,6 +469,7 @@ fun InkStudioApp(
                                 onClearAtomPick = vm::clearAtomPick,
                                 onExitAtomMode = vm::exitAtomMode,
                                 onCanvasSizeChange = vm::setCanvasSize,
+                                onCanvasOriginChange = vm::setCanvasOrigin,
                                 onMovePinnedGuide = vm::movePinnedGuide,
                                 onRemovePinnedGuide = vm::removePinnedGuide,
                                 onUpdateGradient = vm::updateGradientFill,
@@ -526,7 +528,7 @@ fun InkStudioApp(
                                 // also sits over the right end of the Review resource line.
                                 AssetYardTab(
                                     themeDark = state.themeDark,
-                                    onClick = { vm.openSheet(SheetTab.IMAGES) },
+                                    onClick = { vm.openSheet(SheetTab.DRIVE) },
                                     modifier = Modifier.fillMaxSize()
                                 )
 
@@ -1110,6 +1112,29 @@ fun InkStudioApp(
                     vm = vm,
                     isExpandedPane = false
                 )
+            }
+
+            // Floating ghost while a Drive asset is dragged from the Asset Yard toward the canvas.
+            val activeDriveDrag = state.driveDrag
+            if (activeDriveDrag != null) {
+                val ghostShape = RoundedCornerShape(16.dp)
+                Box(
+                    modifier = Modifier
+                        .offset(x = (activeDriveDrag.x - 34f).dp, y = (activeDriveDrag.y - 34f).dp)
+                        .size(68.dp)
+                        .clip(ghostShape)
+                        .background(Color(0xE6141418))
+                        .border(1.5.dp, Color(0xFFE2B6F6), ghostShape)
+                        .testTag("drive_drag_ghost"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = activeDriveDrag.item.kind.badge,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             if (showSaveAsDialog) {
