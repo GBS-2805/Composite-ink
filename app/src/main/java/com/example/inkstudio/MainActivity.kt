@@ -981,6 +981,7 @@ fun InkStudioApp(
                                     onDelete = { vm.deletePage() },
                                     onMargin = { m -> vm.updatePageMargins(state.activeArtboardId, margin = m) },
                                     onBleed = { b -> vm.updatePageMargins(state.activeArtboardId, bleed = b) },
+                                    onSize = { w, h -> vm.updatePageSize(state.activeArtboardId, w, h) },
                                     onClose = { vm.setPageSheetOpen(false) },
                                     modifier = Modifier.fillMaxSize()
                                 )

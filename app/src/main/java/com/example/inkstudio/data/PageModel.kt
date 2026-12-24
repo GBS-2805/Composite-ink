@@ -13,6 +13,20 @@ object PageModel {
     const val GAP = 16f
     const val DEFAULT_MARGIN = 24f
     const val DEFAULT_BLEED = 0f
+    /** Phase G2 follow-up: allowed page size in world units. */
+    const val MIN_SIZE = 64f
+    const val MAX_SIZE = 4096f
+
+    /** One page size preset offered in the page sheet. */
+    data class SizePreset(val name: String, val width: Float, val height: Float)
+
+    val SIZE_PRESETS = listOf(
+        SizePreset("Phone", 390f, 700f),
+        SizePreset("Tall phone", 393f, 852f),
+        SizePreset("Wide phone", 430f, 932f),
+        SizePreset("Square", 1080f, 1080f),
+        SizePreset("Story", 1080f, 1920f)
+    )
 
     fun defaultsFor(ab: Artboard): Page = Page(
         id = ab.id,

@@ -79,6 +79,51 @@ class PageG1Test {
     }
 
     @Test
+    fun pageSizeEditorChangesTheActivePageOnlyAndUndoesInOneStep() {
+        val vm = readyVm()
+        vm.addPage()
+        vm.addPage()
+        val s = vm.uiState.value
+        assertEquals(3, s.pages.size)
+        val second = s.pages[1]
+        vm.goToPage(1)
+        vm.updatePageSize(second.id, 430f, 932f)
+        val after = vm.uiState.value
+        assertEquals(430f, after.pages[1].width, 0.01f)
+        assertEquals(932f, after.pages[1].height, 0.01f)
+        assertEquals("other pages keep their size", 390f, after.pages[0].width, 0.01f)
+        assertEquals(700f, after.pages[2].height, 0.01f)
+        val ab = after.artboards.first { it.id == second.id }
+        assertEquals(430f, ab.width, 0.01f)
+        assertEquals(932f, ab.height, 0.01f)
+        // Pages re-lay left to right: the third page moved right by the width change.
+        val p1 = after.artboards.first { it.id == after.pages[0].id }
+        val p2 = after.artboards.first { it.id == second.id }
+        val p3 = after.artboards.first { it.id == after.pages[2].id }
+        assertEquals(p1.x + 390f + PageModel.GAP, p2.x, 0.01f)
+        assertEquals(p2.x + 430f + PageModel.GAP, p3.x, 0.01f)
+        // Undo restores the size and the layout in one step.
+        vm.undo()
+        val u = vm.uiState.value
+        assertEquals(390f, u.pages[1].width, 0.01f)
+        assertEquals(700f, u.pages[1].height, 0.01f)
+        assertEquals(p1.x + 390f + PageModel.GAP, u.artboards.first { it.id == second.id }.x, 0.01f)
+        // Redo puts it back.
+        vm.redo()
+        assertEquals(932f, vm.uiState.value.pages[1].height, 0.01f)
+        // Out-of-range values are clamped to the allowed page size.
+        vm.updatePageSize(second.id, 10f, 99999f)
+        val c = vm.uiState.value
+        assertEquals(PageModel.MIN_SIZE, c.pages[1].width, 0.01f)
+        assertEquals(PageModel.MAX_SIZE, c.pages[1].height, 0.01f)
+        // Presets are offered and the first one is the default phone page.
+        assertEquals(390f, PageModel.SIZE_PRESETS.first().width, 0.01f)
+        assertEquals(700f, PageModel.SIZE_PRESETS.first().height, 0.01f)
+        assertTrue(PageModel.SIZE_PRESETS.size >= 3)
+        assertTrue(PageModel.SIZE_PRESETS.all { it.width in PageModel.MIN_SIZE..PageModel.MAX_SIZE && it.height in PageModel.MIN_SIZE..PageModel.MAX_SIZE })
+    }
+
+    @Test
     fun oldBoardFileWithoutPagesDecodesAndOpensAsOnePage() {
         // A minimal old project JSON: no "pages" key at all.
         val old = """

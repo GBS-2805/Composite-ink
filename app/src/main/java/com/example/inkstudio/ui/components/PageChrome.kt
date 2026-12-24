@@ -6,15 +6,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,9 +27,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -35,11 +44,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -194,6 +207,7 @@ private fun PageArrow(
  * delete for the current page, and the current page's margin and bleed. Every action is one
  * undo step. The whole card sits above the canvas; the scrim closes it.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun PageSheet(
     pages: List<Page>,
@@ -210,6 +224,7 @@ fun PageSheet(
     onDelete: () -> Unit,
     onMargin: (Float) -> Unit,
     onBleed: (Float) -> Unit,
+    onSize: (Float, Float) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -222,7 +237,10 @@ fun PageSheet(
     val active = pages.getOrNull(index)
     val boardsById = artboards.associateBy { it.id }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // imePadding on the sheet box (not the column) keeps the card's top below the top bar while
+    // the keyboard is open: the column scrolls inside the space above the keyboard.
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Box(modifier = modifier.fillMaxSize().imePadding()) {
         // Scrim: tap outside the card closes the sheet.
         Box(
             modifier = Modifier
@@ -238,7 +256,10 @@ fun PageSheet(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp)
-                .padding(bottom = 104.dp)
+                // With the keyboard open the card sits between the top bar and the keyboard and
+                // scrolls inside that space; otherwise it keeps clear of the dock.
+                .padding(top = if (keyboardOpen) 96.dp else 0.dp, bottom = if (keyboardOpen) 12.dp else 104.dp)
+                .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(20.dp))
                 .background(card)
                 .border(1.dp, line, RoundedCornerShape(20.dp))
@@ -367,8 +388,132 @@ fun PageSheet(
                     letterSpacing = 0.6.sp,
                     color = muted
                 )
+                // Page size editor: size presets and width / height fields for the active page only.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    com.example.inkstudio.data.PageModel.SIZE_PRESETS.forEachIndexed { i, preset ->
+                        val selected = Math.round(active.width) == Math.round(preset.width) &&
+                            Math.round(active.height) == Math.round(preset.height)
+                        val a11y = "Set page size to ${preset.name}, ${Math.round(preset.width)} by ${Math.round(preset.height)}"
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(if (selected) Color.Transparent else btnBg)
+                                .border(if (selected) 1.5.dp else 1.dp, if (selected) accentColor else line, RoundedCornerShape(13.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onSize(preset.width, preset.height) }
+                                .testTag("page_size_preset_$i")
+                                .semantics { contentDescription = a11y }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "${preset.name} ${Math.round(preset.width)}×${Math.round(preset.height)}",
+                                fontFamily = Jakarta,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) accentColor else ink,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                var wText by remember(active.id, active.width) { mutableStateOf(Math.round(active.width).toString()) }
+                var hText by remember(active.id, active.height) { mutableStateOf(Math.round(active.height).toString()) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SizeField(
+                        label = "W",
+                        value = wText,
+                        a11y = "Page width",
+                        tag = "page_width_field",
+                        ink = ink,
+                        muted = muted,
+                        bg = btnBg,
+                        line = line,
+                        onChange = { wText = it.filter { ch -> ch.isDigit() }.take(4) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SizeField(
+                        label = "H",
+                        value = hText,
+                        a11y = "Page height",
+                        tag = "page_height_field",
+                        ink = ink,
+                        muted = muted,
+                        bg = btnBg,
+                        line = line,
+                        onChange = { hText = it.filter { ch -> ch.isDigit() }.take(4) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    val wVal = wText.toFloatOrNull()
+                    val hVal = hText.toFloatOrNull()
+                    val canApply = wVal != null && hVal != null &&
+                        (Math.round(wVal) != Math.round(active.width) || Math.round(hVal) != Math.round(active.height))
+                    SheetBtn(
+                        label = "Apply size",
+                        a11y = "Apply page size",
+                        tag = "page_size_apply",
+                        enabled = canApply,
+                        primary = true,
+                        accent = accentColor,
+                        bg = btnBg,
+                        line = line,
+                        ink = Color.White,
+                        onClick = { if (wVal != null && hVal != null) onSize(wVal, hVal) },
+                        modifier = Modifier.weight(1.1f)
+                    )
+                }
             }
         }
+    }
+}
+
+/** Width / height field of the page size editor: numeric keyboard, 48 dp tall. */
+@Composable
+private fun SizeField(
+    label: String,
+    value: String,
+    a11y: String,
+    tag: String,
+    ink: Color,
+    muted: Color,
+    bg: Color,
+    line: Color,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(bg)
+            .border(1.dp, line, RoundedCornerShape(13.dp))
+            .padding(horizontal = 8.dp)
+    ) {
+        Text(label, fontFamily = Mono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = muted)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(color = ink, fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            cursorBrush = SolidColor(ink),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 6.dp)
+                .testTag(tag)
+                .semantics { contentDescription = a11y }
+        )
     }
 }
 
