@@ -86,9 +86,11 @@ object DriveAssets {
         val mime = mimeType.lowercase(Locale.US)
         val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
         return when {
-            mime == "image/svg+xml" || ext == "svg" -> DriveAssetKind.SVG
-            mime == "application/pdf" || ext == "pdf" -> DriveAssetKind.PDF
-            mime == "application/postscript" || mime == "application/illustrator" || ext == "ai" -> DriveAssetKind.AI
+            ext == "svg" || mime == "image/svg+xml" -> DriveAssetKind.SVG
+            // Illustrator files that are PDF compatible are often reported as application/pdf,
+            // so the extension decides between PDF and AI.
+            ext == "ai" || mime == "application/postscript" || mime == "application/illustrator" -> DriveAssetKind.AI
+            ext == "pdf" || mime == "application/pdf" -> DriveAssetKind.PDF
             mime.startsWith("image/") || ext in setOf("png", "jpg", "jpeg", "webp", "gif", "bmp") -> DriveAssetKind.IMAGE
             else -> DriveAssetKind.OTHER
         }
@@ -211,25 +213,43 @@ object DriveAssets {
         }
     }
 
-    /** Fetches a Drive thumbnail with the bearer token and caches it by file id. */
+    /**
+     * Fetches a Drive thumbnail and caches it by file id.
+     *
+     * thumbnailLink points at lh3.googleusercontent.com and is already
+     * authorized, so it is fetched without the bearer token first. If Google
+     * asks for credentials (401/403), the request is retried with the token.
+     */
     suspend fun thumbnail(token: String, item: DriveItem): ByteArray? {
         val link = item.thumbnailLink ?: return null
         synchronized(thumbLock) { thumbCache[item.id]?.let { return it } }
         return withContext(Dispatchers.IO) {
             runCatching {
-                val conn = open(token, link)
-                try {
-                    if (conn.responseCode !in 200..299) return@runCatching null
-                    val bytes = conn.inputStream.use { readLimited(it, MAX_THUMB_BYTES, "thumb") }
-                    synchronized(thumbLock) {
-                        if (thumbCache.size > 180) thumbCache.clear()
-                        thumbCache[item.id] = bytes
-                    }
-                    bytes
-                } finally {
-                    conn.disconnect()
+                val bytes = fetchThumb(token, link, withAuth = false)
+                    ?: fetchThumb(token, link, withAuth = true)
+                    ?: return@runCatching null
+                synchronized(thumbLock) {
+                    if (thumbCache.size > 180) thumbCache.clear()
+                    thumbCache[item.id] = bytes
                 }
+                bytes
             }.getOrNull()
+        }
+    }
+
+    private fun fetchThumb(token: String, link: String, withAuth: Boolean): ByteArray? {
+        val conn = try {
+            open(token, link, withAuth)
+        } catch (_: Throwable) {
+            return null
+        }
+        return try {
+            if (conn.responseCode !in 200..299) return null
+            conn.inputStream.use { readLimited(it, MAX_THUMB_BYTES, "thumb") }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            conn.disconnect()
         }
     }
 
@@ -281,13 +301,13 @@ object DriveAssets {
         else -> item.extension.ifBlank { "png" }
     }
 
-    private fun open(token: String, url: String): HttpURLConnection {
+    private fun open(token: String, url: String, withAuth: Boolean = true): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.requestMethod = "GET"
         conn.connectTimeout = TIMEOUT_MS
         conn.readTimeout = TIMEOUT_MS
         conn.instanceFollowRedirects = true
-        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (withAuth) conn.setRequestProperty("Authorization", "Bearer $token")
         conn.setRequestProperty("Accept", "application/json, image/*, */*")
         return conn
     }

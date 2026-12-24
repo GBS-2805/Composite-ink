@@ -107,6 +107,8 @@ internal fun WebDriveTab(
                 "Pick a Google account to let Asset Yard read your Drive."
             api != null && api.statusCode == 12501 ->
                 "Drive connection was cancelled."
+            api != null && api.statusCode == CommonStatusCodes.DEVELOPER_ERROR ->
+                "Google sign-in is not set up for this build. Its signing key must be registered in the Google Cloud project for the app."
             api != null && !api.message.isNullOrBlank() ->
                 "Google sign-in failed: ${api.message}"
             !error.message.isNullOrBlank() -> "Google sign-in failed: ${error.message}"
@@ -434,6 +436,18 @@ private fun DriveDemoGrid(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
+        val error = state.driveError
+        if (error != null) {
+            item(key = "demo-error", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = error,
+                    color = Color(0xFFD9534F),
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().testTag("drive_error")
+                )
+            }
+        }
         items(DriveSamples.items, key = { "demo-${it.id}" }) { item ->
             DriveAssetTile(
                 item = item,
@@ -482,17 +496,6 @@ private fun DriveDemoGrid(
                     fontSize = 10.sp,
                     lineHeight = 13.5.sp
                 )
-                val error = state.driveError
-                if (error != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = error,
-                        color = Color(0xFFD9534F),
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        modifier = Modifier.fillMaxWidth().testTag("drive_error")
-                    )
-                }
             }
         }
     }
