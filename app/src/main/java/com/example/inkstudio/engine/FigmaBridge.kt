@@ -228,6 +228,15 @@ object FigmaBridge {
         return null
     }
 
+    /** Expands a 3-digit hex colour (#RGB) to uppercase #RRGGBB. Other values stay as they are. */
+    private fun expandShortHex(value: String): String {
+        val v = value.trim()
+        if (!v.startsWith("#")) return value
+        val h = v.substring(1)
+        if (h.length != 3 || !h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return value
+        return "#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}".uppercase()
+    }
+
     fun importSvgString(svgRaw: String): List<SceneNode> {
         val text = svgRaw.trim()
         if (!text.contains("<")) return emptyList()
@@ -260,7 +269,7 @@ object FigmaBridge {
                         }
                     if (!sc.isNullOrBlank()) {
                         val id = el.getAttribute("id")
-                        if (id.isNotBlank()) gradients[id] = sc.trim()
+                        if (id.isNotBlank()) gradients[id] = expandShortHex(sc)
                         break
                     }
                 }
@@ -368,7 +377,7 @@ object FigmaBridge {
                 if (v.isNullOrBlank()) return null
                 val mm = Regex("url\\(\\s*['\"]?#([^'\")\\s]+)").find(v)
                 if (mm != null) return gradients[mm.groupValues[1]] ?: "#8a8a92"
-                return v
+                return expandShortHex(v)
             }
             val fillRaw = styled("fill") ?: el.getAttribute("fill").takeIf { it.isNotBlank() } ?: inherited("fill")
             val strokeRaw = styled("stroke") ?: el.getAttribute("stroke").takeIf { it.isNotBlank() } ?: inherited("stroke")

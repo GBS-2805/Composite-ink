@@ -374,9 +374,15 @@ object SvgExporter {
                     VectorMath.nodeToAnchors(node.copy(width = w, height = h))
                 }
                 val pathFill = if (closed) fill else "none"
+                // Extra contours from an imported compound path stay in the same <path> so holes
+                // survive the round trip; the fill rule picks winding or even-odd.
+                val extraData = node.extraContours.orEmpty().joinToString("") { contour ->
+                    pathData(contour, closed = true, cornerRadius = node.cornerRadius)
+                }
+                val fillRule = if (node.evenOddFill) " fill-rule=\"evenodd\"" else ""
                 content.append(
-                    "<path d=\"${pathData(anchors, closed, node.cornerRadius)}\" " +
-                        "fill=\"$pathFill\"" +
+                    "<path d=\"${pathData(anchors, closed, node.cornerRadius)}$extraData\" " +
+                        "fill=\"$pathFill\"$fillRule" +
                         (if (closed && fillOpacity != null) " fill-opacity=\"$fillOpacity\"" else "") +
                         "$strokeAttr/>"
                 )
@@ -667,6 +673,11 @@ object SvgExporter {
         val clean = hex.trim().removePrefix("#")
         return try {
             when (clean.length) {
+                3 -> Rgba(
+                    (hexByte(clean[0]) * 17),
+                    (hexByte(clean[1]) * 17),
+                    (hexByte(clean[2]) * 17)
+                )
                 6 -> Rgba(clean.substring(0, 2).toInt(16), clean.substring(2, 4).toInt(16), clean.substring(4, 6).toInt(16))
                 8 -> Rgba(
                     clean.substring(2, 4).toInt(16),
@@ -684,6 +695,12 @@ object SvgExporter {
     private fun color(hex: String): String {
         val c = parseColor(hex)
         return if (c.a == 0) "none" else "#${rgb(c)}"
+    }
+
+    private fun hexByte(c: Char): Int {
+        val d = Character.digit(c, 16)
+        if (d < 0) throw NumberFormatException("bad hex")
+        return d
     }
 
     private fun rgb(c: Rgba): String =

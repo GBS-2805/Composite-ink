@@ -1,6 +1,7 @@
 package com.example.inkstudio
 
 import com.example.inkstudio.engine.ExportArchive
+import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
@@ -153,6 +154,65 @@ class ExportRoundTripTest {
             .first { it.getAttribute("r") == "2.6" }
         assertEquals("1219", cam.getAttribute("cx"))
         assertEquals("417", cam.getAttribute("cy"))
+    }
+
+    @Test
+    fun donutPathKeepsItsHoleThroughImportAndExport() {
+        val svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+              <path fill-rule="evenodd" d="M 0 0 H 100 V 100 H 0 Z M 25 25 H 75 V 75 H 25 Z" fill="#000000"/>
+            </svg>
+        """.trimIndent()
+        val imported = FigmaBridge.importSvgString(svg).map { it.copy(artboardId = board.id) }
+        assertEquals(1, imported.size)
+        assertEquals(1, imported[0].extraContours!!.size)
+
+        val exported = SvgExporter.build(board, imported, SvgExporter.Options(includeBackground = false))
+        val document = parse(exported)
+        val paths = document.getElementsByTagName("path")
+        assertEquals(1, paths.length)
+        val path = paths.item(0) as org.w3c.dom.Element
+        assertEquals("evenodd", path.getAttribute("fill-rule"))
+        assertEquals("#000000", path.getAttribute("fill"))
+        val d = path.getAttribute("d")
+        assertEquals("two subpaths in one path", 2, Regex("M").findAll(d).count())
+        assertEquals("both contours closed", 2, Regex("Z").findAll(d).count())
+
+        // The exported path imports back as one node with its hole contour and even-odd rule.
+        val reimported = FigmaBridge.importSvgString(exported)
+        assertEquals(1, reimported.size)
+        val node = reimported[0]
+        assertTrue(node.closed)
+        assertTrue(node.evenOddFill)
+        assertEquals(4, node.anchors!!.size)
+        assertEquals(1, node.extraContours!!.size)
+        assertEquals(4, node.extraContours!![0].size)
+        assertEquals(25f, node.extraContours!![0].minOf { it.x }, 0.01f)
+        assertEquals(25f, node.extraContours!![0].minOf { it.y }, 0.01f)
+    }
+
+    @Test
+    fun shortHexFillsAndStrokesKeepTheirColour() {
+        val svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+              <path d="M 0 0 H 50 V 50 H 0 Z" fill="#000" stroke="#f80" stroke-width="2"/>
+            </svg>
+        """.trimIndent()
+        val imported = FigmaBridge.importSvgString(svg).map { it.copy(artboardId = board.id) }
+        assertEquals(1, imported.size)
+        assertEquals("#000000", imported[0].fill.solidHex)
+        assertEquals("#FF8800", imported[0].strokeHex)
+
+        val exported = SvgExporter.build(board, imported, SvgExporter.Options(includeBackground = false))
+        val document = parse(exported)
+        val path = document.getElementsByTagName("path").item(0) as org.w3c.dom.Element
+        assertEquals("#000000", path.getAttribute("fill"))
+        assertEquals("#FF8800", path.getAttribute("stroke"))
+
+        val reimported = FigmaBridge.importSvgString(exported)
+        assertEquals(1, reimported.size)
+        assertEquals("#000000", reimported[0].fill.solidHex)
+        assertEquals("#FF8800", reimported[0].strokeHex)
     }
 
     @Test
