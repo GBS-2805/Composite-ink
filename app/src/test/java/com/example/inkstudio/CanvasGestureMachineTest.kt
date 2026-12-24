@@ -165,7 +165,6 @@ class CanvasGestureMachineTest {
         val n = node(x = 300f, y = 50f, w = 40f, h = 40f)
         val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
         h.down(1, 20f, 700f, 1000L)
-        assertEquals(CanvasGestureMode.PAN, h.machine.mode)
         h.move(1, 70f, 730f, 1020L)
         assertEquals(50f, h.ctx.viewport.panX, 0.001f)
         assertEquals(30f, h.ctx.viewport.panY, 0.001f)
@@ -175,6 +174,7 @@ class CanvasGestureMachineTest {
         assertEquals(listOf("n"), h.ctx.selectedIds)
         assertFalse(h.actions.any { it is CanvasGestureAction.Select && it.ids.isEmpty() })
     }
+
 
     @Test
     fun singleTapOnEmptyCanvasClearsSelection() {
@@ -191,37 +191,112 @@ class CanvasGestureMachineTest {
     }
 
     @Test
-    fun doubleTapOnEmptyCanvasEmitsFitAndDoesNotStartMarquee() {
+    fun doubleTapEmptySecondTapHoldsAndDrawsMarquee() {
+        // Settled touch model: the second tap on the same empty point holds and draws the box.
         val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
-        val h = makeHarness(nodes = listOf(n))
-        // Empty point at world (20, 600) -> screen (20, 650).
-        h.down(1, 20f, 650f, 1000L)
-        h.up(1, 20f, 650f, 1040L)
-        h.down(1, 20f, 650f, 1160L)
-        assertTrue(h.actions.contains(CanvasGestureAction.ZoomToSelection))
-        assertEquals(CanvasGestureMode.NONE, h.machine.mode)
-        assertTrue(h.actions.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
-        h.up(1, 20f, 650f, 1200L)
-        assertTrue(h.actions.none { it is CanvasGestureAction.SetMarquee })
+        val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
+        // Empty point at world (20, 70) -> screen (20, 120).
+        h.down(1, 20f, 120f, 1000L)
+        h.up(1, 20f, 120f, 1040L) // single tap clears
+        assertTrue(h.ctx.selectedIds.isEmpty())
+        val beforeSecond = h.actions.size
+        h.down(1, 20f, 120f, 1100L) // second tap within the window
+        h.up(1, 20f, 120f, 1110L) // quick second tap: arms, never clears
+        val secondTap = h.actions.drop(beforeSecond)
+        assertTrue(secondTap.none { it is CanvasGestureAction.Select && it.ids.isEmpty() })
+        assertTrue(secondTap.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
+        assertTrue(h.actions.none { it is CanvasGestureAction.ZoomToSelection })
+        // Dragging on empty while armed draws the box.
+        h.ctx = h.ctx.copy(selectedIds = listOf("n"))
+        val beforeHold = h.actions.size
+        h.down(1, 20f, 120f, 1400L)
+        h.move(1, 300f, 300f, 1430L)
+        assertTrue(h.actions.drop(beforeHold).any { it is CanvasGestureAction.SetMarquee && it.rect != null })
+        h.up(1, 300f, 300f, 1460L)
+        assertEquals(listOf("n"), h.ctx.selectedIds)
+        h.actions.clear()
+        // Now the second tap is held and draws the box (from the first tap point).
+        h.ctx = h.ctx.copy(selectedIds = emptyList())
+        h.down(1, 20f, 120f, 2000L)
+        h.up(1, 20f, 120f, 2030L)
+        val beforeSecondHold = h.actions.size
+        h.down(1, 20f, 120f, 2090L) // second tap within the window
+        assertTrue(h.actions.drop(beforeSecondHold).none { it is CanvasGestureAction.Select && it.ids.isEmpty() })
+        assertTrue(h.actions.none { it is CanvasGestureAction.ZoomToSelection })
+        h.move(1, 300f, 300f, 1130L) // holding the second tap draws the box
+        assertTrue(h.actions.any { it is CanvasGestureAction.SetMarquee && it.rect != null })
+        assertTrue(h.actions.none { it is CanvasGestureAction.SetViewport })
+        h.up(1, 300f, 300f, 1160L)
+        assertEquals(listOf("n"), h.ctx.selectedIds)
+        assertTrue(h.actions.any { it is CanvasGestureAction.SetMarquee && it.rect == null })
     }
 
     @Test
+    fun quickDoubleTapEmptyArmsMarqueeForNextDragAndNeverClearsSelection() {
+        val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
+        val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
+        // Empty point at world (20, 70) -> screen (20, 120).
+        h.down(1, 20f, 120f, 1000L)
+        h.up(1, 20f, 120f, 1030L)
+        val beforeArm = h.actions.size
+        h.down(1, 20f, 120f, 1090L) // quick second tap, no drag
+        h.up(1, 20f, 120f, 1120L)
+        // The double tap must never clear the selection.
+        assertTrue(h.actions.drop(beforeArm).none { it is CanvasGestureAction.Select && it.ids.isEmpty() })
+        // Marquee is now armed for the next drag.
+        h.ctx = h.ctx.copy(selectedIds = listOf("n"))
+        val beforeDrag = h.actions.size
+        h.down(1, 20f, 120f, 1500L)
+        assertTrue(h.actions.none { it is CanvasGestureAction.SetViewport })
+        h.move(1, 300f, 300f, 1530L)
+        assertTrue(h.actions.drop(beforeDrag).any { it is CanvasGestureAction.SetMarquee && it.rect != null })
+        h.up(1, 300f, 300f, 1560L)
+        assertEquals(listOf("n"), h.ctx.selectedIds)
+    }
+
+    @Test
+    fun plainTapWhileMarqueeArmedClearsSelectionAndDisarms() {
+        val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
+        val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
+        h.down(1, 20f, 120f, 1000L)
+        h.up(1, 20f, 120f, 1030L)
+        h.down(1, 20f, 120f, 1090L)
+        h.up(1, 20f, 120f, 1120L) // armed
+        h.ctx = h.ctx.copy(selectedIds = listOf("n"))
+        val before = h.actions.size
+        h.down(1, 20f, 120f, 1600L)
+        h.up(1, 20f, 120f, 1630L) // plain tap: clears and disarms
+        assertTrue(h.actions.drop(before).any { it is CanvasGestureAction.Select && it.ids.isEmpty() })
+        // Next drag pans again instead of drawing a box.
+        val before2 = h.actions.size
+        h.down(1, 20f, 120f, 2000L)
+        h.move(1, 70f, 120f, 2020L)
+        assertTrue(h.actions.drop(before2).none { it is CanvasGestureAction.SetMarquee && it.rect != null })
+        assertEquals(50f, h.ctx.viewport.panX, 0.001f)
+        h.up(1, 70f, 120f, 2040L)
+    }
+
+
+    @Test
     fun doubleTapOnEmptyCanvasNeedsShortGapAndSmallDistance() {
-        // 340 ms after release is past the 320 ms window.
+        // 340 ms after release is past the 320 ms window: not a double tap, the drag pans.
         val slow = makeHarness()
         slow.down(1, 20f, 650f, 1000L)
         slow.up(1, 20f, 650f, 1040L)
         slow.down(1, 20f, 650f, 1380L)
-        assertEquals(CanvasGestureMode.PAN, slow.machine.mode)
-        assertTrue(slow.actions.none { it is CanvasGestureAction.ZoomToSelection })
+        slow.move(1, 70f, 650f, 1400L)
+        assertEquals(50f, slow.ctx.viewport.panX, 0.001f)
+        assertTrue(slow.actions.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
 
         val far = makeHarness()
         far.down(1, 20f, 650f, 1000L)
         far.up(1, 20f, 650f, 1040L)
-        far.down(1, 60f, 650f, 1120L) // 40 dp from the first tap
-        assertEquals(CanvasGestureMode.PAN, far.machine.mode)
-        assertTrue(far.actions.none { it is CanvasGestureAction.ZoomToSelection })
+        far.down(1, 60f, 650f, 1120L) // 40 dp from the first tap: outside the double-tap slop
+        far.move(1, 110f, 650f, 1140L)
+        assertEquals(50f, far.ctx.viewport.panX, 0.001f)
+        assertTrue(far.actions.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
     }
+
 
     @Test
     fun longPressOnEmptyCanvasEmitsEmptyQuickMenuAfter450Ms() {
@@ -279,29 +354,35 @@ class CanvasGestureMachineTest {
     }
 
     @Test
-    fun singleDragMovesNodeAfterThreePxThreshold() {
+    fun singleDragMovesNodeAfterEightDpSlopAndRecordsOneHistoryStep() {
+        // Settled touch model: a gesture is a tap (select) or a drag (move past 8 dp), never both.
         val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
         val h = makeHarness(nodes = listOf(n))
         // Node centre is world (140,130) -> screen (140,180).
         h.down(1, 140f, 180f, 1000L)
-        assertEquals(CanvasGestureMode.MOVE, h.machine.mode)
-        assertEquals(listOf("n"), h.ctx.selectedIds)
-        h.move(1, 142f, 180f, 1010L) // 2 px: below threshold
+        assertEquals(CanvasGestureMode.NONE, h.machine.mode)
+        assertTrue(h.ctx.selectedIds.isEmpty()) // not selected on down any more
+        assertTrue(h.actions.none { it is CanvasGestureAction.SetNodes })
+        h.move(1, 146f, 180f, 1010L) // 6 px: still inside the 8 dp slop
         assertEquals(100f, h.ctx.nodes[0].x, 0.001f)
+        assertTrue(h.ctx.selectedIds.isEmpty())
         assertTrue(h.actions.none { it is CanvasGestureAction.SetNodes && it.recordHistory })
-        h.move(1, 144f, 180f, 1020L) // 4 px: moves
-        assertEquals(104f, h.ctx.nodes[0].x, 0.001f)
-        assertEquals(100f, h.ctx.nodes[0].y, 0.001f)
-        h.move(1, 150f, 185f, 1030L)
-        assertEquals(110f, h.ctx.nodes[0].x, 0.001f)
-        assertEquals(105f, h.ctx.nodes[0].y, 0.001f)
-        h.up(1, 150f, 185f, 1040L)
-        val nodeActions = h.actions.filterIsInstance<CanvasGestureAction.SetNodes>()
-        assertEquals(2, nodeActions.size)
-        assertTrue(nodeActions.first().recordHistory)
-        assertFalse(nodeActions.last().recordHistory)
+        h.move(1, 150f, 180f, 1020L) // 10 px: drag starts, unselected item selects first then moves
         assertEquals(listOf("n"), h.ctx.selectedIds)
+        assertEquals(110f, h.ctx.nodes[0].x, 0.001f)
+        assertEquals(100f, h.ctx.nodes[0].y, 0.001f)
+        h.move(1, 155f, 185f, 1030L)
+        assertEquals(115f, h.ctx.nodes[0].x, 0.001f)
+        assertEquals(105f, h.ctx.nodes[0].y, 0.001f)
+        h.up(1, 155f, 185f, 1040L)
+        val nodeActions = h.actions.filterIsInstance<CanvasGestureAction.SetNodes>()
+        assertTrue(nodeActions.size >= 2)
+        assertTrue(nodeActions.first().recordHistory)
+        assertTrue(nodeActions.drop(1).none { it.recordHistory })
+        assertEquals(listOf("n"), h.ctx.selectedIds)
+        assertEquals(115f, h.ctx.nodes[0].x, 0.001f)
     }
+
 
     @Test
     fun twoFingerPinchUsesFocalMidpointAndKeepsRotationAtZero() {
@@ -419,11 +500,14 @@ class CanvasGestureMachineTest {
         val h23 = makeHarness(nodes = listOf(n), selected = listOf("n"))
         h23.down(1, 203f, 210f, 1000L)
         assertEquals(CanvasGestureMode.RESIZE, h23.machine.mode)
-        // 26 dp is outside the hit radius.
+        // 26 dp is outside the handle radius: the touch no longer resizes, it pans.
         val h26 = makeHarness(nodes = listOf(n), selected = listOf("n"))
         h26.down(1, 206f, 210f, 1000L)
-        assertEquals(CanvasGestureMode.PAN, h26.machine.mode)
+        assertEquals(CanvasGestureMode.NONE, h26.machine.mode)
+        h26.move(1, 256f, 210f, 1020L)
+        assertEquals(50f, h26.ctx.viewport.panX, 0.001f)
     }
+
 
     @Test
     fun rotationHandleHitAreaCovers48dpAndStartsRotate() {
@@ -518,17 +602,24 @@ class CanvasGestureMachineTest {
     }
 
     @Test
-    fun doubleTapSecondOnEmptyEmitsFitAfterSelectionClears() {
-        val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
-        val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
-        h.down(1, 20f, 650f, 1000L)
-        h.up(1, 20f, 650f, 1040L)
+    fun singleTapOnEmptyClearsSelectionAndDraggingSelectedItemMovesWholeSelection() {
+        val a = node(id = "a", x = 100f, y = 100f, w = 80f, h = 60f)
+        val b = node(id = "b", x = 100f, y = 300f, w = 80f, h = 60f)
+        val h = makeHarness(nodes = listOf(a, b), selected = listOf("a", "b"))
+        // Drag item a (already part of the multi-selection): both items move.
+        h.down(1, 140f, 180f, 1000L)
+        h.move(1, 170f, 200f, 1020L)
+        assertEquals(130f, h.ctx.nodes[0].x, 0.001f)
+        assertEquals(130f, h.ctx.nodes[1].x, 0.001f)
+        assertEquals(320f, h.ctx.nodes[1].y, 0.001f)
+        h.up(1, 170f, 200f, 1040L)
+        assertEquals(listOf("a", "b"), h.ctx.selectedIds)
+        // A single tap on empty clears the selection.
+        h.down(1, 20f, 700f, 1500L)
+        h.up(1, 20f, 700f, 1540L)
         assertTrue(h.ctx.selectedIds.isEmpty())
-        h.down(1, 20f, 650f, 1160L)
-        assertTrue(h.actions.contains(CanvasGestureAction.ZoomToSelection))
-        assertTrue(h.actions.none { it is CanvasGestureAction.SetMarquee })
-        h.up(1, 20f, 650f, 1200L)
     }
+
 
     @Test
     fun liveBlockTouchFractionCoversTheWholeBlockAndChromeSitsOutside() {

@@ -2,6 +2,14 @@ package com.example.inkstudio.ui.canvas
 
 import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.engine.touch.GestureRouter
+import com.example.inkstudio.engine.touch.RouterAction
+import com.example.inkstudio.engine.touch.RouterNode
+import com.example.inkstudio.engine.touch.RouterTool
+import com.example.inkstudio.engine.touch.SpacingAxis
+import com.example.inkstudio.engine.touch.SpacingBox
+import com.example.inkstudio.engine.touch.SpacingMath
+import com.example.inkstudio.engine.touch.TouchBounds
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockAtom
 import com.example.inkstudio.model.CanvasViewport
@@ -681,6 +689,21 @@ class CanvasGestureMachine {
     private var lastAnchorTap = AnchorTapRecord()
     private var longPressHold: LongPressHold? = null
 
+    // Phase 0 settled touch model: the Select tool's one-finger routing goes
+    // through the pure GestureRouter. Handles, Direct Select, pen and live-block
+    // chrome stay in this machine.
+    private val touchRouter = GestureRouter()
+    private var routerActive = false
+    private var routerPanBase: CanvasViewport? = null
+    private var routerPanX = 0f
+    private var routerPanY = 0f
+    private var routerDragBase: List<SceneNode>? = null
+    private var routerDragIds: List<String> = emptyList()
+    private var routerDx = 0f
+    private var routerDy = 0f
+    private var routerHistoryRecorded = false
+    private var routerPendingSelect: List<String>? = null
+
     val mode: CanvasGestureMode get() = interaction.mode
     val pointerCount: Int get() = pointers.size
 
@@ -694,6 +717,9 @@ class CanvasGestureMachine {
         lastTap = TapRecord()
         lastAnchorTap = AnchorTapRecord()
         longPressHold = null
+        touchRouter.reset()
+        routerActive = false
+        beginRouterGesture()
     }
 
     fun onPointerDown(
@@ -716,6 +742,19 @@ class CanvasGestureMachine {
             val dist = hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
             val midX = (pts[0].x + pts[1].x) / 2f
             val midY = (pts[0].y + pts[1].y) / 2f
+            if (routerActive) {
+                // Two fingers anywhere always pan: roll back a routed drag and
+                // switch the router to pinch/pan mode.
+                routerDragBase?.let { base ->
+                    val ids = routerDragIds.toSet()
+                    if (ids.isNotEmpty()) actions += CanvasGestureAction.SetNodes(base, recordHistory = false)
+                }
+                val wp0 = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+                touchRouter.down(
+                    RouterTool.SELECT, wp0.x, wp0.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
+                )
+                beginRouterGesture()
+            }
             if (interaction.mode == CanvasGestureMode.MOVE ||
                 interaction.mode == CanvasGestureMode.RESIZE ||
                 interaction.mode == CanvasGestureMode.ROTATE
@@ -1087,6 +1126,16 @@ class CanvasGestureMachine {
             }
         }
 
+        if (ctx.activeTool == ToolId.SELECT) {
+            beginRouterGesture()
+            routerActive = true
+            lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
+            val raw = touchRouter.down(
+                RouterTool.SELECT, wp.x, wp.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
+            )
+            return mapRouterActions(ctx, raw, p)
+        }
+
         val hit = hitTestNode(ctx, wp)
         val now = timeMs
         val withinDoubleTap = isWithinDoubleTapWindow(now, p, lastTap, 380L)
@@ -1218,6 +1267,10 @@ class CanvasGestureMachine {
             val dist = hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
             val midX = (pts[0].x + pts[1].x) / 2f
             val midY = (pts[0].y + pts[1].y) / 2f
+            if (routerActive) {
+                val wpPinch = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+                touchRouter.move(wpPinch.x, wpPinch.y, pointerId, timeMs)
+            }
             val start = multiTouchStart!!
             val startZoom = safeZoom(start.viewport.zoom)
             val scaleFactor = dist / max(10f, start.dist)
@@ -1236,6 +1289,11 @@ class CanvasGestureMachine {
                 )
             )
             return actions
+        }
+
+        if (routerActive) {
+            val wpR = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+            return mapRouterActions(ctx, touchRouter.move(wpR.x, wpR.y, pointerId, timeMs), p)
         }
 
         val st = interaction
@@ -1551,6 +1609,19 @@ class CanvasGestureMachine {
         val longPressFired = longPressHold?.fired == true
         longPressHold = null
 
+        if (routerActive) {
+            val wpU = canvasScreenToWorld(CanvasPoint(x, y), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+            val raw = touchRouter.up(wpU.x, wpU.y, pointerId, timeMs)
+            val routed = mapRouterActions(ctx, raw, CanvasPoint(x, y)).toMutableList()
+            routed += CanvasGestureAction.SetGuides(emptyList())
+            if (pointers.isEmpty()) {
+                routerActive = false
+                beginRouterGesture()
+            }
+            if (interaction.mode == CanvasGestureMode.NONE) return routed
+            actions += routed
+        }
+
         val st = interaction
         val mode = st.mode
         interaction = Interaction()
@@ -1646,6 +1717,9 @@ class CanvasGestureMachine {
         interaction = Interaction()
         marquee = null
         lastTap = TapRecord()
+        touchRouter.reset()
+        routerActive = false
+        beginRouterGesture()
         return listOf(
             CanvasGestureAction.ShowQuickMenu(
                 kind = if (selectedHit) CanvasQuickMenuKind.SELECTION else CanvasQuickMenuKind.EMPTY,
@@ -1675,6 +1749,186 @@ class CanvasGestureMachine {
             vp.copy(panX = vp.panX - deltaX, panY = vp.panY - deltaY)
         }
         return listOf(CanvasGestureAction.SetViewport(next))
+    }
+
+    // ---- Phase 0: GestureRouter adapter (settled touch model) ----
+
+    private fun beginRouterGesture() {
+        routerPanBase = null
+        routerPanX = 0f
+        routerPanY = 0f
+        routerDragBase = null
+        routerDragIds = emptyList()
+        routerDx = 0f
+        routerDy = 0f
+        routerHistoryRecorded = false
+        routerPendingSelect = null
+    }
+
+    /** Axis-aligned box of a node, including its rotation. */
+    private fun rotatedAabb(n: SceneNode): TouchBounds {
+        if (n.rotation == 0f) return TouchBounds(n.x, n.y, n.x + n.width, n.y + n.height)
+        val rad = Math.toRadians(n.rotation.toDouble())
+        val cx = n.x + n.width / 2f
+        val cy = n.y + n.height / 2f
+        val cosR = cos(rad).toFloat()
+        val sinR = sin(rad).toFloat()
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        val corners = listOf(
+            CanvasPoint(n.x, n.y),
+            CanvasPoint(n.x + n.width, n.y),
+            CanvasPoint(n.x + n.width, n.y + n.height),
+            CanvasPoint(n.x, n.y + n.height)
+        )
+        for (c in corners) {
+            val rx = cx + (c.x - cx) * cosR - (c.y - cy) * sinR
+            val ry = cy + (c.x - cx) * sinR + (c.y - cy) * cosR
+            if (rx < minX) minX = rx
+            if (rx > maxX) maxX = rx
+            if (ry < minY) minY = ry
+            if (ry > maxY) maxY = ry
+        }
+        return TouchBounds(minX, minY, maxX, maxY)
+    }
+
+    /** Nodes the router may hit, in paint order (last = topmost). */
+    private fun routerNodes(ctx: CanvasGestureContext): List<RouterNode> =
+        // Live step-and-repeat preview copies never take a touch: a drag on the
+        // board always grabs the original and sets the offset.
+        activeNodes(ctx).filter { it.visible && !it.locked && !it.id.startsWith("prev-") }.map { n ->
+            RouterNode(
+                id = n.id,
+                bounds = rotatedAabb(n),
+                isText = n.type == NodeType.TEXT,
+                groupId = n.groupId
+            )
+        }
+
+    private fun mapRouterActions(
+        ctx: CanvasGestureContext,
+        raw: List<RouterAction>,
+        p: CanvasPoint
+    ): List<CanvasGestureAction> {
+        val actions = mutableListOf<CanvasGestureAction>()
+        if (raw.isEmpty()) return actions
+        val zoom = safeZoom(ctx.viewport.zoom)
+        for (action in raw) {
+            when (action) {
+                is RouterAction.Select -> {
+                    routerPendingSelect = action.ids
+                    actions += CanvasGestureAction.Select(action.ids)
+                }
+                RouterAction.ClearSelection -> {
+                    routerPendingSelect = null
+                    actions += CanvasGestureAction.Select(emptyList())
+                }
+                is RouterAction.PanBy -> {
+                    val base = routerPanBase ?: ctx.viewport.also { routerPanBase = it }
+                    // Router coordinates are world units; viewport pan is in screen dp.
+                    routerPanX += action.dxDp * zoom
+                    routerPanY += action.dyDp * zoom
+                    actions += CanvasGestureAction.SetViewport(
+                        base.copy(panX = base.panX + routerPanX, panY = base.panY + routerPanY)
+                    )
+                }
+                is RouterAction.MoveSelection -> {
+                    val base = routerDragBase ?: ctx.nodes.also {
+                        routerDragBase = it
+                        routerDragIds = (routerPendingSelect ?: ctx.selectedIds).toList()
+                        routerDx = 0f
+                        routerDy = 0f
+                        routerHistoryRecorded = false
+                    }
+                    routerDx += action.dxDp
+                    routerDy += action.dyDp
+                    val ids = routerDragIds.toSet()
+                    val primary = base.firstOrNull { it.id in ids } ?: ctx.nodes.firstOrNull { it.id in ids }
+                    var finalDx = routerDx
+                    var finalDy = routerDy
+                    val gapGuides = mutableListOf<SmartGuide>()
+                    if (primary != null && ctx.smartGuidesEnabled) {
+                        val others = activeNodes(ctx).filter { n -> n.visible && n.id !in ids }.map { n ->
+                            val bb = rotatedAabb(n)
+                            SpacingBox(n.id, bb.left, bb.top, bb.width, bb.height)
+                        }
+                        val axis = if (abs(finalDy) >= abs(finalDx)) SpacingAxis.VERTICAL else SpacingAxis.HORIZONTAL
+                        val startBox = SpacingBox(
+                            primary.id, primary.x + finalDx, primary.y + finalDy,
+                            primary.width, primary.height
+                        )
+                        val gaps = SpacingMath.nearestGaps(startBox, others, axis)
+                        if (gaps != null) {
+                            // Basic smart gap: snap when the two nearest gaps become equal.
+                            val snap = SpacingMath.snapGapDelta(startBox, others, axis, ctx.snapThreshold)
+                            if (snap != null) {
+                                if (axis == SpacingAxis.VERTICAL) finalDy += snap else finalDx += snap
+                            }
+                            val snapped = SpacingBox(
+                                primary.id, primary.x + finalDx, primary.y + finalDy,
+                                primary.width, primary.height
+                            )
+                            val shown = SpacingMath.nearestGaps(snapped, others, axis)
+                            if (shown != null) {
+                                val gBefore = shown.first
+                                val gAfter = shown.second
+                                val useBefore = if (gBefore.isNaN()) false
+                                else if (gAfter.isNaN()) true
+                                else abs(gBefore) <= abs(gAfter)
+                                if (axis == SpacingAxis.VERTICAL) {
+                                    if (useBefore) gapGuides += SmartGuide(
+                                        "gap-v", true, snapped.centerX,
+                                        snapped.y - gBefore, snapped.y, "${gBefore.roundToInt()}"
+                                    ) else gapGuides += SmartGuide(
+                                        "gap-v", true, snapped.centerX,
+                                        snapped.bottom, snapped.bottom + gAfter, "${gAfter.roundToInt()}"
+                                    )
+                                } else {
+                                    if (useBefore) gapGuides += SmartGuide(
+                                        "gap-h", false, snapped.centerY,
+                                        snapped.x - gBefore, snapped.x, "${gBefore.roundToInt()}"
+                                    ) else gapGuides += SmartGuide(
+                                        "gap-h", false, snapped.centerY,
+                                        snapped.right, snapped.right + gAfter, "${gAfter.roundToInt()}"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    actions += CanvasGestureAction.SetGuides(gapGuides)
+                    val next = base.map { n ->
+                        if (n.id in ids) n.copy(x = n.x + finalDx, y = n.y + finalDy) else n
+                    }
+                    val record = !routerHistoryRecorded
+                    routerHistoryRecorded = true
+                    actions += CanvasGestureAction.SetNodes(next, recordHistory = record)
+                }
+                is RouterAction.Marquee -> {
+                    val rect = action.rect
+                    if (rect == null) {
+                        actions += CanvasGestureAction.SetMarquee(null)
+                    } else {
+                        // The router works in world units, the same space as the marquee.
+                        actions += CanvasGestureAction.SetMarquee(CanvasRect(rect.left, rect.top, rect.right, rect.bottom))
+                    }
+                }
+                RouterAction.MarqueeArmed -> Unit
+                is RouterAction.StartTextEdit -> {
+                    actions += CanvasGestureAction.Select(listOf(action.nodeId))
+                    actions += CanvasGestureAction.StartTextEdit(action.nodeId)
+                }
+                is RouterAction.ZoomToSelection -> {
+                    val node = ctx.nodes.firstOrNull { it.id == action.nodeId }
+                    if (node?.type == NodeType.CARD) actions += CanvasGestureAction.OpenEditSheet
+                    else actions += CanvasGestureAction.ZoomToSelection
+                }
+                is RouterAction.LongPress -> Unit
+                is RouterAction.Draw -> Unit
+            }
+        }
+        return actions
     }
 
     // ---- Ported hit testing and geometry helpers ----
