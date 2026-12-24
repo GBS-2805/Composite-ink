@@ -559,7 +559,10 @@ data class SmartGuide(
     val position: Float,
     val start: Float,
     val end: Float,
-    val label: String? = null
+    val label: String? = null,
+    /** When set, the guide is an angled line from (position, start) to (x2, y2). */
+    val x2: Float = Float.NaN,
+    val y2: Float = Float.NaN
 )
 
 data class EditorSnapshot(

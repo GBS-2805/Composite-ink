@@ -482,6 +482,7 @@ fun InkStudioApp(
                                 onMovePinnedGuide = vm::movePinnedGuide,
                                 onRemovePinnedGuide = vm::removePinnedGuide,
                                 onUpdateGradient = vm::updateGradientFill,
+                                onMoveLogoCircle = { cx, cy, rec -> vm.moveConstructionCircle(cx, cy, rec) },
                                 onInteractionChange = { active ->
                                     if (active) {
                                         expandedSide = null
@@ -709,6 +710,10 @@ fun InkStudioApp(
                                     onAddAxis = vm::addAxisGuide,
                                     onClearGuides = vm::clearLogoGuides,
                                     onApplyRotate = vm::applyRotationCopies,
+                                    onUseShapeCentreRadial = vm::useShapeCentreForRadial,
+                                    onUseShapeCentreCircle = vm::useShapeCentreForCircle,
+                                    onSmartGuides = vm::setSmartGuidesEnabled,
+                                    onSnapToGrid = vm::setSnapToGrid,
                                     onClose = vm::closeGridPanel,
                                     modifier = Modifier.fillMaxSize()
                                 )

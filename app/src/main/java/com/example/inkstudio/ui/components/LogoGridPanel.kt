@@ -86,6 +86,10 @@ fun LogoGridPanel(
     onAddAxis: (AxisGuideKind) -> Unit,
     onClearGuides: () -> Unit,
     onApplyRotate: () -> Unit,
+    onUseShapeCentreRadial: () -> Unit = {},
+    onUseShapeCentreCircle: () -> Unit = {},
+    onSmartGuides: (Boolean) -> Unit = {},
+    onSnapToGrid: (Boolean) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -218,6 +222,22 @@ fun LogoGridPanel(
                 }
             }
 
+            // Phase C: two toggles, one tap each, remembered per session.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Chip(
+                    text = "Smart guides",
+                    selected = state.smartGuidesEnabled,
+                    tag = "grid_smart_guides",
+                    accent = accent, onAccent = onAccent, ink = ink, line = line
+                ) { onSmartGuides(!state.smartGuidesEnabled) }
+                Chip(
+                    text = "Snap to grid",
+                    selected = state.snapToGrid,
+                    tag = "grid_snap_to_grid",
+                    accent = accent, onAccent = onAccent, ink = ink, line = line
+                ) { onSnapToGrid(!state.snapToGrid) }
+            }
+
             when (state.gridTab) {
                 GridTab.SQUARE -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -345,6 +365,17 @@ fun LogoGridPanel(
                             onScrub = { dp -> onLogoGrid { it.copy(radialCy = (radCy + dp).coerceIn(0f, boardH)) } }
                         )
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip("Shape centre", false, "grid_shape_centre_radial", accent, onAccent, ink, line) {
+                            activeField = null
+                            onUseShapeCentreRadial()
+                        }
+                        Text(
+                            "Copy the selected shape's centre into CX / CY",
+                            fontFamily = Jakarta, fontSize = 10.5.sp, color = ink.copy(alpha = 0.55f),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     state.gridError?.let { err ->
                         Text(err, fontFamily = Jakarta, fontSize = 12.sp, color = errorColor, modifier = Modifier.testTag("grid_error"))
                     }
@@ -398,6 +429,17 @@ fun LogoGridPanel(
                             accent = accent, ink = ink, line = line,
                             onTap = { openField(GridField.CIRCLE_CY, gridFmt(cirCy)) },
                             onScrub = { dp -> onLogoGrid { it.copy(circleCy = (cirCy + dp).coerceIn(0f, boardH)) } }
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip("Shape centre", false, "grid_shape_centre_circle", accent, onAccent, ink, line) {
+                            activeField = null
+                            onUseShapeCentreCircle()
+                        }
+                        Text(
+                            "Drag the round handle on the board, or set CX / CY",
+                            fontFamily = Jakarta, fontSize = 10.5.sp, color = ink.copy(alpha = 0.55f),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
