@@ -22,6 +22,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Close
@@ -124,8 +128,13 @@ fun SceneStackSection(
     val boardNodes = remember(state.nodes, state.activeArtboardId) {
         state.nodes.filter { it.artboardId == state.activeArtboardId || it.artboardId.isBlank() }
     }
-    val filteredTopFirst = remember(boardNodes, searchQuery, activeFilter) {
-        LayerTree.filterNodes(boardNodes, searchQuery, activeFilter).asReversed()
+    val filteredNodes = remember(boardNodes, searchQuery, activeFilter) {
+        LayerTree.filterNodes(boardNodes, searchQuery, activeFilter)
+    }
+    // Group rows sit above their layers. Search shows group children even while collapsed.
+    val rows = remember(filteredNodes, state.groups, searchQuery) {
+        val groupsForRows = if (searchQuery.isBlank()) state.groups else state.groups.map { it.copy(collapsed = false) }
+        LayerTree.build(filteredNodes, groupsForRows)
     }
     val canDragReorder = searchQuery.isBlank() && activeFilter == LayerTree.LayerFilter.ALL && !batchMode
     val activeBatchNodes = remember(boardNodes, batchIds) {
@@ -147,7 +156,7 @@ fun SceneStackSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Scene Stack (${filteredTopFirst.size}/${boardNodes.size})",
+                text = "Scene Stack (${filteredNodes.size}/${boardNodes.size})",
                 fontFamily = Jakarta,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -349,10 +358,10 @@ fun SceneStackSection(
                         .minimumInteractiveComponentSize()
                         .height(48.dp)
                         .clickable {
-                            batchIds = if (batchIds.size == filteredTopFirst.size && filteredTopFirst.isNotEmpty()) {
+                            batchIds = if (batchIds.size == filteredNodes.size && filteredNodes.isNotEmpty()) {
                                 emptySet()
                             } else {
-                                filteredTopFirst.map { it.id }.toSet()
+                                filteredNodes.map { it.id }.toSet()
                             }
                         }
                         .padding(horizontal = 6.dp)
@@ -360,7 +369,7 @@ fun SceneStackSection(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (batchIds.isEmpty()) "All (${filteredTopFirst.size})" else "${batchIds.size} sel",
+                        text = if (batchIds.isEmpty()) "All (${filteredNodes.size})" else "${batchIds.size} sel",
                         fontFamily = Mono,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -420,7 +429,7 @@ fun SceneStackSection(
             }
         }
 
-        if (filteredTopFirst.isEmpty()) {
+        if (rows.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -439,7 +448,167 @@ fun SceneStackSection(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                filteredTopFirst.forEach { node ->
+                rows.forEach { row ->
+                    val groupRow = row.group
+                    val node = row.node
+                    if (groupRow != null) {
+                        val memberIds = LayerTree.descendantNodeIds(state.nodes, state.groups, groupRow.id)
+                        val members = state.nodes.filter { it.id in memberIds }
+                        val allHidden = members.isNotEmpty() && members.none { it.visible }
+                        val allSel = memberIds.isNotEmpty() && if (batchMode) memberIds.all { it in batchIds } else memberIds.all { it in state.selectedIds }
+                        val someSel = if (batchMode) memberIds.any { it in batchIds } else memberIds.any { it in state.selectedIds }
+                        val rowShape = RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = (row.depth * 12).dp)
+                                .heightIn(min = 56.dp)
+                                .clip(rowShape)
+                                .background(if (allSel || someSel) surface2Color else surfaceColor)
+                                .border(
+                                    width = if (allSel || someSel) 1.4.dp else 0.8.dp,
+                                    color = if (allSel || someSel) accentColor else lineColor,
+                                    shape = rowShape
+                                )
+                                .padding(start = 6.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
+                                .testTag("layer_group_row_${groupRow.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (batchMode) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        batchIds = if (allSel) batchIds - memberIds else batchIds + memberIds
+                                    },
+                                    modifier = Modifier.size(48.dp).testTag("layer_group_check_${groupRow.id}")
+                                ) {
+                                    Icon(
+                                        if (allSel) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                        contentDescription = if (allSel) "Deselect ${groupRow.name}" else "Select ${groupRow.name}",
+                                        tint = if (allSel) accentColor else mutedColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.toggleGroupCollapsed(groupRow.id)
+                                        }
+                                        .semantics {
+                                            contentDescription = if (row.collapsed) "Expand ${groupRow.name}" else "Collapse ${groupRow.name}"
+                                        }
+                                        .testTag("layer_group_toggle_${groupRow.id}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (row.collapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        tint = ink2Color,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (allSel || someSel) accentColor.copy(alpha = 0.16f) else surface2Color)
+                                    .border(
+                                        1.dp,
+                                        if (allSel || someSel) accentColor.copy(alpha = 0.5f) else lineColor,
+                                        RoundedCornerShape(9.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (row.collapsed) Icons.Rounded.Folder else Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    tint = if (allSel || someSel) accentColor else ink2Color,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(min = 0.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        if (batchMode) {
+                                            batchIds = if (allSel) batchIds - memberIds else batchIds + memberIds
+                                        } else {
+                                            vm.selectOnlyLayer(LayerTarget(groupId = groupRow.id))
+                                            vm.openSheet(SheetTab.INSPECTOR)
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp)
+                            ) {
+                                Text(
+                                    text = groupRow.name,
+                                    fontFamily = Jakarta,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = inkColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val badge = "GROUP · ${memberIds.size} LAYER" + (if (memberIds.size == 1) "" else "S") +
+                                    (if (row.collapsed) " · COLLAPSED" else "")
+                                Text(
+                                    text = badge,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp,
+                                    color = mutedColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("layer_group_tag_${groupRow.id}")
+                                )
+                            }
+                            if (!batchMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.ungroupGroup(groupRow.id)
+                                        }
+                                        .semantics { contentDescription = "Ungroup ${groupRow.name}" }
+                                        .testTag("layer_group_ungroup_${groupRow.id}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Ungroup",
+                                        fontFamily = Mono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(accentColor.copy(alpha = 0.14f))
+                                            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 7.dp, vertical = 6.dp)
+                                    )
+                                }
+                                LayerIconAction(
+                                    icon = if (allHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (allHidden) "Show ${groupRow.name}" else "Hide ${groupRow.name}",
+                                    tint = if (allHidden) mutedColor else ink2Color,
+                                    bg = surface2Color,
+                                    border = lineColor,
+                                    tag = "layer_group_eye_${groupRow.id}",
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.toggleLayerVisibility(LayerTarget(groupId = groupRow.id))
+                                    }
+                                )
+                            }
+                        }
+                    } else if (node != null) {
                     val isDragging = draggingNodeId == node.id
                     val isSel = if (batchMode) node.id in batchIds else state.selectedIds.contains(node.id)
                     val rowShape = RoundedCornerShape(12.dp)
@@ -476,7 +645,7 @@ fun SceneStackSection(
                                 },
                                 shape = rowShape
                             )
-                            .padding(start = 6.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
+                            .padding(start = (6 + row.depth * 12).dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
                             .testTag("layer_row_${node.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -642,6 +811,7 @@ fun SceneStackSection(
                                 vm.toggleLayerLocked(LayerTarget(nodeId = node.id))
                             }
                         )
+                    }
                     }
                 }
             }

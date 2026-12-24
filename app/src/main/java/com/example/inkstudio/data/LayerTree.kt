@@ -37,6 +37,12 @@ object LayerTree {
         val selectedNodeIds: List<String>
     )
 
+    data class DuplicateResult(
+        val nodes: List<SceneNode>,
+        val groups: List<LayerGroup>,
+        val selectedNodeIds: List<String>
+    )
+
     enum class LayerFilter(val id: String, val label: String) {
         ALL("all", "All"),
         TEXT("text", "Text"),
@@ -307,6 +313,68 @@ object LayerTree {
         if (from == -1) return nodes
         val target = visible.getOrNull(from + delta) ?: return nodes
         return reorder(nodes, draggedId, target, placeAfter = delta < 0)
+    }
+
+    /**
+     * Copies the selected layers and moves the copies by [dx], [dy]. A group whose
+     * layers are all selected is copied as a whole: the copy is a new group with a
+     * "Copy" name, and nested groups stay inside it. Copies of layers from a partly
+     * selected group stay loose, as before.
+     */
+    fun duplicateSelection(
+        nodes: List<SceneNode>,
+        groups: List<LayerGroup>,
+        selectedIds: List<String>,
+        newNodeId: () -> String,
+        newGroupId: () -> String,
+        dx: Float = 18f,
+        dy: Float = 18f
+    ): DuplicateResult {
+        val selectedSet = selectedIds.toSet()
+        val targets = nodes.filter { it.id in selectedSet }
+        if (targets.isEmpty()) return DuplicateResult(nodes, groups, emptyList())
+        val targetIds = targets.map { it.id }.toSet()
+        val descByGroup = groups.associate { it.id to descendantNodeIds(nodes, groups, it.id) }
+        val fullGroups = groups.filter { g ->
+            val ids = descByGroup[g.id].orEmpty()
+            ids.isNotEmpty() && ids.all { it in targetIds }
+        }
+        val fullIds = fullGroups.map { it.id }.toSet()
+        val groupIdMap = fullGroups.associate { it.id to newGroupId() }
+        val usedNames = groups.map { it.name }.toMutableSet()
+        fun copyName(name: String): String {
+            val base = "$name Copy"
+            var candidate = base
+            var n = 2
+            while (candidate in usedNames) {
+                candidate = "$base $n"
+                n++
+            }
+            usedNames += candidate
+            return candidate
+        }
+        val clonedGroups = fullGroups.map { g ->
+            val parent = g.parentGroupId
+            g.copy(
+                id = groupIdMap.getValue(g.id),
+                name = copyName(g.name),
+                parentGroupId = if (parent != null && parent in fullIds) groupIdMap.getValue(parent) else parent
+            )
+        }
+        val clones = targets.map { src ->
+            src.copy(
+                id = newNodeId(),
+                name = "${src.name} Copy",
+                x = src.x + dx,
+                y = src.y + dy,
+                groupId = src.groupId?.let { groupIdMap[it] }
+            )
+        }
+        return DuplicateResult(
+            nodes = nodes + clones,
+            groups = groups + clonedGroups,
+            selectedNodeIds = clones.map { it.id }
+        )
     }
 
     fun nextGroupName(groups: List<LayerGroup>): String {
