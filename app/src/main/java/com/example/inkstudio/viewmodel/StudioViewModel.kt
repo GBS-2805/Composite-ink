@@ -45,6 +45,7 @@ import com.example.inkstudio.data.SavedStyleSet
 import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.WheelPalette
+import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.HtmlBlockRules
@@ -56,6 +57,7 @@ import com.example.inkstudio.engine.PdfVectorImporter
 import com.example.inkstudio.engine.PsdImporter
 import com.example.inkstudio.engine.QuickFlowMath
 import com.example.inkstudio.engine.QuickItemKind
+import com.example.inkstudio.engine.StrokeOutline
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.engine.imports.ImportGrouping
 import com.example.inkstudio.engine.imports.ImportReport
@@ -299,6 +301,13 @@ data class StudioUiState(
     val gridOpen: Boolean = false,
     val gridTab: com.example.inkstudio.engine.touch.GridTab = com.example.inkstudio.engine.touch.GridTab.SQUARE,
     val gridError: String? = null,
+    /** Phase D: Outline stroke options (one undo step per batch). */
+    val outlineJoin: String = "round",
+    val outlineCap: String = "round",
+    val outlineRemoveStroke: Boolean = true,
+    val outlineKeepOriginal: Boolean = false,
+    /** Phase D: corner that the slider and number pad edit when "link all" is off. */
+    val cornerActiveIndex: Int = 0,
     val gridRotateCount: Int = 6,
     val gridRotateTotal: Float = 360f,
     val gridRotateAsGuides: Boolean = false,
@@ -1073,6 +1082,177 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         setLogoGrid { it.copy(circleCx = c.first, circleCy = c.second) }
         _uiState.update { it.copy(gridError = null) }
+    }
+
+    // ---- Phase D: live round corners ------------------------------------------------
+
+    /** Sets one corner's radius (or all four when the layer's link flag is on). */
+    fun setCornerRadius(index: Int, value: Float, recordHistory: Boolean = true) {
+        val s = _uiState.value
+        val has = s.nodes.any { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }
+        if (!has) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) {
+                    val base = CornerMath.radiiOf(n)
+                    val next = CornerMath.edit(base, index, value, n.cornerLink, n.width, n.height)
+                    n.copy(cornerRadii = next.list, cornerRadius = next.list.maxOrNull() ?: 0f)
+                } else n
+            })
+        }
+    }
+
+    /** Link-all toggle for corner edits on the selected layers. */
+    fun setCornerLink(linked: Boolean) {
+        val s = _uiState.value
+        if (s.nodes.none { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) n.copy(cornerLink = linked) else n
+            })
+        }
+    }
+
+    /** Corner curve mode: "round" or "smooth". */
+    fun setCornerMode(mode: String) {
+        val m = if (mode == CornerMath.MODE_SMOOTH) CornerMath.MODE_SMOOTH else CornerMath.MODE_ROUND
+        val s = _uiState.value
+        if (s.nodes.none { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) n.copy(cornerMode = m) else n
+            })
+        }
+    }
+
+    /** Which corner the slider and number pad edit while "link all" is off. */
+    fun setCornerActiveIndex(index: Int) {
+        _uiState.update { it.copy(cornerActiveIndex = index.coerceIn(0, 3)) }
+    }
+
+    // ---- Phase D: outline stroke ----------------------------------------------------
+
+    fun setOutlineOptions(
+        join: String? = null,
+        cap: String? = null,
+        removeStroke: Boolean? = null,
+        keepOriginal: Boolean? = null
+    ) {
+        _uiState.update { cur ->
+            cur.copy(
+                outlineJoin = join ?: cur.outlineJoin,
+                outlineCap = cap ?: cur.outlineCap,
+                outlineRemoveStroke = removeStroke ?: cur.outlineRemoveStroke,
+                outlineKeepOriginal = keepOriginal ?: cur.outlineKeepOriginal
+            )
+        }
+    }
+
+    /**
+     * Outline stroke for one or many selected layers in one tap. Each stroked layer becomes
+     * a filled PATH with the stroke colour, in the same stacking slot. One undo step for the
+     * whole batch; the toast carries Undo. Layers with no stroke or a hairline stroke are left
+     * alone and a clear message says why.
+     */
+    fun outlineSelection(
+        join: String = _uiState.value.outlineJoin,
+        cap: String = _uiState.value.outlineCap,
+        removeStrokeAfter: Boolean = _uiState.value.outlineRemoveStroke,
+        keepOriginal: Boolean = _uiState.value.outlineKeepOriginal
+    ) {
+        val s = _uiState.value
+        val pickedIds = s.selectedIds.toSet()
+        if (pickedIds.isEmpty() || s.nodes.none { it.id in pickedIds }) {
+            announce("Select a shape with a stroke first")
+            return
+        }
+        val newNodes = ArrayList<SceneNode>(s.nodes.size + 2)
+        val newSelection = ArrayList<String>()
+        var outlined = 0
+        var skipped = 0
+        var firstMessage: String? = null
+        for (n in s.nodes) {
+            if (n.id !in pickedIds) {
+                newNodes.add(n)
+                continue
+            }
+            val res = StrokeOutline.outline(n, join = join, cap = cap)
+            if (!res.ok) {
+                skipped++
+                if (firstMessage == null) firstMessage = res.message
+                newNodes.add(n)
+                continue
+            }
+            outlined++
+            val all = res.contours.flatten()
+            val minX = all.minOf { it.x }
+            val minY = all.minOf { it.y }
+            val maxX = all.maxOf { it.x }
+            val maxY = all.maxOf { it.y }
+            val shifted = res.contours.map { c ->
+                c.map { a ->
+                    a.copy(
+                        x = a.x - minX, y = a.y - minY,
+                        inX = a.inX - minX, inY = a.inY - minY,
+                        outX = a.outX - minX, outY = a.outY - minY
+                    )
+                }
+            }
+            val colour = if (!n.strokeHex.isBlank() && !n.strokeHex.equals("transparent", true)) n.strokeHex else n.fill.solidHex
+            val outlineNode = n.copy(
+                id = VectorMath.uid("outline"),
+                name = "${n.name} outline",
+                type = NodeType.PATH,
+                x = n.x + minX,
+                y = n.y + minY,
+                width = max(1f, maxX - minX),
+                height = max(1f, maxY - minY),
+                fill = FillValue(colour),
+                strokeHex = "transparent",
+                strokeWidth = 0f,
+                dashOn = 0f,
+                dashOff = 0f,
+                strokeAlign = "center",
+                cornerRadii = null,
+                cornerRadius = 0f,
+                cornerLink = true,
+                cornerMode = CornerMath.MODE_ROUND,
+                anchors = shifted.first(),
+                anchorsModified = true,
+                extraContours = shifted.drop(1).ifEmpty { null },
+                evenOddFill = res.evenOdd,
+                closed = true,
+                clip = null,
+                text = null
+            )
+            when {
+                keepOriginal -> {
+                    newNodes.add(n)
+                    newNodes.add(outlineNode)
+                }
+                removeStrokeAfter -> newNodes.add(outlineNode)
+                else -> {
+                    newNodes.add(n.copy(strokeWidth = 0f, strokeHex = "transparent"))
+                    newNodes.add(outlineNode)
+                }
+            }
+            newSelection.add(outlineNode.id)
+        }
+        if (outlined == 0) {
+            announce(firstMessage ?: "Nothing to outline")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur -> cur.copy(nodes = newNodes, selectedIds = newSelection) }
+        val noun = if (outlined == 1) "stroke" else "strokes"
+        if (skipped > 0 && firstMessage != null) {
+            announce("$outlined $noun outlined · $skipped skipped: $firstMessage", undoable = true)
+        } else {
+            announce("$outlined $noun outlined", undoable = true)
+        }
     }
 
     private fun fmtG(v: Float): String =

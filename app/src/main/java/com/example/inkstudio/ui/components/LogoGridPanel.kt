@@ -706,7 +706,7 @@ private fun NumBox(
 }
 
 @Composable
-private fun GridNumberPad(
+internal fun GridNumberPad(
     buffer: String,
     accent: Color,
     ink: Color,
