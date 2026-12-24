@@ -969,6 +969,12 @@ private fun WebVectorInspector(
         recentColors = state.recentColors,
         onSelectSwatch = { hex -> applyColor(hex) }
     )
+    PosterInkControls(
+        node = node,
+        pal = pal,
+        onPickInk = { hex -> applyColor(hex) },
+        onPickBlend = { mode -> vm.setSelectedBlendMode(mode) }
+    )
     Spacer(Modifier.height(8.dp))
     com.example.inkstudio.ui.components.GradientStopEditorCard(
         node = node,
@@ -1656,7 +1662,17 @@ private fun WebLayerInspector(
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
         onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
     )
-    // Style order: Fill & Stroke card -> gradient -> Style & Repeat (one place only).
+    PosterInkControls(
+        node = node,
+        pal = pal,
+        onPickInk = { hex ->
+            vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(solidHex = hex)) }
+            vm.recordRecentColor(hex)
+            vm.announce("Fill color $hex")
+        },
+        onPickBlend = { mode -> vm.setSelectedBlendMode(mode) }
+    )
+    // Style order: Fill & Stroke card -> gradient -> Poster inks -> Style & Repeat (one place only).
     com.example.inkstudio.ui.components.StyleAndRepeatCard(
         hasCopiedStyle = state.copiedStyle != null,
         colors = pass6Colors,

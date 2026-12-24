@@ -10,16 +10,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -69,6 +73,7 @@ fun SnapGridToolbar(
     snapThreshold: Float,
     gridMode: GridMode,
     gridOpacity: Float,
+    gridSize: Float,
     themeDark: Boolean,
     accentColor: Color,
     onToggleGuides: () -> Unit,
@@ -76,6 +81,7 @@ fun SnapGridToolbar(
     onCycleGridMode: () -> Unit,
     onSnapThresholdChange: (Float) -> Unit,
     onGridOpacityChange: (Float) -> Unit,
+    onGridSizeChange: (Float) -> Unit,
     pinnedGuideCount: Int = 0,
     onAddVerticalGuide: () -> Unit = {},
     onAddHorizontalGuide: () -> Unit = {},
@@ -93,7 +99,10 @@ fun SnapGridToolbar(
     val panelSurface = MaterialTheme.colorScheme.surface
     val outline = MaterialTheme.colorScheme.outline
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // Keep the expanded panel below the top bar so the top bar never covers its close button.
+        // The bottom padding (272dp), toggle (48dp) and gap (8dp) sit below the panel.
+        val maxPanelHeight = (maxHeight - 328.dp - 216.dp).coerceAtLeast(200.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -112,11 +121,14 @@ fun SnapGridToolbar(
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .widthIn(min = 248.dp, max = 272.dp)
+                        .heightIn(max = maxPanelHeight)
                         .border(1.dp, outline, RoundedCornerShape(18.dp))
                         .testTag("snap_grid_panel")
                 ) {
                     Column(
-                        modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
@@ -197,6 +209,71 @@ fun SnapGridToolbar(
                                     onCycleGridMode()
                                 }
                             )
+                        }
+
+                        // Grid step chips: one tap sets the rendered grid spacing and snap step.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "GRID STEP",
+                                fontFamily = Mono,
+                                fontSize = 7.5.sp,
+                                letterSpacing = 0.8.sp,
+                                color = mutedInk
+                            )
+                            Text(
+                                text = "${gridSize.roundToInt()} px",
+                                fontFamily = Mono,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = chipInk
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            com.example.inkstudio.data.KitsRepository.GRID_STEPS.forEach { step ->
+                                val px = step.roundToInt()
+                                val isSelected = gridSize.roundToInt() == px
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .height(48.dp)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onGridSizeChange(step)
+                                        }
+                                        .testTag("grid_step_$px"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(26.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelected) accentColor.copy(alpha = 0.18f) else Color.Transparent)
+                                            .border(
+                                                1.dp,
+                                                if (isSelected) accentColor else outline,
+                                                RoundedCornerShape(8.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$px",
+                                            fontFamily = Mono,
+                                            fontSize = 7.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) accentColor else mutedInk
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         // Snapping distance slider + presets

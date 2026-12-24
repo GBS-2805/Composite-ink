@@ -57,6 +57,7 @@ import com.example.inkstudio.model.BlockDomSnapshot
 import com.example.inkstudio.model.PieceClip
 import com.example.inkstudio.model.PieceMotion
 import com.example.inkstudio.model.BlockStyle
+import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.BrandInfo
@@ -1898,6 +1899,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s -> s.copy(nodes = QuickFlowMath.applyBatchFill(s.nodes, ids, hex)) }
         recordRecentColor(hex)
         announce("Applied $hex to ${ids.size} layer(s)")
+    }
+
+    /** Applies one blend mode to every selected layer. */
+    fun setSelectedBlendMode(mode: BlendModeType) {
+        val ids = _uiState.value.selectedIds.toSet()
+        if (ids.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map { n -> if (n.id in ids) n.copy(blendMode = mode) else n })
+        }
+        announce("Blend mode ${mode.label}")
     }
 
     fun setSelectedOpacity(value: Float) {
