@@ -2176,6 +2176,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Adds a page of the same size as the current one at the end of the document. One undo step. */
+    /**
+     * Page size editor: sets the width and height of one page (the active page from the page
+     * sheet). Other pages keep their size; the pages re-lay left to right and one undo puts
+     * the old size and layout back.
+     */
+    fun updatePageSize(pageId: String, width: Float, height: Float) {
+        val s = _uiState.value
+        val ab = s.artboards.firstOrNull { it.id == pageId } ?: return
+        val w = width.coerceIn(PageModel.MIN_SIZE, PageModel.MAX_SIZE)
+        val h = height.coerceIn(PageModel.MIN_SIZE, PageModel.MAX_SIZE)
+        if (ab.width == w && ab.height == h) return
+        pushSnapshot()
+        val boards = PageModel.layOut(s.artboards.map { if (it.id == pageId) it.copy(width = w, height = h) else it })
+        val pages = PageModel.normalize(boards, PageModel.normalize(s.artboards, s.pages))
+        _uiState.update { it.copy(artboards = boards, pages = pages) }
+        if (pageId == s.activeArtboardId) fitBoard(announce = false)
+        announce("Page size ${Math.round(w)} × ${Math.round(h)}")
+    }
+
     fun addPage() {
         val s = _uiState.value
         val src = s.artboard
