@@ -167,6 +167,8 @@ fun EditorBottomControls(
     onZoomIn: () -> Unit,
     onOpenLayers: () -> Unit,
     onOpenFrame: () -> Unit,
+    onOpenGrid: () -> Unit = {},
+    gridActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val surface = if (themeDark) Color(0xF217181B) else Color(0xF2FFFFFF)
@@ -192,6 +194,7 @@ fun EditorBottomControls(
             ThumbBarItem("Redo", Icons.AutoMirrored.Rounded.Redo, "redo_button", "thumb_redo_word", 30, ink, themeDark, canRedo, onRedo, Modifier.weight(1f))
             ThumbBarItem("Fit", Icons.Rounded.CenterFocusStrong, "zoom_fit_button", "thumb_fit_word", 18, ink, themeDark, true, onZoomFit, Modifier.weight(1f))
             ThumbBarItem("Layers", Icons.Rounded.Layers, "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, layersEnabled, onOpenLayers, Modifier.weight(1f))
+            ThumbBarItem("Grid", Icons.Rounded.GridView, "thumb_grid_button", "thumb_grid_word", 30, ink, themeDark, true, onOpenGrid, Modifier.weight(1f), active = gridActive)
             ThumbBarItem("Frame", Icons.Rounded.Smartphone, "thumb_frame_button", "thumb_frame_word", 34, ink, themeDark, true, onOpenFrame, Modifier.weight(1f))
         }
     }
@@ -208,12 +211,14 @@ private fun ThumbBarItem(
     themeDark: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    active: Boolean = false
 ) {
     Column(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(18.dp))
+            .background(if (active) ink.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag)

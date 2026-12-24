@@ -1849,6 +1849,43 @@ class CanvasGestureMachine {
                     var finalDx = routerDx
                     var finalDy = routerDy
                     val gapGuides = mutableListOf<SmartGuide>()
+                    // Phase B: snap the dragged box to the square grid, straight guides and
+                    // other objects' edges within 8 dp, and show the catch.
+                    val logo = ctx.artboard.logoGrid
+                    if (primary != null) {
+                        val logoVisible = logo.visible && !logo.hidden
+                        val gridLines = if (logoVisible && logo.squareOn && logo.snapToGrid) {
+                            com.example.inkstudio.engine.touch.LogoGridMath.squareLines(
+                                ctx.artboard.width, ctx.artboard.height, logo
+                            )
+                        } else emptyList()
+                        val guideLines = if (logoVisible) ctx.artboard.guides else emptyList()
+                        val othersAll = activeNodes(ctx).filter { n -> n.visible && n.id !in ids }
+                        val edgeBoxes = if (ctx.smartGuidesEnabled) othersAll.map { n ->
+                            val bb = rotatedAabb(n)
+                            SpacingBox(n.id, bb.left, bb.top, bb.width, bb.height)
+                        } else emptyList()
+                        if (gridLines.isNotEmpty() || guideLines.isNotEmpty() || edgeBoxes.isNotEmpty()) {
+                            val box = SpacingBox(
+                                primary.id, primary.x + finalDx, primary.y + finalDy,
+                                primary.width, primary.height
+                            )
+                            val snapped = com.example.inkstudio.engine.touch.LogoGridMath.snapMove(
+                                box, gridLines, guideLines, edgeBoxes,
+                                com.example.inkstudio.engine.touch.LogoGridMath.FINGER_SNAP_DP
+                            )
+                            if (snapped.caught) {
+                                finalDx += snapped.dx
+                                finalDy += snapped.dy
+                                snapped.catches.forEach { c ->
+                                    gapGuides += SmartGuide(
+                                        if (c.isVertical) "logo-catch-v" else "logo-catch-h",
+                                        c.isVertical, c.position, c.start, c.end, c.kind.label
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (primary != null && ctx.smartGuidesEnabled) {
                         val others = activeNodes(ctx).filter { n -> n.visible && n.id !in ids }.map { n ->
                             val bb = rotatedAabb(n)
@@ -1978,8 +2015,25 @@ class CanvasGestureMachine {
         )
     }
 
-    private fun snapPoint(ctx: CanvasGestureContext, wp: CanvasPoint): VectorMath.SnapResult =
-        VectorMath.computeSnap(
+    private fun snapPoint(ctx: CanvasGestureContext, wp: CanvasPoint): VectorMath.SnapResult {
+        // Phase B: drawing snaps to the logo grid lines first, landing on the exact
+        // line value, with a short catch line where it caught.
+        val logo = ctx.artboard.logoGrid
+        if (logo.visible && !logo.hidden && logo.squareOn && logo.snapToGrid) {
+            val lines = com.example.inkstudio.engine.touch.LogoGridMath.squareLines(
+                ctx.artboard.width, ctx.artboard.height, logo
+            )
+            val snap = com.example.inkstudio.engine.touch.LogoGridMath.snapPoint(
+                wp.x, wp.y, lines, com.example.inkstudio.engine.touch.LogoGridMath.FINGER_SNAP_DP
+            )
+            if (snap.caught) {
+                val guides = ArrayList<SmartGuide>(2)
+                snap.caughtX?.let { guides += SmartGuide("logo-snap-v", true, it.position, it.start, it.end, "Grid") }
+                snap.caughtY?.let { guides += SmartGuide("logo-snap-h", false, it.position, it.start, it.end, "Grid") }
+                return VectorMath.SnapResult(snap.x, snap.y, guides, "Grid")
+            }
+        }
+        return VectorMath.computeSnap(
             targetX = wp.x,
             targetY = wp.y,
             targetW = 0f,
@@ -1994,6 +2048,7 @@ class CanvasGestureMachine {
             snapThreshold = ctx.snapThreshold,
             layoutGrids = ctx.layoutGrids
         )
+    }
 
         private fun isWithinDoubleTapWindow(
             timeMs: Long,

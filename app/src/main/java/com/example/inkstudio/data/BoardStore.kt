@@ -45,8 +45,11 @@ data class LoadedBoard(val index: BoardIndex, val file: BoardFile)
  */
 object BoardStore {
     const val FORMAT = "motion-lab-board"
-    /** Version 2 adds the guides layer on artboards. Version 1 files still open. */
-    const val VERSION = 2
+    /**
+     * Version 2 adds the guides layer on artboards. Version 3 adds the logo grid
+     * settings. Older files still open with the defaults.
+     */
+    const val VERSION = 3
     private const val DIR = "boards"
     private const val INDEX = "index.json"
 

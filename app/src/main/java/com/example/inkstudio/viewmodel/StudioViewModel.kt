@@ -294,7 +294,15 @@ data class StudioUiState(
     val repeatError: String? = null,
     val repeatNote: String? = null,
     /** True while the one undoable repeat result exists (for tests and UI). */
-    val repeatAppliedCopies: Int = 0
+    val repeatAppliedCopies: Int = 0,
+    /** Phase B: logo grid builder card. */
+    val gridOpen: Boolean = false,
+    val gridTab: com.example.inkstudio.engine.touch.GridTab = com.example.inkstudio.engine.touch.GridTab.SQUARE,
+    val gridError: String? = null,
+    val gridRotateCount: Int = 6,
+    val gridRotateTotal: Float = 360f,
+    val gridRotateAsGuides: Boolean = false,
+    val gridFreeAngle: Float = 30f
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -796,6 +804,229 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
     }
+
+    // ---- Phase B: logo grid builder (guides layer) ----
+
+    private fun activeLogoGrid() = _uiState.value.artboard.logoGrid
+
+    /** Changes logo grid settings on the active board. Settings save with the board and are not undo steps. */
+    fun setLogoGrid(transform: (com.example.inkstudio.engine.touch.LogoGridSettings) -> com.example.inkstudio.engine.touch.LogoGridSettings) {
+        updateActiveArtboard(recordHistory = false) { it.copy(logoGrid = transform(it.logoGrid)) }
+    }
+
+    fun openGridPanel() {
+        val s = _uiState.value
+        if (s.spacingOpen) cancelSpacing()
+        if (s.repeatOpen) cancelRepeat()
+        _uiState.update { it.copy(gridOpen = true, activeSheet = null, gridError = null) }
+    }
+
+    fun closeGridPanel() {
+        _uiState.update { it.copy(gridOpen = false, gridError = null) }
+    }
+
+    fun setGridTab(tab: com.example.inkstudio.engine.touch.GridTab) {
+        _uiState.update { it.copy(gridTab = tab, gridError = null) }
+    }
+
+    /** Grid on/off in one tap. Turning the grid on also lifts "hide all guides". */
+    fun toggleLogoGrid() {
+        setLogoGrid { g -> g.copy(visible = !g.visible, hidden = false) }
+    }
+
+    /** "Hide all guides" in one tap: hides the grid and every guide on the board. */
+    fun toggleHideAllGuides() {
+        setLogoGrid { g -> g.copy(hidden = !g.hidden) }
+    }
+
+    fun setGridRotateCount(count: Int) {
+        _uiState.update { it.copy(gridRotateCount = count.coerceIn(2, com.example.inkstudio.engine.touch.LogoGridMath.MAX_ROTATION_COPIES), gridError = null) }
+    }
+
+    fun setGridRotateTotal(deg: Float) {
+        _uiState.update { it.copy(gridRotateTotal = if (deg.isNaN() || deg.isInfinite()) 360f else deg.coerceIn(-360f, 360f), gridError = null) }
+    }
+
+    fun setGridRotateAsGuides(asGuides: Boolean) {
+        _uiState.update { it.copy(gridRotateAsGuides = asGuides, gridError = null) }
+    }
+
+    fun setGridFreeAngle(deg: Float) {
+        _uiState.update { it.copy(gridFreeAngle = if (deg.isNaN() || deg.isInfinite()) 0f else deg.coerceIn(-180f, 180f)) }
+    }
+
+    private fun guideCentre(board: Artboard): Pair<Float, Float> {
+        val w = board.width
+        val h = board.height
+        val g = board.logoGrid
+        // The radial centre anchors radial rings, construction circles and rotation copies.
+        if (g.radialCx < 0f && g.radialCy < 0f) return w / 2f to h / 2f
+        return com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.radialCx, w) to
+            com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.radialCy, h)
+    }
+
+    /** Adds one construction circle guide at the chosen diameter. One undo step. */
+    fun addConstructionCircle() {
+        val s = _uiState.value
+        val board = s.artboard
+        val g = board.logoGrid
+        if (g.circleDiameter < com.example.inkstudio.engine.touch.LogoGridMath.MIN_CIRCLE_DIAMETER) {
+            _uiState.update { it.copy(gridError = "Diameter must be 8 or more") }
+            announce("Diameter must be 8 or more")
+            return
+        }
+        val cx = com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.circleCx, board.width)
+        val cy = com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.circleCy, board.height)
+        val guide = com.example.inkstudio.engine.touch.LogoGridMath.circleGuide(VectorMath.uid("gc"), cx, cy, g.circleDiameter)
+        updateActiveArtboard(recordHistory = true) {
+            it.copy(guides = it.guides + guide, logoGrid = it.logoGrid.copy(visible = true, hidden = false))
+        }
+        _uiState.update { it.copy(gridError = null) }
+        announce("Construction circle added", undoable = true)
+    }
+
+    /**
+     * Copies the last construction circle at the chosen step using the Step and
+     * repeat maths on guides only. One undo step.
+     */
+    fun copyCirclesAtStep() {
+        val s = _uiState.value
+        val board = s.artboard
+        val g = board.logoGrid
+        val source = board.guides.lastOrNull { guide ->
+            guide.kind == com.example.inkstudio.engine.touch.GuideKind.ARC &&
+                kotlin.math.abs(guide.sweepAngle - 360f) < 0.5f
+        } ?: com.example.inkstudio.engine.touch.LogoGridMath.circleGuide(
+            "seed",
+            com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.circleCx, board.width),
+            com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(g.circleCy, board.height),
+            g.circleDiameter
+        )
+        val count = g.circleCount.coerceIn(1, 24)
+        if (kotlin.math.abs(g.circleStep) < 0.01f) {
+            _uiState.update { it.copy(gridError = "Step cannot be 0") }
+            announce("Step cannot be 0")
+            return
+        }
+        val all = com.example.inkstudio.engine.touch.LogoGridMath.circleStepGuides(
+            idPrefix = VectorMath.uid("gs"),
+            cx = source.x,
+            cy = source.y,
+            diameter = source.radius * 2f,
+            count = count + 1,
+            stepX = g.circleStep,
+            stepY = 0f
+        )
+        if (all == null || all.size < 2) {
+            _uiState.update { it.copy(gridError = "Cannot copy circles") }
+            announce("Cannot copy circles")
+            return
+        }
+        val copies = all.drop(1)
+        updateActiveArtboard(recordHistory = true) {
+            it.copy(guides = it.guides + copies, logoGrid = it.logoGrid.copy(visible = true, hidden = false))
+        }
+        _uiState.update { it.copy(gridError = null) }
+        announce("${copies.size} circle ${if (copies.size == 1) "copy" else "copies"} added", undoable = true)
+    }
+
+    /** Adds a horizontal, vertical, 45 degree or free angle guide through the grid centre. One undo step. */
+    fun addAxisGuide(kind: com.example.inkstudio.engine.touch.AxisGuideKind) {
+        val board = _uiState.value.artboard
+        val (cx, cy) = guideCentre(board)
+        val angle = com.example.inkstudio.engine.touch.LogoGridMath.axisAngle(kind, _uiState.value.gridFreeAngle)
+        val guide = com.example.inkstudio.engine.touch.LogoGridMath.axisGuide(
+            VectorMath.uid("ga"), cx, cy, angle, board.width, board.height, kind
+        )
+        updateActiveArtboard(recordHistory = true) {
+            it.copy(guides = it.guides + guide, logoGrid = it.logoGrid.copy(visible = true, hidden = false))
+        }
+        announce("${if (kind == com.example.inkstudio.engine.touch.AxisGuideKind.FREE) "${fmtG(angle)}°" else kind.label} guide added", undoable = true)
+    }
+
+    /** Removes every guide on the active board. One undo step. */
+    fun clearLogoGuides() {
+        val board = _uiState.value.artboard
+        if (board.guides.isEmpty()) {
+            announce("No guides to clear")
+            return
+        }
+        updateActiveArtboard(recordHistory = true) { it.copy(guides = emptyList()) }
+        announce("Guides cleared", undoable = true)
+    }
+
+    /**
+     * Rotation copies for symmetry: turns the selected shape or path around the
+     * grid centre and places the copies as guides or as real shapes. One undo step.
+     */
+    fun applyRotationCopies() {
+        val s = _uiState.value
+        val ids = s.selectedIds.filter { id -> s.nodes.any { it.id == id } }
+        if (ids.isEmpty()) {
+            _uiState.update { it.copy(gridError = "Select a shape or path first") }
+            announce("Select a shape or path first")
+            return
+        }
+        val err = com.example.inkstudio.engine.touch.LogoGridMath.rotationError(s.gridRotateCount, s.gridRotateTotal)
+        if (err != null) {
+            _uiState.update { it.copy(gridError = err) }
+            return
+        }
+        val board = s.artboard
+        val (cx, cy) = guideCentre(board)
+        val angles = com.example.inkstudio.engine.touch.LogoGridMath.rotationAngles(s.gridRotateCount, s.gridRotateTotal)
+        val selected = s.nodes.filter { it.id in ids }
+        if (s.gridRotateAsGuides) {
+            val minX = selected.minOf { it.x }
+            val minY = selected.minOf { it.y }
+            val maxX = selected.maxOf { it.x + it.width }
+            val maxY = selected.maxOf { it.y + it.height }
+            val prefix = VectorMath.uid("gr")
+            val guides = ArrayList<com.example.inkstudio.engine.touch.EditorGuide>(angles.size * 4)
+            angles.forEachIndexed { idx, a ->
+                guides += com.example.inkstudio.engine.touch.LogoGridMath.outlineGuides(
+                    "$prefix-$idx", minX, minY, maxX - minX, maxY - minY, cx, cy, a
+                )
+            }
+            updateActiveArtboard(recordHistory = true) {
+                it.copy(guides = it.guides + guides, logoGrid = it.logoGrid.copy(visible = true, hidden = false))
+            }
+            _uiState.update { it.copy(gridError = null) }
+            announce("${angles.size} guide ${if (angles.size == 1) "copy" else "copies"} added", undoable = true)
+        } else {
+            pushSnapshot()
+            val copies = ArrayList<SceneNode>(angles.size * selected.size)
+            for (a in angles) {
+                for (n in selected) {
+                    val ncx = n.x + n.width / 2f
+                    val ncy = n.y + n.height / 2f
+                    val (rx, ry) = com.example.inkstudio.engine.touch.LogoGridMath.rotatePoint(ncx, ncy, cx, cy, a)
+                    val rot = ((n.rotation + a + 180f) % 360f + 360f) % 360f - 180f
+                    copies += n.copy(
+                        id = "rot-" + java.util.UUID.randomUUID().toString().replace("-", "").take(10),
+                        name = n.name + " copy",
+                        x = rx - n.width / 2f,
+                        y = ry - n.height / 2f,
+                        rotation = rot,
+                        groupId = null
+                    )
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    nodes = it.nodes + copies,
+                    selectedIds = copies.map { c -> c.id },
+                    gridError = null,
+                    canUndo = true,
+                    canRedo = false
+                )
+            }
+            announce("${copies.size} rotation ${if (copies.size == 1) "copy" else "copies"} added", undoable = true)
+        }
+    }
+
+    private fun fmtG(v: Float): String =
+        if (abs(v - v.roundToInt()) < 0.05f) v.roundToInt().toString() else String.format(java.util.Locale.US, "%.1f", v)
 
     fun announce(msg: String, undoable: Boolean = false) {
         _uiState.update { it.copy(announcement = msg, announcementUndoable = undoable) }
