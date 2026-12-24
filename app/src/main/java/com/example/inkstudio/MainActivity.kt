@@ -72,7 +72,9 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
@@ -464,6 +466,10 @@ fun InkStudioApp(
                                 onLongPressSelection = { x, y ->
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     quickMenu = CanvasQuickMenuState(CanvasQuickMenuKind.SELECTION, x, y)
+                                },
+                                onToggleSelection = { ids, add ->
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.toggleSelection(ids, add)
                                 },
                                 onDuplicateSelected = vm::duplicateSelected,
                                 onDeleteSelected = vm::deleteSelected,
@@ -1140,6 +1146,8 @@ fun InkStudioApp(
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+                        // TalkBack reads the toast line (for example "Added, 2 selected").
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                         .testTag("announcement_snackbar")
                 ) {
                     Row(

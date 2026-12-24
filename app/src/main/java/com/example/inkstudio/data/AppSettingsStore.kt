@@ -49,7 +49,9 @@ data class AppSettings(
     val snapToGrid: Boolean = true,
     val snapToPixel: Boolean = true,
     /** Floating one-handed right-edge canvas tool strip. */
-    val compactToolStrip: Boolean = false
+    val compactToolStrip: Boolean = false,
+    /** Phase F: last image trace settings per image node id, encoded as "colors,removeBg,detail,smooth". */
+    val imageTrace: Map<String, String> = emptyMap()
 )
 
 /** Small app-level preference store. It is separate from the saved boards. */

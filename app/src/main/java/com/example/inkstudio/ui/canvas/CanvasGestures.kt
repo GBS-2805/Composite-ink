@@ -589,6 +589,8 @@ data class CanvasGestureContext(
 sealed class CanvasGestureAction {
     data class SetViewport(val viewport: CanvasViewport) : CanvasGestureAction()
     data class Select(val ids: List<String>) : CanvasGestureAction()
+    /** Phase F: long-press adds the hit item to the selection or removes it from it. */
+    data class ToggleSelection(val ids: List<String>, val add: Boolean) : CanvasGestureAction()
     data class SelectAnchor(val index: Int) : CanvasGestureAction()
     data class SetNodes(val nodes: List<SceneNode>, val recordHistory: Boolean) : CanvasGestureAction()
     data class SetGuides(val guides: List<SmartGuide>) : CanvasGestureAction()
@@ -1739,7 +1741,6 @@ class CanvasGestureMachine {
             ctx.canvasHeight
         )
         val hit = hitTestNode(ctx, wp)
-        val selectedHit = hit != null && hit.id in ctx.selectedIds
         hold.fired = true
         interaction = Interaction()
         marquee = null
@@ -1747,9 +1748,21 @@ class CanvasGestureMachine {
         touchRouter.reset()
         routerActive = false
         beginRouterGesture()
+        if (hit != null) {
+            // Phase F multi-select: long-press on an item adds it to, or removes it from,
+            // the selection. A grouped item toggles with its group, like a tap does.
+            val gid = hit.groupId
+            val members = if (gid != null && ctx.activeTool != ToolId.DIRECT_SELECT) {
+                activeNodes(ctx).filter { it.groupId == gid }.map { it.id }
+            } else emptyList()
+            val want = if (members.size > 1) members else listOf(hit.id)
+            val allSelected = want.all { it in ctx.selectedIds }
+            return listOf(CanvasGestureAction.ToggleSelection(want, add = !allSelected))
+        }
+        // Empty canvas: unchanged, the empty quick menu still opens.
         return listOf(
             CanvasGestureAction.ShowQuickMenu(
-                kind = if (selectedHit) CanvasQuickMenuKind.SELECTION else CanvasQuickMenuKind.EMPTY,
+                kind = CanvasQuickMenuKind.EMPTY,
                 x = hold.x,
                 y = hold.y
             )

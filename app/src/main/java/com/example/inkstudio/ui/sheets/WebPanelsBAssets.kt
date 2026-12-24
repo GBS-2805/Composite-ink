@@ -927,6 +927,8 @@ private fun WebVectorInspector(
     OutlineStrokeSection(state, vm, pal, pass6Colors)
     // Phase E: offset path.
     OffsetSection(node, state, vm, pal, pass6Colors)
+    // Phase F: image trace (image layers only).
+    if (node.type == com.example.inkstudio.model.NodeType.IMAGE) TraceSection(node, state, vm, pal, pass6Colors)
 
     WebSecRow("ALIGN", "TO BOARD", pal)
     com.example.inkstudio.ui.components.AlignCard(
@@ -1748,6 +1750,8 @@ private fun WebLayerInspector(
     }
     OutlineStrokeSection(state, vm, pal, pass6Colors)
     OffsetSection(node, state, vm, pal, pass6Colors)
+    // Phase F: image trace (image layers only).
+    if (node.type == com.example.inkstudio.model.NodeType.IMAGE) TraceSection(node, state, vm, pal, pass6Colors)
     WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
