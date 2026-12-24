@@ -31,3 +31,11 @@ captures/
 # Local UI check screenshots
 ui-check*/
 
+
+# Proof screenshots stay local only
+proof/**/*.png
+proof/**/*.jpg
+proof/**/*.jpeg
+proof/**/*.webp
+proof/**/*.gif
+proof/**/*.zip
