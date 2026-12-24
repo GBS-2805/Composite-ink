@@ -5,7 +5,6 @@ coreKtx = "1.16.0"
 lifecycle = "2.9.0"
 activityCompose = "1.10.1"
 composeBom = "2025.05.00"
-navigationCompose = "2.9.0"
 kotlinxSerializationJson = "1.8.0"
 pdfboxAndroid = "2.0.27.0"
 googleServices = "4.4.2"
@@ -28,7 +27,6 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-material3-window-size = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 androidx-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
