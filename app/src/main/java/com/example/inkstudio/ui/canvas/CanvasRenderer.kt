@@ -947,25 +947,78 @@ object CanvasRenderer {
     }
 
     /** Web smart guides: #FF4D1A dashed 4/3, 1.2 px, 16 px overshoot, 10 px mono label. */
-    fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer, fontScale: Float) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(4f / zoom, 3f / zoom))
+    fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer, fontScale: Float, themeDark: Boolean = true) {
+        val z = zoom.coerceAtLeast(0.1f)
+        val dashShort = PathEffect.dashPathEffect(floatArrayOf(4f / z, 3f / z))
+        val dashLong = PathEffect.dashPathEffect(floatArrayOf(9f / z, 5f / z))
+        val dotted = PathEffect.dashPathEffect(floatArrayOf(1.5f / z, 4f / z))
         guides.forEach { g ->
-            val p1 = if (g.isVertical) Offset(g.position, g.start - 16f) else Offset(g.start - 16f, g.position)
-            val p2 = if (g.isVertical) Offset(g.position, g.end + 16f) else Offset(g.end + 16f, g.position)
+            // Phase C: the id prefix picks the line style so match types read at a glance.
+            val id = g.id
+            val angled = !g.x2.isNaN() && !g.y2.isNaN()
+            val edgeColor = WheelChrome.PolygonHandle
+            val centreColor = if (themeDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
+            val gapColor = if (themeDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+            val guideColor = if (themeDark) Color(0xFFF472B6) else Color(0xFFDB2777)
+            val boardColor = if (themeDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+            val isGap = id.startsWith("sg-gap") || id.startsWith("gap-")
+            val isEqual = id.startsWith("sg-equal")
+            val isCentre = id.startsWith("sg-centre")
+            val isGrid = id.startsWith("sg-grid") || id.startsWith("logo-snap") || id.startsWith("logo-catch")
+            val isArtboard = id.startsWith("sg-artboard")
+            val isGuide = id.startsWith("sg-guide")
+            val color = when {
+                isGap || isEqual -> gapColor
+                isCentre -> centreColor
+                isGrid -> centreColor
+                isArtboard -> boardColor
+                isGuide -> guideColor
+                else -> edgeColor
+            }
+            val effect = when {
+                isGap -> null
+                isEqual -> dashLong
+                isCentre -> dashLong
+                isGrid -> dotted
+                isGuide -> dashShort
+                isArtboard -> null
+                else -> dashShort
+            }
+            val stroke = (if (isGap || isEqual) 1.9f else 1.2f) / z
+            val p1: Offset
+            val p2: Offset
+            if (angled) {
+                p1 = Offset(g.position, g.start)
+                p2 = Offset(g.x2, g.y2)
+            } else {
+                p1 = if (g.isVertical) Offset(g.position, g.start - 16f) else Offset(g.start - 16f, g.position)
+                p2 = if (g.isVertical) Offset(g.position, g.end + 16f) else Offset(g.end + 16f, g.position)
+            }
             drawLine(
-                color = WheelChrome.PolygonHandle,
+                color = color,
                 start = p1,
                 end = p2,
-                strokeWidth = 1.2f / zoom,
-                pathEffect = dash
+                strokeWidth = stroke,
+                pathEffect = effect
             )
+            // Gap and equal-spacing brackets get end ticks.
+            if ((isGap || isEqual) && !angled) {
+                val tick = 7f / z
+                if (g.isVertical) {
+                    drawLine(color, Offset(g.position - tick, g.start), Offset(g.position + tick, g.start), strokeWidth = stroke)
+                    drawLine(color, Offset(g.position - tick, g.end), Offset(g.position + tick, g.end), strokeWidth = stroke)
+                } else {
+                    drawLine(color, Offset(g.start, g.position - tick), Offset(g.start, g.position + tick), strokeWidth = stroke)
+                    drawLine(color, Offset(g.end, g.position - tick), Offset(g.end, g.position + tick), strokeWidth = stroke)
+                }
+            }
             g.label?.let { lbl ->
                 drawText(
                     textMeasurer = textMeasurer,
                     text = lbl,
-                    topLeft = Offset((p1.x + p2.x) / 2f + 4f / zoom, (p1.y + p2.y) / 2f + 4f / zoom),
+                    topLeft = Offset((p1.x + p2.x) / 2f + 4f / z, (p1.y + p2.y) / 2f + 4f / z),
                     style = TextStyle(
-                        color = WheelChrome.PolygonHandle,
+                        color = color,
                         fontSize = worldSp(10f, fontScale),
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold

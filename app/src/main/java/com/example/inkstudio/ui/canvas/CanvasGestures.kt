@@ -1444,6 +1444,33 @@ class CanvasGestureMachine {
                             }
                         }
 
+                        // Phase C: resize snapping — the moving edges snap to the same
+                        // candidates (objects, board, grid, guides) within 8 dp.
+                        if (ctx.smartGuidesEnabled || ctx.snapToGrid) {
+                            val movingBox = SpacingBox(init.id, x, y, width, height)
+                            val others = activeOtherBoxes(ctx, setOf(init.id))
+                            val cands = smartCandidatesFor(ctx, movingBox, others)
+                            val rs = com.example.inkstudio.engine.touch.SmartGuides.snapResize(
+                                movingBox, c, cands,
+                                com.example.inkstudio.engine.touch.SmartGuides.FINGER_SNAP_DP
+                            )
+                            if (rs.dx != 0f) {
+                                if ('e' in c) width = max(12f, width + rs.dx)
+                                else if ('w' in c) {
+                                    x += rs.dx
+                                    width = max(12f, width - rs.dx)
+                                }
+                            }
+                            if (rs.dy != 0f) {
+                                if ('s' in c) height = max(12f, height + rs.dy)
+                                else if ('n' in c) {
+                                    y += rs.dy
+                                    height = max(12f, height - rs.dy)
+                                }
+                            }
+                            actions += CanvasGestureAction.SetGuides(rs.guides)
+                        }
+
                         val textFs = if (init.type == NodeType.TEXT) {
                             val baseFs = if (init.fontSize > 0f) init.fontSize else 24f
                             val ratio = if ('n' in c || 's' in c) {
@@ -1848,93 +1875,34 @@ class CanvasGestureMachine {
                     val primary = base.firstOrNull { it.id in ids } ?: ctx.nodes.firstOrNull { it.id in ids }
                     var finalDx = routerDx
                     var finalDy = routerDy
-                    val gapGuides = mutableListOf<SmartGuide>()
-                    // Phase B: snap the dragged box to the square grid, straight guides and
-                    // other objects' edges within 8 dp, and show the catch.
-                    val logo = ctx.artboard.logoGrid
-                    if (primary != null) {
-                        val logoVisible = logo.visible && !logo.hidden
-                        val gridLines = if (logoVisible && logo.squareOn && logo.snapToGrid) {
-                            com.example.inkstudio.engine.touch.LogoGridMath.squareLines(
-                                ctx.artboard.width, ctx.artboard.height, logo
-                            )
-                        } else emptyList()
-                        val guideLines = if (logoVisible) ctx.artboard.guides else emptyList()
-                        val othersAll = activeNodes(ctx).filter { n -> n.visible && n.id !in ids }
-                        val edgeBoxes = if (ctx.smartGuidesEnabled) othersAll.map { n ->
-                            val bb = rotatedAabb(n)
-                            SpacingBox(n.id, bb.left, bb.top, bb.width, bb.height)
-                        } else emptyList()
-                        if (gridLines.isNotEmpty() || guideLines.isNotEmpty() || edgeBoxes.isNotEmpty()) {
-                            val box = SpacingBox(
-                                primary.id, primary.x + finalDx, primary.y + finalDy,
-                                primary.width, primary.height
-                            )
-                            val snapped = com.example.inkstudio.engine.touch.LogoGridMath.snapMove(
-                                box, gridLines, guideLines, edgeBoxes,
-                                com.example.inkstudio.engine.touch.LogoGridMath.FINGER_SNAP_DP
-                            )
-                            if (snapped.caught) {
-                                finalDx += snapped.dx
-                                finalDy += snapped.dy
-                                snapped.catches.forEach { c ->
-                                    gapGuides += SmartGuide(
-                                        if (c.isVertical) "logo-catch-v" else "logo-catch-h",
-                                        c.isVertical, c.position, c.start, c.end, c.kind.label
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (primary != null && ctx.smartGuidesEnabled) {
-                        val others = activeNodes(ctx).filter { n -> n.visible && n.id !in ids }.map { n ->
-                            val bb = rotatedAabb(n)
-                            SpacingBox(n.id, bb.left, bb.top, bb.width, bb.height)
-                        }
-                        val axis = if (abs(finalDy) >= abs(finalDx)) SpacingAxis.VERTICAL else SpacingAxis.HORIZONTAL
-                        val startBox = SpacingBox(
-                            primary.id, primary.x + finalDx, primary.y + finalDy,
-                            primary.width, primary.height
+                    // Phase C: full smart guides on drag. Candidates: other objects'
+                    // edges and centres, board edges and centre, grid lines and guides;
+                    // 8 dp finger tolerance; equal spacing shares SpacingMath.nearestGaps.
+                    val board = ctx.artboard
+                    val logo = board.logoGrid
+                    val movingNodes = base.filter { it.id in ids }
+                    if (movingNodes.isNotEmpty()) {
+                        val box0 = unionBox("drag", movingNodes)
+                        val others = activeOtherBoxes(ctx, ids)
+                        val moved = box0.copy(x = box0.x + routerDx, y = box0.y + routerDy)
+                        val candidates = smartCandidatesFor(ctx, box0, others)
+                        val guidesForPull = if (!logo.hidden && ctx.smartGuidesEnabled) board.guides else emptyList()
+                        val out = com.example.inkstudio.engine.touch.SmartGuides.snapMove(
+                            moving = moved,
+                            candidates = candidates,
+                            others = others,
+                            guides = guidesForPull,
+                            boardX = board.x,
+                            boardY = board.y,
+                            threshold = com.example.inkstudio.engine.touch.SmartGuides.FINGER_SNAP_DP,
+                            equalGap = ctx.smartGuidesEnabled
                         )
-                        val gaps = SpacingMath.nearestGaps(startBox, others, axis)
-                        if (gaps != null) {
-                            // Basic smart gap: snap when the two nearest gaps become equal.
-                            val snap = SpacingMath.snapGapDelta(startBox, others, axis, ctx.snapThreshold)
-                            if (snap != null) {
-                                if (axis == SpacingAxis.VERTICAL) finalDy += snap else finalDx += snap
-                            }
-                            val snapped = SpacingBox(
-                                primary.id, primary.x + finalDx, primary.y + finalDy,
-                                primary.width, primary.height
-                            )
-                            val shown = SpacingMath.nearestGaps(snapped, others, axis)
-                            if (shown != null) {
-                                val gBefore = shown.first
-                                val gAfter = shown.second
-                                val useBefore = if (gBefore.isNaN()) false
-                                else if (gAfter.isNaN()) true
-                                else abs(gBefore) <= abs(gAfter)
-                                if (axis == SpacingAxis.VERTICAL) {
-                                    if (useBefore) gapGuides += SmartGuide(
-                                        "gap-v", true, snapped.centerX,
-                                        snapped.y - gBefore, snapped.y, "${gBefore.roundToInt()}"
-                                    ) else gapGuides += SmartGuide(
-                                        "gap-v", true, snapped.centerX,
-                                        snapped.bottom, snapped.bottom + gAfter, "${gAfter.roundToInt()}"
-                                    )
-                                } else {
-                                    if (useBefore) gapGuides += SmartGuide(
-                                        "gap-h", false, snapped.centerY,
-                                        snapped.x - gBefore, snapped.x, "${gBefore.roundToInt()}"
-                                    ) else gapGuides += SmartGuide(
-                                        "gap-h", false, snapped.centerY,
-                                        snapped.right, snapped.right + gAfter, "${gAfter.roundToInt()}"
-                                    )
-                                }
-                            }
-                        }
+                        finalDx += out.dx
+                        finalDy += out.dy
+                        actions += CanvasGestureAction.SetGuides(out.guides)
+                    } else {
+                        actions += CanvasGestureAction.SetGuides(emptyList())
                     }
-                    actions += CanvasGestureAction.SetGuides(gapGuides)
                     val next = base.map { n ->
                         if (n.id in ids) n.copy(x = n.x + finalDx, y = n.y + finalDy) else n
                     }
@@ -2015,39 +1983,85 @@ class CanvasGestureMachine {
         )
     }
 
+    // ---- Phase C helpers ----
+
+    /** World rectangle of the visible canvas (pan and zoom only; no rotation), for the near-finger filter. */
+    private fun smartView(ctx: CanvasGestureContext): com.example.inkstudio.engine.touch.SmartGuides.SnapView {
+        val board = ctx.artboard
+        val bcx = board.x + board.width / 2f
+        val bcy = board.y + board.height / 2f
+        val z = safeZoom(ctx.viewport.zoom)
+        val w = ctx.canvasWidth
+        val h = ctx.canvasHeight
+        val left = bcx + (0f - w / 2f - ctx.viewport.panX) / z
+        val right = bcx + (w - w / 2f - ctx.viewport.panX) / z
+        val top = bcy + (0f - h / 2f - ctx.viewport.panY) / z
+        val bottom = bcy + (h - h / 2f - ctx.viewport.panY) / z
+        return com.example.inkstudio.engine.touch.SmartGuides.SnapView(left, top, right, bottom)
+    }
+
+    /** Other visible, unlocked objects on this board as boxes; hidden and locked objects never snap. */
+    private fun activeOtherBoxes(ctx: CanvasGestureContext, exclude: Set<String>): List<SpacingBox> =
+        activeNodes(ctx)
+            .filter { it.visible && !it.locked && it.id !in exclude }
+            .map { n ->
+                val bb = rotatedAabb(n)
+                SpacingBox(n.id, bb.left, bb.top, bb.width, bb.height)
+            }
+
+    /** Union box of the moving nodes (same id for all so it never matches itself). */
+    private fun unionBox(id: String, nodes: List<SceneNode>): SpacingBox {
+        val left = nodes.minOf { it.x }
+        val top = nodes.minOf { it.y }
+        val right = nodes.maxOf { it.x + it.width }
+        val bottom = nodes.maxOf { it.y + it.height }
+        return SpacingBox(id, left, top, right - left, bottom - top)
+    }
+
+    private fun smartCandidatesFor(
+        ctx: CanvasGestureContext,
+        moving: SpacingBox,
+        others: List<SpacingBox>
+    ): List<com.example.inkstudio.engine.touch.SmartGuides.SnapCandidate> {
+        val board = ctx.artboard
+        val logo = board.logoGrid
+        val guides = if (logo.hidden) emptyList() else board.guides
+        return com.example.inkstudio.engine.touch.SmartGuides.collectCandidates(
+            boardX = board.x,
+            boardY = board.y,
+            boardW = board.width,
+            boardH = board.height,
+            moving = moving,
+            others = others,
+            guides = guides,
+            logo = logo,
+            includeGrid = ctx.snapToGrid,
+            includeSmart = ctx.smartGuidesEnabled,
+            view = smartView(ctx)
+        )
+    }
+
     private fun snapPoint(ctx: CanvasGestureContext, wp: CanvasPoint): VectorMath.SnapResult {
-        // Phase B: drawing snaps to the logo grid lines first, landing on the exact
-        // line value, with a short catch line where it caught.
-        val logo = ctx.artboard.logoGrid
-        if (logo.visible && !logo.hidden && logo.squareOn && logo.snapToGrid) {
-            val lines = com.example.inkstudio.engine.touch.LogoGridMath.squareLines(
-                ctx.artboard.width, ctx.artboard.height, logo
+        // Phase C: drawing snaps the start and end points to the same candidates
+        // (objects, board, grid, guides) within 8 dp, and shows the catch line.
+        val board = ctx.artboard
+        val logo = board.logoGrid
+        if (ctx.smartGuidesEnabled || ctx.snapToGrid) {
+            val probe = SpacingBox("draw", wp.x, wp.y, 0f, 0f)
+            val others = activeOtherBoxes(ctx, emptySet())
+            val candidates = smartCandidatesFor(ctx, probe, others)
+            val out = com.example.inkstudio.engine.touch.SmartGuides.snapPoint(
+                wp.x, wp.y, candidates,
+                com.example.inkstudio.engine.touch.SmartGuides.FINGER_SNAP_DP
             )
-            val snap = com.example.inkstudio.engine.touch.LogoGridMath.snapPoint(
-                wp.x, wp.y, lines, com.example.inkstudio.engine.touch.LogoGridMath.FINGER_SNAP_DP
-            )
-            if (snap.caught) {
-                val guides = ArrayList<SmartGuide>(2)
-                snap.caughtX?.let { guides += SmartGuide("logo-snap-v", true, it.position, it.start, it.end, "Grid") }
-                snap.caughtY?.let { guides += SmartGuide("logo-snap-h", false, it.position, it.start, it.end, "Grid") }
-                return VectorMath.SnapResult(snap.x, snap.y, guides, "Grid")
+            if (out.guides.isNotEmpty()) {
+                return VectorMath.SnapResult(out.x, out.y, out.guides, out.label)
             }
         }
-        return VectorMath.computeSnap(
-            targetX = wp.x,
-            targetY = wp.y,
-            targetW = 0f,
-            targetH = 0f,
-            otherNodes = ctx.nodes,
-            artboard = ctx.artboard,
-            tool = ctx.activeTool,
-            snapToGrid = ctx.snapToGrid,
-            snapToPixel = ctx.snapToPixel,
-            smartGuides = ctx.smartGuidesEnabled,
-            gridSpacing = ctx.gridSpacing,
-            snapThreshold = ctx.snapThreshold,
-            layoutGrids = ctx.layoutGrids
-        )
+        // Nothing caught: pixel snap only when it is on. Both toggles off = no snap.
+        val px = if (ctx.snapToPixel) wp.x.roundToInt().toFloat() else wp.x
+        val py = if (ctx.snapToPixel) wp.y.roundToInt().toFloat() else wp.y
+        return VectorMath.SnapResult(px, py, emptyList(), null)
     }
 
         private fun isWithinDoubleTapWindow(

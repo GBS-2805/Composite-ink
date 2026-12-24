@@ -17,7 +17,7 @@ import kotlin.math.abs
  * grid, and the construction guides (circles, axis / diagonal / free angle
  * lines, rotation outlines). Guides only: nothing here is exported.
  */
-fun DrawScope.drawLogoGrid(board: Artboard, zoom: Float, themeDark: Boolean) {
+fun DrawScope.drawLogoGrid(board: Artboard, zoom: Float, themeDark: Boolean, showCircleHandle: Boolean = false) {
     val g = board.logoGrid
     if (g.hidden) return
     val z = zoom.coerceAtLeast(0.1f)
@@ -76,6 +76,17 @@ fun DrawScope.drawLogoGrid(board: Artboard, zoom: Float, themeDark: Boolean) {
             drawLine(primaryColor, Offset(cx, cy - 9f / z), Offset(cx, cy + 9f / z), strokeWidth = stroke * 1.5f)
             drawCircle(primaryColor, 4f / z, Offset(cx, cy), style = Stroke(stroke * 1.5f))
         }
+    }
+
+    // Phase C follow-up: one drag handle for the construction circle. It only
+    // exists while the Grid card is open; guides stay unpickable as layers.
+    if (showCircleHandle) {
+        val hx = board.x + LogoGridMath.centreOrFallback(g.circleCx, board.width)
+        val hy = board.y + LogoGridMath.centreOrFallback(g.circleCy, board.height)
+        val r = 10f / z
+        drawCircle(Color(0xFFFFFFFF), radius = r + 2f / z, center = Offset(hx, hy))
+        drawCircle(constructionColor, radius = r, center = Offset(hx, hy))
+        drawCircle(Color(0xFFFFFFFF), radius = r * 0.38f, center = Offset(hx, hy))
     }
 
     for (guide in board.guides) {

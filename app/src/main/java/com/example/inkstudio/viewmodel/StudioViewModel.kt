@@ -1025,6 +1025,56 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * Phase C follow-up: drags the construction circle's handle. The handle only
+     * exists while the Grid card is open; guides are still never layer-picked.
+     * The first move records one history step for the whole drag.
+     */
+    fun moveConstructionCircle(cx: Float, cy: Float, recordHistory: Boolean) {
+        updateActiveArtboard(recordHistory = recordHistory) { a ->
+            a.copy(
+                logoGrid = a.logoGrid.copy(
+                    circleCx = cx.coerceIn(0f, a.width),
+                    circleCy = cy.coerceIn(0f, a.height)
+                )
+            )
+        }
+    }
+
+    /** Centre of the selected shapes (union of their boxes); null when nothing is selected. */
+    fun selectionCentre(): Pair<Float, Float>? {
+        val s = _uiState.value
+        val picked = s.nodes.filter { it.id in s.selectedIds }
+        if (picked.isEmpty()) return null
+        val left = picked.minOf { it.x }
+        val top = picked.minOf { it.y }
+        val right = picked.maxOf { it.x + it.width }
+        val bottom = picked.maxOf { it.y + it.height }
+        return ((left + right) / 2f) to ((top + bottom) / 2f)
+    }
+
+    /** Copies the selected shape's centre into the radial grid centre (also the rotation centre). */
+    fun useShapeCentreForRadial() {
+        val c = selectionCentre()
+        if (c == null) {
+            _uiState.update { it.copy(gridError = "Select a shape first") }
+            return
+        }
+        setLogoGrid { it.copy(radialCx = c.first, radialCy = c.second) }
+        _uiState.update { it.copy(gridError = null) }
+    }
+
+    /** Copies the selected shape's centre into the construction circle centre. */
+    fun useShapeCentreForCircle() {
+        val c = selectionCentre()
+        if (c == null) {
+            _uiState.update { it.copy(gridError = "Select a shape first") }
+            return
+        }
+        setLogoGrid { it.copy(circleCx = c.first, circleCy = c.second) }
+        _uiState.update { it.copy(gridError = null) }
+    }
+
     private fun fmtG(v: Float): String =
         if (abs(v - v.roundToInt()) < 0.05f) v.roundToInt().toString() else String.format(java.util.Locale.US, "%.1f", v)
 

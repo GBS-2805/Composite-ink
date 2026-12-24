@@ -16,6 +16,7 @@ import com.example.inkstudio.viewmodel.StudioViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -178,6 +179,56 @@ class LogoGridVmTest {
         assertTrue(board.guides.all { it.kind == GuideKind.LINE })
         vm.undo()
         assertTrue(vm.uiState.value.artboard.guides.isEmpty())
+    }
+
+    @Test
+    fun constructionCircleHandleDragIsOneUndoStepAndClampsToTheBoard() {
+        val vm = readyVm()
+        val board0 = vm.uiState.value.artboard
+        vm.moveConstructionCircle(120f, 140f, recordHistory = true)
+        vm.moveConstructionCircle(150f, 160f, recordHistory = false)
+        vm.moveConstructionCircle(5000f, -20f, recordHistory = false) // clamped to the board
+        val g = vm.uiState.value.artboard.logoGrid
+        assertEquals(board0.width, g.circleCx, 0.001f)
+        assertEquals(0f, g.circleCy, 0.001f)
+        // One undo takes the whole handle drag back.
+        vm.undo()
+        assertEquals(board0.logoGrid.circleCx, vm.uiState.value.artboard.logoGrid.circleCx, 0.001f)
+        assertEquals(board0.logoGrid.circleCy, vm.uiState.value.artboard.logoGrid.circleCy, 0.001f)
+    }
+
+    @Test
+    fun useShapeCentreCopiesTheSelectedShapeCentreIntoBothCentres() {
+        val vm = readyVm()
+        vm.addNode(rect("pick", 100f, 200f, 80f, 40f), selectNew = true) // centre (140, 220)
+        vm.openGridPanel()
+        vm.useShapeCentreForRadial()
+        var g = vm.uiState.value.artboard.logoGrid
+        assertEquals(140f, g.radialCx, 0.001f)
+        assertEquals(220f, g.radialCy, 0.001f)
+        vm.useShapeCentreForCircle()
+        g = vm.uiState.value.artboard.logoGrid
+        assertEquals(140f, g.circleCx, 0.001f)
+        assertEquals(220f, g.circleCy, 0.001f)
+        assertNull(vm.uiState.value.gridError)
+        // No selection: a clear message, nothing changes.
+        vm.selectNodes(emptyList())
+        vm.useShapeCentreForRadial()
+        assertEquals("Select a shape first", vm.uiState.value.gridError)
+    }
+
+    @Test
+    fun smartGuidesAndSnapToGridTogglesFlipAndPersistAsSettings() {
+        val vm = readyVm()
+        val smart0 = vm.uiState.value.smartGuidesEnabled
+        val grid0 = vm.uiState.value.snapToGrid
+        vm.setSmartGuidesEnabled(!smart0)
+        vm.setSnapToGrid(!grid0)
+        assertEquals(!smart0, vm.uiState.value.smartGuidesEnabled)
+        assertEquals(!grid0, vm.uiState.value.snapToGrid)
+        // Both toggles are app settings (remembered per session), not board data.
+        vm.setSmartGuidesEnabled(smart0)
+        vm.setSnapToGrid(grid0)
     }
 
     @Test

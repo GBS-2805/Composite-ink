@@ -207,6 +207,7 @@ fun VectorCanvasView(
     onMovePinnedGuide: (String, Float, Boolean) -> Unit = { _, _, _ -> },
     onRemovePinnedGuide: (String) -> Unit = {},
     onUpdateGradient: (String, com.example.inkstudio.model.LinearGradientFill, Boolean) -> Unit = { _, _, _ -> },
+    onMoveLogoCircle: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
     onInteractionChange: (Boolean) -> Unit = {},
     focusMode: Boolean = false,
     legacySelectionPill: Boolean = true,
@@ -241,6 +242,7 @@ fun VectorCanvasView(
     val latestOnMoveGuide by rememberUpdatedState(onMovePinnedGuide)
     val latestOnRemoveGuide by rememberUpdatedState(onRemovePinnedGuide)
     val latestOnInteractionChange by rememberUpdatedState(onInteractionChange)
+    val latestOnMoveLogoCircle by rememberUpdatedState(onMoveLogoCircle)
     DisposableEffect(Unit) {
         onDispose { latestOnInteractionChange(false) }
     }
@@ -524,6 +526,13 @@ fun VectorCanvasView(
                     var longPressTime = 0L
                     var lastLayoutW = 0f
                     var lastLayoutH = 0f
+                    // Construction-circle handle drag (only while the Grid card is open).
+                    var logoHandlePointer = -1
+                    var logoHandleStartX = 0f
+                    var logoHandleStartY = 0f
+                    var logoHandleBaseX = 0f
+                    var logoHandleBaseY = 0f
+                    var logoHandleRecorded = false
                     coroutineScope {
                     val timerScope = this
                     try {
@@ -647,6 +656,49 @@ fun VectorCanvasView(
                                     // the ATOMS pill belong to the editor.
                                 }
                                 if (isDown) liveTouchController.clearFocus()
+                                // Phase C follow-up: the construction-circle handle. It only
+                                // exists while the Grid card is open and never picks a layer.
+                                if (st.gridOpen && st.activeTool == ToolId.SELECT && !st.motion.isPlaying &&
+                                    st.editingTextNodeId == null && st.atomModeNodeId == null && layoutW > 0f
+                                ) {
+                                    val zoomH = st.viewport.zoom.coerceAtLeast(0.001f)
+                                    val boardH = st.artboard
+                                    val bcx = boardH.x + boardH.width / 2f
+                                    val bcy = boardH.y + boardH.height / 2f
+                                    val gset = boardH.logoGrid
+                                    val hwx = boardH.x + com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(gset.circleCx, boardH.width)
+                                    val hwy = boardH.y + com.example.inkstudio.engine.touch.LogoGridMath.centreOrFallback(gset.circleCy, boardH.height)
+                                    val hsx = layoutW / 2f + st.viewport.panX + (hwx - bcx) * zoomH
+                                    val hsy = layoutH / 2f + st.viewport.panY + (hwy - bcy) * zoomH
+                                    if (isDown && logoHandlePointer < 0 && hypot(x - hsx, y - hsy) <= 26f) {
+                                        logoHandlePointer = pointerId
+                                        logoHandleStartX = bcx + (x - layoutW / 2f - st.viewport.panX) / zoomH
+                                        logoHandleStartY = bcy + (y - layoutH / 2f - st.viewport.panY) / zoomH
+                                        logoHandleBaseX = hwx - boardH.x
+                                        logoHandleBaseY = hwy - boardH.y
+                                        logoHandleRecorded = false
+                                        longPressJob?.cancel()
+                                        longPressJob = null
+                                        change.consume()
+                                        continue
+                                    }
+                                    if (logoHandlePointer == pointerId) {
+                                        if (change.pressed) {
+                                            val wx = bcx + (x - layoutW / 2f - st.viewport.panX) / zoomH
+                                            val wy = bcy + (y - layoutH / 2f - st.viewport.panY) / zoomH
+                                            latestOnMoveLogoCircle(
+                                                logoHandleBaseX + (wx - logoHandleStartX),
+                                                logoHandleBaseY + (wy - logoHandleStartY),
+                                                !logoHandleRecorded
+                                            )
+                                            logoHandleRecorded = true
+                                        } else {
+                                            logoHandlePointer = -1
+                                        }
+                                        change.consume()
+                                        continue
+                                    }
+                                }
                                 val ctx = ctxFor(st, layoutW, layoutH)
                                 if (isDown) {
                                     val ss = st.selectedIds.singleOrNull()
@@ -796,7 +848,7 @@ fun VectorCanvasView(
                     }
                     state.artboards.forEach { board ->
                         with(CanvasRenderer) {
-                            drawLogoGrid(board, renderScale, state.themeDark)
+                            drawLogoGrid(board, renderScale, state.themeDark, showCircleHandle = state.gridOpen && board.id == state.activeArtboardId)
                         }
                     }
                     state.artboards.forEach { board ->
@@ -819,7 +871,7 @@ fun VectorCanvasView(
                             drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
                         }
                     }
-                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale)
+                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale, state.themeDark)
                     if (state.showMotionPaths) {
                         val pathStroke = PathEffect.dashPathEffect(floatArrayOf(6f / renderScale, 5f / renderScale), 0f)
                         state.nodes.forEachIndexed { idx, node ->
