@@ -582,6 +582,14 @@ object CanvasRenderer {
                         VectorMath.nodeToAnchors(node.copy(width = w, height = h))
                     }
                     val path = VectorMath.buildComposePath(anchors, closed, node.cornerRadius)
+                    if (!node.extraContours.isNullOrEmpty()) {
+                        for (contour in node.extraContours) {
+                            if (contour.size >= 2) {
+                                path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
+                            }
+                        }
+                        if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
+                    }
                     if (closed && solidColor != Color.Transparent) {
                         if (fillBrush != null) {
                             drawPath(path, brush = fillBrush, alpha = eval.opacity, blendMode = blend)
