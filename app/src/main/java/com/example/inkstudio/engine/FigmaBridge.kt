@@ -22,6 +22,39 @@ import kotlin.math.roundToInt
 
 object FigmaBridge {
 
+    // Compiled once. SVG import calls these per element and per path token, so
+    // compiling them inside the parser made large files much slower.
+    private val WS_SPLIT_RE = Regex("\\s+")
+    private val PATH_TOKEN_RE = Regex("[a-zA-Z]|[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?")
+    private val NUMBER_RE = Regex("[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?")
+    private val SIMPLE_NUMBER_RE = Regex("[-+]?[0-9]*\\.?[0-9]+")
+    private val TRANSFORM_FN_RE = Regex("(matrix|translate|scale|rotate|skewX|skewY)\\s*\\(([^)]*)\\)")
+    private val STOP_COLOR_RE = Regex("stop-color\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE)
+    private val CSS_CLASS_RE = Regex("\\.([\\w-]+)\\s*\\{([^}]*)\\}")
+    private val URL_REF_RE = Regex("url\\(\\s*['\"]?#([^'\")\\s]+)")
+    private val FILL_RULE_STYLE_RE = Regex("(?:^|;)\\s*fill-rule\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE)
+    private val VIEWBOX_SPLIT_RE = Regex("[\\s,]+")
+    private val PLUGIN_CREATE_RE = Regex("createRectangle|createEllipse|createPolygon|createStar|createText")
+
+    /** Removes a <!DOCTYPE ...> declaration (including an internal subset) before XML parsing. */
+    private fun stripDoctype(svg: String): String {
+        val start = svg.indexOf("<!DOCTYPE", ignoreCase = true)
+        if (start < 0) return svg
+        var i = start + 9
+        var depth = 0
+        while (i < svg.length) {
+            val c = svg[i]
+            if (c == '[') depth++
+            else if (c == ']') depth = (depth - 1).coerceAtLeast(0)
+            else if (c == '>' && depth == 0) {
+                i++
+                break
+            }
+            i++
+        }
+        return svg.removeRange(start, i)
+    }
+
     data class PluginPackage(
         val manifestJson: String,
         val codeTs: String,
@@ -244,10 +277,22 @@ object FigmaBridge {
         var seq = 0
 
         val doc = try {
+            // Reject custom entities and drop any DOCTYPE so an untrusted SVG cannot expand
+            // entities or pull in external files while the XML parser runs.
+            if (text.contains("<!ENTITY", ignoreCase = true)) return emptyList()
+            val safeText = stripDoctype(text)
             val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
             factory.isNamespaceAware = true
+            runCatching {
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+                factory.isXIncludeAware = false
+                factory.isExpandEntityReferences = false
+            }
             val builder = factory.newDocumentBuilder()
-            builder.parse(org.xml.sax.InputSource(java.io.StringReader(text)))
+            builder.parse(org.xml.sax.InputSource(java.io.StringReader(safeText)))
         } catch (_: Throwable) {
             return emptyList()
         }
@@ -265,7 +310,7 @@ object FigmaBridge {
                     val sc = st.getAttribute("stop-color").takeIf { it.isNotBlank() }
                         ?: run {
                             val style = st.getAttribute("style")
-                            Regex("stop-color\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE).find(style)?.groupValues?.get(1)?.trim()
+                            STOP_COLOR_RE.find(style)?.groupValues?.get(1)?.trim()
                         }
                     if (!sc.isNullOrBlank()) {
                         val id = el.getAttribute("id")
@@ -290,8 +335,7 @@ object FigmaBridge {
         for (i in 0 until styleNodes.length) {
             val st = styleNodes.item(i) as? org.w3c.dom.Element ?: continue
             val css = st.textContent ?: ""
-            val re = Regex("\\.([\\w-]+)\\s*\\{([^}]*)\\}")
-            re.findAll(css).forEach { m ->
+            CSS_CLASS_RE.findAll(css).forEach { m ->
                 val decls = mutableMapOf<String, String>()
                 m.groupValues[2].split(';').forEach { d ->
                     val idx = d.indexOf(':')
@@ -318,9 +362,8 @@ object FigmaBridge {
         fun parseTransform(attr: String?): Mat {
             if (attr.isNullOrBlank()) return IDENT
             var m: Mat = IDENT
-            val re = Regex("(matrix|translate|scale|rotate|skewX|skewY)\\s*\\(([^)]*)\\)")
-            re.findAll(attr).forEach { match ->
-                val args = Regex("[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(match.groupValues[2]).map { it.value.toFloatOrNull() ?: 0f }.toList()
+            TRANSFORM_FN_RE.findAll(attr).forEach { match ->
+                val args = NUMBER_RE.findAll(match.groupValues[2]).map { it.value.toFloatOrNull() ?: 0f }.toList()
                 val kind = match.groupValues[1]
                 var op: Mat = IDENT
                 when (kind) {
@@ -360,7 +403,7 @@ object FigmaBridge {
                 if (idx > 0) inline[d.substring(0, idx).trim()] = d.substring(idx + 1).trim()
             }
             val fromClass = mutableMapOf<String, String>()
-            el.getAttribute("class").split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { c ->
+            el.getAttribute("class").split(WS_SPLIT_RE).filter { it.isNotBlank() }.forEach { c ->
                 classRules[c]?.let { fromClass.putAll(it) }
             }
             fun styled(name: String): String? = inline[name] ?: fromClass[name]
@@ -375,7 +418,7 @@ object FigmaBridge {
             }
             fun grad(v: String?): String? {
                 if (v.isNullOrBlank()) return null
-                val mm = Regex("url\\(\\s*['\"]?#([^'\")\\s]+)").find(v)
+                val mm = URL_REF_RE.find(v)
                 if (mm != null) return gradients[mm.groupValues[1]] ?: "#8a8a92"
                 return expandShortHex(v)
             }
@@ -389,10 +432,10 @@ object FigmaBridge {
 
         fun resolveFillRule(el: org.w3c.dom.Element): String {
             val styleAttr = el.getAttribute("style")
-            Regex("(?:^|;)\\s*fill-rule\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE).find(styleAttr)?.let {
+            FILL_RULE_STYLE_RE.find(styleAttr)?.let {
                 return it.groupValues[1].trim().lowercase()
             }
-            val fromClass = el.getAttribute("class").split(Regex("\\s+")).filter { it.isNotBlank() }
+            val fromClass = el.getAttribute("class").split(WS_SPLIT_RE).filter { it.isNotBlank() }
                 .firstNotNullOfOrNull { c -> classRules[c]?.get("fill-rule") }
             if (!fromClass.isNullOrBlank()) return fromClass.trim().lowercase()
             val attr = el.getAttribute("fill-rule")
@@ -411,7 +454,7 @@ object FigmaBridge {
             val subpaths = mutableListOf<Pair<MutableList<PathAnchor>, Boolean>>()
             val anchors = mutableListOf<PathAnchor>()
             var closed = false
-            val tokens = Regex("[a-zA-Z]|[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(d).map { it.value }.toList()
+            val tokens = PATH_TOKEN_RE.findAll(d).map { it.value }.toList()
             var i = 0
             var cx = 0f; var cy = 0f; var sx = 0f; var sy = 0f
             var cmd = ""
@@ -424,7 +467,10 @@ object FigmaBridge {
             }
             fun nextNums(n: Int): MutableList<Float> {
                 val out = mutableListOf<Float>()
-                while (out.size < n && i < tokens.size && Regex("^[-+0-9.eE]").containsMatchIn(tokens[i])) {
+                while (out.size < n && i < tokens.size) {
+                    val c0 = tokens[i].firstOrNull() ?: break
+                    val numeric = c0 == '+' || c0 == '-' || c0 == '.' || c0 in '0'..'9' || c0 == 'e' || c0 == 'E'
+                    if (!numeric) break
                     tokens[i].toFloatOrNull()?.let { out.add(it) }
                     i++
                 }
@@ -486,7 +532,7 @@ object FigmaBridge {
 
             while (i < tokens.size) {
                 val t = tokens[i]
-                if (Regex("[a-zA-Z]").matches(t)) { cmd = t; i++ }
+                if (t.length == 1 && (t[0] in 'a'..'z' || t[0] in 'A'..'Z')) { cmd = t; i++ }
                 rel = cmd == cmd.lowercase()
                 val C = cmd.uppercase()
                 when (C) {
@@ -836,7 +882,7 @@ object FigmaBridge {
                 }
                 "polygon", "polyline" -> {
                     val rawPts = el.getAttribute("points")
-                    val nums = Regex("[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(rawPts).mapNotNull { it.value.toFloatOrNull() }.toList()
+                    val nums = NUMBER_RE.findAll(rawPts).mapNotNull { it.value.toFloatOrNull() }.toList()
                     if (nums.size >= 4) {
                         val anchors = mutableListOf<PathAnchor>()
                         for (k in 0 until nums.size - 1 step 2) {
@@ -894,11 +940,11 @@ object FigmaBridge {
 
         // Map viewBox coordinates to the SVG viewport (uniform meet, centred).
         var rootM = IDENT
-        val vbParts = svgEl.getAttribute("viewBox").trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
+        val vbParts = svgEl.getAttribute("viewBox").trim().split(VIEWBOX_SPLIT_RE).mapNotNull { it.toFloatOrNull() }
         if (vbParts.size >= 4 && vbParts[2] > 0f && vbParts[3] > 0f) {
             fun parseDim(raw: String?): Float? {
                 if (raw.isNullOrBlank() || raw.contains("%")) return null
-                return Regex("[-+]?[0-9]*\\.?[0-9]+").find(raw)?.value?.toFloatOrNull()
+                return SIMPLE_NUMBER_RE.find(raw)?.value?.toFloatOrNull()
             }
             val vpW = parseDim(svgEl.getAttribute("width")) ?: vbParts[2]
             val vpH = parseDim(svgEl.getAttribute("height")) ?: vbParts[3]
@@ -922,7 +968,7 @@ object FigmaBridge {
         val lower = script.lowercase()
 
         var idx = 0
-        Regex("createRectangle|createEllipse|createPolygon|createStar|createText").findAll(script).forEach { m ->
+        PLUGIN_CREATE_RE.findAll(script).forEach { m ->
             val kind = m.value
             val offset = idx * 24f
             val node = when (kind) {
@@ -1026,29 +1072,39 @@ object FigmaBridge {
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "InkStudio-Android/1.0")
             }
-            val status = conn.responseCode
-            if (status !in 200..299) {
-                return@withContext ImportUrlResult(null, emptyList(), "Remote server returned HTTP $status")
+            try {
+                val status = conn.responseCode
+                if (status !in 200..299) {
+                    return@withContext ImportUrlResult(null, emptyList(), "Remote server returned HTTP $status")
+                }
+                // Stop reading at the limit so a huge or endless response cannot exhaust memory.
+                val body = conn.inputStream.use {
+                    com.example.inkstudio.data.ImportLimits.readCharsWithLimit(
+                        it,
+                        com.example.inkstudio.data.ImportLimits.MAX_FETCH_CHARS
+                    )
+                }
+                val nodes = when {
+                    body.contains("<svg", ignoreCase = true) -> importSvgString(body)
+                    body.trimStart().startsWith("{") && (body.contains("\"absoluteBoundingBox\"") || body.contains("\"document\"")) ->
+                        importFigmaJson(body)
+                    else -> emptyList()
+                }
+                val name = targetUrl.substringAfterLast('/').substringBefore('?').ifBlank { "Remote Plugin" }
+                val plugin = InstalledPlugin(
+                    id = VectorMath.uid("plg"),
+                    name = name,
+                    sourceUrl = url,
+                    kind = if (nodes.isNotEmpty()) "asset" else "script",
+                    description = "Fetched from ${URL(targetUrl).host}",
+                    rawPayload = body,
+                    codeJs = if (!body.trimStart().startsWith("<")) body else null,
+                    fetchedAt = System.currentTimeMillis()
+                )
+                ImportUrlResult(plugin, nodes)
+            } finally {
+                conn.disconnect()
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }.take(350_000)
-            val nodes = when {
-                body.contains("<svg", ignoreCase = true) -> importSvgString(body)
-                body.trimStart().startsWith("{") && (body.contains("\"absoluteBoundingBox\"") || body.contains("\"document\"")) ->
-                    importFigmaJson(body)
-                else -> emptyList()
-            }
-            val name = targetUrl.substringAfterLast('/').substringBefore('?').ifBlank { "Remote Plugin" }
-            val plugin = InstalledPlugin(
-                id = VectorMath.uid("plg"),
-                name = name,
-                sourceUrl = url,
-                kind = if (nodes.isNotEmpty()) "asset" else "script",
-                description = "Fetched from ${URL(targetUrl).host}",
-                rawPayload = body,
-                codeJs = if (!body.trimStart().startsWith("<")) body else null,
-                fetchedAt = System.currentTimeMillis()
-            )
-            ImportUrlResult(plugin, nodes)
         } catch (e: Throwable) {
             ImportUrlResult(null, emptyList(), e.message ?: "Unable to fetch remote link")
         }

@@ -141,7 +141,15 @@ object IllustratorImporter {
         val temp = File.createTempFile("ink-ai-", ".ai", context.cacheDir)
         try {
             context.contentResolver.openInputStream(uri)
-                ?.use { input -> FileOutputStream(temp).use { output -> input.copyTo(output) } }
+                ?.use { input ->
+                    FileOutputStream(temp).use { output ->
+                        com.example.inkstudio.data.ImportLimits.copyWithLimit(
+                            input,
+                            output,
+                            com.example.inkstudio.data.ImportLimits.MAX_DOCUMENT_BYTES
+                        )
+                    }
+                }
                 ?: throw IllegalStateException("Could not open that Illustrator file.")
             return temp
         } catch (t: Throwable) {

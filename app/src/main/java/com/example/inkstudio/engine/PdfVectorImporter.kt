@@ -404,7 +404,15 @@ object PdfVectorImporter {
         val temp = File.createTempFile("ink-pdf-", ".pdf", context.cacheDir)
         try {
             context.contentResolver.openInputStream(uri)
-                ?.use { input -> FileOutputStream(temp).use { output -> input.copyTo(output) } }
+                ?.use { input ->
+                    FileOutputStream(temp).use { output ->
+                        com.example.inkstudio.data.ImportLimits.copyWithLimit(
+                            input,
+                            output,
+                            com.example.inkstudio.data.ImportLimits.MAX_DOCUMENT_BYTES
+                        )
+                    }
+                }
                 ?: throw IllegalStateException("Could not open that PDF file.")
             return temp
         } catch (t: Throwable) {

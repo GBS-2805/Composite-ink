@@ -2,6 +2,7 @@ package com.example.inkstudio.data
 
 import android.content.Context
 import com.example.inkstudio.model.GridMode
+import com.example.inkstudio.model.LayoutGrid
 import com.example.inkstudio.model.SavedComponent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -31,6 +32,8 @@ data class AppSettings(
     val gridOpacity: Float = 1f,
     val gridMode: GridMode = GridMode.DOTS,
     val gridSize: Float = 8f,
+    /** Last layout grid the user edited. Used as the template when a new grid is added. */
+    val layoutGridDefaults: LayoutGrid? = null,
     val defaultBoardPresetId: String = "ab-first",
     val exportIncludeCropMarks: Boolean = false,
     val exportBackgroundMode: String = "paper",

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Path
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BooleanOp
+import com.example.inkstudio.model.LayoutGrid
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
@@ -676,7 +677,8 @@ object VectorMath {
         smartGuides: Boolean,
         gridSpacing: Float = 8f,
         snapThreshold: Float = 6f,
-        pinnedGuides: List<com.example.inkstudio.model.PinnedGuide> = artboard.pinnedGuides
+        pinnedGuides: List<com.example.inkstudio.model.PinnedGuide> = artboard.pinnedGuides,
+        layoutGrids: List<LayoutGrid> = emptyList()
     ): SnapResult {
         var x = targetX
         var y = targetY
@@ -811,8 +813,33 @@ object VectorMath {
         }
 
         if (snapToGrid) {
-            if (guides.none { it.isVertical }) x = (x / gridSpacing).roundToInt() * gridSpacing
-            if (guides.none { !it.isVertical }) y = (y / gridSpacing).roundToInt() * gridSpacing
+            // Priority: smart guides (artboard, pinned guides, other nodes), then layout grid, then the background grid.
+            val vWorld = mutableListOf<Float>()
+            val hWorld = mutableListOf<Float>()
+            for (g in layoutGrids) {
+                if (!g.visible) continue
+                val geo = LayoutGridMath.geometry(artboard.width, artboard.height, g)
+                geo.verticalLines.forEach { vWorld.add(artboard.x + it) }
+                geo.horizontalLines.forEach { hWorld.add(artboard.y + it) }
+            }
+            if (guides.none { it.isVertical }) {
+                val hit = nearestLayoutLine(x, targetW, vWorld, threshold)
+                if (hit != null) {
+                    x += hit
+                    if (snappedLabel == null) snappedLabel = "Layout grid"
+                } else {
+                    x = (x / gridSpacing).roundToInt() * gridSpacing
+                }
+            }
+            if (guides.none { !it.isVertical }) {
+                val hit = nearestLayoutLine(y, targetH, hWorld, threshold)
+                if (hit != null) {
+                    y += hit
+                    if (snappedLabel == null) snappedLabel = "Layout grid"
+                } else {
+                    y = (y / gridSpacing).roundToInt() * gridSpacing
+                }
+            }
         }
         if (snapToPixel) {
             x = x.roundToInt().toFloat()
@@ -820,6 +847,19 @@ object VectorMath {
         }
 
         return SnapResult(x, y, guides, snappedLabel)
+    }
+
+    /** Nearest layout grid line within [threshold] for the start, centre or end edge. Returns the delta, or null. */
+    private fun nearestLayoutLine(pos: Float, size: Float, lines: List<Float>, threshold: Float): Float? {
+        if (lines.isEmpty()) return null
+        var best: Float? = null
+        for (line in lines) {
+            for (edge in floatArrayOf(pos, pos + size / 2f, pos + size)) {
+                val d = line - edge
+                if (abs(d) <= threshold && (best == null || abs(d) < abs(best))) best = d
+            }
+        }
+        return best
     }
 
     fun snapAngle15(deg: Float): Float {

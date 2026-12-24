@@ -432,6 +432,8 @@ data class Artboard(
     val deviceFinish: String = "",
     /** User-pinned draggable ruler guides stored in artboard-local coordinates. */
     val pinnedGuides: List<PinnedGuide> = emptyList(),
+    /** Parametric layout grids (columns, modular, baseline) drawn over this artboard. */
+    val layoutGrids: List<LayoutGrid> = emptyList(),
     /** Marks this board as the starting screen when launching interactive prototype preview. */
     val isPrototypeStart: Boolean = false
 )
@@ -441,6 +443,38 @@ data class PinnedGuide(
     val id: String,
     val isVertical: Boolean,
     val position: Float
+)
+
+@Serializable
+enum class LayoutGridType(val label: String, val shortLabel: String) {
+    COLUMNS("Columns", "Cols"),
+    MODULAR("Modular", "Modular"),
+    BASELINE("Baseline", "Base")
+}
+
+/**
+ * A parametric layout grid on an artboard, in the spirit of Illustrator layout grids.
+ * Values are artboard pixels, or percent of the artboard width/height when [usePercent].
+ * Column fields apply to COLUMNS and MODULAR. Row fields apply to MODULAR. Baseline fields apply to BASELINE.
+ */
+@Serializable
+data class LayoutGrid(
+    val id: String = "lg-1",
+    val type: LayoutGridType = LayoutGridType.COLUMNS,
+    val visible: Boolean = true,
+    val columns: Int = 6,
+    val gutter: Float = 24f,
+    val rows: Int = 4,
+    val rowGutter: Float = 24f,
+    val marginTop: Float = 32f,
+    val marginRight: Float = 32f,
+    val marginBottom: Float = 32f,
+    val marginLeft: Float = 32f,
+    val baselineSpacing: Float = 24f,
+    val baselineOffset: Float = 0f,
+    val usePercent: Boolean = false,
+    val colorHex: String = "#06B6D4",
+    val opacity: Float = 0.7f
 )
 
 @Serializable

@@ -35,6 +35,7 @@ import com.example.inkstudio.engine.FigmaBridge
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.InspectorSubTab
+import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.PdfVectorImporter
 import com.example.inkstudio.engine.PsdImporter
@@ -49,6 +50,9 @@ import kotlinx.serialization.json.contentOrNull
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.LayoutGrid
+import com.example.inkstudio.model.LayoutGridType
+import com.example.inkstudio.model.PinnedGuide
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
@@ -136,6 +140,10 @@ data class StudioUiState(
     val gridMode: GridMode = GridMode.DOTS,
     val gridSize: Float = 8f,
     val gridOpacity: Float = 1f,
+    /** Layout grid selected in the Snap & Grid panel for the active artboard. */
+    val activeLayoutGridId: String? = null,
+    /** Last layout grid the user edited; template for new grids. */
+    val layoutGridDefaults: LayoutGrid? = null,
     val defaultBoardPresetId: String = "ab-first",
     val exportIncludeCropMarks: Boolean = false,
     val exportBackgroundMode: String = "paper",
@@ -286,6 +294,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     gridOpacity = appSettings.gridOpacity.coerceIn(0f, 1f),
                     gridMode = appSettings.gridMode,
                     gridSize = appSettings.gridSize.coerceIn(1f, 256f),
+                    layoutGridDefaults = appSettings.layoutGridDefaults,
                     defaultBoardPresetId = appSettings.defaultBoardPresetId,
                     exportIncludeCropMarks = appSettings.exportIncludeCropMarks,
                     exportBackgroundMode = appSettings.exportBackgroundMode,
@@ -721,6 +730,114 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Cleared all guides")
     }
 
+    // ---- Parametric layout grids (columns, modular, baseline) ----
+
+    fun activeLayoutGrid(s: StudioUiState = _uiState.value): LayoutGrid? =
+        s.artboard.layoutGrids.firstOrNull { it.id == s.activeLayoutGridId }
+            ?: s.artboard.layoutGrids.firstOrNull()
+
+    fun selectLayoutGrid(id: String?) {
+        _uiState.update { it.copy(activeLayoutGridId = id) }
+    }
+
+    fun addLayoutGrid(type: LayoutGridType) {
+        val cur = _uiState.value
+        if (cur.artboard.layoutGrids.size >= 4) {
+            announce("At most 4 layout grids per artboard")
+            return
+        }
+        val grid = (cur.layoutGridDefaults ?: LayoutGrid()).copy(
+            id = VectorMath.uid("lg"),
+            type = type,
+            visible = true
+        )
+        updateActiveArtboard(recordHistory = true) { it.copy(layoutGrids = it.layoutGrids + grid) }
+        _uiState.update { it.copy(activeLayoutGridId = grid.id) }
+        persistSettings()
+        announce("Added ${type.label} grid")
+    }
+
+    fun updateLayoutGrid(recordHistory: Boolean = false, updater: (LayoutGrid) -> LayoutGrid) {
+        val cur = _uiState.value
+        val target = activeLayoutGrid(cur) ?: return
+        updateActiveArtboard(recordHistory = recordHistory) { ab ->
+            ab.copy(layoutGrids = ab.layoutGrids.map { g ->
+                if (g.id == target.id) updater(g).copy(id = g.id) else g
+            })
+        }
+        persistSettings()
+    }
+
+    /** Applies a grid library preset to the active grid; adds a grid when the artboard has none. */
+    fun applyLayoutGridPreset(preset: LayoutGridMath.Preset) {
+        val cur = _uiState.value
+        val existing = activeLayoutGrid(cur)
+        if (existing != null) {
+            updateActiveArtboard(recordHistory = true) { ab ->
+                ab.copy(layoutGrids = ab.layoutGrids.map { g ->
+                    if (g.id == existing.id) LayoutGridMath.applyPreset(g, preset) else g
+                })
+            }
+        } else {
+            if (cur.artboard.layoutGrids.size >= 4) {
+                announce("At most 4 layout grids per artboard")
+                return
+            }
+            val grid = LayoutGridMath.applyPreset(null, preset).copy(id = VectorMath.uid("lg"))
+            updateActiveArtboard(recordHistory = true) { it.copy(layoutGrids = it.layoutGrids + grid) }
+            _uiState.update { it.copy(activeLayoutGridId = grid.id) }
+        }
+        persistSettings()
+        announce("Layout grid · ${preset.name}")
+    }
+
+    fun setLayoutGridVisible(id: String, visible: Boolean) {
+        updateActiveArtboard(recordHistory = true) { ab ->
+            ab.copy(layoutGrids = ab.layoutGrids.map { if (it.id == id) it.copy(visible = visible) else it })
+        }
+        persistSettings()
+    }
+
+    fun removeLayoutGrid(id: String? = null) {
+        val cur = _uiState.value
+        val targetId = id ?: activeLayoutGrid(cur)?.id ?: return
+        if (cur.artboard.layoutGrids.none { it.id == targetId }) return
+        updateActiveArtboard(recordHistory = true) { ab ->
+            ab.copy(layoutGrids = ab.layoutGrids.filterNot { it.id == targetId })
+        }
+        _uiState.update { s ->
+            s.copy(activeLayoutGridId = s.artboard.layoutGrids.firstOrNull { it.id != targetId }?.id)
+        }
+        persistSettings()
+        announce("Removed layout grid")
+    }
+
+    /** Turns the lines of all visible layout grids into draggable pinned guides. */
+    fun createGuidesFromLayoutGrids() {
+        val cur = _uiState.value
+        val board = cur.artboard
+        val lines = LayoutGridMath.guideLines(board.width, board.height, board.layoutGrids)
+        if (lines.isEmpty()) {
+            announce("No visible layout grid to convert")
+            return
+        }
+        val merged = board.pinnedGuides.toMutableList()
+        var added = 0
+        for (line in lines) {
+            val dup = merged.any { it.isVertical == line.isVertical && abs(it.position - line.position) <= 0.5f }
+            if (dup) continue
+            val pos = line.position.coerceIn(0f, if (line.isVertical) board.width else board.height)
+            merged.add(PinnedGuide(id = VectorMath.uid("gd"), isVertical = line.isVertical, position = pos))
+            added++
+        }
+        if (added == 0) {
+            announce("Guides already match the layout grid")
+            return
+        }
+        updateActiveArtboard(recordHistory = true) { it.copy(pinnedGuides = merged) }
+        announce("Created $added ${if (added == 1) "guide" else "guides"} from layout grid")
+    }
+
     fun recordRecentColor(hex: String) {
         val norm = com.example.inkstudio.engine.LayoutMath.normalizeHex6(hex) ?: return
         _uiState.update { s ->
@@ -952,6 +1069,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             gridOpacity = s.gridOpacity,
             gridMode = s.gridMode,
             gridSize = s.gridSize,
+            layoutGridDefaults = s.artboard.layoutGrids.firstOrNull { it.id == s.activeLayoutGridId }
+                ?: s.artboard.layoutGrids.firstOrNull()
+                ?: s.layoutGridDefaults,
             defaultBoardPresetId = s.defaultBoardPresetId,
             exportIncludeCropMarks = s.exportIncludeCropMarks,
             exportBackgroundMode = s.exportBackgroundMode,
@@ -2492,7 +2612,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 ImageStore.copyToAppStorage(context, uriString)
             }
             if (localUri == null) {
-                announce("Could not read that image")
+                val maxMb = com.example.inkstudio.data.ImportLimits.MAX_IMAGE_BYTES / (1024 * 1024)
+                announce("Could not read that image, or it is larger than $maxMb MB")
                 return@launch
             }
             val ab = _uiState.value.artboard
@@ -2698,21 +2819,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun importSvgUri(uriString: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(svgError = null) }
+            _uiState.update { it.copy(svgError = null, lastImportReport = null) }
             val context = getApplication<Application>()
-            val text = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(Uri.parse(uriString))
-                        ?.use { it.readBytes().toString(Charsets.UTF_8) }
-                }.getOrNull()
+            val uri = Uri.parse(uriString)
+            val displayName = withContext(Dispatchers.IO) { queryDocumentName(context, uri) }
+            fun fail(message: String) {
+                _uiState.update {
+                    it.copy(
+                        svgError = message,
+                        lastImportReport = ImportReport(fileName = displayName, kind = "SVG", error = message)
+                    )
+                }
+                announce(message)
             }
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stream = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not open that SVG file.")
+                    stream.use {
+                        com.example.inkstudio.data.ImportLimits.readTextWithLimit(
+                            it,
+                            com.example.inkstudio.data.ImportLimits.MAX_SVG_BYTES
+                        )
+                    }
+                }
+            }
+            val text = read.getOrNull()
             if (text.isNullOrBlank() || !SvgImport.looksLikeSvg(text)) {
-                _uiState.update { it.copy(svgError = "That file is not a valid SVG.") }
+                fail(read.exceptionOrNull()?.message ?: "That file is not a valid SVG.")
                 return@launch
             }
-            val created = runCatching { FigmaBridge.importSvgString(text) }.getOrDefault(emptyList())
+            val created = withContext(Dispatchers.IO) {
+                runCatching { FigmaBridge.importSvgString(text) }.getOrDefault(emptyList())
+            }
             if (created.isEmpty()) {
-                _uiState.update { it.copy(svgError = "That file is not a valid SVG.") }
+                fail("That file is not a valid SVG.")
                 return@launch
             }
             val ab = _uiState.value.artboard
@@ -2728,12 +2869,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             val placed = created.map { it.copy(x = it.x + shift.dx, y = it.y + shift.dy) }
             addNodes(placed, "Imported ${placed.size} SVG shapes")
-            _uiState.update { it.copy(activeSheet = null, svgError = null) }
+            _uiState.update {
+                it.copy(
+                    activeSheet = null,
+                    svgError = null,
+                    lastImportReport = ImportReport(fileName = displayName, kind = "SVG", imported = placed.size)
+                )
+            }
         }
     }
 
     fun clearSvgError() {
-        _uiState.update { if (it.svgError == null) it else it.copy(svgError = null) }
+        _uiState.update {
+            if (it.svgError == null && it.lastImportReport?.kind != "SVG") it
+            else it.copy(
+                svgError = null,
+                lastImportReport = it.lastImportReport?.takeIf { report -> report.kind != "SVG" }
+            )
+        }
     }
 
     fun deleteSelected() {
