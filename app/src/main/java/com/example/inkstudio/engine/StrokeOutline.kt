@@ -13,6 +13,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import java.util.Locale
 
 /**
  * Phase D: Outline stroke. Turns a node's stroke (width, join, cap, dash pattern) into
@@ -100,6 +101,69 @@ object StrokeOutline {
         if (contours.isEmpty()) return Result(emptyList(), "Stroke is too thin to outline")
         val anchors = contours.mapIndexed { ci, pts -> toAnchors(pts, ci) }
         return Result(anchors, null)
+    }
+
+    // ---- Phase E: offset path (one side, signed delta) -------------------------------
+
+    data class OffsetResult(
+        val contours: List<List<PathAnchor>>,
+        val appliedDelta: Float,
+        val message: String? = null
+    ) {
+        val ok: Boolean get() = contours.isNotEmpty()
+        /** True when the contours form a ring (a hole plus an outer contour). */
+        val evenOdd: Boolean get() = contours.size > 1
+    }
+
+    /**
+     * Offset path: the one-side offset math above with a signed [delta] in document
+     * units. Positive grows a closed shape outward, negative shrinks it. Open paths
+     * (including LINE) give a band centred on the path, width = |delta|.
+     * A shrink that would fold a tiny shape over itself is clamped and explained in
+     * [OffsetResult.message]. "sharp" (or "miter") keeps square corners; "round" arcs them.
+     */
+    fun offsetPath(node: SceneNode, delta: Float, join: String = "round"): OffsetResult {
+        val j = join.lowercase().let { if (it == "miter" || it == "sharp") "miter" else "round" }
+        when (node.type) {
+            NodeType.TEXT -> return OffsetResult(emptyList(), 0f, "Outline text first")
+            NodeType.CARD, NodeType.IMAGE, NodeType.COMPONENT ->
+                return OffsetResult(emptyList(), 0f, "Only shapes, lines and paths can be offset")
+            else -> Unit
+        }
+        val subs = sourceSubpaths(node)
+        if (subs.isEmpty() || (node.width <= 0.01f && node.height <= 0.01f)) {
+            return OffsetResult(emptyList(), 0f, "Shape is empty")
+        }
+        val allClosed = subs.all { it.closed }
+        var d = delta
+        var message: String? = null
+        if (allClosed && d < 0f) {
+            // Clamp a shrink at the tiny-shape limit: a closed shape can not shrink past its centre.
+            val limit = (min(node.width, node.height) / 2f - 0.5f).coerceAtLeast(0f)
+            if (-d >= limit) {
+                if (limit < 0.5f) return OffsetResult(emptyList(), 0f, "Shape is too small to shrink")
+                d = -limit
+                message = "Shrink clamped to ${if (limit == limit.toInt().toFloat()) limit.toInt().toString() else String.format(Locale.US, "%.1f", limit)} px: shape is tiny"
+            }
+        }
+        if (abs(d) < 0.05f) return OffsetResult(emptyList(), 0f, "Offset is 0")
+
+        val contours = ArrayList<List<Pt>>()
+        for (sub in subs) {
+            if (sub.closed) {
+                // Positive delta grows outward whatever way round the points wind.
+                val sign = if (area(sub.pts) >= 0f) 1f else -1f
+                val ring = offsetClosed(sub.pts, d * sign, j)
+                if (ring.size >= 3) contours.add(ring)
+            } else {
+                // An open path makes a band centred on the path, width = |delta|.
+                val band = outlineOpen(sub.pts, abs(d) / 2f, j, "butt")
+                if (band.size >= 3) contours.add(band)
+            }
+        }
+        if (contours.isEmpty()) return OffsetResult(emptyList(), d, message ?: "Offset is too large for this shape")
+        val anchors = contours.mapIndexed { ci, pts -> toAnchors(pts, ci) }
+        return OffsetResult(anchors, d, message)
     }
 
     // ---- geometry source -------------------------------------------------------------

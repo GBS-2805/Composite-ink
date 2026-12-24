@@ -84,11 +84,15 @@ class PhaseDTest {
         cur = vm.uiState.value.nodes.first { it.id == n.id }
         val maxR = CornerMath.maxRadius(cur.width, cur.height)
         assertEquals(maxR, cur.cornerRadii!![2], 0.001f)
-        // Smooth mode is one undo step too.
+        // Smooth mode is a preference only: no undo step of its own.
         vm.setCornerMode("smooth")
         assertEquals("smooth", vm.uiState.value.nodes.first { it.id == n.id }.cornerMode)
         vm.undo()
-        assertEquals("round", vm.uiState.value.nodes.first { it.id == n.id }.cornerMode)
+        cur = vm.uiState.value.nodes.first { it.id == n.id }
+        assertEquals("smooth", cur.cornerMode)
+        // The one undo reverted the last geometry change (the clamped BR radius).
+        assertEquals(listOf(6f, 22f, 0f, 9f), cur.cornerRadii)
+        assertFalse(cur.cornerLink)
     }
 
     @Test
