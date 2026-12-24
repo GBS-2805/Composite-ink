@@ -2948,22 +2948,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun duplicateSelected() {
         val s = _uiState.value
-        val targets = s.nodes.filter { it.id in s.selectedIds }
-        if (targets.isEmpty()) return
+        if (s.nodes.none { it.id in s.selectedIds }) return
         pushSnapshot()
-        val clones = targets.map {
-            it.copy(
-                id = VectorMath.uid("dup"),
-                name = "${it.name} Copy",
-                x = it.x + 18f,
-                y = it.y + 18f,
-                groupId = null
-            )
-        }
+        val result = LayerTree.duplicateSelection(
+            nodes = s.nodes,
+            groups = s.groups,
+            selectedIds = s.selectedIds,
+            newNodeId = { VectorMath.uid("dup") },
+            newGroupId = { VectorMath.uid("grp") }
+        )
         _uiState.update {
             it.copy(
-                nodes = it.nodes + clones,
-                selectedIds = clones.map { c -> c.id }
+                nodes = result.nodes,
+                groups = result.groups,
+                selectedIds = result.selectedNodeIds
             )
         }
         announce("Duplicated selection")
@@ -3004,6 +3002,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             activeArtboardId = s.activeArtboardId
         )
         if (result == null) return
+        pushSnapshot()
+        _uiState.update {
+            it.copy(
+                nodes = result.nodes,
+                groups = result.groups,
+                selectedIds = result.selectedNodeIds
+            )
+        }
+        announce("Ungrouped layers")
+    }
+
+    /** Releases one group from the Layers sheet, without a prior selection. */
+    fun ungroupGroup(groupId: String) {
+        val s = _uiState.value
+        val ids = LayerTree.descendantNodeIds(s.nodes, s.groups, groupId).toList()
+        if (ids.isEmpty()) return
+        val result = LayerTree.ungroup(
+            nodes = s.nodes,
+            groups = s.groups,
+            selectedIds = ids,
+            activeArtboardId = s.activeArtboardId
+        ) ?: return
         pushSnapshot()
         _uiState.update {
             it.copy(

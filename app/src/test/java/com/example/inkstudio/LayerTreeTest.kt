@@ -132,6 +132,108 @@ class LayerTreeTest {
     }
 
     @Test
+    fun duplicatingAWholeGroupCopiesTheGroup() {
+        val nodes = listOf(node("a", groupId = "g"), node("b", groupId = "g"))
+        val groups = listOf(group("g", name = "logo.svg"))
+        var n = 0
+        val result = LayerTree.duplicateSelection(
+            nodes = nodes,
+            groups = groups,
+            selectedIds = listOf("a", "b"),
+            newNodeId = { "dup${n++}" },
+            newGroupId = { "g2" }
+        )
+        assertEquals(4, result.nodes.size)
+        assertEquals(2, result.groups.size)
+        val copy = result.groups.first { it.id == "g2" }
+        assertEquals("logo.svg Copy", copy.name)
+        assertNull(copy.parentGroupId)
+        val copies = result.nodes.filter { it.id in result.selectedNodeIds }
+        assertEquals(listOf("dup0", "dup1"), result.selectedNodeIds)
+        assertTrue(copies.all { it.groupId == "g2" })
+        assertTrue(copies.all { it.name.endsWith(" Copy") })
+        assertEquals(18f, copies.first().x, 0.01f)
+        val original = result.nodes.filter { it.id in listOf("a", "b") }
+        assertTrue(original.all { it.groupId == "g" })
+    }
+
+    @Test
+    fun duplicatingAGroupCopiesNestedGroupsInsideIt() {
+        val nodes = listOf(
+            node("a", groupId = "inner"),
+            node("b", groupId = "outer")
+        )
+        val groups = listOf(group("outer", name = "Import"), group("inner", name = "Row", parent = "outer"))
+        val nodeIds = ArrayDeque(listOf("dupA", "dupB"))
+        val groupIds = ArrayDeque(listOf("outerCopy", "innerCopy"))
+        val result = LayerTree.duplicateSelection(
+            nodes = nodes,
+            groups = groups,
+            selectedIds = listOf("a", "b"),
+            newNodeId = { nodeIds.removeFirst() },
+            newGroupId = { groupIds.removeFirst() }
+        )
+        val outerCopy = result.groups.first { it.id == "outerCopy" }
+        assertEquals("Import Copy", outerCopy.name)
+        assertNull(outerCopy.parentGroupId)
+        // The inner group is copied too and sits inside the copied outer group.
+        assertEquals(4, result.groups.size)
+        val innerCopy = result.groups.first { it.id == "innerCopy" }
+        assertEquals("Row Copy", innerCopy.name)
+        assertEquals("outerCopy", innerCopy.parentGroupId)
+        val copiedInnerNode = result.nodes.first { it.id == "dupA" }
+        assertEquals("innerCopy", copiedInnerNode.groupId)
+        val copiedOuterNode = result.nodes.first { it.id == "dupB" }
+        assertEquals("outerCopy", copiedOuterNode.groupId)
+    }
+
+    @Test
+    fun duplicatingLooseLayersDoesNotMakeAGroup() {
+        val nodes = listOf(node("a"), node("b"))
+        var n = 0
+        val result = LayerTree.duplicateSelection(
+            nodes = nodes,
+            groups = emptyList(),
+            selectedIds = listOf("a", "b"),
+            newNodeId = { "dup${n++}" },
+            newGroupId = { "g" }
+        )
+        assertTrue(result.groups.isEmpty())
+        assertTrue(result.nodes.all { it.groupId == null })
+        assertEquals(2, result.selectedNodeIds.size)
+    }
+
+    @Test
+    fun duplicatingOneLayerOfAGroupLeavesTheCopyLoose() {
+        val nodes = listOf(node("a", groupId = "g"), node("b", groupId = "g"))
+        var n = 0
+        val result = LayerTree.duplicateSelection(
+            nodes = nodes,
+            groups = listOf(group("g")),
+            selectedIds = listOf("a"),
+            newNodeId = { "dup${n++}" },
+            newGroupId = { "g2" }
+        )
+        assertEquals(1, result.groups.size)
+        assertNull(result.nodes.first { it.id == "dup0" }.groupId)
+        assertEquals("g", result.nodes.first { it.id == "b" }.groupId)
+    }
+
+    @Test
+    fun duplicateGroupNamesStayUnique() {
+        val nodes = listOf(node("a", groupId = "g"), node("b", groupId = "g"))
+        val groups = listOf(group("g", name = "logo.svg"), group("other", name = "logo.svg Copy"))
+        val result = LayerTree.duplicateSelection(
+            nodes = nodes,
+            groups = groups,
+            selectedIds = listOf("a", "b"),
+            newNodeId = { "dup" },
+            newGroupId = { "g2" }
+        )
+        assertEquals("logo.svg Copy 2", result.groups.first { it.id == "g2" }.name)
+    }
+
+    @Test
     fun pruneGroupsDropsEmptyGroups() {
         val nodes = listOf(node("a"))
         val pruned = LayerTree.pruneGroups(listOf(group("empty"), group("g")), nodes)
