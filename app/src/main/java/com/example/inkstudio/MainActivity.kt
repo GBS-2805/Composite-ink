@@ -922,17 +922,6 @@ fun InkStudioApp(
                                 )
                             }
 
-                            // Text edit HUDs sit above every canvas chip.
-                            CanvasTextEditHud(
-                                state = state,
-                                onStartTextEdit = vm::setEditingTextNode,
-                                onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
-                                onCommitTextEdit = vm::commitTextEdit,
-                                onCommitAtomText = vm::commitAtomTextEdit,
-                                onCancelAtomTextEdit = vm::cancelAtomTextEdit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-
                             if (showRotateHud && singleSelectedNode != null) {
                                 val hudNode = singleSelectedNode
                                 CanvasRotateHud(
@@ -1144,6 +1133,25 @@ fun InkStudioApp(
                     onSetOpen = vm::setTesterOpen,
                     onSetMode = vm::setTesterMode,
                     modifier = Modifier.align(Alignment.TopStart)
+                )
+            }
+
+            // Text edit HUDs sit above the top bar, so a tap on "Done" takes the tap itself
+            // and never reaches the top bar buttons under it. The HUD keeps the canvas
+            // area's origin: the app header spacer (57 dp + status inset) is removed here.
+            if (state.destination == StudioDestination.CANVAS) {
+                val editTopPad = if (focusMode) 0.dp else {
+                    val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+                    57.dp + topInset
+                }
+                CanvasTextEditHud(
+                    state = state,
+                    onStartTextEdit = vm::setEditingTextNode,
+                    onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
+                    onCommitTextEdit = vm::commitTextEdit,
+                    onCommitAtomText = vm::commitAtomTextEdit,
+                    onCancelAtomTextEdit = vm::cancelAtomTextEdit,
+                    modifier = Modifier.fillMaxSize().padding(top = editTopPad)
                 )
             }
 
