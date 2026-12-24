@@ -116,7 +116,11 @@ object CanvasViewportMath {
         )
         return CanvasViewport(
             panX = if (m != null) -((m.right - m.left) / 2f) * fitZoom else 0f,
-            panY = (if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f) + 10f,
+            // Push phone frames down a little so the rotate knob clears the
+            // ArtboardSwitcherStrip at Fit zoom. Laptops keep the original nudge
+            // so their deck still moves the frame up.
+            panY = (if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f) +
+                if (m != null && m.bottom > m.top) 10f else 41f,
             zoom = fitZoom,
             rotation = 0f
         )
@@ -264,6 +268,43 @@ private fun nodeScreenBounds(
     return CanvasRect(minX, minY, maxX, maxY)
 }
 
+/**
+ * Effective node-local Y of the rotate knob, in world units. When the block sits
+ * close enough to the top guard (ArtboardSwitcherStrip) that the knob's usual
+ * spot (-ROTATE_KNOB_OFFSET_DP / zoom) would fall behind it, the knob is pushed
+ * down to the guard so it stays visible and draggable.
+ */
+fun effectiveRotateKnobLocalY(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
+): Float {
+    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val blockTopScreenY = canvasWorldToScreen(
+        CanvasPoint(node.x, node.y), viewport, artboard, canvasWidth, canvasHeight
+    ).y
+    val threshold = (topGuardDp - blockTopScreenY) / zoom
+    val clampedThreshold = min(0f, threshold)
+    return max(clampedThreshold, -ROTATE_KNOB_OFFSET_DP / zoom)
+}
+
+/** Effective rotate-knob offset in screen dp (0..ROTATE_KNOB_OFFSET_DP). */
+fun effectiveRotateKnobOffsetDp(
+    node: SceneNode,
+    viewport: CanvasViewport,
+    artboard: Artboard,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
+): Float {
+    val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val localY = effectiveRotateKnobLocalY(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
+    return (-localY * zoom).coerceIn(0f, ROTATE_KNOB_OFFSET_DP)
+}
+
 /** Screen-dp bounding box of the rotate knob circle plus optional padding. */
 fun rotateKnobScreenRect(
     node: SceneNode,
@@ -271,10 +312,12 @@ fun rotateKnobScreenRect(
     artboard: Artboard,
     canvasWidth: Float,
     canvasHeight: Float,
-    extraPaddingDp: Float = 4f
+    extraPaddingDp: Float = 4f,
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP
 ): CanvasRect {
     val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
-    val centerWorld = nodeLocalToWorldPoint(node, node.width / 2f, -ROTATE_KNOB_OFFSET_DP / zoom)
+    val localY = effectiveRotateKnobLocalY(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
+    val centerWorld = nodeLocalToWorldPoint(node, node.width / 2f, localY)
     val centerScreen = canvasWorldToScreen(centerWorld, viewport, artboard, canvasWidth, canvasHeight)
     val r = ROTATE_KNOB_VISUAL_RADIUS_DP + extraPaddingDp
     return CanvasRect(centerScreen.x - r, centerScreen.y - r, centerScreen.x + r, centerScreen.y + r)
@@ -410,7 +453,7 @@ fun atomsPillPlacement(
     topGuardDp: Float = CANVAS_TOP_GUARD_DP
 ): AtomsPillPlacement {
     val blockRect = nodeScreenBounds(node, viewport, artboard, canvasWidth, canvasHeight)
-    val knobRect = rotateKnobScreenRect(node, viewport, artboard, canvasWidth, canvasHeight, extraPaddingDp = 6f)
+    val knobRect = rotateKnobScreenRect(node, viewport, artboard, canvasWidth, canvasHeight, extraPaddingDp = 6f, topGuardDp = topGuardDp)
     val gripRect = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp).toRect()
     val obstacles = listOf(knobRect, gripRect)
 
@@ -878,7 +921,11 @@ class CanvasGestureMachine {
 
             if (ctx.activeTool == ToolId.SELECT) {
                 val hitRadius = (SELECTION_HANDLE_HIT_DP / 2f) / zoom
-                val rotHandle = CanvasPoint(singleSelected.width / 2f, -24f / zoom)
+                val knobLocalY = effectiveRotateKnobLocalY(
+                    singleSelected, ctx.viewport, ctx.artboard,
+                    ctx.canvasWidth, ctx.canvasHeight
+                )
+                val rotHandle = CanvasPoint(singleSelected.width / 2f, knobLocalY)
                 val corners = listOf(
                     "nw" to CanvasPoint(0f, 0f),
                     "ne" to CanvasPoint(singleSelected.width, 0f),
@@ -1799,8 +1846,9 @@ fun liveBlockChromeHit(
         CanvasPoint(0f, h)
     )
     if (corners.any { hypot(lp.x - it.x, lp.y - it.y) <= hitR }) return LiveBlockChrome.RESIZE
-    // Rotate knob sits at (w / 2, -ROTATE_KNOB_OFFSET_DP / zoom) and always wins over the grip.
-    if (hypot(lp.x - w / 2f, lp.y - (-ROTATE_KNOB_OFFSET_DP / zoom)) <= hitR) return LiveBlockChrome.ROTATE
+    // Rotate knob position is guard-aware so it stays visible at Fit zoom.
+    val knobLocalY = effectiveRotateKnobLocalY(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
+    if (hypot(lp.x - w / 2f, lp.y - knobLocalY) <= hitR) return LiveBlockChrome.ROTATE
     // Move grip mirrors moveGripPlacement: above the knob when clear of the top guard,
     // or flipped below the block at Fit zoom so it stays visible and draggable.
     val grip = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)

@@ -62,6 +62,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -888,23 +890,32 @@ fun VectorCanvasView(
                 val grip = moveGripPlacement(
                     gripNode, state.viewport, activeBoard, canvasWidthDp, canvasHeightDp
                 )
-                Box(
-                    modifier = Modifier
-                        .offset(x = grip.left.dp, y = grip.top.dp)
-                        .size(grip.width.dp, grip.height.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFF1A1917).copy(alpha = 0.92f))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
-                        .testTag("block_move_grip"),
-                    contentAlignment = Alignment.Center
+                // Hoisted into a Popup so the pill draws above live HTML blocks
+                // (AndroidView/WebView), which paint over Compose overlays.
+                Popup(
+                    offset = IntOffset(
+                        (grip.left * densityScale).roundToInt(),
+                        (grip.top * densityScale).roundToInt()
+                    ),
+                    properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false)
                 ) {
-                    Text(
-                        "⋮⋮",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 13.sp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(grip.width.dp, grip.height.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF1A1917).copy(alpha = 0.92f))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
+                            .testTag("block_move_grip"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "⋮⋮",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 13.sp
+                        )
+                    }
                 }
             }
         }
@@ -1241,6 +1252,12 @@ fun VectorCanvasView(
                             )
                         }
                     }) {
+                        val knobOffsetDp = selection.single?.let { n ->
+                            effectiveRotateKnobOffsetDp(
+                                n, state.viewport, activeBoard,
+                                canvasWidthDp, canvasHeightDp
+                            )
+                        } ?: ROTATE_KNOB_OFFSET_DP
                         drawSelectionChrome(
                             boxX = selection.x,
                             boxY = selection.y,
@@ -1251,7 +1268,8 @@ fun VectorCanvasView(
                             zoom = zoom,
                             singleNode = selection.single,
                             accent = selAccent,
-                            isPlaying = state.motion.isPlaying
+                            isPlaying = state.motion.isPlaying,
+                            rotateKnobOffsetDp = knobOffsetDp
                         )
                     }
                 }

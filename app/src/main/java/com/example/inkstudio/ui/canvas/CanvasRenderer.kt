@@ -769,7 +769,8 @@ object CanvasRenderer {
         zoom: Float,
         singleNode: SceneNode?,
         accent: Color = WheelChrome.GooSelection,
-        isPlaying: Boolean = false
+        isPlaying: Boolean = false,
+        rotateKnobOffsetDp: Float = ROTATE_KNOB_OFFSET_DP
     ) {
         val w = max(2f, boxW)
         val h = max(2f, boxH)
@@ -846,8 +847,8 @@ object CanvasRenderer {
             drawCircle(cross, radius = 2f / z, center = Offset(w / 2f, h / 2f))
 
             if (singleNode != null) {
-                // Rotation stem ends ROTATE_KNOB_OFFSET_DP above the top edge.
-                val rotOffset = ROTATE_KNOB_OFFSET_DP / z
+                // Rotation stem ends rotateKnobOffsetDp above the top edge (guard-aware).
+                val rotOffset = rotateKnobOffsetDp / z
                 val rotRadius = ROTATE_KNOB_VISUAL_RADIUS_DP / z
                 drawLine(
                     color = accent.copy(alpha = 0.75f),

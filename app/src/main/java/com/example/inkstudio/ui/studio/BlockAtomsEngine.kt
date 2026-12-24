@@ -1339,6 +1339,16 @@ private class ScaledBlockContainer(
             child.scaleY = (bottom - top) / targetH.toFloat()
         }
     }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        // Live HTML blocks (AndroidView/WebView) paint above Compose overlays and,
+        // without an explicit clip, their scaled 520 px viewport bleeds past the
+        // node box and hides Compose controls (move grip pill, etc.) below it.
+        canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        super.dispatchDraw(canvas)
+        canvas.restore()
+    }
 }
 
 /**
@@ -1381,5 +1391,12 @@ private class ScaledPieceContainer(
         child.scaleY = scale
         child.translationX = -clip.x * density * scale
         child.translationY = -clip.y * density * scale
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 }

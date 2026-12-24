@@ -139,8 +139,9 @@ class CanvasGestureMachineTest {
         val expected = min((393f - 24f) / 390f, (852f - 120f - 117f) / 700f)
         assertEquals(expected, vp.zoom, 0.0001f)
         assertEquals(0f, vp.panX, 0.0001f)
-        // 100dp top clearance (header + tag) and 80dp bottom clearance.
-        assertEquals(10f, vp.panY, 0.0001f)
+        // 100dp top clearance (header + tag) and 80dp bottom clearance, plus 31dp
+        // so the rotate knob clears the ArtboardSwitcherStrip at Fit zoom.
+        assertEquals(41f, vp.panY, 0.0001f)
         assertEquals(0f, vp.rotation, 0.0001f)
         // The old mockup frame fitted 240 x 520 dp and gave about 0.615 here.
         assertTrue(vp.zoom > 0.85f)
