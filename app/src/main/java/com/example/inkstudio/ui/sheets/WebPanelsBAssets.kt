@@ -398,6 +398,18 @@ internal fun WebInspectorTabB(
                 BlockPieceCard(pick, selectedNode, pal, vm)
                 Spacer(Modifier.height(14.dp))
             }
+            if (selectedNode.type == NodeType.TEXT) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    MockBtn(
+                        label = "Outline text",
+                        style = MockBtnStyle.INK,
+                        pal = pal,
+                        onClick = { vm.outlineSelectedText() },
+                        modifier = Modifier.fillMaxWidth(),
+                        tag = "outline_text_button"
+                    )
+                }
+            }
             if (isVectorType(selectedNode.type)) {
                 WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             } else {
@@ -465,6 +477,7 @@ internal fun WebInspectorTabB(
             Spacer(Modifier.height(10.dp))
             val actions = listOf(
                 "Duplicate" to { vm.duplicateSelected() },
+                "Clip mask" to { vm.makeClipMask() },
                 "Group" to { vm.groupSelected() },
                 "Ungroup" to { vm.ungroupSelected() },
                 "Delete" to { vm.deleteSelected() }
@@ -939,6 +952,38 @@ private fun WebVectorInspector(
             tag = "vector_toggle_closed"
         )
     }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        MockBtn(
+            label = "Clip mask",
+            style = MockBtnStyle.CARD,
+            pal = pal,
+            onClick = { vm.makeClipMask() },
+            modifier = Modifier.weight(1f),
+            tag = "vector_make_clip_mask"
+        )
+        MockBtn(
+            label = "Release clip",
+            style = MockBtnStyle.CARD,
+            pal = pal,
+            onClick = { vm.releaseClipMask() },
+            modifier = Modifier.weight(1f),
+            tag = "vector_release_clip_mask"
+        )
+    }
+    if (state.selectedAnchorIndex != null) {
+        val idx = state.selectedAnchorIndex!!
+        MockBtn(
+            label = "Delete anchor ${idx + 1}",
+            style = MockBtnStyle.INK,
+            pal = pal,
+            onClick = { vm.deleteSelectedAnchor() },
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+            tag = "vector_delete_anchor"
+        )
+    }
     } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.STYLE) {
     WebSecRow("COLOR", if (fillHex == null && strokeHexVal != null) "STROKE ONLY" else "FILL · STROKE", pal, top = 0.dp)
     Column(
@@ -980,7 +1025,8 @@ private fun WebVectorInspector(
         node = node,
         colors = pass6Colors,
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
-        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
+        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null, radial = null)) } },
+        onUpdateRadial = { grad, record -> vm.updateRadialGradientFill(node.id, grad, recordHistory = record) }
     )
     com.example.inkstudio.ui.components.StyleAndRepeatCard(
         hasCopiedStyle = state.copiedStyle != null,
@@ -991,6 +1037,7 @@ private fun WebVectorInspector(
         onRepeatGrid = vm::repeatSelectedGrid,
         onRepeatRadial = vm::repeatSelectedRadial
     )
+    VectorStrokeControls(node, pal, vm)
     } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.FLOW) {
     com.example.inkstudio.ui.components.PrototypeLinkCard(
         node = node,
@@ -1660,7 +1707,8 @@ private fun WebLayerInspector(
         node = node,
         colors = pass6Colors,
         onUpdateGradient = { grad, record -> vm.updateGradientFill(node.id, grad, recordHistory = record) },
-        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null)) } }
+        onClearGradient = { vm.updateSelectedNode(true) { it.copy(fill = it.fill.copy(gradient = null, radial = null)) } },
+        onUpdateRadial = { grad, record -> vm.updateRadialGradientFill(node.id, grad, recordHistory = record) }
     )
     PosterInkControls(
         node = node,
@@ -4023,6 +4071,106 @@ internal fun WebTimelineTab(
         }
         output?.let { out ->
             WebCodeDialog(out, pal, webTwPalette(state.themeDark), onDismiss = { output = null }, onAnnounce = vm::announce)
+        }
+    }
+}
+
+
+@Composable
+private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: StudioViewModel) {
+    WebSecRow(
+        "STROKE STYLE",
+        "${node.strokeCap.uppercase(Locale.US)} · ${node.strokeJoin.uppercase(Locale.US)} · ${node.strokeAlign.uppercase(Locale.US)}",
+        pal,
+        top = 10.dp
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("butt" to "Butt", "round" to "Round", "square" to "Square").forEach { (value, label) ->
+                MockBtn(
+                    label = label,
+                    style = if (node.strokeCap.equals(value, true)) MockBtnStyle.INK else MockBtnStyle.CARD,
+                    pal = pal,
+                    onClick = { vm.updateSelectedNode(true) { it.copy(strokeCap = value) } },
+                    modifier = Modifier.weight(1f),
+                    tag = "stroke_cap_$value"
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("miter" to "Miter", "round" to "Round", "bevel" to "Bevel").forEach { (value, label) ->
+                MockBtn(
+                    label = label,
+                    style = if (node.strokeJoin.equals(value, true)) MockBtnStyle.INK else MockBtnStyle.CARD,
+                    pal = pal,
+                    onClick = { vm.updateSelectedNode(true) { it.copy(strokeJoin = value) } },
+                    modifier = Modifier.weight(1f),
+                    tag = "stroke_join_$value"
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("center" to "Center", "inside" to "Inside", "outside" to "Outside").forEach { (value, label) ->
+                MockBtn(
+                    label = label,
+                    style = if (node.strokeAlign.equals(value, true)) MockBtnStyle.INK else MockBtnStyle.CARD,
+                    pal = pal,
+                    onClick = { vm.updateSelectedNode(true) { it.copy(strokeAlign = value) } },
+                    modifier = Modifier.weight(1f),
+                    tag = "stroke_align_$value"
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MockBtn(
+                label = if (node.dashOn > 0.1f) "Dash on" else "Dash off",
+                style = if (node.dashOn > 0.1f) MockBtnStyle.INK else MockBtnStyle.CARD,
+                pal = pal,
+                onClick = {
+                    vm.updateSelectedNode(true) {
+                        if (it.dashOn > 0.1f) it.copy(dashOn = 0f) else it.copy(dashOn = 8f, dashOff = 6f)
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                tag = "stroke_dash_toggle"
+            )
+            val pass6Colors = com.example.inkstudio.ui.components.Pass6CardColors(
+                bg = pal.bg,
+                card = pal.card,
+                line = pal.line,
+                ink = pal.ink,
+                muted = pal.muted,
+                accent = Color(0xFF3466E8)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "DASH",
+                value = node.dashOn,
+                min = 0f,
+                max = 80f,
+                step = 1f,
+                colors = pass6Colors,
+                tag = "stroke_dash_on",
+                onValueChange = { v ->
+                    vm.updateSelectedNode(false) { n ->
+                        if (v <= 0.1f) n.copy(dashOn = 0f) else n.copy(dashOn = v, dashOff = if (n.dashOff > 0.1f) n.dashOff else 6f)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            com.example.inkstudio.ui.components.ScrubMetricChip(
+                label = "GAP",
+                value = node.dashOff,
+                min = 1f,
+                max = 80f,
+                step = 1f,
+                colors = pass6Colors,
+                tag = "stroke_dash_off",
+                onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(dashOff = v) } },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

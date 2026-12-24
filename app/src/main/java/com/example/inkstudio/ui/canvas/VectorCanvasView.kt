@@ -181,6 +181,7 @@ fun VectorCanvasView(
     onCancelPenDraft: () -> Unit,
     onSampleColor: (SceneNode) -> Unit,
     onZoomFitOrSelection: () -> Unit,
+    onSelectAnchor: (Int) -> Unit = {},
     onToolReturnSelect: () -> Unit,
     onOpenEditSheet: () -> Unit,
     onLongPressEmpty: (Float, Float) -> Unit = { _, _ -> },
@@ -223,6 +224,7 @@ fun VectorCanvasView(
     val latestOnCancelPenDraft by rememberUpdatedState(onCancelPenDraft)
     val latestOnSampleColor by rememberUpdatedState(onSampleColor)
     val latestOnZoomFitOrSelection by rememberUpdatedState(onZoomFitOrSelection)
+    val latestOnSelectAnchor by rememberUpdatedState(onSelectAnchor)
     val latestOnToolReturnSelect by rememberUpdatedState(onToolReturnSelect)
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
     val latestOnLongPressEmpty by rememberUpdatedState(onLongPressEmpty)
@@ -351,6 +353,7 @@ fun VectorCanvasView(
                             when (action) {
                                 is CanvasGestureAction.SetViewport -> latestOnViewportChange(action.viewport)
                                 is CanvasGestureAction.Select -> latestOnSelectNodes(action.ids)
+                                is CanvasGestureAction.SelectAnchor -> latestOnSelectAnchor(action.index)
                                 is CanvasGestureAction.SetNodes -> {
                                     val selId = latestState.selectedIds.singleOrNull()
                                     val prevRot = selId?.let { id -> latestState.nodes.firstOrNull { it.id == id }?.rotation }

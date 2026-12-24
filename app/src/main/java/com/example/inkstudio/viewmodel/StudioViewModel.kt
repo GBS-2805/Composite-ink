@@ -88,7 +88,9 @@ import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.MotionAtomType
 import com.example.inkstudio.model.MotionState
+import com.example.inkstudio.model.NodeClip
 import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.RadialGradientFill
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
@@ -114,6 +116,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class StudioUiState(
@@ -128,6 +131,8 @@ data class StudioUiState(
     val boards: List<BoardMeta> = emptyList(),
     val activeBoardId: String = "",
     val selectedIds: List<String> = emptyList(),
+    /** Anchor picked with Direct Select on the single selected path; null when none. */
+    val selectedAnchorIndex: Int? = null,
     val activeTool: ToolId = ToolId.SELECT,
     val lastPrimarySelectTool: ToolId = ToolId.SELECT,
     val lastPrimaryPenTool: ToolId = ToolId.PEN,
@@ -3155,24 +3160,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val s = _uiState.value
         val selected = s.nodes.filter { it.id in s.selectedIds }
         if (selected.size < 2) {
-            announce("Select 2 shapes for ${op.label}")
+            announce("Select 2 or more shapes for ${op.label}")
             return
         }
-        val result = VectorMath.performBooleanOp(selected[0], selected[1], op)
+        val result = VectorMath.performBooleanOp(selected, op)
         if (result == null) {
             announce("Shapes do not form a valid ${op.label}")
             return
         }
         pushSnapshot()
-        val removeIds = setOf(selected[0].id, selected[1].id)
+        val removeIds = selected.map { it.id }.toSet()
         val ownedResult = result.copy(artboardId = s.activeArtboardId)
         _uiState.update {
             it.copy(
                 nodes = it.nodes.filterNot { n -> n.id in removeIds } + ownedResult,
-                selectedIds = listOf(ownedResult.id)
+                selectedIds = listOf(ownedResult.id),
+                selectedAnchorIndex = null
             )
         }
-        announce("Applied ${op.label}")
+        announce("Applied ${op.label} to ${selected.size} shapes")
     }
 
     // --- Pen Drafting Session ---
@@ -3471,11 +3477,213 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { cur ->
             cur.copy(
                 nodes = cur.nodes.map { n ->
-                    if (n.id == nodeId) n.copy(fill = n.fill.copy(gradient = gradient))
+                    if (n.id == nodeId) n.copy(fill = n.fill.copy(gradient = gradient, radial = null))
                     else n
                 }
             )
         }
+    }
+
+    fun updateRadialGradientFill(nodeId: String, radial: RadialGradientFill, recordHistory: Boolean = false) {
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s ->
+            s.copy(
+                nodes = s.nodes.map { n ->
+                    if (n.id == nodeId) n.copy(fill = n.fill.copy(radial = radial, gradient = null)) else n
+                }
+            )
+        }
+    }
+
+    /** Anchor editing (Direct Select): pick, delete, and close/open path. */
+    fun selectAnchor(index: Int) {
+        _uiState.update { it.copy(selectedAnchorIndex = index) }
+    }
+
+    fun deleteSelectedAnchor() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one path in Direct Select")
+            return
+        }
+        if (!isPathEditable(node.type)) {
+            announce("This layer has no anchors")
+            return
+        }
+        val index = s.selectedAnchorIndex ?: run {
+            announce("Tap an anchor on the canvas first")
+            return
+        }
+        val parsed = VectorMath.nodeToAnchors(node)
+        val anchors = if (!node.anchors.isNullOrEmpty()) node.anchors!! else parsed.first
+        val closed = if (!node.anchors.isNullOrEmpty()) node.closed else parsed.second
+        if (index !in anchors.indices) {
+            announce("Tap an anchor on the canvas first")
+            return
+        }
+        val (remaining, nextClosed) = VectorMath.deleteAnchor(anchors, index, closed)
+        pushSnapshot()
+        if (remaining.size < 2) {
+            _uiState.update { cur ->
+                cur.copy(nodes = cur.nodes.filterNot { it.id == node.id }, selectedIds = emptyList(), selectedAnchorIndex = null)
+            }
+            announce("Removed the last anchors and deleted ${node.name}")
+            return
+        }
+        val updated = VectorMath.normalizeNodeFromAnchors(
+            node.copy(anchors = remaining, anchorsModified = true, closed = nextClosed)
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == node.id) updated else it },
+                selectedAnchorIndex = null
+            )
+        }
+        announce("Deleted anchor ${index + 1} of ${node.name}")
+    }
+
+    private fun isPathEditable(type: NodeType): Boolean =
+        type == NodeType.PATH || type == NodeType.POLYGON || type == NodeType.STAR ||
+            type == NodeType.BLOB || type == NodeType.LINE
+
+    /** Closes an open path or opens a closed one (needs at least 3 anchors to close). */
+    fun toggleSelectedPathClosed() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one path first")
+            return
+        }
+        if (!isPathEditable(node.type)) {
+            announce("This layer has no path to close")
+            return
+        }
+        val parsed = VectorMath.nodeToAnchors(node)
+        val anchors = if (!node.anchors.isNullOrEmpty()) node.anchors!! else parsed.first
+        val closed = if (!node.anchors.isNullOrEmpty()) node.closed else parsed.second
+        if (!closed && anchors.size < 3) {
+            announce("A path needs 3 anchors to close")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { n ->
+                    if (n.id == node.id) n.copy(anchors = anchors, anchorsModified = true, closed = !closed) else n
+                }
+            )
+        }
+        announce(if (closed) "Opened ${node.name}" else "Closed ${node.name}")
+    }
+
+    /** Turns the selected text layer into editable vector outlines. */
+    fun outlineSelectedText() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one text layer")
+            return
+        }
+        if (node.type != NodeType.TEXT) {
+            announce("Select a text layer to outline")
+            return
+        }
+        val font = com.example.inkstudio.engine.FontFiles.trueTypeFont(getApplication(), node.fontFamily) ?: run {
+            announce("The font file for ${node.fontFamily} could not be read")
+            return
+        }
+        val contours = com.example.inkstudio.engine.TextOutliner.contours(node, font) ?: run {
+            announce("This text has no outline to create")
+            return
+        }
+        val all = contours.flatten()
+        val minX = all.minOf { min(it.x, min(it.inX, it.outX)) }
+        val minY = all.minOf { min(it.y, min(it.inY, it.outY)) }
+        val maxX = all.maxOf { max(it.x, max(it.inX, it.outX)) }
+        val maxY = all.maxOf { max(it.y, max(it.inY, it.outY)) }
+        val shifted = contours.map { contour ->
+            contour.map { a -> a.copy(x = a.x - minX, y = a.y - minY, inX = a.inX - minX, inY = a.inY - minY, outX = a.outX - minX, outY = a.outY - minY) }
+        }
+        val hex = node.textColorHex ?: node.fill.solidHex
+        val outlined = node.copy(
+            id = VectorMath.uid("path"),
+            name = "${node.name} Outlines",
+            type = NodeType.PATH,
+            x = node.x + minX,
+            y = node.y + minY,
+            width = max(4f, maxX - minX),
+            height = max(4f, maxY - minY),
+            rotation = node.rotation,
+            fill = FillValue(hex),
+            strokeHex = "transparent",
+            strokeWidth = 0f,
+            anchors = shifted.first(),
+            anchorsModified = true,
+            extraContours = shifted.drop(1).ifEmpty { null },
+            evenOddFill = shifted.size > 1,
+            closed = true,
+            text = null,
+            clip = null
+        )
+        pushSnapshot()
+        _uiState.update { cur ->
+            val replaced = cur.nodes.map { if (it.id == node.id) outlined else it }
+            cur.copy(nodes = replaced, selectedIds = listOf(outlined.id))
+        }
+        announce("Outlined ${node.name} into ${contours.size} vector shapes in one layer")
+    }
+
+    /** Uses the topmost selected layer as a clip mask for the other selected layers. */
+    fun makeClipMask() {
+        val s = _uiState.value
+        val selected = s.nodes.filter { it.id in s.selectedIds }
+        if (selected.size < 2) {
+            announce("Select the mask shape on top and the layers to clip below it")
+            return
+        }
+        val mask = selected.last()
+        val targets = selected.dropLast(1)
+        val targetIds = targets.map { it.id }.toSet()
+        val clipId = VectorMath.uid("clip")
+        var applied = 0
+        val next = s.nodes.mapNotNull { n ->
+            if (n.id == mask.id) return@mapNotNull null
+            if (n.id !in targetIds) return@mapNotNull n
+            val contours = VectorMath.clipContoursFor(mask, n)
+            if (contours.isEmpty()) n else {
+                applied++
+                n.copy(
+                    clip = NodeClip(
+                        id = clipId,
+                        anchors = contours.first(),
+                        extraContours = contours.drop(1),
+                        evenOdd = true
+                    )
+                )
+            }
+        }
+        if (applied == 0) {
+            announce("The top shape made no clip mask")
+            return
+        }
+        pushSnapshot()
+        _uiState.update {
+            it.copy(nodes = next, selectedIds = targets.map { t -> t.id })
+        }
+        announce("Made a clipping mask from ${mask.name} for $applied layer(s)")
+    }
+
+    /** Removes the clip mask from the selected layers. */
+    fun releaseClipMask() {
+        val s = _uiState.value
+        val clipped = s.nodes.filter { it.id in s.selectedIds && it.clip != null }
+        if (clipped.isEmpty()) {
+            announce("Select a clipped layer first")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n -> if (n.id in cur.selectedIds && n.clip != null) n.copy(clip = null) else n })
+        }
+        announce("Released the clip mask on ${clipped.size} layer(s)")
     }
 
     fun saveSelectedAsComponent(customName: String? = null) {

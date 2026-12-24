@@ -440,6 +440,7 @@ fun InkStudioApp(
                                 onCancelPenDraft = vm::cancelPenDraft,
                                 onSampleColor = vm::sampleColorFromNode,
                                 onZoomFitOrSelection = vm::zoomToFitOrSelection,
+                                onSelectAnchor = vm::selectAnchor,
                                 onToolReturnSelect = { vm.selectTool(ToolId.SELECT) },
                                 onOpenEditSheet = { vm.openSheet(SheetTab.INSPECTOR) },
                                 onLongPressEmpty = { x, y ->

@@ -63,6 +63,7 @@ import com.example.inkstudio.engine.PrototypeMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.LinearGradientFill
+import com.example.inkstudio.model.RadialGradientFill
 import com.example.inkstudio.model.PrototypeTransition
 import com.example.inkstudio.model.PrototypeTrigger
 import com.example.inkstudio.model.SavedComponent
@@ -347,16 +348,33 @@ fun GradientStopEditorCard(
     node: SceneNode,
     colors: Pass6CardColors,
     onUpdateGradient: (LinearGradientFill, Boolean) -> Unit,
-    onClearGradient: () -> Unit
+    onClearGradient: () -> Unit,
+    onUpdateRadial: ((RadialGradientFill, Boolean) -> Unit)? = null
 ) {
-    val existing = node.fill.gradient
+    val linear = node.fill.gradient
+    val radial = node.fill.radial
+    val isRadial = radial != null
+    val active = linear != null || radial != null
     var editingStopIdx by remember { mutableStateOf<Int?>(null) }
-    val stops = existing?.stops?.sortedBy { it.offset }.orEmpty()
-    val angle = existing?.angle ?: 45f
+    val stops = (radial?.stops ?: linear?.stops)?.sortedBy { it.offset }.orEmpty()
+    val angle = linear?.angle ?: 45f
+
+    fun applyStops(next: List<GradientStop>, record: Boolean) {
+        if (isRadial) {
+            val r = radial ?: RadialGradientFill(next)
+            onUpdateRadial?.invoke(r.copy(stops = next), record)
+        } else if (linear != null) {
+            onUpdateGradient(linear.copy(stops = next), record)
+        }
+    }
 
     CardSectionHeader(
-        title = "LINEAR GRADIENT",
-        meta = if (existing != null) "${angle.roundToInt()}° · ${stops.size} STOPS" else "SOLID",
+        title = "GRADIENT",
+        meta = when {
+            radial != null -> "RADIAL · ${stops.size} STOPS"
+            linear != null -> "LINEAR ${angle.roundToInt()}° · ${stops.size} STOPS"
+            else -> "SOLID"
+        },
         colors = colors
     )
     Column(
@@ -368,7 +386,8 @@ fun GradientStopEditorCard(
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (existing == null) {
+        if (!active) {
+            val base = node.fill.solidHex.takeIf { it.startsWith("#") } ?: "#6366F1"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -377,14 +396,10 @@ fun GradientStopEditorCard(
                     .background(colors.bg)
                     .border(1.dp, colors.line, RoundedCornerShape(10.dp))
                     .clickable {
-                        val base = node.fill.solidHex.takeIf { it.startsWith("#") } ?: "#6366F1"
                         onUpdateGradient(
                             LinearGradientFill(
                                 angle = 45f,
-                                stops = listOf(
-                                    GradientStop(0f, base),
-                                    GradientStop(1f, "#EC4899")
-                                )
+                                stops = listOf(GradientStop(0f, base), GradientStop(1f, "#EC4899"))
                             ),
                             true
                         )
@@ -394,7 +409,34 @@ fun GradientStopEditorCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 Icon(Icons.Rounded.Gradient, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
-                Text("Convert Fill to Gradient", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
+                Text("Linear gradient", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
+            }
+            if (onUpdateRadial != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.bg)
+                        .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                        .clickable {
+                            onUpdateRadial(
+                                RadialGradientFill(
+                                    stops = listOf(GradientStop(0f, base), GradientStop(1f, "#EC4899")),
+                                    cx = 0.5f,
+                                    cy = 0.5f,
+                                    radius = 0.5f
+                                ),
+                                true
+                            )
+                        }
+                        .testTag("gradient_enable_radial_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    Icon(Icons.Rounded.Gradient, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+                    Text("Radial gradient", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
+                }
             }
         } else {
             val previewColors = stops.map { parseHexColor(it.colorHex, colors.accent) }.let {
@@ -408,22 +450,75 @@ fun GradientStopEditorCard(
                     .background(Brush.horizontalGradient(previewColors))
                     .border(1.dp, colors.line, RoundedCornerShape(8.dp))
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("ANGLE", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
-                Text("${angle.roundToInt()}° · Drag handles on canvas", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
+            if (onUpdateRadial != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Pass6PillChip(
+                        label = "Linear",
+                        active = !isRadial,
+                        colors = colors,
+                        tag = "gradient_type_linear",
+                        onClick = {
+                            if (isRadial && linear == null) {
+                                onUpdateGradient(
+                                    LinearGradientFill(angle = 45f, stops = stops.ifEmpty { listOf(GradientStop(0f, "#6366F1"), GradientStop(1f, "#EC4899")) }),
+                                    true
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pass6PillChip(
+                        label = "Radial",
+                        active = isRadial,
+                        colors = colors,
+                        tag = "gradient_type_radial",
+                        onClick = {
+                            if (!isRadial) {
+                                onUpdateRadial(
+                                    RadialGradientFill(
+                                        stops = stops.ifEmpty { listOf(GradientStop(0f, "#6366F1"), GradientStop(1f, "#EC4899")) },
+                                        cx = 0.5f,
+                                        cy = 0.5f,
+                                        radius = 0.5f
+                                    ),
+                                    true
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            Slider(
-                value = angle.coerceIn(0f, 360f),
-                onValueChange = { next ->
-                    onUpdateGradient(existing.copy(angle = next), false)
-                },
-                valueRange = 0f..360f,
-                modifier = Modifier.fillMaxWidth().testTag("gradient_angle_slider")
-            )
+            if (isRadial) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("RADIAL", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
+                    Text("Centre ${(radial!!.cx * 100).roundToInt()}%, ${(radial.cy * 100).roundToInt()}% · r ${(radial.radius * 100).roundToInt()}%", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
+                }
+            } else if (linear != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("ANGLE", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
+                    Text("${angle.roundToInt()}° · Drag handles on canvas", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
+                }
+                Slider(
+                    value = angle.coerceIn(0f, 360f),
+                    onValueChange = { next ->
+                        onUpdateGradient(linear.copy(angle = next), false)
+                    },
+                    valueRange = 0f..360f,
+                    modifier = Modifier.fillMaxWidth().testTag("gradient_angle_slider")
+                )
+            }
             stops.forEachIndexed { idx, stop ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -459,7 +554,7 @@ fun GradientStopEditorCard(
                             onValueChange = { off ->
                                 val next = stops.toMutableList()
                                 next[idx] = stop.copy(offset = off)
-                                onUpdateGradient(existing.copy(stops = next.sortedBy { it.offset }), false)
+                                applyStops(next.sortedBy { it.offset }, false)
                             },
                             valueRange = 0f..1f
                         )
@@ -468,7 +563,7 @@ fun GradientStopEditorCard(
                         IconButton(
                             onClick = {
                                 val next = stops.filterIndexed { i, _ -> i != idx }
-                                onUpdateGradient(existing.copy(stops = next), true)
+                                applyStops(next, true)
                             },
                             modifier = Modifier.size(48.dp).testTag("gradient_stop_delete_$idx")
                         ) {
@@ -489,7 +584,7 @@ fun GradientStopEditorCard(
                     onClick = {
                         if (stops.size < 5) {
                             val next = (stops + GradientStop(0.5f, "#38BDF8")).sortedBy { it.offset }
-                            onUpdateGradient(existing.copy(stops = next), true)
+                            applyStops(next, true)
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -501,7 +596,7 @@ fun GradientStopEditorCard(
                     tag = "gradient_reverse",
                     onClick = {
                         val next = stops.map { it.copy(offset = 1f - it.offset) }.sortedBy { it.offset }
-                        onUpdateGradient(existing.copy(stops = next), true)
+                        applyStops(next, true)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -531,7 +626,7 @@ fun GradientStopEditorCard(
                 onPick = { picked ->
                     val next = stops.toMutableList()
                     next[idx] = current.copy(colorHex = picked)
-                    onUpdateGradient(existing!!.copy(stops = next), true)
+                    applyStops(next, true)
                     editingStopIdx = null
                 }
             )
