@@ -205,7 +205,11 @@ fun InkStudioApp(
     // while a text layer or a block atom is edited.
     val bottomChrome = showsBottomChrome(state)
     val showSelectionBar = thumbChromeVisible && bottomChrome && state.selectedIds.isNotEmpty() && !state.nudgePadVisible
-    val showSnackbar = !focusMode && state.activeSheet == null && expandedSide == null && state.announcement.isNotBlank()
+    val sheetOpenNow = !isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS
+    // Phase D follow-up: the toast pill stays visible while the Inspector sheet is open,
+    // and it sits above the sheet so the sheet and its scrim never hide it.
+    val showSnackbar = !focusMode && expandedSide == null && state.announcement.isNotBlank() &&
+        (state.activeSheet == null || state.destination == StudioDestination.CANVAS)
     val zoomOut = {
         vm.setViewport(state.viewport.copy(zoom = CanvasViewportMath.clampZoom(state.viewport.zoom / 1.18f)))
     }
@@ -1105,6 +1109,14 @@ fun InkStudioApp(
                 }
             }
 
+            if (!isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
+                StudioSheetOverlay(
+                    state = state,
+                    vm = vm,
+                    isExpandedPane = false
+                )
+            }
+
             AnimatedVisibility(
                 visible = showSnackbar,
                 enter = fadeIn(),
@@ -1116,7 +1128,9 @@ fun InkStudioApp(
                     .padding(
                         start = 10.dp,
                         end = 10.dp,
-                        bottom = if (showSelectionBar) 190.dp else 126.dp
+                        bottom = if (sheetOpenNow) {
+                            (configuration.screenHeightDp * (state.sheetHeightPercent / 100f)).dp + 14.dp
+                        } else if (showSelectionBar) 190.dp else 126.dp
                     )
             ) {
                 val canUndoNow = state.announcementUndoable && state.canUndo
@@ -1171,14 +1185,6 @@ fun InkStudioApp(
                         }
                     }
                 }
-            }
-
-            if (!isExpanded && state.activeSheet != null && state.destination == StudioDestination.CANVAS) {
-                StudioSheetOverlay(
-                    state = state,
-                    vm = vm,
-                    isExpandedPane = false
-                )
             }
 
             // Floating ghost while a Drive asset is dragged from the Asset Yard toward the canvas.

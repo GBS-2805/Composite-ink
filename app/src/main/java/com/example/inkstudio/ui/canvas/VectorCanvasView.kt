@@ -894,7 +894,11 @@ fun VectorCanvasView(
                             } else {
                                 board.backgroundHex
                             }
-                            state.nodes.forEachIndexed { idx, node ->
+                            // Phase E: live previews (offset copy, blend steps) draw on top of the scene.
+                            val previewShapes = ArrayList<SceneNode>(4)
+                            state.offsetPreview?.let { previewShapes.add(it) }
+                            state.blendPreview?.let { previewShapes.addAll(it) }
+                            (if (previewShapes.isEmpty()) state.nodes else state.nodes + previewShapes).forEachIndexed { idx, node ->
                                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
                                 if (owner == board.id) {
                                     // Web VectorCanvas.tsx line 1794: keyframes only apply

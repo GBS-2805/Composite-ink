@@ -35,10 +35,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.engine.BlendMath
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
@@ -46,6 +49,7 @@ import com.example.inkstudio.ui.components.GridNumberPad
 import com.example.inkstudio.ui.components.Pass6CardColors
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val PHASE_DP_JAKARTA = FontFamily.SansSerif
@@ -73,6 +77,7 @@ private fun PhaseDChip(
                 indication = null
             ) { onClick() }
             .testTag(tag)
+            .semantics { contentDescription = text }
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -415,5 +420,384 @@ internal fun OutlineStrokeSection(
             fontSize = 11.sp,
             color = pal.muted
         )
+    }
+}
+
+// ---- Phase E: offset path and blend ---------------------------------------------------
+
+/** 48 dp action button with a TalkBack label. Primary uses the accent fill. */
+@Composable
+private fun PhaseDAction(
+    label: String,
+    primary: Boolean,
+    accent: Color,
+    pal: WebSheetPalette,
+    a11y: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (primary) accent else pal.bg)
+            .border(1.dp, if (primary) accent else pal.line, RoundedCornerShape(13.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() }
+            .semantics { contentDescription = a11y }
+            .testTag(tag)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = PHASE_DP_JAKARTA,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (primary) Color.White else pal.ink,
+            maxLines = 1
+        )
+    }
+}
+
+/** Whole-number slider over [min]..[max]. Calls onWhole(value, firstChangeOfGesture). */
+@Composable
+private fun PhaseDUnitSlider(
+    value: Float,
+    min: Float,
+    max: Float,
+    accent: Color,
+    pal: WebSheetPalette,
+    a11y: String,
+    onWhole: (Float, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val latest by rememberUpdatedState(onWhole)
+    Box(modifier = modifier.semantics { contentDescription = a11y }) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cy = size.height / 2f
+            val r = 8.dp.toPx().coerceAtMost(size.height / 2f - 0.5f)
+            val trackH = 4.dp.toPx()
+            val x0 = r
+            val x1 = size.width - r
+            val span = (max - min).coerceAtLeast(0.001f)
+            val f = ((value - min) / span).coerceIn(0f, 1f)
+            val cx = x0 + (x1 - x0) * f
+            drawRoundRect(color = pal.line, topLeft = Offset(x0, cy - trackH / 2f), size = Size(x1 - x0, trackH), cornerRadius = CornerRadius(trackH / 2f))
+            if (cx > x0) {
+                drawRoundRect(color = accent, topLeft = Offset(x0, cy - trackH / 2f), size = Size(cx - x0, trackH), cornerRadius = CornerRadius(trackH / 2f))
+            }
+            // Zero mark when the range crosses zero (offset slider).
+            if (min < 0f && max > 0f) {
+                val zx = x0 + (x1 - x0) * ((0f - min) / span)
+                drawLine(pal.muted, Offset(zx, cy - 7.dp.toPx()), Offset(zx, cy + 7.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            }
+            drawCircle(Color.White, radius = r, center = Offset(cx, cy))
+            drawCircle(accent, radius = r, center = Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(min, max) {
+                    awaitEachGesture {
+                        var first = true
+                        fun update(x: Float) {
+                            val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            val whole = (min + f * (max - min)).roundToInt().toFloat()
+                            latest(whole, first)
+                            first = false
+                        }
+                        val down = awaitFirstDown()
+                        update(down.position.x)
+                        down.consume()
+                        drag(down.id) { change -> update(change.position.x); change.consume() }
+                    }
+                }
+        )
+    }
+}
+
+/** Signed whole-number readout formatted without a trailing .0. */
+private fun fmtSigned(v: Float): String {
+    val n = v.roundToInt()
+    return if (n > 0) "+$n" else n.toString()
+}
+
+/**
+ * Phase E item 9: "Offset" section. Signed delta slider (-100..+200 document units), a
+ * value box that opens the number pad, Round / Sharp join, live preview on a copy and
+ * "Make offset copy" / "Replace" buttons. One undo step per action.
+ */
+@Composable
+internal fun OffsetSection(
+    node: SceneNode,
+    state: StudioUiState,
+    vm: StudioViewModel,
+    pal: WebSheetPalette,
+    pass6Colors: Pass6CardColors,
+    modifier: Modifier = Modifier
+) {
+    val accent = pass6Colors.accent
+    var padOpen by remember { mutableStateOf(false) }
+    var buffer by remember { mutableStateOf("") }
+    val delta = state.offsetDelta
+    val signed = delta < 0f
+    val msg = state.offsetMessage
+    WebSecRow("OFFSET", "ONE SIDE · SIGNED DELTA", pal, modifier = modifier)
+    Column(
+        modifier = webCardModifier(pal, 13, 7).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            // Value box: tap opens the number pad for the Delta in document units.
+            Box(
+                modifier = Modifier
+                    .weight(1.25f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (padOpen) accent.copy(alpha = 0.16f) else pal.bg)
+                    .border(1.dp, if (padOpen) accent else pal.line, RoundedCornerShape(11.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        padOpen = !padOpen
+                        buffer = ""
+                    }
+                    .semantics { contentDescription = "Offset value ${fmtSigned(delta)}. Tap to type a number" }
+                    .testTag("offset_value"),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("OFFSET", fontFamily = PHASE_DP_MONO, fontSize = 9.sp, letterSpacing = 0.6.sp, color = pal.muted, maxLines = 1)
+                    Text(fmtSigned(delta), fontFamily = PHASE_DP_MONO, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, modifier = Modifier.testTag("offset_value_text"))
+                }
+            }
+            PhaseDChip(
+                text = if (signed) "Shrink −" else "Grow +",
+                selected = signed,
+                tag = "offset_sign",
+                accent = accent, pal = pal,
+                onClick = { vm.setOffsetDelta(if (signed) abs(delta) else -abs(delta)) },
+                modifier = Modifier.weight(1f)
+            )
+            PhaseDChip(
+                text = "Round",
+                selected = state.offsetJoin == "round",
+                tag = "offset_join_round",
+                accent = accent, pal = pal,
+                onClick = { vm.setOffsetJoin("round") },
+                modifier = Modifier.weight(0.9f)
+            )
+            PhaseDChip(
+                text = "Sharp",
+                selected = state.offsetJoin == "sharp",
+                tag = "offset_join_sharp",
+                accent = accent, pal = pal,
+                onClick = { vm.setOffsetJoin("sharp") },
+                modifier = Modifier.weight(0.9f)
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("DELTA", fontFamily = PHASE_DP_JAKARTA, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.muted)
+            PhaseDUnitSlider(
+                value = delta,
+                min = -100f,
+                max = 200f,
+                accent = accent,
+                pal = pal,
+                a11y = "Offset slider. ${fmtSigned(delta)} document units. Between minus 100 and 200",
+                onWhole = { whole, _ -> vm.setOffsetDelta(whole) },
+                modifier = Modifier.weight(1f).height(40.dp).testTag("offset_slider")
+            )
+            Text(fmtSigned(delta), fontFamily = PHASE_DP_MONO, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.testTag("offset_slider_value"))
+        }
+        if (msg.isNotBlank()) {
+            Text(
+                msg,
+                fontFamily = PHASE_DP_JAKARTA,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                modifier = Modifier.testTag("offset_message")
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            PhaseDAction(
+                label = "Make offset copy",
+                primary = true,
+                accent = accent, pal = pal,
+                a11y = "Make offset copy. Adds a new offset layer at ${fmtSigned(delta)}",
+                tag = "offset_make_copy",
+                onClick = { vm.offsetMakeCopy() },
+                modifier = Modifier.weight(1.3f)
+            )
+            PhaseDAction(
+                label = "Replace",
+                primary = false,
+                accent = accent, pal = pal,
+                a11y = "Replace the selected shape with its offset at ${fmtSigned(delta)}",
+                tag = "offset_replace",
+                onClick = { vm.offsetReplace() },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Text(
+            "Closed shapes grow or shrink on all sides. Open paths make a band. The preview is a copy; nothing changes until you tap a button.",
+            fontFamily = PHASE_DP_JAKARTA,
+            fontSize = 11.sp,
+            color = pal.muted
+        )
+        if (padOpen) {
+            GridNumberPad(
+                buffer = buffer,
+                accent = accent,
+                ink = pal.ink,
+                line = pal.line,
+                onAccent = Color.White,
+                onKey = { key ->
+                    when (key) {
+                        "back" -> if (buffer.isNotEmpty()) buffer = buffer.dropLast(1)
+                        else -> if (buffer.length < 4) {
+                            val next = buffer + key
+                            buffer = if (next.length > 1 && next.startsWith("0")) next.dropWhile { it == '0' }.ifEmpty { "0" } else next
+                        }
+                    }
+                },
+                onDone = {
+                    val v = buffer.toFloatOrNull()
+                    if (v != null) vm.setOffsetDelta(if (state.offsetDelta < 0f) -v else v)
+                    padOpen = false
+                    buffer = ""
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Phase E item 10: "Blend" section, shown when exactly two shapes are selected. Steps
+ * 1..100 with a live preview, a warning above 60, the Blend button and, on every board
+ * with motion settings, "Use as animation" which turns the same steps into keyframes.
+ */
+@Composable
+internal fun BlendSection(
+    state: StudioUiState,
+    vm: StudioViewModel,
+    pal: WebSheetPalette,
+    pass6Colors: Pass6CardColors,
+    modifier: Modifier = Modifier
+) {
+    val accent = pass6Colors.accent
+    var padOpen by remember { mutableStateOf(false) }
+    var buffer by remember { mutableStateOf("") }
+    val steps = state.blendSteps.coerceIn(1, BlendMath.MAX_STEPS)
+    WebSecRow("BLEND", "TWO SHAPES · N STEPS", pal, modifier = modifier)
+    Column(
+        modifier = webCardModifier(pal, 13, 7).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .weight(0.9f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (padOpen) accent.copy(alpha = 0.16f) else pal.bg)
+                    .border(1.dp, if (padOpen) accent else pal.line, RoundedCornerShape(11.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        padOpen = !padOpen
+                        buffer = ""
+                    }
+                    .semantics { contentDescription = "Blend steps $steps. Tap to type a number between 1 and 100" }
+                    .testTag("blend_steps_value"),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("STEPS", fontFamily = PHASE_DP_MONO, fontSize = 9.sp, letterSpacing = 0.6.sp, color = pal.muted, maxLines = 1)
+                    Text(steps.toString(), fontFamily = PHASE_DP_MONO, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, modifier = Modifier.testTag("blend_steps_text"))
+                }
+            }
+            PhaseDUnitSlider(
+                value = steps.toFloat(),
+                min = 1f,
+                max = BlendMath.MAX_STEPS.toFloat(),
+                accent = accent,
+                pal = pal,
+                a11y = "Blend steps slider. $steps steps. Between 1 and 100",
+                onWhole = { whole, _ -> vm.setBlendSteps(whole.toInt()) },
+                modifier = Modifier.weight(1f).height(40.dp).align(Alignment.CenterVertically).testTag("blend_slider")
+            )
+        }
+        if (steps > BlendMath.WARN_STEPS) {
+            Text(
+                "Above ${BlendMath.WARN_STEPS} steps may be slow on a phone. The cap is ${BlendMath.MAX_STEPS}.",
+                fontFamily = PHASE_DP_JAKARTA,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                modifier = Modifier.testTag("blend_warn")
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            PhaseDAction(
+                label = "Blend",
+                primary = true,
+                accent = accent, pal = pal,
+                a11y = "Blend the two selected shapes with $steps steps",
+                tag = "blend_button",
+                onClick = { vm.blendSelection() },
+                modifier = Modifier.weight(1f)
+            )
+            PhaseDAction(
+                label = "Use as animation",
+                primary = false,
+                accent = accent, pal = pal,
+                a11y = "Use as animation. Makes ${steps + 2} morph keyframes across the current board duration",
+                tag = "blend_animation",
+                onClick = { vm.blendAsAnimation() },
+                modifier = Modifier.weight(1.3f)
+            )
+        }
+        Text(
+            "Both outlines resample to the same point count and the start point matches by smallest travel. Fill, stroke colour and stroke width blend too. Both ends stay and join the group.",
+            fontFamily = PHASE_DP_JAKARTA,
+            fontSize = 11.sp,
+            color = pal.muted
+        )
+        if (padOpen) {
+            GridNumberPad(
+                buffer = buffer,
+                accent = accent,
+                ink = pal.ink,
+                line = pal.line,
+                onAccent = Color.White,
+                onKey = { key ->
+                    when (key) {
+                        "back" -> if (buffer.isNotEmpty()) buffer = buffer.dropLast(1)
+                        else -> if (buffer.length < 3) {
+                            val next = buffer + key
+                            buffer = if (next.length > 1 && next.startsWith("0")) next.dropWhile { it == '0' }.ifEmpty { "0" } else next
+                        }
+                    }
+                },
+                onDone = {
+                    val v = buffer.toFloatOrNull()
+                    if (v != null) vm.setBlendSteps(v.toInt().coerceIn(1, BlendMath.MAX_STEPS))
+                    padOpen = false
+                    buffer = ""
+                }
+            )
+        }
     }
 }

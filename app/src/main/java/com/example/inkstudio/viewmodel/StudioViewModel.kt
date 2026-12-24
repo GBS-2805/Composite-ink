@@ -45,6 +45,7 @@ import com.example.inkstudio.data.SavedStyleSet
 import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.WheelPalette
+import com.example.inkstudio.engine.BlendMath
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
@@ -308,6 +309,16 @@ data class StudioUiState(
     val outlineKeepOriginal: Boolean = false,
     /** Phase D: corner that the slider and number pad edit when "link all" is off. */
     val cornerActiveIndex: Int = 0,
+    /** Phase E: offset path options. Delta is signed document units (-100..+200). */
+    val offsetDelta: Float = 10f,
+    val offsetJoin: String = "round",
+    /** Live preview shape for the Offset section (never saved, never part of the undo stack). */
+    val offsetPreview: SceneNode? = null,
+    /** Clamp or error message from the last offset preview, shown in the Offset section. */
+    val offsetMessage: String = "",
+    /** Phase E: blend steps (1..100) and its live preview shapes. */
+    val blendSteps: Int = 3,
+    val blendPreview: List<SceneNode>? = null,
     val gridRotateCount: Int = 6,
     val gridRotateTotal: Float = 360f,
     val gridRotateAsGuides: Boolean = false,
@@ -1103,11 +1114,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Link-all toggle for corner edits on the selected layers. */
+    /** Link-all toggle for corner edits on the selected layers. Preference only: no undo step. */
     fun setCornerLink(linked: Boolean) {
         val s = _uiState.value
         if (s.nodes.none { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }) return
-        pushSnapshot()
         _uiState.update { cur ->
             cur.copy(nodes = cur.nodes.map { n ->
                 if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) n.copy(cornerLink = linked) else n
@@ -1115,12 +1125,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Corner curve mode: "round" or "smooth". */
+    /** Corner curve mode: "round" or "smooth". Preference only: no undo step. */
     fun setCornerMode(mode: String) {
         val m = if (mode == CornerMath.MODE_SMOOTH) CornerMath.MODE_SMOOTH else CornerMath.MODE_ROUND
         val s = _uiState.value
         if (s.nodes.none { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }) return
-        pushSnapshot()
         _uiState.update { cur ->
             cur.copy(nodes = cur.nodes.map { n ->
                 if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) n.copy(cornerMode = m) else n
@@ -1255,6 +1264,245 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // ---- Phase E: offset path ---------------------------------------------------------
+
+    private fun offsetNode(
+        source: SceneNode,
+        res: StrokeOutline.OffsetResult,
+        id: String,
+        name: String,
+        preview: Boolean
+    ): SceneNode {
+        val all = res.contours.flatten()
+        val minX = all.minOf { it.x }
+        val minY = all.minOf { it.y }
+        val maxX = all.maxOf { it.x }
+        val maxY = all.maxOf { it.y }
+        val shifted = res.contours.map { c ->
+            c.map { a ->
+                a.copy(
+                    x = a.x - minX, y = a.y - minY,
+                    inX = a.inX - minX, inY = a.inY - minY,
+                    outX = a.outX - minX, outY = a.outY - minY
+                )
+            }
+        }
+        val coloured = !source.strokeHex.isBlank() && !source.strokeHex.equals("transparent", true)
+        val raw = source.copy(
+            id = id,
+            name = name,
+            type = NodeType.PATH,
+            x = source.x + minX,
+            y = source.y + minY,
+            width = max(1f, maxX - minX),
+            height = max(1f, maxY - minY),
+            rotation = 0f,
+            scaleX = 1f,
+            scaleY = 1f,
+            fill = source.fill,
+            strokeHex = if (preview) "#FF4D1A" else if (coloured) source.strokeHex else "transparent",
+            strokeWidth = if (preview) 1.5f else source.strokeWidth,
+            dashOn = if (preview) 4f else 0f,
+            dashOff = if (preview) 3f else 0f,
+            cornerRadius = 0f,
+            cornerRadii = null,
+            cornerLink = true,
+            cornerMode = CornerMath.MODE_ROUND,
+            anchors = shifted.first(),
+            anchorsModified = true,
+            extraContours = shifted.drop(1).ifEmpty { null },
+            evenOddFill = res.evenOdd,
+            closed = true,
+            clip = null,
+            text = null,
+            keyframes = emptyMap(),
+            groupId = null
+        )
+        if (preview) return raw
+        // Self-intersection cleanup through the boolean simplify path (union of the shape with itself).
+        val simplified = VectorMath.performBooleanOp(listOf(raw, raw), BooleanOp.UNION)
+        return if (simplified != null) {
+            simplified.copy(
+                id = id,
+                name = name,
+                fill = source.fill,
+                strokeHex = raw.strokeHex,
+                strokeWidth = raw.strokeWidth,
+                strokeCap = source.strokeCap,
+                strokeJoin = source.strokeJoin,
+                strokeAlign = source.strokeAlign,
+                dashOn = 0f,
+                dashOff = 0f,
+                cornerRadius = 0f,
+                cornerRadii = null,
+                cornerLink = true,
+                cornerMode = CornerMath.MODE_ROUND,
+                extraContours = null,
+                evenOddFill = false,
+                closed = true,
+                keyframes = emptyMap(),
+                groupId = null,
+                artboardId = source.artboardId
+            )
+        } else raw
+    }
+
+    /** Signed delta for Offset (document units), clamped to -100..+200. */
+    fun setOffsetDelta(value: Float) {
+        _uiState.update { it.copy(offsetDelta = value.coerceIn(-100f, 200f)) }
+        refreshOffsetPreview()
+    }
+
+    /** Offset join: "round" or "sharp" (miter). */
+    fun setOffsetJoin(join: String) {
+        val j = if (join == "sharp" || join == "miter") "sharp" else "round"
+        _uiState.update { it.copy(offsetJoin = j) }
+        refreshOffsetPreview()
+    }
+
+    /** Recomputes the live offset preview for the single selected shape. */
+    fun refreshOffsetPreview() {
+        val s = _uiState.value
+        val node = s.nodes.filter { it.id in s.selectedIds }.singleOrNull()
+        if (node == null || node.type == NodeType.TEXT) {
+            _uiState.update { it.copy(offsetPreview = null, offsetMessage = if (node?.type == NodeType.TEXT) "Outline text first" else "") }
+            return
+        }
+        val res = StrokeOutline.offsetPath(node, s.offsetDelta, s.offsetJoin)
+        val preview = if (res.ok) offsetNode(node, res, "offset_preview", "Offset preview", true) else null
+        _uiState.update { it.copy(offsetPreview = preview, offsetMessage = res.message ?: "") }
+    }
+
+    /** Offset copy: adds the offset path as a new layer after the original. One undo step. */
+    fun offsetMakeCopy() {
+        val s = _uiState.value
+        val node = s.nodes.filter { it.id in s.selectedIds }.singleOrNull()
+        if (node == null) {
+            announce("Select one shape to offset")
+            return
+        }
+        val res = StrokeOutline.offsetPath(node, s.offsetDelta, s.offsetJoin)
+        if (!res.ok) {
+            announce(res.message ?: "Nothing to offset")
+            return
+        }
+        pushSnapshot()
+        val out = offsetNode(node, res, VectorMath.uid("offset"), "${node.name} offset ${fmtG(res.appliedDelta)}", false)
+        val next = ArrayList<SceneNode>(s.nodes.size + 1)
+        for (n in s.nodes) {
+            next.add(n)
+            if (n.id == node.id) next.add(out)
+        }
+        val msg = res.message
+        _uiState.update { it.copy(nodes = next, selectedIds = listOf(out.id), offsetPreview = null, offsetMessage = msg ?: "") }
+        announce(if (msg != null) "Offset copy · $msg" else "Offset copy made", undoable = true)
+    }
+
+    /** Offset replace: swaps the selected shape for its offset path in the same stacking slot. One undo step. */
+    fun offsetReplace() {
+        val s = _uiState.value
+        val node = s.nodes.filter { it.id in s.selectedIds }.singleOrNull()
+        if (node == null) {
+            announce("Select one shape to offset")
+            return
+        }
+        val res = StrokeOutline.offsetPath(node, s.offsetDelta, s.offsetJoin)
+        if (!res.ok) {
+            announce(res.message ?: "Nothing to offset")
+            return
+        }
+        pushSnapshot()
+        val out = offsetNode(node, res, VectorMath.uid("offset"), node.name, false)
+        val next = s.nodes.map { if (it.id == node.id) out else it }
+        val msg = res.message
+        _uiState.update { it.copy(nodes = next, selectedIds = listOf(out.id), offsetPreview = null, offsetMessage = msg ?: "") }
+        announce(if (msg != null) "Offset applied · $msg" else "Offset applied", undoable = true)
+    }
+
+    // ---- Phase E: blend ---------------------------------------------------------------
+
+    private fun blendPair(): Pair<SceneNode, SceneNode>? {
+        val s = _uiState.value
+        val sel = s.nodes.filter { it.id in s.selectedIds }
+        if (sel.size != 2) return null
+        if (!BlendMath.supportsBlend(sel[0].type) || !BlendMath.supportsBlend(sel[1].type)) return null
+        return sel[0] to sel[1]
+    }
+
+    /** Blend steps 1..100; refreshes the live preview. */
+    fun setBlendSteps(steps: Int) {
+        _uiState.update { it.copy(blendSteps = steps.coerceIn(1, BlendMath.MAX_STEPS)) }
+        refreshBlendPreview()
+    }
+
+    /** Recomputes the live blend preview for exactly two selected closed shapes. */
+    fun refreshBlendPreview() {
+        val pair = blendPair()
+        if (pair == null) {
+            _uiState.update { it.copy(blendPreview = null) }
+            return
+        }
+        val res = BlendMath.blend(pair.first, pair.second, _uiState.value.blendSteps)
+        val preview = if (res.ok) res.nodes.map { it.copy(groupId = null) } else null
+        _uiState.update { it.copy(blendPreview = preview) }
+    }
+
+    /** Blend: adds the N intermediate shapes as one group; both ends stay and join the group. One undo step. */
+    fun blendSelection() {
+        val s = _uiState.value
+        val sel = s.nodes.filter { it.id in s.selectedIds }
+        if (sel.size != 2) {
+            announce("Select exactly two shapes to blend")
+            return
+        }
+        val res = BlendMath.blend(sel[0], sel[1], s.blendSteps)
+        if (!res.ok) {
+            announce(res.message ?: "Can not blend these shapes")
+            return
+        }
+        pushSnapshot()
+        val gid = res.groupId!!
+        val lastIdx = maxOf(s.nodes.indexOfFirst { it.id == sel[0].id }, s.nodes.indexOfFirst { it.id == sel[1].id })
+        val grouped = s.nodes.map {
+            if (it.id == sel[0].id || it.id == sel[1].id) it.copy(groupId = gid) else it
+        }
+        val next = ArrayList<SceneNode>(grouped.size + res.nodes.size)
+        grouped.forEachIndexed { i, n ->
+            next.add(n)
+            if (i == lastIdx) next.addAll(res.nodes)
+        }
+        _uiState.update {
+            it.copy(
+                nodes = next,
+                selectedIds = res.nodes.map { n -> n.id },
+                blendPreview = null
+            )
+        }
+        val noun = if (res.nodes.size == 1) "shape" else "shapes"
+        announce("${res.nodes.size} $noun blended", undoable = true)
+    }
+
+    /** Use as animation: the same steps become MORPH keyframes on the start shape across the board duration. */
+    fun blendAsAnimation() {
+        val s = _uiState.value
+        val sel = s.nodes.filter { it.id in s.selectedIds }
+        if (sel.size != 2) {
+            announce("Select exactly two shapes to blend")
+            return
+        }
+        val dur = s.motion.durationMs
+        val res = BlendMath.blend(sel[0], sel[1], s.blendSteps, durationMs = dur, animate = true)
+        val anim = res.animationNode
+        if (!res.ok || anim == null) {
+            announce(res.message ?: "Can not blend these shapes")
+            return
+        }
+        pushSnapshot()
+        val next = s.nodes.map { if (it.id == sel[0].id) anim else it }
+        _uiState.update { it.copy(nodes = next, selectedIds = listOf(anim.id), blendPreview = null) }
+        announce("Blend as animation · ${s.blendSteps + 2} keyframes over $dur ms", undoable = true)
+    }
+
     private fun fmtG(v: Float): String =
         if (abs(v - v.roundToInt()) < 0.05f) v.roundToInt().toString() else String.format(java.util.Locale.US, "%.1f", v)
 
@@ -1277,6 +1525,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
     }
 
+    /**
+     * Phase D follow-up: link-all and Round/Smooth are preferences, not geometry. Undo and
+     * redo restore geometry only, so a node keeps the corner preferences it has right now.
+     */
+    private fun keepCornerPrefs(restored: List<SceneNode>, current: List<SceneNode>): List<SceneNode> {
+        if (restored.isEmpty() || current.isEmpty()) return restored
+        val byId = current.associateBy { it.id }
+        return restored.map { n ->
+            val c = byId[n.id]
+            if (c != null && (c.cornerLink != n.cornerLink || c.cornerMode != n.cornerMode)) {
+                n.copy(cornerLink = c.cornerLink, cornerMode = c.cornerMode)
+            } else n
+        }
+    }
+
     fun undo() {
         if (_uiState.value.repeatOpen) cancelRepeat()
         if (_uiState.value.spacingOpen) cancelSpacing()
@@ -1286,7 +1549,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
-                nodes = prev.nodes,
+                nodes = keepCornerPrefs(prev.nodes, cur.nodes),
                 selectedIds = prev.selectedIds,
                 artboards = prev.artboards,
                 activeArtboardId = prev.activeArtboardId,
@@ -1309,7 +1572,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
-                nodes = next.nodes,
+                nodes = keepCornerPrefs(next.nodes, cur.nodes),
                 selectedIds = next.selectedIds,
                 artboards = next.artboards,
                 activeArtboardId = next.activeArtboardId,
@@ -2065,6 +2328,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 testerContrast = if (nextIds == s.selectedIds) s.testerContrast else emptyList()
             )
         }
+        // Phase E: keep the Offset and Blend previews in step with the selection.
+        refreshOffsetPreview()
+        refreshBlendPreview()
     }
 
     // --- Web TesterOverlay (accessibility tester for Bencho blocks) ---

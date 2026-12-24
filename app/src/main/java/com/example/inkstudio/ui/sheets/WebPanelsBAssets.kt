@@ -476,6 +476,10 @@ internal fun WebInspectorTabB(
             )
             // Phase D: outline every selected stroke in one tap.
             OutlineStrokeSection(state, vm, pal, pass6Colors)
+            // Phase E: blend, exactly two shapes selected.
+            if (count == 2) {
+                BlendSection(state, vm, pal, pass6Colors)
+            }
             Spacer(Modifier.height(10.dp))
             val actions = listOf(
                 "Duplicate" to { vm.duplicateSelected() },
@@ -921,6 +925,8 @@ private fun WebVectorInspector(
     // Phase D: round corners and outline stroke for shapes and paths.
     CornersSection(node, state, vm, pal, pass6Colors)
     OutlineStrokeSection(state, vm, pal, pass6Colors)
+    // Phase E: offset path.
+    OffsetSection(node, state, vm, pal, pass6Colors)
 
     WebSecRow("ALIGN", "TO BOARD", pal)
     com.example.inkstudio.ui.components.AlignCard(
@@ -1741,6 +1747,7 @@ private fun WebLayerInspector(
         CornersSection(node, state, vm, pal, pass6Colors)
     }
     OutlineStrokeSection(state, vm, pal, pass6Colors)
+    OffsetSection(node, state, vm, pal, pass6Colors)
     WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
