@@ -796,6 +796,11 @@ fun VectorCanvasView(
                     }
                     state.artboards.forEach { board ->
                         with(CanvasRenderer) {
+                            drawLogoGrid(board, renderScale, state.themeDark)
+                        }
+                    }
+                    state.artboards.forEach { board ->
+                        with(CanvasRenderer) {
                             drawLayoutGrids(board, renderScale)
                         }
                     }

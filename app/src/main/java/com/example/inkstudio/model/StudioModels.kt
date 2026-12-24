@@ -480,7 +480,13 @@ data class Artboard(
      * decode with an empty list. Guides are never part of an export, are never
      * picked as shapes, and are never counted by spacing.
      */
-    val guides: List<com.example.inkstudio.engine.touch.EditorGuide> = emptyList()
+    val guides: List<com.example.inkstudio.engine.touch.EditorGuide> = emptyList(),
+    /**
+     * Logo grid builder settings (square grid, radial grid, construction circles,
+     * snap to grid). Stored with the board, version 3. Guides only: never exported.
+     */
+    val logoGrid: com.example.inkstudio.engine.touch.LogoGridSettings =
+        com.example.inkstudio.engine.touch.LogoGridSettings()
 )
 
 @Serializable

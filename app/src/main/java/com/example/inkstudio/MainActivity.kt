@@ -103,6 +103,7 @@ import com.example.inkstudio.ui.components.CanvasBottomState
 import com.example.inkstudio.ui.components.CanvasPopSide
 import com.example.inkstudio.ui.components.CanvasToolDock
 import com.example.inkstudio.ui.components.SpacingNumberedDots
+import com.example.inkstudio.ui.components.LogoGridPanel
 import com.example.inkstudio.ui.components.SpacingToolsPanel
 import com.example.inkstudio.ui.components.CompactOneHandToolStrip
 import com.example.inkstudio.ui.components.EditorBottomControls
@@ -224,6 +225,8 @@ fun InkStudioApp(
         // Phase A: the spacing and repeat panels own the bottom of the canvas.
         !state.spacingOpen &&
         !state.repeatOpen &&
+        // Phase B: the logo grid card owns the bottom of the canvas.
+        !state.gridOpen &&
         // Stage 1b: an open Add / Tools pop-up owns the space above its pill.
         openPop == null
     val hudBottom = when {
@@ -242,6 +245,7 @@ fun InkStudioApp(
     var hintCleared by remember { mutableStateOf(false) }
     val hintVisible = thumbChromeVisible && bottomChrome && bottomState == CanvasBottomState.NO_SELECTION &&
         state.editingTextNodeId == null && openPop == null && !hintCleared &&
+        !state.gridOpen && !state.spacingOpen && !state.repeatOpen &&
         state.activeTool == hintStartTool
     LaunchedEffect(state.activeTool) {
         quickMenu = null
@@ -616,6 +620,8 @@ fun InkStudioApp(
                                     onZoomIn = zoomIn,
                                     onOpenLayers = { vm.openSheet(SheetTab.LAYERS) },
                                     onOpenFrame = { vm.openSheet(SheetTab.FRAME) },
+                                    onOpenGrid = { if (state.gridOpen) vm.closeGridPanel() else vm.openGridPanel() },
+                                    gridActive = state.gridOpen,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -670,7 +676,7 @@ fun InkStudioApp(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
-                                if (state.selectedIds.size >= 2 && !state.spacingOpen && !state.repeatOpen) {
+                                if (state.selectedIds.size >= 2 && !state.spacingOpen && !state.repeatOpen && !state.gridOpen) {
                                     MultiSelectQuickEditBar(
                                         selectedCount = state.selectedIds.size,
                                         canGroup = canGroup,
@@ -684,6 +690,28 @@ fun InkStudioApp(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
+                            }
+
+                            // Phase B: logo grid builder card (guides layer), same compact style.
+                            if (state.gridOpen) {
+                                LogoGridPanel(
+                                    state = state,
+                                    onTab = vm::setGridTab,
+                                    onLogoGrid = { vm.setLogoGrid(it) },
+                                    onToggleGrid = vm::toggleLogoGrid,
+                                    onToggleHide = vm::toggleHideAllGuides,
+                                    onRotateCount = vm::setGridRotateCount,
+                                    onRotateTotal = vm::setGridRotateTotal,
+                                    onRotateAsGuides = vm::setGridRotateAsGuides,
+                                    onFreeAngle = vm::setGridFreeAngle,
+                                    onAddCircle = vm::addConstructionCircle,
+                                    onCopyCircles = vm::copyCirclesAtStep,
+                                    onAddAxis = vm::addAxisGuide,
+                                    onClearGuides = vm::clearLogoGuides,
+                                    onApplyRotate = vm::applyRotationCopies,
+                                    onClose = vm::closeGridPanel,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
 
                             // Phase A: Even spacing and Step and repeat live in one compact
