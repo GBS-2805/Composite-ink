@@ -52,12 +52,12 @@ import com.example.inkstudio.viewmodel.StudioViewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val PHASE_DP_JAKARTA = FontFamily.SansSerif
-private val PHASE_DP_MONO = FontFamily.Monospace
+internal val PHASE_DP_JAKARTA = FontFamily.SansSerif
+internal val PHASE_DP_MONO = FontFamily.Monospace
 
 /** Small one-tap chip used by the Phase D sections. Minimum 48 dp tall. */
 @Composable
-private fun PhaseDChip(
+internal fun PhaseDChip(
     text: String,
     selected: Boolean,
     tag: String,
@@ -427,7 +427,7 @@ internal fun OutlineStrokeSection(
 
 /** 48 dp action button with a TalkBack label. Primary uses the accent fill. */
 @Composable
-private fun PhaseDAction(
+internal fun PhaseDAction(
     label: String,
     primary: Boolean,
     accent: Color,

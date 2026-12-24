@@ -2,6 +2,8 @@ package com.example.inkstudio.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +48,7 @@ import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.BlendMath
+import com.example.inkstudio.engine.ImageTrace
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
@@ -319,6 +322,10 @@ data class StudioUiState(
     /** Phase E: blend steps (1..100) and its live preview shapes. */
     val blendSteps: Int = 3,
     val blendPreview: List<SceneNode>? = null,
+    /** Phase F: image trace settings per image node id ("colors,removeBg,detail,smooth"). */
+    val imageTrace: Map<String, String> = emptyMap(),
+    val traceBusy: Boolean = false,
+    val traceMessage: String = "",
     val gridRotateCount: Int = 6,
     val gridRotateTotal: Float = 360f,
     val gridRotateAsGuides: Boolean = false,
@@ -389,6 +396,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     favoriteBlockIds = appSettings.favoriteBlockIds,
                     recentBlockIds = appSettings.recentBlockIds,
                     onboardingDismissed = appSettings.onboardingDismissed,
+                    imageTrace = appSettings.imageTrace,
                     snapThreshold = appSettings.snapThreshold.coerceIn(1f, 32f),
                     gridOpacity = appSettings.gridOpacity.coerceIn(0f, 1f),
                     gridMode = appSettings.gridMode,
@@ -2213,7 +2221,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             snapToGuides = s.smartGuidesEnabled,
             snapToGrid = s.snapToGrid,
             snapToPixel = s.snapToPixel,
-            compactToolStrip = s.compactToolStrip
+            compactToolStrip = s.compactToolStrip,
+            imageTrace = s.imageTrace
         )
         viewModelScope.launch {
             val context = getApplication<Application>()
@@ -2361,6 +2370,188 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }.getOrDefault(emptyList())
         _uiState.update { it.copy(testerContrast = pairs) }
     }
+
+    /**
+     * Phase F multi-select decision: long-press adds the hit item to the current selection or
+     * removes it from it. The count chip and the dock read selectedIds, so they update at once.
+     */
+    fun toggleSelection(ids: List<String>, add: Boolean) {
+        val s = _uiState.value
+        val known = s.nodes.map { it.id }.toSet()
+        val want = ids.filter { it in known }
+        if (want.isEmpty()) return
+        val next = if (add) (s.selectedIds + want).distinct() else s.selectedIds - want.toSet()
+        selectNodes(next)
+        announce(if (add) "Added, ${next.size} selected" else "Removed, ${next.size} selected")
+    }
+
+    // --- Phase F item 11: image trace -------------------------------------------------
+
+    private fun encodeTrace(s: ImageTrace.Settings): String =
+        "${s.colors},${if (s.removeBackground) 1 else 0},${if (s.highDetail) 1 else 0},${if (s.smooth) 1 else 0}"
+
+    private fun decodeTrace(raw: String?): ImageTrace.Settings {
+        val parts = raw?.split(",") ?: return ImageTrace.Settings()
+        return runCatching {
+            ImageTrace.Settings(
+                colors = parts.getOrNull(0)?.toIntOrNull() ?: 4,
+                removeBackground = parts.getOrNull(1) == "1",
+                highDetail = parts.getOrNull(2) == "1",
+                smooth = parts.getOrNull(3) != "0"
+            )
+        }.getOrDefault(ImageTrace.Settings())
+    }
+
+    /** Settings for the Trace panel, remembered per image id. */
+    fun traceSettingsOf(nodeId: String): ImageTrace.Settings = decodeTrace(_uiState.value.imageTrace[nodeId])
+
+    private fun setTraceSettings(nodeId: String, settings: ImageTrace.Settings) {
+        _uiState.update { it.copy(imageTrace = it.imageTrace + (nodeId to encodeTrace(settings)), traceMessage = "") }
+        persistSettings()
+    }
+
+    fun setTraceColors(nodeId: String, colors: Int) {
+        val pick = ImageTrace.COLOR_MODES.minByOrNull { kotlin.math.abs(it - colors) } ?: colors
+        setTraceSettings(nodeId, traceSettingsOf(nodeId).copy(colors = pick))
+    }
+
+    fun setTraceRemoveBackground(nodeId: String, on: Boolean) =
+        setTraceSettings(nodeId, traceSettingsOf(nodeId).copy(removeBackground = on))
+
+    fun setTraceHighDetail(nodeId: String, on: Boolean) =
+        setTraceSettings(nodeId, traceSettingsOf(nodeId).copy(highDetail = on))
+
+    fun setTraceSmooth(nodeId: String, on: Boolean) =
+        setTraceSettings(nodeId, traceSettingsOf(nodeId).copy(smooth = on))
+
+    /**
+     * Traces the selected image into one compound path per colour. The decode, the trace
+     * pipeline and the curve fitting run off the main thread. Result: a group over the
+     * original image; the original is hidden (not deleted) and Undo removes the group.
+     */
+    fun traceSelectedImage() {
+        val s = _uiState.value
+        if (s.traceBusy) return
+        val node = s.nodes.singleOrNull { it.id in s.selectedIds && it.type == NodeType.IMAGE }
+        if (node == null) {
+            announce("Select one image to trace")
+            return
+        }
+        val uri = node.imageUri
+        if (uri.isNullOrBlank()) {
+            _uiState.update { it.copy(traceMessage = ImageTrace.FAIL_MESSAGE) }
+            announce(ImageTrace.FAIL_MESSAGE)
+            return
+        }
+        val settings = traceSettingsOf(node.id)
+        _uiState.update { it.copy(traceBusy = true, traceMessage = "Tracing…") }
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val ctx = getApplication<Application>()
+                    val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    val srcW = bounds.outWidth
+                    val srcH = bounds.outHeight
+                    if (srcW <= 0 || srcH <= 0) return@runCatching null
+                    val (gw, gh) = ImageTrace.workingGrid(srcW, srcH, settings.highDetail)
+                    // Decode smaller than the source when it is much larger than the grid.
+                    var sample = 1
+                    while (srcW / (sample * 2) >= gw && srcH / (sample * 2) >= gh) sample *= 2
+                    val decodeOpts = BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                        inSampleSize = sample
+                    }
+                    val bmp = ctx.contentResolver.openInputStream(Uri.parse(uri))?.use {
+                        BitmapFactory.decodeStream(it, null, decodeOpts)
+                    } ?: return@runCatching null
+                    val dw = bmp.width
+                    val dh = bmp.height
+                    val raw = IntArray(dw * dh)
+                    bmp.getPixels(raw, 0, dw, 0, 0, dw, dh)
+                    val grid = if (dw == gw && dh == gh) raw else ImageTrace.scaleToGrid(raw, dw, dh, gw, gh)
+                    val res = ImageTrace.trace(grid, gw, gh, settings)
+                    TraceOutcome(res, srcW, srcH)
+                }.getOrNull()
+            }
+            val cur = _uiState.value
+            val live = cur.nodes.firstOrNull { it.id == node.id }
+            if (outcome == null || live == null) {
+                _uiState.update { it.copy(traceBusy = false, traceMessage = ImageTrace.FAIL_MESSAGE) }
+                announce(ImageTrace.FAIL_MESSAGE)
+                return@launch
+            }
+            val res = outcome.result
+            if (!res.ok || res.layers.isEmpty()) {
+                val msg = res.message.ifBlank { ImageTrace.FAIL_MESSAGE }
+                _uiState.update { it.copy(traceBusy = false, traceMessage = msg) }
+                announce(msg)
+                return@launch
+            }
+            // Map working-grid pixels to node-local space with the same fit the renderer uses,
+            // so the trace sits exactly over the image and the aspect ratio is kept.
+            val boxW = live.width.coerceAtLeast(1f)
+            val boxH = live.height.coerceAtLeast(1f)
+            val fit = if (live.imageFit == "fit") {
+                minOf(boxW / outcome.srcW, boxH / outcome.srcH)
+            } else {
+                maxOf(boxW / outcome.srcW, boxH / outcome.srcH)
+            }
+            val offX = (boxW - outcome.srcW * fit) / 2f
+            val offY = (boxH - outcome.srcH * fit) / 2f
+            val kx = (outcome.srcW.toFloat() / res.gridWidth) * fit
+            val ky = (outcome.srcH.toFloat() / res.gridHeight) * fit
+            fun mapAnchor(a: PathAnchor): PathAnchor = a.copy(
+                x = offX + a.x * kx, y = offY + a.y * ky,
+                inX = offX + a.inX * kx, inY = offY + a.inY * ky,
+                outX = offX + a.outX * kx, outY = offY + a.outY * ky
+            )
+            val groupId = VectorMath.uid("tracegrp")
+            val traced = res.layers.mapIndexed { i, layer ->
+                SceneNode(
+                    id = VectorMath.uid("trace"),
+                    name = "Trace ${i + 1} · ${layer.colorHex}",
+                    type = NodeType.PATH,
+                    x = live.x,
+                    y = live.y,
+                    width = boxW,
+                    height = boxH,
+                    fill = FillValue(layer.colorHex),
+                    strokeHex = "transparent",
+                    strokeWidth = 0f,
+                    anchors = layer.anchors.map(::mapAnchor),
+                    extraContours = layer.extraContours.map { c -> c.map(::mapAnchor) }.ifEmpty { null },
+                    evenOddFill = true,
+                    closed = true,
+                    artboardId = live.artboardId,
+                    groupId = groupId
+                )
+            }
+            pushSnapshot()
+            val out = ArrayList<SceneNode>(cur.nodes.size + traced.size)
+            for (n in cur.nodes) {
+                if (n.id == live.id) {
+                    out += n.copy(visible = false, groupId = groupId)
+                    out += traced
+                } else out += n
+            }
+            val total = traced.sumOf { t -> (t.anchors?.size ?: 0) + (t.extraContours?.sumOf { it.size } ?: 0) }
+            val colours = traced.size
+            _uiState.update {
+                it.copy(
+                    nodes = out,
+                    groups = it.groups + LayerGroup(groupId, "Trace · ${live.name}"),
+                    selectedIds = traced.map { t -> t.id },
+                    traceBusy = false,
+                    traceMessage = "$colours colours · $total points · ${res.gridWidth}×${res.gridHeight} px grid"
+                )
+            }
+            announce("Traced $colours colours", undoable = true)
+        }
+    }
+
+    private data class TraceOutcome(val result: ImageTrace.Result, val srcW: Int, val srcH: Int)
 
     fun toggleSelectNode(id: String) {
         _uiState.update { s ->

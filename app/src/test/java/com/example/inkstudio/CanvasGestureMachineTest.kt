@@ -318,21 +318,54 @@ class CanvasGestureMachineTest {
     }
 
     @Test
-    fun longPressOnSelectedNodeEmitsSelectionQuickMenuAndKeepsSelection() {
+    fun longPressOnSelectedNodeEmitsToggleSelectionRemove() {
         val n = node(x = 100f, y = 100f, w = 80f, h = 60f)
         val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
         // Node centre world (140, 130) -> screen (140, 180).
         h.down(1, 140f, 180f, 1000L)
         val acts = h.machine.onTick(h.ctx, 140f, 180f, 1000L + LONG_PRESS_MS)
-        val menu = acts.filterIsInstance<CanvasGestureAction.ShowQuickMenu>().singleOrNull()
-        assertNotNull(menu)
-        assertEquals(CanvasQuickMenuKind.SELECTION, menu!!.kind)
-        assertEquals(140f, menu.x, 0.01f)
-        assertEquals(180f, menu.y, 0.01f)
+        val toggle = acts.filterIsInstance<CanvasGestureAction.ToggleSelection>().singleOrNull()
+        assertNotNull(toggle)
+        assertEquals(listOf("n"), toggle!!.ids)
+        assertFalse(toggle.add)
+        assertTrue(acts.none { it is CanvasGestureAction.ShowQuickMenu })
+        // A holding finger fires once.
+        assertTrue(h.machine.onTick(h.ctx, 140f, 180f, 1000L + LONG_PRESS_MS + 1L).isEmpty())
         h.dispatch(acts)
         h.up(1, 140f, 180f, 1500L)
-        assertEquals(listOf("n"), h.ctx.selectedIds)
         assertTrue(h.actions.none { it is CanvasGestureAction.SetNodes })
+    }
+
+    @Test
+    fun longPressOnUnselectedNodeEmitsToggleSelectionAdd() {
+        val a = node(id = "a", x = 100f, y = 100f, w = 80f, h = 60f)
+        val b = node(id = "b", x = 220f, y = 100f, w = 80f, h = 60f)
+        val h = makeHarness(nodes = listOf(a, b), selected = listOf("a"))
+        // b centre world (260, 130) -> screen (260, 180).
+        h.down(1, 260f, 180f, 1000L)
+        val acts = h.machine.onTick(h.ctx, 260f, 180f, 1000L + LONG_PRESS_MS)
+        val toggle = acts.filterIsInstance<CanvasGestureAction.ToggleSelection>().singleOrNull()
+        assertNotNull(toggle)
+        assertEquals(listOf("b"), toggle!!.ids)
+        assertTrue(toggle.add)
+        h.dispatch(acts)
+        h.up(1, 260f, 180f, 1500L)
+        // Existing selection is kept; nothing moved.
+        assertEquals(listOf("a"), h.ctx.selectedIds)
+        assertTrue(h.actions.none { it is CanvasGestureAction.SetNodes })
+    }
+
+    @Test
+    fun longPressOnGroupedNodeTogglesTheWholeGroup() {
+        val a = node(id = "a", x = 100f, y = 100f, w = 80f, h = 60f).copy(groupId = "g1")
+        val b = node(id = "b", x = 220f, y = 100f, w = 80f, h = 60f).copy(groupId = "g1")
+        val h = makeHarness(nodes = listOf(a, b), selected = listOf("a", "b"))
+        h.down(1, 260f, 180f, 1000L)
+        val acts = h.machine.onTick(h.ctx, 260f, 180f, 1000L + LONG_PRESS_MS)
+        val toggle = acts.filterIsInstance<CanvasGestureAction.ToggleSelection>().singleOrNull()
+        assertNotNull(toggle)
+        assertEquals(setOf("a", "b"), toggle!!.ids.toSet())
+        assertFalse(toggle.add)
     }
 
     @Test

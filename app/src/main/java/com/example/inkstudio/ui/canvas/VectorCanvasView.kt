@@ -188,6 +188,7 @@ fun VectorCanvasView(
     onOpenEditSheet: () -> Unit,
     onLongPressEmpty: (Float, Float) -> Unit = { _, _ -> },
     onLongPressSelection: (Float, Float) -> Unit = { _, _ -> },
+    onToggleSelection: (List<String>, Boolean) -> Unit = { _, _ -> },
     onDuplicateSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
     onGroupSelected: () -> Unit = {},
@@ -235,6 +236,7 @@ fun VectorCanvasView(
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
     val latestOnLongPressEmpty by rememberUpdatedState(onLongPressEmpty)
     val latestOnLongPressSelection by rememberUpdatedState(onLongPressSelection)
+    val latestOnToggleSelection by rememberUpdatedState(onToggleSelection)
     val latestOnBlockEngineState by rememberUpdatedState(onBlockEngineState)
     val latestOnEnterAtomMode by rememberUpdatedState(onEnterAtomMode)
     val latestOnPickAtom by rememberUpdatedState(onPickAtom)
@@ -472,6 +474,7 @@ fun VectorCanvasView(
                                     )?.let { node -> latestOnAddNode(node) }
                                 }
                                 CanvasGestureAction.ReturnToSelect -> latestOnToolReturnSelect()
+                                is CanvasGestureAction.ToggleSelection -> latestOnToggleSelection(action.ids, action.add)
                                 is CanvasGestureAction.ShowQuickMenu -> {
                                     if (action.kind == CanvasQuickMenuKind.SELECTION) {
                                         latestOnLongPressSelection(action.x, action.y)
