@@ -20,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -113,7 +114,15 @@ class DriveAssetsTest {
         savedApiBase = DriveAssets.apiBase
         val json = "application/json"
         server = TinyServer { path, query, auth ->
-            if (auth != "Bearer test-token") {
+            val authed = auth == "Bearer test-token"
+            if (path.startsWith("/thumb/")) {
+                thumbHits.incrementAndGet()
+                if (path.contains("/authonly") && !authed) {
+                    Triple(401, json, """{"error":{"message":"Invalid Credentials"}}""".toByteArray())
+                } else {
+                    Triple(200, "image/png", pngBytes)
+                }
+            } else if (!authed) {
                 Triple(401, json, """{"error":{"message":"Invalid Credentials"}}""".toByteArray())
             } else when (path) {
                 "/files" -> {
@@ -135,14 +144,7 @@ class DriveAssetsTest {
                 "/files/img1" -> Triple(200, "image/png", pngBytes)
                 "/files/missing" -> Triple(404, json, """{"error":{"message":"File not found: missing"}}""".toByteArray())
                 "/files/forbidden" -> Triple(403, json, """{"error":{"message":"The user does not have sufficient permissions"}}""".toByteArray())
-                else -> {
-                    if (path.startsWith("/thumb/")) {
-                        thumbHits.incrementAndGet()
-                        Triple(200, "image/png", pngBytes)
-                    } else {
-                        Triple(404, json, """{"error":{"message":"Nope"}}""".toByteArray())
-                    }
-                }
+                else -> Triple(404, json, """{"error":{"message":"Nope"}}""".toByteArray())
             }
         }
         DriveAssets.apiBase = "http://127.0.0.1:${server.port}/files"
@@ -249,6 +251,36 @@ class DriveAssetsTest {
         assertNotNull(first)
         assertNotNull(second)
         assertEquals("thumbnail is cached after the first fetch", 1, thumbHits.get())
+    }
+
+    @Test
+    fun posterAiWithPdfMimeIsStillAiAndPdfKeepsPdf() {
+        assertEquals(DriveAssetKind.AI, DriveAssets.kindOf("Poster.ai", "application/pdf"))
+        assertEquals(DriveAssetKind.AI, DriveAssets.kindOf("Poster.AI", "application/octet-stream"))
+        assertEquals(DriveAssetKind.AI, DriveAssets.kindOf("Vector.ai", "application/postscript"))
+        assertEquals(DriveAssetKind.PDF, DriveAssets.kindOf("Specimen.pdf", "application/octet-stream"))
+        assertEquals(DriveAssetKind.PDF, DriveAssets.kindOf("Specimen.pdf", "application/pdf"))
+        assertEquals(DriveAssetKind.SVG, DriveAssets.kindOf("Mark.svg", "text/xml"))
+        assertEquals(DriveAssetKind.IMAGE, DriveAssets.kindOf("Photo.png", "application/octet-stream"))
+    }
+
+    @Test
+    fun thumbnailLinkWorksWithoutBearerAndFallsBackToBearer() {
+        val open = DriveItem("noauth1", "Pic.png", "image/png", thumbnailLink = "http://127.0.0.1:${server.port}/thumb/open/pic")
+        assertNotNull(
+            "pre-authorized thumbnail link should load without a bearer token",
+            kotlinx.coroutines.runBlocking { DriveAssets.thumbnail("stale-token", open) }
+        )
+        val authOnly = DriveItem("auth1", "Pic2.png", "image/png", thumbnailLink = "http://127.0.0.1:${server.port}/thumb/authonly/pic")
+        assertNotNull(
+            "thumbnail link that asks for credentials should load after a bearer retry",
+            kotlinx.coroutines.runBlocking { DriveAssets.thumbnail("test-token", authOnly) }
+        )
+        val badToken = DriveItem("auth2", "Pic3.png", "image/png", thumbnailLink = "http://127.0.0.1:${server.port}/thumb/authonly/pic")
+        assertNull(
+            "thumbnail link that rejects the token should return null, not crash",
+            kotlinx.coroutines.runBlocking { DriveAssets.thumbnail("wrong-token", badToken) }
+        )
     }
 
     @Test
@@ -384,6 +416,33 @@ class DriveAssetsTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(before, vm.uiState.value.nodes.size)
         assertEquals("Drop on the canvas above the sheet", vm.uiState.value.announcement)
+    }
+
+    @Test
+    fun drivePdfAndAiFilesGoThroughTheDocumentImporter() {
+        val vm = StudioViewModel(app)
+        awaitState(vm) { it.canvasWidthDp > 0f && it.catalogueItems.isNotEmpty() }
+
+        val pdfBytes = javaClass.classLoader!!.getResourceAsStream("fixtures/vector-paths.pdf")!!.readBytes()
+        val pdfFile = DriveAssets.saveImportFile(app, DriveItem("pdf1", "Vector paths.pdf", "application/pdf"), pdfBytes)
+        assertNotNull(pdfFile)
+        val nodesBeforePdf = vm.uiState.value.nodes.size
+        vm.importDocumentUri(android.net.Uri.fromFile(pdfFile!!).toString())
+        val afterPdf = awaitState(vm) { it.lastImportReport?.kind == "PDF" && it.nodes.size > nodesBeforePdf }
+        assertEquals(null, afterPdf.lastImportReport?.error)
+        assertEquals("Vector paths.pdf", afterPdf.lastImportReport?.fileName)
+
+        val aiBytes = javaClass.classLoader!!.getResourceAsStream("fixtures/three-paths.ai")!!.readBytes()
+        val aiFile = DriveAssets.saveImportFile(app, DriveItem("ai1", "Three paths.ai", "application/postscript"), aiBytes)
+        assertNotNull(aiFile)
+        val nodesBeforeAi = afterPdf.nodes.size
+        val boardsBeforeAi = afterPdf.artboards.size
+        vm.importDocumentUri(android.net.Uri.fromFile(aiFile!!).toString())
+        val afterAi = awaitState(vm) {
+            it.lastImportReport?.kind == "AI" && it.lastImportReport?.error == null && it.nodes.size > nodesBeforeAi
+        }
+        assertEquals("Three paths.ai", afterAi.lastImportReport?.fileName)
+        assertTrue("AI file should add its own artboard", afterAi.artboards.size > boardsBeforeAi)
     }
 
     @Test
