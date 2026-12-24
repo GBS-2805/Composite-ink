@@ -85,7 +85,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -201,6 +203,7 @@ fun VectorCanvasView(
     onClearAtomPick: () -> Unit = {},
     onExitAtomMode: () -> Unit = {},
     onCanvasSizeChange: (Float, Float) -> Unit = { _, _ -> },
+    onCanvasOriginChange: (Float, Float) -> Unit = { _, _ -> },
     onMovePinnedGuide: (String, Float, Boolean) -> Unit = { _, _, _ -> },
     onRemovePinnedGuide: (String) -> Unit = {},
     onUpdateGradient: (String, com.example.inkstudio.model.LinearGradientFill, Boolean) -> Unit = { _, _, _ -> },
@@ -248,6 +251,7 @@ fun VectorCanvasView(
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
     val context = LocalContext.current
+    val latestOriginChange by rememberUpdatedState(onCanvasOriginChange)
     val blockPreviewImages = BlockPreviewStore.images
     val previewIds = state.nodes.mapNotNull { it.htmlBlockId }.distinct()
     LaunchedEffect(previewIds) {
@@ -256,13 +260,24 @@ fun VectorCanvasView(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot()
+                latestOriginChange(pos.x / density.density, pos.y / density.density)
+            }
+    ) {
         val densityScale = density.density
         val canvasWidthPx = constraints.maxWidth.toFloat()
         val canvasHeightPx = constraints.maxHeight.toFloat()
         val canvasWidthDp = canvasWidthPx / densityScale
         val canvasHeightDp = canvasHeightPx / densityScale
         LaunchedEffect(canvasWidthDp, canvasHeightDp) { onCanvasSizeChange(canvasWidthDp, canvasHeightDp) }
+        val latestOnCanvasOriginChange by rememberUpdatedState(onCanvasOriginChange)
+        LaunchedEffect(Unit) {
+            // Report the canvas origin once; it only moves with window inset changes.
+        }
         val zoom = state.viewport.zoom
         val renderScale = zoom * densityScale
         val activeBoard = state.artboard

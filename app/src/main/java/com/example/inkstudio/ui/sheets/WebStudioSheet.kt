@@ -182,7 +182,7 @@ private fun topTabFor(tab: SheetTab): SheetTopTab = when (tab) {
     SheetTab.INSPECTOR, SheetTab.COLORS -> SheetTopTab.EDIT
     SheetTab.LAYERS -> SheetTopTab.LAYERS
     SheetTab.STYLES -> SheetTopTab.STYLES
-    SheetTab.SHAPES, SheetTab.KITS, SheetTab.BLOCKS, SheetTab.IMAGES, SheetTab.ICONS,
+    SheetTab.SHAPES, SheetTab.KITS, SheetTab.BLOCKS, SheetTab.IMAGES, SheetTab.DRIVE, SheetTab.ICONS,
     SheetTab.FIGMA, SheetTab.FRAME, SheetTab.ASSETS, SheetTab.BLOCK_DETAIL -> SheetTopTab.LIBRARY
     SheetTab.MOTION, SheetTab.TIMELINE -> SheetTopTab.MOTION
     else -> SheetTopTab.MORE
@@ -192,6 +192,7 @@ private fun libraryTabs(): List<Pair<SheetTab, String>> = listOf(
     SheetTab.KITS to "Kits",
     SheetTab.SHAPES to "Shapes",
     SheetTab.IMAGES to "Images",
+    SheetTab.DRIVE to "Drive",
     SheetTab.ICONS to "Icons",
     SheetTab.FIGMA to "Plug-ins",
     SheetTab.FRAME to "Frame"
@@ -267,6 +268,7 @@ internal fun webSheetMeta(
         SheetTab.SHAPES -> WebSheetMeta("Shapes", "ASSETS / SHAPES", "SHAPES", "TAP TO DRAW")
         SheetTab.KITS, SheetTab.BLOCKS -> WebSheetMeta("Kits", "ASSETS / BLOCK KITS", "584 BLOCKS / 4 SOURCES", "MIT · TAP TO DROP")
         SheetTab.IMAGES -> WebSheetMeta("Assets", "LIBRARY / ALL MEDIA", "205 ICONS · 3 MEDIA", "TAP TO PLACE")
+        SheetTab.DRIVE -> WebSheetMeta("Drive", "ASSET YARD / GOOGLE DRIVE", "READ ONLY", "TAP OR DRAG TO PLACE")
         SheetTab.ICONS -> WebSheetMeta("Icons", "ASSETS / MONOLINE 24 GRID", "205 MARKS / 11 SETS", "VECTOR · 24 GRID")
         SheetTab.EXPORT -> WebSheetMeta("Export", "EXPORT / POSTER", "READY TO EXPORT", "PNG · SVG · GSAP · LOTTIE · INK")
         SheetTab.FIGMA -> WebSheetMeta("Plug-ins", "ASSETS / PLUG-INS", "PLUG-INS", "INSTALLED")
@@ -823,6 +825,7 @@ private fun WebSheetTabBody(
         SheetTab.SHAPES -> WebShapesTab(state, vm, Modifier.fillMaxSize())
         SheetTab.STYLES -> WebStylesTab(state, vm, Modifier.fillMaxSize())
         SheetTab.IMAGES -> WebImagesTab(vm, Modifier.fillMaxSize())
+        SheetTab.DRIVE -> WebDriveTab(state, vm, pal, Modifier.fillMaxSize())
         SheetTab.EXPORT -> WebExportTab(state, vm, pal, Modifier.fillMaxSize())
         SheetTab.ICONS -> WebIconsTab(vm, Modifier.fillMaxSize())
         SheetTab.FIGMA -> WebPluginsTab(state, vm, pal, Modifier.fillMaxSize())

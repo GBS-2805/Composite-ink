@@ -17,8 +17,16 @@ import com.example.inkstudio.data.BoardMeta
 import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.data.DriveAssetKind
+import com.example.inkstudio.data.DriveAssets
+import com.example.inkstudio.data.DriveAuthException
+import com.example.inkstudio.data.DriveDragState
+import com.example.inkstudio.data.DriveFetchException
+import com.example.inkstudio.data.DriveFolder
+import com.example.inkstudio.data.DriveItem
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
+import com.example.inkstudio.data.ImportLimits
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.LayerTree
@@ -98,7 +106,9 @@ import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.StudioBlock
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.CanvasPoint
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
+import com.example.inkstudio.ui.canvas.canvasScreenToWorld
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -206,6 +216,21 @@ data class StudioUiState(
     val blockDomSnapshots: Map<String, BlockDomSnapshot> = emptyMap(),
     val canvasWidthDp: Float = 393f,
     val canvasHeightDp: Float = 852f,
+    /** Canvas origin inside the root window, in dp. Used to drop Drive assets at the pointer. */
+    val canvasOriginX: Float = 0f,
+    val canvasOriginY: Float = 0f,
+    // Asset Yard / Google Drive browser
+    val driveToken: String? = null,
+    val drivePath: List<DriveFolder> = emptyList(),
+    val driveFolders: List<DriveItem> = emptyList(),
+    val driveItems: List<DriveItem> = emptyList(),
+    val driveNextPageToken: String? = null,
+    val driveLoading: Boolean = false,
+    val driveError: String? = null,
+    val driveQuery: String = "",
+    val driveFilter: String = "all",
+    val drivePlacingId: String? = null,
+    val driveDrag: DriveDragState? = null,
     val sourcePanelNodeId: String? = null,
     val sourcePanelText: String = "",
     val sourcePanelTitle: String = "",
@@ -4057,4 +4082,389 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun removeInstalledPlugin(pluginId: String) {
         _uiState.update { s -> s.copy(installedPlugins = s.installedPlugins.filterNot { it.id == pluginId }) }
     }
+
+    // --- Asset Yard: Google Drive assets (read-only) ---
+
+    private var driveJob: Job? = null
+    private var driveSearchJob: Job? = null
+
+    fun setCanvasOrigin(xDp: Float, yDp: Float) {
+        _uiState.update { s ->
+            if (abs(s.canvasOriginX - xDp) < 0.5f && abs(s.canvasOriginY - yDp) < 0.5f) s
+            else s.copy(canvasOriginX = xDp, canvasOriginY = yDp)
+        }
+    }
+
+    fun setDriveToken(token: String) {
+        _uiState.update { it.copy(driveToken = token, driveError = null) }
+        driveRefresh()
+    }
+
+    fun driveDisconnect() {
+        driveJob?.cancel()
+        driveSearchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                driveToken = null,
+                drivePath = emptyList(),
+                driveFolders = emptyList(),
+                driveItems = emptyList(),
+                driveNextPageToken = null,
+                driveLoading = false,
+                driveError = null,
+                driveQuery = "",
+                driveFilter = "all",
+                driveDrag = null,
+                drivePlacingId = null
+            )
+        }
+        announce("Disconnected Drive")
+    }
+
+    fun driveAuthError(message: String) {
+        _uiState.update { it.copy(driveError = message, driveLoading = false) }
+    }
+
+    private fun driveFail(error: Throwable) {
+        val message = error.message ?: "Could not load Drive assets."
+        _uiState.update {
+            it.copy(
+                driveLoading = false,
+                driveError = message,
+                // An expired token sends the user back to the Connect button.
+                driveToken = if (error is DriveAuthException) null else it.driveToken
+            )
+        }
+    }
+
+    private fun currentDriveFolderId(s: StudioUiState): String = s.drivePath.lastOrNull()?.id ?: DriveAssets.ROOT_ID
+
+    /** Loads the current Drive view: search results, or the open folder, or My Drive root. */
+    fun driveRefresh() {
+        val start = _uiState.value
+        val token = start.driveToken ?: return
+        driveJob?.cancel()
+        _uiState.update {
+            it.copy(driveLoading = true, driveError = null, driveNextPageToken = null, driveDrag = null)
+        }
+        driveJob = viewModelScope.launch {
+            try {
+                val fresh = _uiState.value
+                val query = fresh.driveQuery.trim()
+                if (query.isNotEmpty()) {
+                    val page = DriveAssets.search(token, query, fresh.driveFilter)
+                    _uiState.update {
+                        it.copy(
+                            driveLoading = false,
+                            driveFolders = emptyList(),
+                            driveItems = page.items.filter { i -> i.placeable },
+                            driveNextPageToken = page.nextPageToken,
+                            driveError = null
+                        )
+                    }
+                } else {
+                    val folderId = currentDriveFolderId(fresh)
+                    val atRoot = fresh.drivePath.isEmpty()
+                    val folders = DriveAssets.listFolders(token, folderId)
+                    val page = if (atRoot) {
+                        DriveAssets.recent(token, fresh.driveFilter)
+                    } else {
+                        DriveAssets.listFolderFiles(token, folderId, fresh.driveFilter)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            driveLoading = false,
+                            driveFolders = folders,
+                            driveItems = page.items,
+                            driveNextPageToken = page.nextPageToken,
+                            driveError = null
+                        )
+                    }
+                }
+            } catch (e: DriveFetchException) {
+                driveFail(e)
+            } catch (e: DriveAuthException) {
+                driveFail(e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                driveFail(e)
+            }
+        }
+    }
+
+    /** Loads the next page of the current Drive list and appends it. */
+    fun driveLoadMore() {
+        val s = _uiState.value
+        val token = s.driveToken ?: return
+        val pageToken = s.driveNextPageToken ?: return
+        if (s.driveLoading) return
+        driveJob?.cancel()
+        _uiState.update { it.copy(driveLoading = true, driveError = null) }
+        driveJob = viewModelScope.launch {
+            try {
+                val fresh = _uiState.value
+                val query = fresh.driveQuery.trim()
+                val page = when {
+                    query.isNotEmpty() -> DriveAssets.search(token, query, fresh.driveFilter, pageToken)
+                    fresh.drivePath.isEmpty() -> DriveAssets.recent(token, fresh.driveFilter, pageToken)
+                    else -> DriveAssets.listFolderFiles(token, currentDriveFolderId(fresh), fresh.driveFilter, pageToken)
+                }
+                _uiState.update {
+                    it.copy(
+                        driveLoading = false,
+                        driveItems = it.driveItems + page.items,
+                        driveNextPageToken = page.nextPageToken,
+                        driveError = null
+                    )
+                }
+            } catch (e: DriveFetchException) {
+                driveFail(e)
+            } catch (e: DriveAuthException) {
+                driveFail(e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                driveFail(e)
+            }
+        }
+    }
+
+    fun driveOpenFolder(folder: DriveItem) {
+        if (!folder.isFolder) return
+        _uiState.update {
+            it.copy(drivePath = it.drivePath + DriveFolder(folder.id, folder.title), driveQuery = "", driveDrag = null)
+        }
+        driveRefresh()
+    }
+
+    /** Jumps to a breadcrumb: -1 = My Drive root, otherwise that index of the open path. */
+    fun driveNavigateTo(index: Int) {
+        _uiState.update { s ->
+            val path = if (index < 0) emptyList() else s.drivePath.take(index + 1)
+            s.copy(drivePath = path, driveQuery = "", driveDrag = null)
+        }
+        driveRefresh()
+    }
+
+    fun driveSetQuery(query: String) {
+        _uiState.update { it.copy(driveQuery = query) }
+        driveSearchJob?.cancel()
+        driveSearchJob = viewModelScope.launch {
+            delay(380)
+            driveRefresh()
+        }
+    }
+
+    fun driveSetFilter(filter: String) {
+        if (_uiState.value.driveFilter == filter) return
+        _uiState.update { it.copy(driveFilter = filter) }
+        driveRefresh()
+    }
+
+    fun driveClearSearch() {
+        driveSearchJob?.cancel()
+        if (_uiState.value.driveQuery.isEmpty()) return
+        _uiState.update { it.copy(driveQuery = "") }
+        driveRefresh()
+    }
+
+    private fun defaultDriveTarget(s: StudioUiState): CanvasPoint {
+        val zone = HtmlBlockRules.dropZone(s.artboard, s.viewport, s.canvasWidthDp, s.canvasHeightDp)
+        return CanvasPoint(zone.centerX, zone.centerY)
+    }
+
+    /** Tap action: downloads a Drive asset and places it on the visible part of the board. */
+    fun addDriveAsset(item: DriveItem) {
+        placeDriveAsset(item, null, null)
+    }
+
+    /** Downloads a Drive asset and adds it at the given board point, or the visible center. */
+    fun placeDriveAsset(item: DriveItem, worldX: Float?, worldY: Float?) {
+        val token = _uiState.value.driveToken
+        if (token == null) {
+            announce("Connect Google Drive first")
+            return
+        }
+        if (!item.placeable) {
+            announce("Only SVG, images, PDF and AI files can be placed")
+            return
+        }
+        if (_uiState.value.drivePlacingId != null) {
+            announce("Still adding the last item")
+            return
+        }
+        _uiState.update { it.copy(drivePlacingId = item.id, driveError = null) }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val result = runCatching {
+                val limit = when (item.kind) {
+                    DriveAssetKind.SVG -> ImportLimits.MAX_SVG_BYTES
+                    DriveAssetKind.IMAGE -> ImportLimits.MAX_IMAGE_BYTES
+                    else -> ImportLimits.MAX_DOCUMENT_BYTES
+                }
+                val bytes = DriveAssets.download(token, item.id, limit)
+                when (item.kind) {
+                    DriveAssetKind.SVG -> placeDriveSvg(item, bytes, worldX, worldY)
+                    DriveAssetKind.IMAGE -> placeDriveImage(context, item, bytes, worldX, worldY)
+                    DriveAssetKind.PDF, DriveAssetKind.AI -> {
+                        val file = withContext(Dispatchers.IO) { DriveAssets.saveImportFile(context, item, bytes) }
+                            ?: error("Could not save that file.")
+                        importDocumentUri(Uri.fromFile(file).toString())
+                    }
+                    else -> error("Only SVG, images, PDF and AI files can be placed")
+                }
+            }
+            _uiState.update { it.copy(drivePlacingId = null) }
+            result.onFailure { error ->
+                val message = error.message ?: "Could not add that Drive file"
+                if (error is DriveAuthException) {
+                    _uiState.update { it.copy(driveToken = null, driveError = message) }
+                }
+                announce(message)
+            }
+        }
+    }
+
+    private fun scaleAnchor(anchor: PathAnchor, k: Float): PathAnchor = anchor.copy(
+        x = anchor.x * k,
+        y = anchor.y * k,
+        inX = anchor.inX * k,
+        inY = anchor.inY * k,
+        outX = anchor.outX * k,
+        outY = anchor.outY * k
+    )
+
+    private suspend fun placeDriveSvg(item: DriveItem, bytes: ByteArray, worldX: Float?, worldY: Float?) {
+        val text = bytes.toString(Charsets.UTF_8)
+        val created = FigmaBridge.importSvgString(text)
+        if (created.isEmpty()) error("That SVG could not be parsed.")
+        val s = _uiState.value
+        val ab = s.artboard
+        val left = created.minOf { it.x }
+        val top = created.minOf { it.y }
+        val right = created.maxOf { it.x + it.width }
+        val bottom = created.maxOf { it.y + it.height }
+        val w = (right - left).coerceAtLeast(1f)
+        val h = (bottom - top).coerceAtLeast(1f)
+        val fallback = defaultDriveTarget(s)
+        val targetX = worldX ?: fallback.x
+        val targetY = worldY ?: fallback.y
+        val maxDim = minOf(ab.width * 0.72f, 360f).coerceAtLeast(48f)
+        val k = if (max(w, h) > maxDim) maxDim / max(w, h) else 1f
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        fun sx(v: Float): Float = targetX + (v - cx) * k
+        fun sy(v: Float): Float = targetY + (v - cy) * k
+        val placed = created.map { n ->
+            var copy = n.copy(
+                x = sx(n.x),
+                y = sy(n.y),
+                width = n.width * k,
+                height = n.height * k
+            )
+            if (k != 1f) {
+                copy = copy.copy(
+                    anchors = n.anchors?.map { scaleAnchor(it, k) },
+                    extraContours = n.extraContours?.map { loop -> loop.map { scaleAnchor(it, k) } },
+                    clip = n.clip?.let { c ->
+                        c.copy(
+                            anchors = c.anchors.map { scaleAnchor(it, k) },
+                            extraContours = c.extraContours.map { loop -> loop.map { scaleAnchor(it, k) } }
+                        )
+                    }
+                )
+            }
+            copy
+        }
+        val name = item.title.take(42)
+        val grouped = ImportGrouping.wrap(
+            nodes = placed,
+            groups = emptyList(),
+            nodeIds = placed.map { it.id }.toSet(),
+            groupId = VectorMath.uid("grp"),
+            groupName = name
+        )
+        addNodes(grouped.nodes, "Added $name to canvas", grouped.groups)
+        persistState(_uiState.value)
+    }
+
+    private suspend fun placeDriveImage(
+        context: Context,
+        item: DriveItem,
+        bytes: ByteArray,
+        worldX: Float?,
+        worldY: Float?
+    ) {
+        val localUri = DriveAssets.saveImage(context, item, bytes) ?: error("Could not save that image.")
+        val bounds = runCatching {
+            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            opts.outWidth to opts.outHeight
+        }.getOrNull()
+        val imgW = (bounds?.first ?: 0).takeIf { it > 0 } ?: 4
+        val imgH = (bounds?.second ?: 0).takeIf { it > 0 } ?: 3
+        val s = _uiState.value
+        val ab = s.artboard
+        val fallback = defaultDriveTarget(s)
+        val targetX = worldX ?: fallback.x
+        val targetY = worldY ?: fallback.y
+        val maxW = minOf(ab.width * 0.72f, 360f).coerceAtLeast(40f)
+        val maxH = (ab.height * 0.6f).coerceAtLeast(40f)
+        val scale = minOf(maxW / imgW, maxH / imgH, 2f)
+        val w = (imgW * scale).coerceAtLeast(24f)
+        val h = (imgH * scale).coerceAtLeast(24f)
+        val name = item.title.take(42)
+        val node = SceneNode(
+            id = VectorMath.uid("img"),
+            name = name,
+            type = NodeType.IMAGE,
+            x = targetX - w / 2f,
+            y = targetY - h / 2f,
+            width = w,
+            height = h,
+            fill = FillValue("#27272A"),
+            cornerRadius = s.tokens.radius,
+            imageUri = localUri,
+            imageFit = "fit"
+        )
+        addNode(node)
+        announce("Added $name to canvas")
+        persistState(_uiState.value)
+    }
+
+    // --- Drag from a Drive tile onto the canvas ---
+
+    fun beginDriveDrag(item: DriveItem, xDp: Float, yDp: Float) {
+        if (!item.placeable) return
+        _uiState.update { it.copy(driveDrag = DriveDragState(item, xDp, yDp)) }
+    }
+
+    fun moveDriveDrag(xDp: Float, yDp: Float) {
+        _uiState.update { s ->
+            val drag = s.driveDrag ?: return@update s
+            s.copy(driveDrag = drag.copy(x = xDp, y = yDp))
+        }
+    }
+
+    fun cancelDriveDrag() {
+        _uiState.update { it.copy(driveDrag = null) }
+    }
+
+    /** Drops the dragged item where the finger is, if it is above the sheet on the canvas. */
+    fun dropDriveDrag() {
+        val s = _uiState.value
+        val drag = s.driveDrag ?: return
+        _uiState.update { it.copy(driveDrag = null) }
+        if (drag.y < 0f) return
+        val sheetTopDp = s.canvasOriginY + s.canvasHeightDp * (1f - s.sheetHeightPercent.coerceIn(24f, 94f) / 100f)
+        if (drag.y >= sheetTopDp) {
+            announce("Drop on the canvas above the sheet")
+            return
+        }
+        val local = CanvasPoint(drag.x - s.canvasOriginX, drag.y - s.canvasOriginY)
+        val world = canvasScreenToWorld(local, s.viewport, s.artboard, s.canvasWidthDp, s.canvasHeightDp)
+        placeDriveAsset(drag.item, world.x, world.y)
+    }
+
 }
