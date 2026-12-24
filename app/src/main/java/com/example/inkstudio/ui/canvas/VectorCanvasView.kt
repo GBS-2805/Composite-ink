@@ -460,30 +460,43 @@ fun VectorCanvasView(
                         }
                     }
 
-                    fun ctxFor(s: StudioUiState, w: Float, h: Float) = CanvasGestureContext(
-                        canvasWidth = w,
-                        canvasHeight = h,
-                        artboard = s.artboard,
-                        viewport = s.viewport,
-                        nodes = s.nodes,
-                        selectedIds = s.selectedIds,
-                        activeTool = s.activeTool,
-                        snapToGrid = s.snapToGrid,
-                        snapToPixel = s.snapToPixel,
-                        smartGuidesEnabled = s.smartGuidesEnabled,
-                        gridSpacing = s.gridSize,
-                        snapThreshold = s.snapThreshold,
-                        blockContentBox = s.blockContentBox,
-                        blockFit = s.htmlBlocks.associate { rec ->
-                            rec.id to com.example.inkstudio.data.BlockFitClasses.classFor(rec, s.blockContentBox[s.nodes.firstOrNull { it.htmlBlockId == rec.id }?.id])
-                        },
-                        isEditingText = s.editingTextNodeId != null,
-                        isPlaying = s.motion.isPlaying,
-                        penDraftAnchors = s.penDraftAnchors,
-                        atomModeNodeId = s.atomModeNodeId,
-                        blockAtoms = s.blockAtoms,
-                        blockAtomNatH = s.blockAtomNatH
-                    )
+                    // The state is immutable, so the block-fit map only needs rebuilding when the
+                    // state instance changes, not on every touch event.
+                    var cachedFitState: StudioUiState? = null
+                    var cachedBlockFit: Map<String, com.example.inkstudio.data.BlockFitClass> = emptyMap()
+                    fun ctxFor(s: StudioUiState, w: Float, h: Float): CanvasGestureContext {
+                        if (cachedFitState !== s) {
+                            cachedBlockFit = com.example.inkstudio.data.BlockFitClasses.fitMapFor(
+                                s.htmlBlocks,
+                                s.nodes,
+                                s.blockContentBox
+                            )
+                            cachedFitState = s
+                        }
+                        return CanvasGestureContext(
+                            canvasWidth = w,
+                            canvasHeight = h,
+                            artboard = s.artboard,
+                            viewport = s.viewport,
+                            nodes = s.nodes,
+                            selectedIds = s.selectedIds,
+                            activeTool = s.activeTool,
+                            snapToGrid = s.snapToGrid,
+                            snapToPixel = s.snapToPixel,
+                            smartGuidesEnabled = s.smartGuidesEnabled,
+                            gridSpacing = s.gridSize,
+                            snapThreshold = s.snapThreshold,
+                            layoutGrids = s.artboard.layoutGrids,
+                            blockContentBox = s.blockContentBox,
+                            blockFit = cachedBlockFit,
+                            isEditingText = s.editingTextNodeId != null,
+                            isPlaying = s.motion.isPlaying,
+                            penDraftAnchors = s.penDraftAnchors,
+                            atomModeNodeId = s.atomModeNodeId,
+                            blockAtoms = s.blockAtoms,
+                            blockAtomNatH = s.blockAtomNatH
+                        )
+                    }
                     val livePointers = mutableSetOf<Int>()
                     val activePointerIds = mutableSetOf<Int>()
                     var longPressJob: Job? = null
@@ -761,6 +774,11 @@ fun VectorCanvasView(
                                     )
                                 }
                             }
+                        }
+                    }
+                    state.artboards.forEach { board ->
+                        with(CanvasRenderer) {
+                            drawLayoutGrids(board, renderScale)
                         }
                     }
                     state.artboards.forEach { board ->

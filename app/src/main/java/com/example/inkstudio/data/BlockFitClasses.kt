@@ -2,6 +2,7 @@ package com.example.inkstudio.data
 
 import com.example.inkstudio.model.BlockContentBox
 import com.example.inkstudio.model.HtmlBlockRecord
+import com.example.inkstudio.model.SceneNode
 
 /**
  * Fit behaviour for live blocks.
@@ -39,6 +40,26 @@ object BlockFitClasses {
             else -> BlockFitClass.LAYOUT
         }
         return runtimeAdjust(fallback, contentBox)
+    }
+
+    /**
+     * Builds the block-id -> fit-class map for the current board state.
+     * One pass over nodes and blocks, instead of scanning all nodes for each block.
+     */
+    fun fitMapFor(
+        blocks: List<HtmlBlockRecord>,
+        nodes: List<SceneNode>,
+        contentBox: Map<String, BlockContentBox>
+    ): Map<String, BlockFitClass> {
+        if (blocks.isEmpty()) return emptyMap()
+        val nodeIdByBlock = HashMap<String, String>(nodes.size.coerceAtLeast(1))
+        for (n in nodes) {
+            val blockId = n.htmlBlockId
+            if (!blockId.isNullOrBlank() && !nodeIdByBlock.containsKey(blockId)) nodeIdByBlock[blockId] = n.id
+        }
+        val out = HashMap<String, BlockFitClass>(blocks.size.coerceAtLeast(1))
+        for (rec in blocks) out[rec.id] = classFor(rec, contentBox[nodeIdByBlock[rec.id]])
+        return out
     }
 
     /** Safety net after measurement: very small content acts compact, full-width compact acts layout. */

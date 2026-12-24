@@ -234,11 +234,21 @@ internal fun WebImportTab(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importUri(uri)
     }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(state.lastImportReport) {
+        if (state.lastImportReport != null) scrollState.animateScrollTo(0)
+    }
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
+        modifier = modifier.verticalScroll(scrollState).padding(bottom = 32.dp)
     ) {
         WebPanelTitle("Bring a file in.", pal, "JSON, SVG, PDF, AI or PSD. It lands on this board.")
+
+        state.lastImportReport?.let { report ->
+            Box(modifier = Modifier.padding(top = 12.dp)) {
+                ImportReportCard(report)
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -299,7 +309,10 @@ internal fun WebImportTab(
                         .clip(RoundedCornerShape(99.dp))
                         .border(1.dp, pal.line, RoundedCornerShape(99.dp))
                         .background(pal.card)
-                        .clickable { picker.launch(arrayOf("*/*")) }
+                        .clickable {
+                            vm.clearSvgError()
+                            picker.launch(arrayOf("*/*"))
+                        }
                         .padding(horizontal = 13.dp)
                         .testTag("import_upload"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -317,13 +330,7 @@ internal fun WebImportTab(
             }
         }
 
-        state.lastImportReport?.let { report ->
-            Box(modifier = Modifier.padding(top = 12.dp)) {
-                ImportReportCard(report)
-            }
-        }
-
-        WebSecRow("SUPPORTED", "MAX 50 MB", pal, top = 16.dp)
+        WebSecRow("SUPPORTED", "MAX 64 MB", pal, top = 16.dp)
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)

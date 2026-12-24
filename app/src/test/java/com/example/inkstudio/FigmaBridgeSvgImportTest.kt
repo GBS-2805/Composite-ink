@@ -243,6 +243,25 @@ class FigmaBridgeSvgImportTest {
     }
 
     @Test
+    fun rejectsCustomEntityDeclarationsInSvg() {
+        val svg = """
+            <!DOCTYPE svg [<!ENTITY xxe "file:///etc/hosts">]>
+            <svg xmlns="http://www.w3.org/2000/svg"><text>&xxe;</text><rect width="10" height="10"/></svg>
+        """.trimIndent()
+        assertTrue("an SVG with custom entities is rejected", FigmaBridge.importSvgString(svg).isEmpty())
+    }
+
+    @Test
+    fun acceptsLegacyDoctypeWithoutEntities() {
+        val svg = """
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+            <svg xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="10" height="10" fill="#abc"/></svg>
+        """.trimIndent()
+        val nodes = FigmaBridge.importSvgString(svg)
+        assertEquals(1, nodes.size)
+    }
+
+    @Test
     fun importsRealHeavySvgFromInternet() {
         // Ghostscript Tiger SVG from Wikimedia Commons (240 paths, matrix transforms, groups).
         val stream = javaClass.getResourceAsStream("/svg/heavy-tiger.svg")

@@ -127,6 +127,8 @@ object BoardLink {
 
     fun decode(raw: String?): ProjectSnapshot? {
         if (raw.isNullOrBlank()) return null
+        // A link comes from outside the app; reject huge payloads before base64/JSON decoding.
+        if (raw.length > ImportLimits.MAX_BOARD_LINK_CHARS) return null
         val marker = Regex("[#&?]board=([^&]+)").find(raw) ?: return null
         val encoded = marker.groupValues[1]
         val payload = runCatching {

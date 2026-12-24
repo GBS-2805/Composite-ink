@@ -567,6 +567,7 @@ data class CanvasGestureContext(
     val smartGuidesEnabled: Boolean = true,
     val gridSpacing: Float = 8f,
     val snapThreshold: Float = 6f,
+    val layoutGrids: List<com.example.inkstudio.model.LayoutGrid> = emptyList(),
     val blockContentBox: Map<String, com.example.inkstudio.model.BlockContentBox> = emptyMap(),
     val blockFit: Map<String, com.example.inkstudio.data.BlockFitClass> = emptyMap(),
     val isEditingText: Boolean = false,
@@ -1299,7 +1300,8 @@ class CanvasGestureMachine {
                             snapToPixel = ctx.snapToPixel,
                             smartGuides = ctx.smartGuidesEnabled,
                             gridSpacing = ctx.gridSpacing,
-                            snapThreshold = ctx.snapThreshold
+                            snapThreshold = ctx.snapThreshold,
+                            layoutGrids = ctx.layoutGrids
                         )
                         val finalDx = snap.x - primaryInit.x
                         val finalDy = snap.y - primaryInit.y
@@ -1733,7 +1735,8 @@ class CanvasGestureMachine {
             snapToPixel = ctx.snapToPixel,
             smartGuides = ctx.smartGuidesEnabled,
             gridSpacing = ctx.gridSpacing,
-            snapThreshold = ctx.snapThreshold
+            snapThreshold = ctx.snapThreshold,
+            layoutGrids = ctx.layoutGrids
         )
 
         private fun isWithinDoubleTapWindow(

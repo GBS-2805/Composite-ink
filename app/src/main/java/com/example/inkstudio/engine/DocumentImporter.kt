@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.example.inkstudio.data.ImportLimits
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -65,7 +66,9 @@ object DocumentImporter {
             val input = context.contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("Could not open that document.")
             input.use { source ->
-                FileOutputStream(temp).use { target -> source.copyTo(target) }
+                FileOutputStream(temp).use { target ->
+                    ImportLimits.copyWithLimit(source, target, ImportLimits.MAX_DOCUMENT_BYTES)
+                }
             }
             return temp
         } catch (t: Throwable) {

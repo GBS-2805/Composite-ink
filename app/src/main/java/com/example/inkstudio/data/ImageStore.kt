@@ -23,7 +23,9 @@ object ImageStore {
         return try {
             val input = resolver.openInputStream(uri) ?: return null
             input.use { source ->
-                file.outputStream().use { target -> source.copyTo(target) }
+                file.outputStream().use { target ->
+                    ImportLimits.copyWithLimit(source, target, ImportLimits.MAX_IMAGE_BYTES)
+                }
             }
             Uri.fromFile(file).toString()
         } catch (_: Throwable) {

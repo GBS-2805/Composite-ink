@@ -34,9 +34,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.DeviceCutoutType
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.LayoutGridType
 import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.GridMode
@@ -891,6 +893,53 @@ object CanvasRenderer {
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold
                     )
+                )
+            }
+        }
+    }
+
+    /** Parametric layout grids on an artboard: column/row tints plus hairline guides. */
+    fun DrawScope.drawLayoutGrids(artboard: Artboard, zoom: Float) {
+        if (artboard.layoutGrids.isEmpty()) return
+        val z = zoom.coerceAtLeast(0.1f)
+        for (grid in artboard.layoutGrids) {
+            if (!grid.visible) continue
+            val alpha = grid.opacity.coerceIn(0f, 1f)
+            if (alpha <= 0.01f) continue
+            val geo = LayoutGridMath.geometry(artboard.width, artboard.height, grid)
+            if (geo.isEmpty) continue
+            val base = parseHexColor(grid.colorHex)
+            if (grid.type != LayoutGridType.BASELINE) {
+                val fill = base.copy(alpha = 0.10f * alpha)
+                geo.columns.forEach { c ->
+                    geo.rows.forEach { r ->
+                        drawRect(
+                            color = fill,
+                            topLeft = Offset(artboard.x + c.start, artboard.y + r.start),
+                            size = Size(c.end - c.start, r.end - r.start)
+                        )
+                    }
+                }
+            }
+            val lineColor = base.copy(alpha = 0.75f * alpha)
+            val spanTop = artboard.y + (geo.rows.minOfOrNull { it.start } ?: 0f)
+            val spanBottom = artboard.y + (geo.rows.maxOfOrNull { it.end } ?: artboard.height)
+            geo.verticalLines.forEach { x ->
+                drawLine(
+                    color = lineColor,
+                    start = Offset(artboard.x + x, spanTop),
+                    end = Offset(artboard.x + x, spanBottom),
+                    strokeWidth = 1f / z
+                )
+            }
+            val spanLeft = artboard.x + (geo.columns.minOfOrNull { it.start } ?: 0f)
+            val spanRight = artboard.x + (geo.columns.maxOfOrNull { it.end } ?: artboard.width)
+            geo.horizontalLines.forEach { y ->
+                drawLine(
+                    color = lineColor,
+                    start = Offset(spanLeft, artboard.y + y),
+                    end = Offset(spanRight, artboard.y + y),
+                    strokeWidth = 1f / z
                 )
             }
         }

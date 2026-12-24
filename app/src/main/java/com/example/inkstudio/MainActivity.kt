@@ -576,6 +576,17 @@ fun InkStudioApp(
                                     onAddVerticalGuide = { vm.addPinnedGuide(isVertical = true) },
                                     onAddHorizontalGuide = { vm.addPinnedGuide(isVertical = false) },
                                     onClearPinnedGuides = vm::clearPinnedGuides,
+                                    layoutGrids = state.artboard.layoutGrids,
+                                    activeLayoutGridId = state.activeLayoutGridId,
+                                    boardWidth = state.artboard.width,
+                                    boardHeight = state.artboard.height,
+                                    onSelectLayoutGrid = vm::selectLayoutGrid,
+                                    onAddLayoutGrid = vm::addLayoutGrid,
+                                    onApplyLayoutGridPreset = vm::applyLayoutGridPreset,
+                                    onUpdateLayoutGrid = { updater -> vm.updateLayoutGrid(updater = updater) },
+                                    onRemoveLayoutGrid = vm::removeLayoutGrid,
+                                    onSetLayoutGridVisible = vm::setLayoutGridVisible,
+                                    onCreateGuidesFromLayoutGrids = vm::createGuidesFromLayoutGrids,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
