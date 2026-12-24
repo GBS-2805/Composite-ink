@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.DeviceCutoutType
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
@@ -554,16 +555,21 @@ object CanvasRenderer {
                 }
             } else when (node.type) {
                 NodeType.RECT -> {
+                    // Phase D: per-corner radii and Smooth/Round mode, built as a real path.
+                    val rectPath = VectorMath.buildComposePath(
+                        CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
+                        closed = true,
+                        cornerRadius = 0f
+                    )
                     if (solidColor != Color.Transparent) {
                         if (fillBrush != null) {
-                            drawRoundRect(fillBrush, size = Size(w, h), cornerRadius = CornerRadius(node.cornerRadius, node.cornerRadius), alpha = eval.opacity, blendMode = blend)
+                            drawPath(rectPath, brush = fillBrush, alpha = eval.opacity, blendMode = blend)
                         } else {
-                            drawRoundRect(solidColor.copy(alpha = solidColor.alpha * eval.opacity), size = Size(w, h), cornerRadius = CornerRadius(node.cornerRadius, node.cornerRadius), blendMode = blend)
+                            drawPath(rectPath, color = solidColor.copy(alpha = solidColor.alpha * eval.opacity), blendMode = blend)
                         }
                     }
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
-                        val rounded = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(node.cornerRadius, node.cornerRadius))) }
-                        drawAlignedStroke(rounded, strokeColor, node, eval.opacity, blend)
+                        drawAlignedStroke(rectPath, strokeColor, node, eval.opacity, blend)
                     }
                 }
                 NodeType.ELLIPSE -> {
@@ -603,7 +609,13 @@ object CanvasRenderer {
                     } else {
                         VectorMath.nodeToAnchors(node.copy(width = w, height = h))
                     }
-                    val path = VectorMath.buildComposePath(anchors, closed, node.cornerRadius)
+                    // Phase D: each corner gets its own radius and curve mode as real cubic handles.
+                    val cornerRadii = CornerMath.radiiOf(node)
+                    val shapedAnchors: List<com.example.inkstudio.model.PathAnchor> =
+                        if (closed && anchors.size >= 3 && cornerRadii.any) {
+                            CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
+                        } else anchors
+                    val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
                     if (!node.extraContours.isNullOrEmpty()) {
                         for (contour in node.extraContours) {
                             if (contour.size >= 2) {
@@ -667,7 +679,18 @@ object CanvasRenderer {
                         "right" -> (boxW - measured.size.width).coerceAtLeast(0f)
                         else -> 0f
                     }
-                    drawText(measured, topLeft = Offset(alignOffsetX, fs * 0.95f - measured.firstBaseline))
+                    // Phase D: text frames round as a clip (the glyphs stay text).
+                    val textRadii = CornerMath.radiiOf(node)
+                    if (textRadii.any) {
+                        val clipPathRect = VectorMath.buildComposePath(
+                            CornerMath.roundRectAnchors(w, h, textRadii, node.cornerMode), closed = true, cornerRadius = 0f
+                        )
+                        clipPath(clipPathRect) {
+                            drawText(measured, topLeft = Offset(alignOffsetX, fs * 0.95f - measured.firstBaseline))
+                        }
+                    } else {
+                        drawText(measured, topLeft = Offset(alignOffsetX, fs * 0.95f - measured.firstBaseline))
+                    }
                 }
                 NodeType.CARD -> {
                     // Web VectorCanvas card rules (title 17 world px Jakarta Bold, baseline
@@ -941,6 +964,28 @@ object CanvasRenderer {
                     val pHandle = VectorMath.getPolygonSidesHandleLocal(singleNode)
                     drawCircle(WheelChrome.PolygonHandle, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y))
                     drawCircle(Color.White, radius = 6.5f / z, center = Offset(pHandle.x, pHandle.y), style = Stroke(2f / z))
+                }
+            }
+        }
+    }
+
+    /** Phase D: small draggable corner dots on the single selected shape (48 dp touch targets). */
+    fun DrawScope.drawCornerDots(node: SceneNode, zoom: Float, accent: Color, activeIndex: Int = -1) {
+        val z = max(0.05f, zoom)
+        val w = max(2f, node.width)
+        val h = max(2f, node.height)
+        val dots = CornerMath.cornerDots(w, h, z)
+        withTransform({
+            translate(left = node.x + w / 2f, top = node.y + h / 2f)
+            rotate(degrees = node.rotation, pivot = Offset.Zero)
+            translate(left = -w / 2f, top = -h / 2f)
+        }) {
+            val r = 5f / z
+            dots.forEach { d ->
+                drawCircle(Color.White.copy(alpha = 0.95f), radius = r, center = Offset(d.x, d.y))
+                drawCircle(accent, radius = r, center = Offset(d.x, d.y), style = Stroke(2f / z))
+                if (d.index == activeIndex) {
+                    drawCircle(accent.copy(alpha = 0.8f), radius = r + 3f / z, center = Offset(d.x, d.y), style = Stroke(1.2f / z))
                 }
             }
         }

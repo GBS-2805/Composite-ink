@@ -483,6 +483,7 @@ fun InkStudioApp(
                                 onRemovePinnedGuide = vm::removePinnedGuide,
                                 onUpdateGradient = vm::updateGradientFill,
                                 onMoveLogoCircle = { cx, cy, rec -> vm.moveConstructionCircle(cx, cy, rec) },
+                                onCornerRadius = { idx, value, rec -> vm.setCornerRadius(idx, value, rec) },
                                 onInteractionChange = { active ->
                                     if (active) {
                                         expandedSide = null

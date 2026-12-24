@@ -284,6 +284,12 @@ data class SceneNode(
     val visible: Boolean = true,
     val locked: Boolean = false,
     val cornerRadius: Float = 0f,
+    /** Phase D: per-corner radii in px, order top-left, top-right, bottom-right, bottom-left. Null = all four use [cornerRadius]. */
+    val cornerRadii: List<Float>? = null,
+    /** Phase D: when true a corner drag or edit changes all four corners together. */
+    val cornerLink: Boolean = true,
+    /** Phase D: corner curve style: "round" (circular arc) or "smooth" (squircle-like). */
+    val cornerMode: String = "round",
     val sides: Int = 6,
     val innerRadius: Float = 0.44f,
     val pointsCount: Int = 5,

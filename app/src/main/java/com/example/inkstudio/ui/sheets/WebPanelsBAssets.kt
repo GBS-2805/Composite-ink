@@ -474,6 +474,8 @@ internal fun WebInspectorTabB(
                 onCopyStyle = vm::copySelectedStyle,
                 onPasteStyle = vm::pasteStyleToSelected
             )
+            // Phase D: outline every selected stroke in one tap.
+            OutlineStrokeSection(state, vm, pal, pass6Colors)
             Spacer(Modifier.height(10.dp))
             val actions = listOf(
                 "Duplicate" to { vm.duplicateSelected() },
@@ -857,9 +859,9 @@ private fun WebVectorInspector(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 com.example.inkstudio.ui.components.ScrubMetricChip(
-                    label = "CORNER", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    label = "CORNER", value = com.example.inkstudio.engine.CornerMath.radiiOf(node).tl, min = 0f, max = com.example.inkstudio.engine.CornerMath.maxRadius(node.width, node.height).coerceAtLeast(1f), step = 1f,
                     colors = pass6Colors, tag = "inspector_shape_corner",
-                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    onValueChange = { v -> vm.setCornerRadius(state.cornerActiveIndex, v, false) },
                     modifier = Modifier.weight(1f)
                 )
                 com.example.inkstudio.ui.components.ScrubMetricChip(
@@ -904,9 +906,9 @@ private fun WebVectorInspector(
                     modifier = Modifier.weight(1f)
                 )
                 com.example.inkstudio.ui.components.ScrubMetricChip(
-                    label = "RADIUS", value = node.cornerRadius, min = 0f, max = 120f, step = 1f,
+                    label = "RADIUS", value = com.example.inkstudio.engine.CornerMath.radiiOf(node).tl, min = 0f, max = com.example.inkstudio.engine.CornerMath.maxRadius(node.width, node.height).coerceAtLeast(1f), step = 1f,
                     colors = pass6Colors, tag = "vector_field_radius",
-                    onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(cornerRadius = v) } },
+                    onValueChange = { v -> vm.setCornerRadius(state.cornerActiveIndex, v, false) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -915,6 +917,10 @@ private fun WebVectorInspector(
             }
         }
     }
+
+    // Phase D: round corners and outline stroke for shapes and paths.
+    CornersSection(node, state, vm, pal, pass6Colors)
+    OutlineStrokeSection(state, vm, pal, pass6Colors)
 
     WebSecRow("ALIGN", "TO BOARD", pal)
     com.example.inkstudio.ui.components.AlignCard(
@@ -1730,6 +1736,11 @@ private fun WebLayerInspector(
         onRepeatGrid = vm::repeatSelectedGrid,
         onRepeatRadial = vm::repeatSelectedRadial
     )
+    if (node.type == NodeType.TEXT) {
+        // Phase D: text frames round as a clip (glyphs stay text).
+        CornersSection(node, state, vm, pal, pass6Colors)
+    }
+    OutlineStrokeSection(state, vm, pal, pass6Colors)
     WebSecRow("EFFECTS", "${node.effects.size} ON", pal)
     Column(
         modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)

@@ -208,6 +208,8 @@ fun VectorCanvasView(
     onRemovePinnedGuide: (String) -> Unit = {},
     onUpdateGradient: (String, com.example.inkstudio.model.LinearGradientFill, Boolean) -> Unit = { _, _, _ -> },
     onMoveLogoCircle: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
+    /** Phase D: corner dot drag -> (cornerIndex 0..3 clockwise from TL, new radius px, recordHistory). */
+    onCornerRadius: (Int, Float, Boolean) -> Unit = { _, _, _ -> },
     onInteractionChange: (Boolean) -> Unit = {},
     focusMode: Boolean = false,
     legacySelectionPill: Boolean = true,
@@ -243,6 +245,7 @@ fun VectorCanvasView(
     val latestOnRemoveGuide by rememberUpdatedState(onRemovePinnedGuide)
     val latestOnInteractionChange by rememberUpdatedState(onInteractionChange)
     val latestOnMoveLogoCircle by rememberUpdatedState(onMoveLogoCircle)
+    val latestOnCornerRadius by rememberUpdatedState(onCornerRadius)
     DisposableEffect(Unit) {
         onDispose { latestOnInteractionChange(false) }
     }
@@ -533,6 +536,13 @@ fun VectorCanvasView(
                     var logoHandleBaseX = 0f
                     var logoHandleBaseY = 0f
                     var logoHandleRecorded = false
+                    // Phase D: corner dot drag (radius edit, one undo step per drag).
+                    var cornerDotPointer = -1
+                    var cornerDotIndex = -1
+                    var cornerDotStartRadius = 0f
+                    var cornerDotStartWX = 0f
+                    var cornerDotStartWY = 0f
+                    var cornerDotRecorded = false
                     coroutineScope {
                     val timerScope = this
                     try {
@@ -694,6 +704,82 @@ fun VectorCanvasView(
                                             logoHandleRecorded = true
                                         } else {
                                             logoHandlePointer = -1
+                                        }
+                                        change.consume()
+                                        continue
+                                    }
+                                }
+                                // Phase D: draggable corner dots on the single selected shape. The dot
+                                // wins over the shape body; the outer corner tip still resizes.
+                                if (st.activeTool == ToolId.SELECT && !st.motion.isPlaying &&
+                                    st.editingTextNodeId == null && st.atomModeNodeId == null && layoutW > 0f
+                                ) {
+                                    val dotNode = st.nodes.firstOrNull {
+                                        it.id == st.selectedIds.singleOrNull() && it.visible && !it.locked &&
+                                            com.example.inkstudio.engine.CornerMath.supportsCorners(it.type)
+                                    }
+                                    if (dotNode != null && cornerDotPointer < 0 && isDown) {
+                                        val zoomD = st.viewport.zoom.coerceAtLeast(0.001f)
+                                        val boardD = st.artboard
+                                        val bcx = boardD.x + boardD.width / 2f
+                                        val bcy = boardD.y + boardD.height / 2f
+                                        val nw = maxOf(2f, dotNode.width)
+                                        val nh = maxOf(2f, dotNode.height)
+                                        val ncx = dotNode.x + nw / 2f
+                                        val ncy = dotNode.y + nh / 2f
+                                        val radD = Math.toRadians(dotNode.rotation.toDouble())
+                                        val csR = kotlin.math.cos(radD).toFloat()
+                                        val snR = kotlin.math.sin(radD).toFloat()
+                                        fun toScreen(lx: Float, ly: Float): Pair<Float, Float> {
+                                            val dx = lx - nw / 2f
+                                            val dy = ly - nh / 2f
+                                            val wx = ncx + dx * csR - dy * snR
+                                            val wy = ncy + dx * snR + dy * csR
+                                            return (layoutW / 2f + st.viewport.panX + (wx - bcx) * zoomD) to
+                                                (layoutH / 2f + st.viewport.panY + (wy - bcy) * zoomD)
+                                        }
+                                        val dotsD = com.example.inkstudio.engine.CornerMath.cornerDots(nw, nh, zoomD)
+                                        val radiiD = com.example.inkstudio.engine.CornerMath.radiiOf(dotNode)
+                                        var hitDot = false
+                                        for (d in dotsD) {
+                                            val (sx, sy) = toScreen(d.x, d.y)
+                                            val cornerX = if (d.index == 0 || d.index == 3) 0f else nw
+                                            val cornerY = if (d.index == 0 || d.index == 1) 0f else nh
+                                            val (csx, csy) = toScreen(cornerX, cornerY)
+                                            val dDot = hypot(x - sx, y - sy)
+                                            if (dDot <= com.example.inkstudio.engine.CornerMath.DOT_TOUCH_DP && dDot <= hypot(x - csx, y - csy)) {
+                                                cornerDotPointer = pointerId
+                                                cornerDotIndex = d.index
+                                                cornerDotStartRadius = radiiD[d.index]
+                                                cornerDotStartWX = bcx + (x - layoutW / 2f - st.viewport.panX) / zoomD
+                                                cornerDotStartWY = bcy + (y - layoutH / 2f - st.viewport.panY) / zoomD
+                                                cornerDotRecorded = false
+                                                longPressJob?.cancel()
+                                                longPressJob = null
+                                                hitDot = true
+                                                break
+                                            }
+                                        }
+                                        if (hitDot) {
+                                            change.consume()
+                                            continue
+                                        }
+                                    }
+                                    if (cornerDotPointer == pointerId) {
+                                        if (change.pressed) {
+                                            val zoomD = st.viewport.zoom.coerceAtLeast(0.001f)
+                                            val boardD = st.artboard
+                                            val bcx = boardD.x + boardD.width / 2f
+                                            val bcy = boardD.y + boardD.height / 2f
+                                            val wx = bcx + (x - layoutW / 2f - st.viewport.panX) / zoomD
+                                            val wy = bcy + (y - layoutH / 2f - st.viewport.panY) / zoomD
+                                            val nextR = com.example.inkstudio.engine.CornerMath.dragRadius(
+                                                cornerDotStartRadius, cornerDotIndex, wx - cornerDotStartWX, wy - cornerDotStartWY
+                                            )
+                                            latestOnCornerRadius(cornerDotIndex, nextR, !cornerDotRecorded)
+                                            cornerDotRecorded = true
+                                        } else {
+                                            cornerDotPointer = -1
                                         }
                                         change.consume()
                                         continue
@@ -1364,6 +1450,15 @@ fun VectorCanvasView(
                             isPlaying = state.motion.isPlaying,
                             rotateKnobOffsetDp = knobOffsetDp
                         )
+                        // Phase D: small corner dots on the single selected shape (drag to round).
+                        val dotNode = selection.single?.takeIf {
+                            com.example.inkstudio.engine.CornerMath.supportsCorners(it.type) &&
+                                state.activeTool == ToolId.SELECT && !state.motion.isPlaying &&
+                                state.editingTextNodeId == null && state.atomModeNodeId == null
+                        }
+                        if (dotNode != null) {
+                            drawCornerDots(dotNode, zoom, selAccent, state.cornerActiveIndex)
+                        }
                     }
                 }
             }
