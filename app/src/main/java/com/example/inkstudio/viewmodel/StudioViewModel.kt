@@ -24,6 +24,7 @@ import com.example.inkstudio.data.DriveDragState
 import com.example.inkstudio.data.DriveFetchException
 import com.example.inkstudio.data.DriveFolder
 import com.example.inkstudio.data.DriveItem
+import com.example.inkstudio.data.DriveSamples
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.ImportLimits
@@ -109,6 +110,7 @@ import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.canvas.CanvasPoint
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.canvasScreenToWorld
+import com.example.inkstudio.ui.canvas.canvasWorldToScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -4270,8 +4272,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun defaultDriveTarget(s: StudioUiState): CanvasPoint {
-        val zone = HtmlBlockRules.dropZone(s.artboard, s.viewport, s.canvasWidthDp, s.canvasHeightDp)
-        return CanvasPoint(zone.centerX, zone.centerY)
+        val cw = max(1f, s.canvasWidthDp)
+        val ch = max(1f, s.canvasHeightDp)
+        val ab = s.artboard
+        // Use the part of the artboard that is visible above the open Drive sheet.
+        val tl = canvasWorldToScreen(CanvasPoint(ab.x, ab.y), s.viewport, ab, cw, ch)
+        val br = canvasWorldToScreen(CanvasPoint(ab.x + ab.width, ab.y + ab.height), s.viewport, ab, cw, ch)
+        val x1 = tl.x.coerceAtLeast(8f)
+        val x2 = br.x.coerceAtMost(cw - 8f)
+        val sheetTop = if (s.activeSheet != null) {
+            ch * (1f - s.sheetHeightPercent.coerceIn(24f, 94f) / 100f)
+        } else {
+            ch
+        }
+        val y1 = tl.y.coerceAtLeast(8f)
+        val y2 = br.y.coerceAtMost(sheetTop - 8f)
+        if (x2 - x1 < 40f || y2 - y1 < 40f) {
+            // Artboard is almost fully behind the sheet: fall back to the sheet-free drop zone.
+            val zone = HtmlBlockRules.dropZone(ab, s.viewport, cw, ch)
+            return CanvasPoint(zone.centerX, zone.centerY)
+        }
+        return canvasScreenToWorld(CanvasPoint((x1 + x2) / 2f, (y1 + y2) / 2f), s.viewport, ab, cw, ch)
     }
 
     /** Tap action: downloads a Drive asset and places it on the visible part of the board. */
@@ -4282,7 +4303,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     /** Downloads a Drive asset and adds it at the given board point, or the visible center. */
     fun placeDriveAsset(item: DriveItem, worldX: Float?, worldY: Float?) {
         val token = _uiState.value.driveToken
-        if (token == null) {
+        if (token == null && !item.isSample) {
             announce("Connect Google Drive first")
             return
         }
@@ -4303,7 +4324,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     DriveAssetKind.IMAGE -> ImportLimits.MAX_IMAGE_BYTES
                     else -> ImportLimits.MAX_DOCUMENT_BYTES
                 }
-                val bytes = DriveAssets.download(token, item.id, limit)
+                val bytes = if (item.isSample) {
+                    DriveSamples.bytes(context, item)
+                } else {
+                    DriveAssets.download(token.orEmpty(), item.id, limit)
+                }
                 when (item.kind) {
                     DriveAssetKind.SVG -> placeDriveSvg(item, bytes, worldX, worldY)
                     DriveAssetKind.IMAGE -> placeDriveImage(context, item, bytes, worldX, worldY)

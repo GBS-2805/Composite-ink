@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.DriveAssetKind
 import com.example.inkstudio.data.DriveAssets
 import com.example.inkstudio.data.DriveItem
+import com.example.inkstudio.data.DriveSamples
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -167,7 +168,7 @@ internal fun WebDriveTab(
             .testTag("web_drive_tab")
     ) {
         if (state.driveToken == null) {
-            DriveConnectCard(state, pal, authBusy, onConnect = { connectDrive() }, modifier = Modifier.fillMaxSize())
+            DriveDemoGrid(state, vm, pal, density, authBusy, onConnect = { connectDrive() }, modifier = Modifier.fillMaxSize())
             return@Column
         }
 
@@ -413,62 +414,86 @@ internal fun WebDriveTab(
     }
 }
 
+/** Local demo assets shown without a Google account; tap or hold-and-drag to place. */
 @Composable
-private fun DriveConnectCard(
+private fun DriveDemoGrid(
     state: StudioUiState,
+    vm: StudioViewModel,
     pal: WebSheetPalette,
+    density: Float,
     authBusy: Boolean,
     onConnect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        modifier = modifier.testTag("drive_demo_grid"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Asset Yard · Google Drive", color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Open your Drive SVGs, vectors, images and fun assets here. Tap to add one to the canvas, or hold and drag it onto the board.",
-            color = pal.muted,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(16.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(42.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(if (authBusy) pal.muted else pal.lav)
-                .clickable(enabled = !authBusy, onClick = onConnect)
-                .testTag("drive_connect"),
-            contentAlignment = Alignment.Center
-        ) {
-            if (authBusy) {
-                CircularProgressIndicator(color = pal.lavInk, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            } else {
-                Text("Connect Google Drive", color = pal.lavInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Read-only access: Asset Yard can look at your files and download the ones you place. It cannot change or delete them.",
-            color = pal.muted,
-            fontSize = 10.5.sp,
-            lineHeight = 14.5.sp
-        )
-        val error = state.driveError
-        if (error != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = error,
-                color = Color(0xFFD9534F),
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier.fillMaxWidth().testTag("drive_error")
+        items(DriveSamples.items, key = { "demo-${it.id}" }) { item ->
+            DriveAssetTile(
+                item = item,
+                token = "",
+                busy = state.drivePlacingId == item.id,
+                pal = pal,
+                density = density,
+                compact = true,
+                onTap = { vm.addDriveAsset(item) },
+                onDragStart = { x, y -> vm.beginDriveDrag(item, x, y) },
+                onDragMove = { x, y -> vm.moveDriveDrag(x, y) },
+                onDragEnd = { vm.dropDriveDrag() },
+                onDragCancel = { vm.cancelDriveDrag() }
             )
+        }
+        item(key = "demo-hint", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                text = "Demo files in the app. Tap a tile to add it, or hold a tile and drag it up onto the canvas.",
+                color = pal.muted,
+                fontSize = 10.5.sp,
+                lineHeight = 14.5.sp
+            )
+        }
+        item(key = "connect", span = { GridItemSpan(maxLineSpan) }) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (authBusy) pal.muted else pal.lav)
+                        .clickable(enabled = !authBusy, onClick = onConnect)
+                        .testTag("drive_connect"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (authBusy) {
+                        CircularProgressIndicator(color = pal.lavInk, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("Connect Google Drive", color = pal.lavInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Read-only. Connect Drive to use your own SVGs, vectors, images and fun assets.",
+                    color = pal.muted,
+                    fontSize = 10.sp,
+                    lineHeight = 13.5.sp
+                )
+                val error = state.driveError
+                if (error != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = error,
+                        color = Color(0xFFD9534F),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.fillMaxWidth().testTag("drive_error")
+                    )
+                }
+            }
         }
     }
 }
@@ -546,6 +571,7 @@ private fun DriveAssetTile(
     busy: Boolean,
     pal: WebSheetPalette,
     density: Float,
+    compact: Boolean = false,
     onTap: () -> Unit,
     onDragStart: (Float, Float) -> Unit,
     onDragMove: (Float, Float) -> Unit,
@@ -553,12 +579,15 @@ private fun DriveAssetTile(
     onDragCancel: () -> Unit
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val context = LocalContext.current
     var tileCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val thumb by produceState<ImageBitmap?>(initialValue = null, item.id, token) {
-        if (item.thumbnailLink != null) {
-            val bytes = DriveAssets.thumbnail(token, item)
-            if (bytes != null) value = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+        val bytes = when {
+            item.isSample -> DriveSamples.thumbnail(context, item)
+            item.thumbnailLink != null -> DriveAssets.thumbnail(token, item)
+            else -> null
         }
+        if (bytes != null) value = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
     }
     val badgeColor = when (item.kind) {
         DriveAssetKind.SVG -> Color(0xFF2E7D6B)
@@ -592,7 +621,7 @@ private fun DriveAssetTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(if (compact) 1.8f else 1f)
                 .clip(shape)
                 .background(pal.card)
                 .border(0.8.dp, pal.line, shape),
@@ -634,9 +663,9 @@ private fun DriveAssetTile(
         Text(
             text = item.title,
             color = pal.ink,
-            fontSize = 10.5.sp,
-            lineHeight = 13.5.sp,
-            maxLines = 2,
+            fontSize = if (compact) 9.5.sp else 10.5.sp,
+            lineHeight = if (compact) 12.sp else 13.5.sp,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp)
         )

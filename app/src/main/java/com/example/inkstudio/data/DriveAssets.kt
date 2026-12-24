@@ -37,6 +37,8 @@ data class DriveItem(
         kind == DriveAssetKind.PDF || kind == DriveAssetKind.AI
     val title: String get() = name.substringBeforeLast('.').ifBlank { name }
     val extension: String get() = name.substringAfterLast('.', "").lowercase(Locale.US)
+    /** True for the built-in demo assets from [DriveSamples]. */
+    val isSample: Boolean get() = id.startsWith(DriveSamples.PREFIX)
 }
 
 /** A page of Drive items plus the token for the next page, if any. */
