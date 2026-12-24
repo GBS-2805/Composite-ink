@@ -27,3 +27,7 @@ captures/
 
 # Logs
 *.log
+
+# Local UI check screenshots
+ui-check*/
+
