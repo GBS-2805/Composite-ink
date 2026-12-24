@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.inkstudio.data.ExportFiles
+import com.example.inkstudio.data.KitsRepository
 import com.example.inkstudio.data.MotionSnapshot
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.data.ProjectStore
@@ -81,6 +82,8 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.theme.Jakarta
+import com.example.inkstudio.ui.theme.Mono
+import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 import java.util.Locale
@@ -984,6 +987,92 @@ fun ImportReportCard(report: com.example.inkstudio.engine.imports.ImportReport) 
                     "• $note",
                     fontSize = 13.5.sp,
                     color = if (report.error != null) androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Curated poster ink swatches and quick blend-mode chips for the Inspector fill area. */
+@Composable
+internal fun PosterInkControls(
+    node: SceneNode,
+    pal: WebSheetPalette,
+    onPickInk: (String) -> Unit,
+    onPickBlend: (BlendModeType) -> Unit
+) {
+    Spacer(Modifier.height(8.dp))
+    WebSecRow("POSTER INKS", "${KitsRepository.POSTER_INK_SETS.size} SETS", pal, top = 0.dp)
+    Column(
+        modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        KitsRepository.POSTER_INK_SETS.forEach { set ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = set.name.uppercase(Locale.US),
+                    fontFamily = Mono,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.6.sp,
+                    color = pal.muted,
+                    modifier = Modifier.width(64.dp),
+                    maxLines = 1
+                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    set.hexes.forEachIndexed { idx, hex ->
+                        val on = node.fill.solidHex.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(parseHexColor(hex))
+                                .border(
+                                    if (on) 2.dp else 1.dp,
+                                    if (on) pal.ink else pal.line,
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable { onPickInk(hex) }
+                                .testTag("poster_ink_${set.name.lowercase(Locale.US)}_$idx")
+                        )
+                    }
+                }
+            }
+        }
+    }
+    WebSecRow("BLEND MODE", node.blendMode.label.uppercase(Locale.US), pal)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        KitsRepository.QUICK_BLEND_MODES.forEach { mode ->
+            val on = node.blendMode == mode
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (on) pal.ink else pal.card)
+                    .border(1.dp, if (on) pal.ink else pal.line, RoundedCornerShape(9.dp))
+                    .clickable { onPickBlend(mode) }
+                    .testTag("blend_mode_${mode.name.lowercase(Locale.US)}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = mode.label.uppercase(Locale.US),
+                    fontFamily = Mono,
+                    fontSize = 8.5.sp,
+                    letterSpacing = 0.3.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) pal.bg else pal.ink,
+                    maxLines = 1
                 )
             }
         }

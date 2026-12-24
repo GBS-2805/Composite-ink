@@ -2,6 +2,7 @@ package com.example.inkstudio.data
 
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.EasingType
 import com.example.inkstudio.model.FillValue
@@ -110,6 +111,29 @@ object KitsRepository {
         monoFont = "JetBrains Mono",
         strokeWidth = 1.5f,
         paperBgHex = "#0F1115"
+    )
+
+    /** One-tap grid step chips in the snap and grid toolbar. */
+    val GRID_STEPS = listOf(4f, 8f, 12f, 16f, 24f, 32f)
+
+    /** Curated 2-ink and 3-ink poster swatch sets for overprint work. */
+    data class PosterInkSet(val name: String, val hexes: List<String>)
+
+    val POSTER_INK_SETS = listOf(
+        PosterInkSet("Fluoro", listOf("#FF3B1F", "#7CFF00")),
+        PosterInkSet("Riso", listOf("#00A6DE", "#FFE800", "#FF4A1C")),
+        PosterInkSet("Mint", listOf("#4CC9A6", "#141618")),
+        PosterInkSet("Terminal", listOf("#5EEAD4", "#D7F2EE")),
+        PosterInkSet("Archival", listOf("#121211", "#EFECE4"))
+    )
+
+    /** Quick overprint blend chips shown next to the fill colour. */
+    val QUICK_BLEND_MODES = listOf(
+        BlendModeType.NORMAL,
+        BlendModeType.MULTIPLY,
+        BlendModeType.SCREEN,
+        BlendModeType.OVERLAY,
+        BlendModeType.DIFFERENCE
     )
 
     val COLOR_SYSTEMS = listOf(
