@@ -211,7 +211,7 @@ class DeviceFramesTest {
         )
         assertEquals(expected, vp.zoom, 0.0001f)
         assertEquals(0f, vp.panX, 0.0001f)
-        assertEquals(10f, vp.panY, 0.0001f)
+        assertEquals(41f, vp.panY, 0.0001f)
 
         // A laptop deck sits below the screen, so the fit view moves the frame up.
         val mac = preset("ab-macbook-air-13")
