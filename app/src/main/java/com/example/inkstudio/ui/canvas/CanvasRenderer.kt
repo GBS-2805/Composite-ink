@@ -450,7 +450,8 @@ object CanvasRenderer {
         fontScale: Float,
         htmlPreview: ImageBitmap? = null,
         artboardBgHex: String = if (themeDark) "#0E0E10" else "#FFFFFF",
-        backdropHex: String? = null
+        backdropHex: String? = null,
+        storyFlows: Map<String, com.example.inkstudio.data.StoryFlow> = emptyMap()
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -648,6 +649,58 @@ object CanvasRenderer {
                     val fam = com.example.inkstudio.ui.theme.StudioFonts.resolve(node.fontFamily)
                     val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
                     val fs = node.fontSize.coerceIn(10f, 96f)
+                    val storyFlow = node.storyId?.let { storyFlows[it] }
+                    if (node.storyId != null) {
+                        // Phase G2: a text frame draws its slice of the story flow inside the box.
+                        // The frame box is the (w, h) of the node; the story is separate from it.
+                        val slice = storyFlow?.slices?.get(node.id)
+                        val lineH = max(1f, fs * node.lineHeightMultiplier)
+                        val storyTracking = com.example.inkstudio.engine.TypographyMath.effectiveLetterSpacingPx(fs, node.letterSpacingEm)
+                        val frameCol = if (themeDark) Color(0x38FFFFFF) else Color(0x3813151A)
+                        drawRoundRect(
+                            color = frameCol.copy(alpha = frameCol.alpha * eval.opacity),
+                            topLeft = Offset(0f, 0f),
+                            size = Size(w, h),
+                            cornerRadius = CornerRadius(min(node.cornerRadius, 10f), min(node.cornerRadius, 10f)),
+                            style = Stroke(1f)
+                        )
+                        slice?.lines?.forEachIndexed { index, line ->
+                            if (line.isNotEmpty()) {
+                                val m = textMeasurer.measure(
+                                    text = line,
+                                    style = TextStyle(
+                                        color = txtColor.copy(alpha = eval.opacity),
+                                        fontSize = worldSp(fs, fontScale),
+                                        fontWeight = fw,
+                                        fontStyle = if (node.textItalic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+                                        fontFamily = fam,
+                                        fontSynthesis = FontSynthesis.Weight,
+                                        letterSpacing = worldSp(storyTracking, fontScale),
+                                        lineHeight = worldSp(lineH, fontScale)
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip
+                                )
+                                val lineW = m.size.width.toFloat()
+                                val ax = when (node.textAlign.lowercase()) {
+                                    "center" -> ((w - lineW) / 2f).coerceAtLeast(0f)
+                                    "right" -> (w - lineW).coerceAtLeast(0f)
+                                    else -> 0f
+                                }
+                                drawText(m, topLeft = Offset(ax, index * lineH + fs * 0.95f - m.firstBaseline))
+                            }
+                        }
+                        if (storyFlow != null && storyFlow.oversetFrameId == node.id) {
+                            // Overset: the red plus sits on the last frame that holds the story.
+                            val plus = Color(0xFFE5484D).copy(alpha = eval.opacity)
+                            val px = w - 12f
+                            val py = h - 12f
+                            val arm = 6f
+                            drawLine(plus, Offset(px - arm, py), Offset(px + arm, py), strokeWidth = 2.5f, cap = StrokeCap.Round)
+                            drawLine(plus, Offset(px, py - arm), Offset(px, py + arm), strokeWidth = 2.5f, cap = StrokeCap.Round)
+                        }
+                    } else {
                     val rawInput = (node.text ?: node.name).trim()
                     val transformed = com.example.inkstudio.engine.TypographyMath.applyTransform(rawInput, node.textTransform)
                     val tracking = com.example.inkstudio.engine.TypographyMath.effectiveLetterSpacingPx(fs, node.letterSpacingEm)
@@ -690,6 +743,7 @@ object CanvasRenderer {
                         }
                     } else {
                         drawText(measured, topLeft = Offset(alignOffsetX, fs * 0.95f - measured.firstBaseline))
+                    }
                     }
                 }
                 NodeType.CARD -> {

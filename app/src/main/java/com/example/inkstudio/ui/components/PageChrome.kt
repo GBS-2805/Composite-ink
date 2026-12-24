@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -513,6 +514,63 @@ private fun PageThumb(
                         CornerRadius(r, r)
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Phase G2: a one-tap frame chip above the page pill. "Link to this frame" links a newly
+ * drawn frame to the full frame next to it; "Unlink frame" removes a frame's link.
+ */
+@Composable
+fun FrameLinkChip(
+    label: String,
+    tag: String,
+    themeDark: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    onDismiss: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val surface = if (themeDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)
+    val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF13151A)
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(bottom = 152.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(surface)
+                .border(1.5.dp, accentColor, RoundedCornerShape(24.dp))
+                .heightIn(min = 48.dp)
+        ) {
+            Text(
+                text = label,
+                color = ink,
+                fontFamily = Jakarta,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .clickable(onClick = onClick)
+                    .testTag(tag)
+                    .semantics { contentDescription = label }
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            )
+            onDismiss?.let { dismiss ->
+                Text(
+                    text = "✕",
+                    color = ink.copy(alpha = 0.7f),
+                    fontFamily = Jakarta,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clickable(onClick = dismiss)
+                        .testTag("${tag}_dismiss")
+                        .semantics { contentDescription = "Dismiss" }
+                        .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                )
             }
         }
     }

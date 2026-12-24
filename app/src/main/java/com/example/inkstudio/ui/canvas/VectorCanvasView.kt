@@ -217,6 +217,10 @@ fun VectorCanvasView(
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
+    // Phase G2: story flow is cached. It is laid out again only when the story text,
+    // a frame box (position, size, link) or a wrap setting changes.
+    val storyFlowCache = remember { com.example.inkstudio.data.TextFlowCache() }
+    val storyFlows by androidx.compose.runtime.derivedStateOf { storyFlowCache.flows(state.stories, state.nodes) }
     val density = LocalDensity.current
     val latestState by rememberUpdatedState(state)
     val latestOnViewportChange by rememberUpdatedState(onViewportChange)
@@ -939,7 +943,8 @@ fun VectorCanvasView(
                                         fontScale = densityScale,
                                         htmlPreview = preview,
                                         artboardBgHex = boardBgHex,
-                                        backdropHex = backdropHex
+                                        backdropHex = backdropHex,
+                                        storyFlows = storyFlows
                                     )
                                 }
                             }
@@ -1984,7 +1989,7 @@ fun CanvasTextEditHud(
                             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                     ) {
                         BasicTextField(
-                            value = editingNode.text.orEmpty(),
+                            value = editingNode.storyId?.let { id -> state.stories.firstOrNull { it.id == id }?.text } ?: editingNode.text.orEmpty(),
                             onValueChange = { onCommitTextEdit(editingNode.id, it) },
                             textStyle = TextStyle(
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -2221,12 +2226,15 @@ private fun createShapeNode(
             cardSubtitle = "Token-bound card ready to customize",
             cardAction = "Inspect ->"
         )
+        // Phase G2: the text tool draws a frame. The frame holds a new, empty story;
+        // the story text is stored apart from the frame box.
         ToolId.TEXT -> SceneNode(
-            VectorMath.uid("txt"), "Text", NodeType.TEXT, x, y, max(140f, w), max(38f, h),
+            VectorMath.uid("txt"), "Text frame", NodeType.TEXT, x, y, max(140f, w), max(38f, h),
             fill = FillValue(state.tokens.surfaceHex),
             fontFamily = state.tokens.displayFont,
             textColorHex = state.tokens.inkHex,
-            text = "Double-tap to edit",
+            text = null,
+            storyId = VectorMath.uid("story"),
             fontSize = 22f
         )
         else -> null
