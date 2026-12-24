@@ -991,35 +991,107 @@ object CanvasRenderer {
         }
     }
 
-    /** Web smart guides: #FF4D1A dashed 4/3, 1.2 px, 16 px overshoot, 10 px mono label. */
+    /**
+     * Web smart guides: #FF4D1A dashed 4/3, 1.2 px, 16 px overshoot, 10 px mono label.
+     * Phase C follow-ups: one label per axis (the winning match only, in list order);
+     * an equal-gap label sits above its bracket with a small gap and suppresses any
+     * edge or centre label it would overlap.
+     */
     fun DrawScope.drawSmartGuides(guides: List<SmartGuide>, zoom: Float, textMeasurer: TextMeasurer, fontScale: Float, themeDark: Boolean = true) {
         val z = zoom.coerceAtLeast(0.1f)
         val dashShort = PathEffect.dashPathEffect(floatArrayOf(4f / z, 3f / z))
         val dashLong = PathEffect.dashPathEffect(floatArrayOf(9f / z, 5f / z))
         val dotted = PathEffect.dashPathEffect(floatArrayOf(1.5f / z, 4f / z))
+        val edgeColor = WheelChrome.PolygonHandle
+        val centreColor = if (themeDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
+        val gapColor = if (themeDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+        val guideColor = if (themeDark) Color(0xFFF472B6) else Color(0xFFDB2777)
+        val boardColor = if (themeDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+        fun angledOf(g: SmartGuide) = !g.x2.isNaN() && !g.y2.isNaN()
+        // Axis key: 1 = vertical line, 2 = horizontal line, 3 = angled guide.
+        fun axisOf(g: SmartGuide): Int = if (angledOf(g)) 3 else if (g.isVertical) 1 else 2
+        fun isGapId(id: String) = id.startsWith("sg-gap") || id.startsWith("gap-")
+        fun colorOf(id: String): Color = when {
+            isGapId(id) || id.startsWith("sg-equal") -> gapColor
+            id.startsWith("sg-centre") || id.startsWith("sg-grid") || id.startsWith("logo-snap") || id.startsWith("logo-catch") -> centreColor
+            id.startsWith("sg-artboard") -> boardColor
+            id.startsWith("sg-guide") -> guideColor
+            else -> edgeColor
+        }
+        fun endsOf(g: SmartGuide): Pair<Offset, Offset> = if (angledOf(g)) {
+            Offset(g.position, g.start) to Offset(g.x2, g.y2)
+        } else if (g.isVertical) {
+            Offset(g.position, g.start - 16f) to Offset(g.position, g.end + 16f)
+        } else {
+            Offset(g.start - 16f, g.position) to Offset(g.end + 16f, g.position)
+        }
+        val labelStyle = TextStyle(fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+        fun textSize(text: String): Size {
+            val m = textMeasurer.measure(AnnotatedString(text), labelStyle)
+            return Size(m.size.width.toFloat(), m.size.height.toFloat())
+        }
+        val small = 5f / z
+
+        // Label plan, drawn after the lines so labels stay on top.
+        // 1. Equal-gap labels: the gap value of an equal match goes above its bracket.
+        val gapLabelByAxis = HashMap<Int, String>()
+        guides.forEach { g ->
+            val lbl = g.label ?: return@forEach
+            if (isGapId(g.id) && !gapLabelByAxis.containsKey(axisOf(g))) gapLabelByAxis[axisOf(g)] = lbl
+        }
+        val equalLabelByAxis = HashMap<Int, Pair<SmartGuide, String>>()
+        guides.forEach { g ->
+            if (g.id.startsWith("sg-equal")) {
+                val axis = axisOf(g)
+                val text = gapLabelByAxis[axis] ?: g.label
+                if (text != null && !equalLabelByAxis.containsKey(axis)) equalLabelByAxis[axis] = g to text
+            }
+        }
+        // 2. One label per axis: the first label-carrying guide on it (the winning match).
+        val winnerByAxis = HashMap<Int, SmartGuide>()
+        guides.forEach { g ->
+            if (g.label == null) return@forEach
+            val axis = axisOf(g)
+            // The gap value of an equal match is already shown above its bracket.
+            if (equalLabelByAxis.containsKey(axis) && isGapId(g.id)) return@forEach
+            if (!winnerByAxis.containsKey(axis)) winnerByAxis[axis] = g
+        }
+        val labels = ArrayList<Triple<String, Offset, Color>>()
+        val equalRects = ArrayList<Rect>()
+        equalLabelByAxis.values.forEach { (bracket, text) ->
+            val (p1, p2) = endsOf(bracket)
+            val size = textSize(text)
+            val topLeft = if (bracket.isVertical) {
+                // Above the top end of a vertical bracket, just to its right.
+                Offset(p1.x + small, min(p1.y, p2.y) - small - size.height)
+            } else {
+                // Centred above a horizontal bracket.
+                Offset((p1.x + p2.x) / 2f - size.width / 2f, p1.y - small - size.height)
+            }
+            labels += Triple(text, topLeft, gapColor)
+            equalRects += Rect(topLeft, Size(size.width, size.height))
+        }
+        winnerByAxis.values.forEach { g ->
+            val lbl = g.label ?: return@forEach
+            val (p1, p2) = endsOf(g)
+            val size = textSize(lbl)
+            val topLeft = Offset((p1.x + p2.x) / 2f + 4f / z, (p1.y + p2.y) / 2f + 4f / z)
+            // Suppress an edge or centre label the equal-gap label would overlap.
+            if (equalRects.any { it.overlaps(Rect(topLeft, size)) }) return@forEach
+            labels += Triple(lbl, topLeft, colorOf(g.id))
+        }
+
         guides.forEach { g ->
             // Phase C: the id prefix picks the line style so match types read at a glance.
             val id = g.id
-            val angled = !g.x2.isNaN() && !g.y2.isNaN()
-            val edgeColor = WheelChrome.PolygonHandle
-            val centreColor = if (themeDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
-            val gapColor = if (themeDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-            val guideColor = if (themeDark) Color(0xFFF472B6) else Color(0xFFDB2777)
-            val boardColor = if (themeDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-            val isGap = id.startsWith("sg-gap") || id.startsWith("gap-")
+            val angled = angledOf(g)
+            val isGap = isGapId(id)
             val isEqual = id.startsWith("sg-equal")
             val isCentre = id.startsWith("sg-centre")
             val isGrid = id.startsWith("sg-grid") || id.startsWith("logo-snap") || id.startsWith("logo-catch")
             val isArtboard = id.startsWith("sg-artboard")
             val isGuide = id.startsWith("sg-guide")
-            val color = when {
-                isGap || isEqual -> gapColor
-                isCentre -> centreColor
-                isGrid -> centreColor
-                isArtboard -> boardColor
-                isGuide -> guideColor
-                else -> edgeColor
-            }
+            val color = colorOf(id)
             val effect = when {
                 isGap -> null
                 isEqual -> dashLong
@@ -1030,15 +1102,7 @@ object CanvasRenderer {
                 else -> dashShort
             }
             val stroke = (if (isGap || isEqual) 1.9f else 1.2f) / z
-            val p1: Offset
-            val p2: Offset
-            if (angled) {
-                p1 = Offset(g.position, g.start)
-                p2 = Offset(g.x2, g.y2)
-            } else {
-                p1 = if (g.isVertical) Offset(g.position, g.start - 16f) else Offset(g.start - 16f, g.position)
-                p2 = if (g.isVertical) Offset(g.position, g.end + 16f) else Offset(g.end + 16f, g.position)
-            }
+            val (p1, p2) = endsOf(g)
             drawLine(
                 color = color,
                 start = p1,
@@ -1057,19 +1121,14 @@ object CanvasRenderer {
                     drawLine(color, Offset(g.end, g.position - tick), Offset(g.end, g.position + tick), strokeWidth = stroke)
                 }
             }
-            g.label?.let { lbl ->
-                drawText(
-                    textMeasurer = textMeasurer,
-                    text = lbl,
-                    topLeft = Offset((p1.x + p2.x) / 2f + 4f / z, (p1.y + p2.y) / 2f + 4f / z),
-                    style = TextStyle(
-                        color = color,
-                        fontSize = worldSp(10f, fontScale),
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
+        }
+        labels.forEach { (text, topLeft, color) ->
+            drawText(
+                textMeasurer = textMeasurer,
+                text = text,
+                topLeft = topLeft,
+                style = labelStyle.copy(color = color)
+            )
         }
     }
 
