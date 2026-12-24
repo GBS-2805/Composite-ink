@@ -14,8 +14,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import java.io.InputStream
 import java.io.StringReader
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -1059,31 +1061,213 @@ object FigmaBridge {
         }
     }
 
-    suspend fun importFromUrl(rawUrl: String): ImportUrlResult = withContext(Dispatchers.IO) {
-        val url = rawUrl.trim()
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            return@withContext ImportUrlResult(null, emptyList(), "Enter an https:// GitHub, raw JSON/SVG, or Figma plugin link.")
+    internal const val TOTAL_FETCH_TIMEOUT_MS: Long = 15_000L
+    private const val FETCH_CONNECT_TIMEOUT_MS = 9_000
+    private const val FETCH_READ_TIMEOUT_MS = 9_000
+    private const val MAX_FETCH_REDIRECTS = 5
+    private const val FETCH_REJECTED_MESSAGE = "Enter an https:// GitHub, raw JSON/SVG, or Figma plugin link."
+    private const val FETCH_TIMEOUT_MESSAGE = "The link took too long to respond."
+
+    // Only these hosts can be fetched, directly or through a redirect.
+    private val ALLOWED_FETCH_HOSTS = setOf(
+        "github.com",
+        "www.github.com",
+        "raw.githubusercontent.com",
+        "gist.github.com",
+        "gist.githubusercontent.com",
+        "figma.com",
+        "www.figma.com"
+    )
+
+    internal data class FetchResponse(
+        val status: Int,
+        val location: String? = null,
+        val body: InputStream? = null,
+        val close: () -> Unit = {}
+    )
+
+    internal fun interface FetchTransport {
+        fun get(url: URL, connectTimeoutMs: Int, readTimeoutMs: Int): FetchResponse
+    }
+
+    internal sealed class FetchUrlCheck {
+        data class Allowed(val url: String) : FetchUrlCheck()
+        data class Rejected(val reason: String) : FetchUrlCheck()
+    }
+
+    private val urlConnectionTransport = FetchTransport { url, connectTimeoutMs, readTimeoutMs ->
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
+            requestMethod = "GET"
+            // Redirects are handled by hand so each hop can be checked first.
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "InkStudio-Android/1.0")
         }
         try {
-            val targetUrl = normalizeGithubToRaw(url)
-            val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 9000
-                readTimeout = 9000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "InkStudio-Android/1.0")
+            val status = conn.responseCode
+            val location = conn.getHeaderField("Location")
+            val body = if (status in 200..299) conn.inputStream else {
+                runCatching { conn.errorStream?.close() }
+                null
             }
+            FetchResponse(status, location, body, close = { conn.disconnect() })
+        } catch (e: Throwable) {
+            conn.disconnect()
+            throw e
+        }
+    }
+
+    /** True for localhost, loopback, link-local, private network and other local-only addresses. */
+    private fun isLocalOrPrivateHost(host: String): Boolean {
+        val h = host.lowercase().trimEnd('.')
+        if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true
+        if (h.startsWith("[") && h.endsWith("]")) {
+            val ip = h.substring(1, h.length - 1)
+            return ip == "::1" || ip == "::" || ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd") ||
+                ip.startsWith("::ffff:127.") || ip.startsWith("::ffff:10.") || ip.startsWith("::ffff:192.168.") ||
+                ip.startsWith("::ffff:172.") || ip.startsWith("::ffff:169.254.")
+        }
+        val parts = h.split('.')
+        if (parts.size == 4 && parts.all { p -> p.isNotEmpty() && p.all { it.isDigit() } }) {
+            val a = parts[0].toIntOrNull() ?: return false
+            val b = parts[1].toIntOrNull() ?: return false
+            if (a == 127 || a == 10 || a == 0) return true
+            if (a == 192 && b == 168) return true
+            if (a == 172 && b in 16..31) return true
+            if (a == 169 && b == 254) return true
+        }
+        return false
+    }
+
+    /** Returns the normalized URL to fetch, or a rejection with a plain message. */
+    internal fun checkFetchUrl(raw: String): FetchUrlCheck {
+        val trimmed = raw.trim()
+        val parsed = try {
+            URL(trimmed)
+        } catch (_: Throwable) {
+            return FetchUrlCheck.Rejected(FETCH_REJECTED_MESSAGE)
+        }
+        val protocol = parsed.protocol?.lowercase()
+        if (protocol != "https") {
+            return FetchUrlCheck.Rejected(
+                if (protocol == "http") "Only https:// links are allowed." else FETCH_REJECTED_MESSAGE
+            )
+        }
+        val host = parsed.host?.lowercase()?.trimEnd('.')
+        if (host.isNullOrEmpty()) return FetchUrlCheck.Rejected(FETCH_REJECTED_MESSAGE)
+        if (isLocalOrPrivateHost(host)) {
+            return FetchUrlCheck.Rejected("Local and private network links are not allowed.")
+        }
+        if (parsed.port != -1 && parsed.port != 443) {
+            return FetchUrlCheck.Rejected("Only the standard https port is allowed.")
+        }
+        if (host !in ALLOWED_FETCH_HOSTS) {
+            return FetchUrlCheck.Rejected("That host is not allowed. Use a GitHub, raw JSON/SVG, or Figma link.")
+        }
+        val normalized = normalizeGithubToRaw(trimmed)
+        val normalizedHost = try {
+            URL(normalized).host?.lowercase()?.trimEnd('.')
+        } catch (_: Throwable) {
+            null
+        }
+        if (normalizedHost == null || normalizedHost !in ALLOWED_FETCH_HOSTS) {
+            return FetchUrlCheck.Rejected("That host is not allowed. Use a GitHub, raw JSON/SVG, or Figma link.")
+        }
+        return FetchUrlCheck.Allowed(normalized)
+    }
+
+    /** Fails a read when the whole fetch has passed its total deadline. */
+    private class DeadlineInputStream(
+        private val inner: InputStream,
+        private val deadlineNanos: Long
+    ) : InputStream() {
+        private fun checkDeadline() {
+            if (System.nanoTime() >= deadlineNanos) throw SocketTimeoutException(FETCH_TIMEOUT_MESSAGE)
+        }
+        override fun read(): Int {
+            checkDeadline()
+            return inner.read()
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            checkDeadline()
+            return inner.read(b, off, len)
+        }
+        override fun close() = inner.close()
+    }
+
+    suspend fun importFromUrl(rawUrl: String): ImportUrlResult =
+        importFromUrl(rawUrl, TOTAL_FETCH_TIMEOUT_MS, urlConnectionTransport)
+
+    internal suspend fun importFromUrl(
+        rawUrl: String,
+        totalTimeoutMs: Long,
+        transport: FetchTransport
+    ): ImportUrlResult = withContext(Dispatchers.IO) {
+        val deadlineNanos = System.nanoTime() + totalTimeoutMs.coerceAtLeast(1L) * 1_000_000L
+        try {
+            fetchWithRedirects(rawUrl, deadlineNanos, transport)
+        } catch (_: SocketTimeoutException) {
+            ImportUrlResult(null, emptyList(), FETCH_TIMEOUT_MESSAGE)
+        } catch (e: Throwable) {
+            if (System.nanoTime() >= deadlineNanos) {
+                ImportUrlResult(null, emptyList(), FETCH_TIMEOUT_MESSAGE)
+            } else {
+                ImportUrlResult(null, emptyList(), e.message ?: "Unable to fetch remote link")
+            }
+        }
+    }
+
+    private fun fetchWithRedirects(
+        rawUrl: String,
+        deadlineNanos: Long,
+        transport: FetchTransport
+    ): ImportUrlResult {
+        val checked = checkFetchUrl(rawUrl)
+        if (checked is FetchUrlCheck.Rejected) return ImportUrlResult(null, emptyList(), checked.reason)
+        var currentUrl = (checked as FetchUrlCheck.Allowed).url
+        var hops = 0
+        while (true) {
+            val remaining = (deadlineNanos - System.nanoTime()) / 1_000_000L
+            if (remaining <= 0L) return ImportUrlResult(null, emptyList(), FETCH_TIMEOUT_MESSAGE)
+            val url = URL(currentUrl)
+            val connectBudget = minOf(FETCH_CONNECT_TIMEOUT_MS.toLong(), remaining).toInt().coerceAtLeast(1)
+            val readBudget = minOf(FETCH_READ_TIMEOUT_MS.toLong(), remaining).toInt().coerceAtLeast(1)
+            val response = transport.get(url, connectBudget, readBudget)
             try {
-                val status = conn.responseCode
-                if (status !in 200..299) {
-                    return@withContext ImportUrlResult(null, emptyList(), "Remote server returned HTTP $status")
+                if (response.status in 300..399 && response.status != 304) {
+                    val location = response.location?.trim()
+                    if (location.isNullOrEmpty()) {
+                        return ImportUrlResult(null, emptyList(), "Remote server sent a redirect without a location.")
+                    }
+                    if (hops >= MAX_FETCH_REDIRECTS) {
+                        return ImportUrlResult(null, emptyList(), "Too many redirects.")
+                    }
+                    val next = try {
+                        URL(url, location).toString()
+                    } catch (_: Throwable) {
+                        return ImportUrlResult(null, emptyList(), "Remote server sent a bad redirect.")
+                    }
+                    when (val hop = checkFetchUrl(next)) {
+                        is FetchUrlCheck.Rejected -> return ImportUrlResult(null, emptyList(), hop.reason)
+                        is FetchUrlCheck.Allowed -> currentUrl = hop.url
+                    }
+                    hops++
+                    continue
                 }
+                if (response.status !in 200..299) {
+                    return ImportUrlResult(null, emptyList(), "Remote server returned HTTP ${response.status}")
+                }
+                val stream = response.body
+                    ?: return ImportUrlResult(null, emptyList(), "Remote server returned an empty response.")
                 // Stop reading at the limit so a huge or endless response cannot exhaust memory.
-                val body = conn.inputStream.use {
+                val body = DeadlineInputStream(stream, deadlineNanos).use {
                     com.example.inkstudio.data.ImportLimits.readCharsWithLimit(
                         it,
                         com.example.inkstudio.data.ImportLimits.MAX_FETCH_CHARS
                     )
                 }
+                val targetUrl = currentUrl
                 val nodes = when {
                     body.contains("<svg", ignoreCase = true) -> importSvgString(body)
                     body.trimStart().startsWith("{") && (body.contains("\"absoluteBoundingBox\"") || body.contains("\"document\"")) ->
@@ -1094,19 +1278,17 @@ object FigmaBridge {
                 val plugin = InstalledPlugin(
                     id = VectorMath.uid("plg"),
                     name = name,
-                    sourceUrl = url,
+                    sourceUrl = rawUrl.trim(),
                     kind = if (nodes.isNotEmpty()) "asset" else "script",
                     description = "Fetched from ${URL(targetUrl).host}",
                     rawPayload = body,
                     codeJs = if (!body.trimStart().startsWith("<")) body else null,
                     fetchedAt = System.currentTimeMillis()
                 )
-                ImportUrlResult(plugin, nodes)
+                return ImportUrlResult(plugin, nodes)
             } finally {
-                conn.disconnect()
+                response.close()
             }
-        } catch (e: Throwable) {
-            ImportUrlResult(null, emptyList(), e.message ?: "Unable to fetch remote link")
         }
     }
 
