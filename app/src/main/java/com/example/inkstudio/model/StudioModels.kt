@@ -474,7 +474,13 @@ data class Artboard(
     /** Parametric layout grids (columns, modular, baseline) drawn over this artboard. */
     val layoutGrids: List<LayoutGrid> = emptyList(),
     /** Marks this board as the starting screen when launching interactive prototype preview. */
-    val isPrototypeStart: Boolean = false
+    val isPrototypeStart: Boolean = false,
+    /**
+     * Guides layer (lines, arcs, points) added in document version 2. Old boards
+     * decode with an empty list. Guides are never part of an export, are never
+     * picked as shapes, and are never counted by spacing.
+     */
+    val guides: List<com.example.inkstudio.engine.touch.EditorGuide> = emptyList()
 )
 
 @Serializable

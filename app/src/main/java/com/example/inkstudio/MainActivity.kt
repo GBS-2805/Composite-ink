@@ -102,6 +102,8 @@ import com.example.inkstudio.ui.components.BlankBoardPlaceholder
 import com.example.inkstudio.ui.components.CanvasBottomState
 import com.example.inkstudio.ui.components.CanvasPopSide
 import com.example.inkstudio.ui.components.CanvasToolDock
+import com.example.inkstudio.ui.components.SpacingNumberedDots
+import com.example.inkstudio.ui.components.SpacingToolsPanel
 import com.example.inkstudio.ui.components.CompactOneHandToolStrip
 import com.example.inkstudio.ui.components.EditorBottomControls
 import com.example.inkstudio.ui.components.FirstRunTipsOverlay
@@ -219,6 +221,9 @@ fun InkStudioApp(
         state.atomModeNodeId == null &&
         // Stage 4: the nudge pad owns the bottom of the canvas while it is open.
         !state.nudgePadVisible &&
+        // Phase A: the spacing and repeat panels own the bottom of the canvas.
+        !state.spacingOpen &&
+        !state.repeatOpen &&
         // Stage 1b: an open Add / Tools pop-up owns the space above its pill.
         openPop == null
     val hudBottom = when {
@@ -660,11 +665,12 @@ fun InkStudioApp(
                                         },
                                         nudgePadActive = state.nudgePadVisible,
                                         onToggleNudgePad = vm::toggleNudgePad,
+                                        onOpenRepeat = vm::openRepeatPanel,
                                         leadLabel = selectionLeadLabel(selectedNodes),
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
-                                if (state.selectedIds.size >= 2) {
+                                if (state.selectedIds.size >= 2 && !state.spacingOpen && !state.repeatOpen) {
                                     MultiSelectQuickEditBar(
                                         selectedCount = state.selectedIds.size,
                                         canGroup = canGroup,
@@ -673,9 +679,36 @@ fun InkStudioApp(
                                         onMatchWidth = { vm.matchSelectionSize(matchWidth = true) },
                                         onMatchHeight = { vm.matchSelectionSize(matchWidth = false) },
                                         onGroup = vm::groupSelected,
+                                        onOpenSpacing = vm::openSpacingPanel,
+                                        onOpenRepeat = vm::openRepeatPanel,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
+                            }
+
+                            // Phase A: Even spacing and Step and repeat live in one compact
+                            // bottom panel section; numbered dots show selection order for 0.4 s.
+                            SpacingNumberedDots(state = state, modifier = Modifier.fillMaxSize())
+                            if (state.spacingOpen || state.repeatOpen) {
+                                SpacingToolsPanel(
+                                    state = state,
+                                    onSpacingAxis = vm::setSpacingAxis,
+                                    onSpacingMode = vm::setSpacingMode,
+                                    onSpacingFrom = vm::setSpacingFrom,
+                                    onSpacingAlign = vm::setSpacingAlign,
+                                    onSpacingGap = vm::setSpacingGap,
+                                    onApplySpacing = vm::applySpacing,
+                                    onCancelSpacing = vm::cancelSpacing,
+                                    onRepeatGrid = vm::setRepeatGrid,
+                                    onRepeatCountX = vm::setRepeatCountX,
+                                    onRepeatCountY = vm::setRepeatCountY,
+                                    onRepeatDx = vm::setRepeatDx,
+                                    onRepeatDy = vm::setRepeatDy,
+                                    onRepeatLive = vm::setRepeatLive,
+                                    onApplyRepeat = vm::applyRepeat,
+                                    onCancelRepeat = vm::cancelRepeat,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
 
                             // Stage 4: the pad sits in its own layer; the selection bar

@@ -45,7 +45,8 @@ data class LoadedBoard(val index: BoardIndex, val file: BoardFile)
  */
 object BoardStore {
     const val FORMAT = "motion-lab-board"
-    const val VERSION = 1
+    /** Version 2 adds the guides layer on artboards. Version 1 files still open. */
+    const val VERSION = 2
     private const val DIR = "boards"
     private const val INDEX = "index.json"
 
@@ -65,6 +66,18 @@ object BoardStore {
 
     fun decodeBoard(raw: String): BoardFile? =
         runCatching { json.decodeFromString(BoardFile.serializer(), raw) }.getOrNull()
+            ?.let { migrate(it) }
+
+    /** Brings older board files up to the current document version. */
+    fun migrate(file: BoardFile): BoardFile {
+        if (file.version >= VERSION) return file
+        val guidesMigrated = file.project.copy(
+            artboards = file.project.artboards.map { ab ->
+                ab.copy(guides = com.example.inkstudio.engine.touch.GuideRules.migrates(file.version, ab.guides))
+            }
+        )
+        return file.copy(version = VERSION, project = guidesMigrated)
+    }
 
     fun metaOf(file: BoardFile): BoardMeta {
         val active = file.project.artboards.firstOrNull { it.id == file.project.activeArtboardId }
@@ -83,13 +96,22 @@ object BoardStore {
     fun loadOrCreate(context: Context, fallback: ProjectSnapshot): LoadedBoard {
         val existing = readIndex(context)
         if (existing != null) {
-            val available = existing.boards.filter { file(context, it.id).exists() }
+            val available = existing.boards.filter { file(context, it.id).let { f -> f.exists() && f.length() > 0L } }
             val ordered = available.ifEmpty { existing.boards }
-            val active = ordered.firstOrNull { it.id == existing.activeId } ?: ordered.firstOrNull()
-            val file = active?.let { readBoard(context, it.id) }
+            // Prefer the active board, then any other board whose file reads cleanly.
+            // A 0 byte or half-written file is skipped, never opened as an empty board.
+            val preferred = ordered.firstOrNull { it.id == existing.activeId }
+            val readOrder = listOfNotNull(preferred) + ordered.filter { it.id != preferred?.id }
+            var file: BoardFile? = null
+            for (meta in readOrder) {
+                file = readBoard(context, meta.id)
+                if (file != null) break
+            }
             if (file != null) {
+                val readableIds = available.filter { meta -> readBoard(context, meta.id) != null }.map { it.id }
+                val cleanBoards = existing.boards.filter { it.id in readableIds }
                 val cleanIndex = existing.copy(
-                    boards = ordered,
+                    boards = cleanBoards,
                     activeId = file.id
                 )
                 if (cleanIndex != existing) writeIndex(context, cleanIndex)
@@ -125,14 +147,36 @@ object BoardStore {
 
     private fun writeBoardFile(context: Context, file: BoardFile): Boolean {
         if (!safeId(file.id)) return false
-        val dir = File(context.filesDir, DIR).apply { mkdirs() }
-        val target = File(dir, "${file.id}.json")
-        val tmp = File(dir, "${file.id}.json.tmp")
-        return runCatching {
-            tmp.writeText(encodeBoard(file))
-            if (target.exists()) target.delete()
-            tmp.renameTo(target)
+        val dir = File(context.filesDir, DIR)
+        return writeAtomically(File(dir, "${file.id}.json"), encodeBoard(file))
+    }
+
+    /**
+     * Atomic file write: write every byte to a temp file, flush it to disk, then
+     * rename it over the target in one step. A kill during a save leaves the old
+     * file intact (or no target at all), never a 0 byte or half-written board.
+     */
+    fun writeAtomically(target: File, text: String): Boolean {
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        val written = runCatching {
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(text.toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
+            true
         }.getOrDefault(false)
+        if (!written) {
+            runCatching { tmp.delete() }
+            return false
+        }
+        // On Linux rename(2) replaces an existing target atomically. Only if that
+        // fails do we remove the target first as a fallback.
+        if (tmp.renameTo(target)) return true
+        if (target.exists() && target.delete() && tmp.renameTo(target)) return true
+        runCatching { tmp.delete() }
+        return false
     }
 
     fun renameBoard(context: Context, id: String, name: String): BoardFile? {
@@ -162,22 +206,20 @@ object BoardStore {
         return runCatching { decodeIndex(target.readText()) }.getOrNull()
     }
 
-    fun writeIndex(context: Context, index: BoardIndex): Boolean {
-        val dir = File(context.filesDir, DIR).apply { mkdirs() }
-        val target = File(dir, INDEX)
-        val tmp = File(dir, "$INDEX.tmp")
-        return runCatching {
-            tmp.writeText(encodeIndex(index))
-            if (target.exists()) target.delete()
-            tmp.renameTo(target)
-        }.getOrDefault(false)
-    }
+    fun writeIndex(context: Context, index: BoardIndex): Boolean =
+        writeAtomically(File(File(context.filesDir, DIR), INDEX), encodeIndex(index))
 
     private fun readBoard(context: Context, id: String): BoardFile? {
         if (!safeId(id)) return null
         val target = file(context, id)
         if (!target.exists()) return null
-        return runCatching { decodeBoard(target.readText()) }.getOrNull()
+        return decodeBoardText(runCatching { target.readText() }.getOrNull())
+    }
+
+    /** A 0 byte or half-written board file is ignored, never opened as an empty board. */
+    fun decodeBoardText(raw: String?): BoardFile? {
+        if (raw.isNullOrBlank()) return null
+        return decodeBoard(raw)
     }
 
     private fun file(context: Context, id: String): File =

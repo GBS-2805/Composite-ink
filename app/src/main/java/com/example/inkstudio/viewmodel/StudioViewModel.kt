@@ -15,6 +15,12 @@ import com.example.inkstudio.data.BoardIndex
 import com.example.inkstudio.data.BoardLink
 import com.example.inkstudio.data.BoardMeta
 import com.example.inkstudio.data.BoardStore
+import com.example.inkstudio.engine.touch.SpacingAlign
+import com.example.inkstudio.engine.touch.SpacingAxis
+import com.example.inkstudio.engine.touch.SpacingBox
+import com.example.inkstudio.engine.touch.SpacingFrom
+import com.example.inkstudio.engine.touch.SpacingMath
+import com.example.inkstudio.engine.touch.SpacingMode
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.data.DriveAssetKind
@@ -120,6 +126,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -264,7 +271,30 @@ data class StudioUiState(
     val stayOpenOnDrop: Boolean = false,
     // Pass 8: On-canvas precision nudge pad.
     val nudgePadVisible: Boolean = false,
-    val nudgeStepPx: Float = 8f
+    val nudgeStepPx: Float = 8f,
+    // Phase A: Even spacing (bottom panel section).
+    val spacingOpen: Boolean = false,
+    val spacingAxis: SpacingAxis = SpacingAxis.HORIZONTAL,
+    val spacingMode: SpacingMode = SpacingMode.EQUAL_GAPS,
+    val spacingFrom: SpacingFrom = SpacingFrom.FIRST,
+    val spacingAlign: SpacingAlign = SpacingAlign.START,
+    val spacingGap: Float = 24f,
+    val spacingStep: Float = 0f,
+    val spacingError: String? = null,
+    /** Selection order captured when the panel opens; drives the numbered dots. */
+    val spacingOrder: List<String> = emptyList(),
+    // Phase A: Step and repeat (bottom panel section).
+    val repeatOpen: Boolean = false,
+    val repeatGrid: Boolean = false,
+    val repeatCountX: Int = 3,
+    val repeatCountY: Int = 2,
+    val repeatDx: Float = 40f,
+    val repeatDy: Float = 40f,
+    val repeatLive: Boolean = true,
+    val repeatError: String? = null,
+    val repeatNote: String? = null,
+    /** True while the one undoable repeat result exists (for tests and UI). */
+    val repeatAppliedCopies: Int = 0
 ) {
     val artboard: Artboard
         get() = artboards.firstOrNull { it.id == activeArtboardId } ?: artboards.first()
@@ -283,6 +313,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val undoStack = ArrayDeque<EditorSnapshot>()
     private val redoStack = ArrayDeque<EditorSnapshot>()
+    // Phase A: session memory for the spacing panel and live preview bases.
+    private var lastSpacingGap: Float = 24f
+    private var lastSpacingMode: SpacingMode = SpacingMode.EQUAL_GAPS
+    private var lastSpacingAxis: SpacingAxis? = null
+    private var spacingBase: List<SceneNode>? = null
+    private var spacingIds: List<String> = emptyList()
+    private var repeatBase: SceneNode? = null
+    private var repeatBaseNodes: List<SceneNode>? = null
     private var playbackJob: Job? = null
     private var announcementJob: Job? = null
     private var lastRefitSignature: String = ""
@@ -358,11 +396,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             _uiState
-                .map {
+                .mapNotNull { state ->
+                    // An open spacing or repeat preview is never saved. Apply and
+                    // Cancel close the panel, and the committed state saves then.
+                    if (state.spacingOpen || state.repeatOpen) return@mapNotNull null
                     PersistRequest(
-                        boardId = it.activeBoardId,
-                        name = boardNameOf(it),
-                        project = snapshotOf(it)
+                        boardId = state.activeBoardId,
+                        name = boardNameOf(state),
+                        project = snapshotOf(state)
                     )
                 }
                 .distinctUntilChanged()
@@ -415,6 +456,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private suspend fun persistState(state: StudioUiState) {
+        // Never save an open preview; Apply or Cancel will save the committed state.
+        if (state.spacingOpen || state.repeatOpen) return
         val context = getApplication<Application>()
         val request = PersistRequest(state.activeBoardId, boardNameOf(state), snapshotOf(state))
         withContext(Dispatchers.IO) { boardIo.withLock { persistLocked(context, request) } }
@@ -426,6 +469,332 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleTheme() {
         _uiState.update { it.copy(themeDark = !it.themeDark) }
+    }
+
+    // ------------------------------------------------------------------
+    // Phase A: Even spacing (spaceEvenly) and Step and repeat
+    // ------------------------------------------------------------------
+
+    /** Node box in board space, including rotation extents. Groups and blocks use the same box. */
+    private fun nodeBox(n: SceneNode): SpacingBox {
+        if (n.rotation == 0f) return SpacingBox(n.id, n.x, n.y, n.width, n.height)
+        val rad = Math.toRadians(n.rotation.toDouble())
+        val cx = n.x + n.width / 2f
+        val cy = n.y + n.height / 2f
+        val cosR = kotlin.math.cos(rad).toFloat()
+        val sinR = kotlin.math.sin(rad).toFloat()
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for ((px, py) in listOf(
+            n.x to n.y,
+            n.x + n.width to n.y,
+            n.x + n.width to n.y + n.height,
+            n.x to n.y + n.height
+        )) {
+            val rx = cx + (px - cx) * cosR - (py - cy) * sinR
+            val ry = cy + (px - cx) * sinR + (py - cy) * cosR
+            if (rx < minX) minX = rx
+            if (rx > maxX) maxX = rx
+            if (ry < minY) minY = ry
+            if (ry > maxY) maxY = ry
+        }
+        return SpacingBox(n.id, minX, minY, maxX - minX, maxY - minY)
+    }
+
+    private fun newCopyNode(orig: SceneNode, dx: Float, dy: Float, preview: Boolean = false): SceneNode =
+        orig.copy(
+            // Preview copies are never hit-tested or saved; applied copies are real layers.
+            id = (if (preview) "prev-" else "rep-") + java.util.UUID.randomUUID().toString().replace("-", "").take(10),
+            x = orig.x + dx,
+            y = orig.y + dy
+        )
+
+    private fun formatGap(gap: Float): String =
+        if (abs(gap - gap.roundToInt()) < 0.05f) gap.roundToInt().toString() else String.format(java.util.Locale.US, "%.1f", gap)
+
+    private fun resetSpacingSession() {
+        spacingBase = null
+        spacingIds = emptyList()
+    }
+
+    private fun resetRepeatSession() {
+        repeatBase = null
+        repeatBaseNodes = null
+    }
+
+    /** Opens the Even spacing section for the current selection (2 or more). */
+    fun openSpacingPanel() {
+        val s = _uiState.value
+        if (s.repeatOpen) cancelRepeat()
+        val ids = s.selectedIds.filter { id -> s.nodes.any { it.id == id } }
+        if (ids.size < 2) {
+            announce("Select 2 or more")
+            return
+        }
+        val boxes = ids.mapNotNull { id -> s.nodes.firstOrNull { it.id == id }?.let { nodeBox(it) } }
+        val axis = lastSpacingAxis ?: SpacingMath.defaultAxis(boxes)
+        spacingBase = s.nodes
+        spacingIds = ids
+        _uiState.update {
+            it.copy(
+                spacingOpen = true,
+                activeSheet = null,
+                spacingAxis = axis,
+                spacingMode = lastSpacingMode,
+                spacingGap = lastSpacingGap,
+                spacingOrder = ids,
+                spacingStep = 0f,
+                spacingError = null
+            )
+        }
+        refreshSpacingPreview()
+    }
+
+    fun setSpacingAxis(axis: SpacingAxis) {
+        if (!_uiState.value.spacingOpen) return
+        lastSpacingAxis = axis
+        _uiState.update { it.copy(spacingAxis = axis) }
+        refreshSpacingPreview()
+    }
+
+    fun setSpacingMode(mode: SpacingMode) {
+        if (!_uiState.value.spacingOpen) return
+        lastSpacingMode = mode
+        _uiState.update { it.copy(spacingMode = mode) }
+        refreshSpacingPreview()
+    }
+
+    fun setSpacingFrom(from: SpacingFrom) {
+        if (!_uiState.value.spacingOpen) return
+        _uiState.update { it.copy(spacingFrom = from) }
+        refreshSpacingPreview()
+    }
+
+    fun setSpacingAlign(align: SpacingAlign) {
+        if (!_uiState.value.spacingOpen) return
+        _uiState.update { it.copy(spacingAlign = align) }
+        refreshSpacingPreview()
+    }
+
+    fun setSpacingGap(gap: Float) {
+        if (!_uiState.value.spacingOpen) return
+        val clean = if (gap.isNaN() || gap.isInfinite()) 0f else gap.coerceIn(0f, 100000f)
+        lastSpacingGap = clean
+        _uiState.update { it.copy(spacingGap = clean) }
+        refreshSpacingPreview()
+    }
+
+    /** Live preview on the board: only the selected items move, sizes stay. */
+    private fun refreshSpacingPreview() {
+        val base = spacingBase ?: return
+        val s = _uiState.value
+        val boxes = spacingIds.mapNotNull { id -> base.firstOrNull { it.id == id }?.let { nodeBox(it) } }
+        val result = SpacingMath.spaceEvenly(
+            boxes, s.spacingAxis, s.spacingGap, s.spacingMode, s.spacingFrom, s.spacingAlign
+        )
+        if (!result.ok) {
+            _uiState.update { it.copy(nodes = base, spacingError = result.error, spacingStep = 0f) }
+            return
+        }
+        val next = base.map { n ->
+            val p = result.positions[n.id]
+            if (p != null) n.copy(x = p.first, y = p.second) else n
+        }
+        _uiState.update { it.copy(nodes = next, spacingError = null, spacingStep = result.step) }
+    }
+
+    /** Commits the live preview as ONE undo step and announces the gap. */
+    fun applySpacing() {
+        val s = _uiState.value
+        if (!s.spacingOpen) return
+        val base = spacingBase ?: return
+        val ids = spacingIds
+        val boxes = ids.mapNotNull { id -> base.firstOrNull { it.id == id }?.let { nodeBox(it) } }
+        val result = SpacingMath.spaceEvenly(
+            boxes, s.spacingAxis, s.spacingGap, s.spacingMode, s.spacingFrom, s.spacingAlign
+        )
+        if (!result.ok) {
+            announce(result.error ?: "Cannot space")
+            return
+        }
+        val finalNodes = s.nodes
+        lastSpacingGap = s.spacingGap
+        lastSpacingMode = s.spacingMode
+        lastSpacingAxis = s.spacingAxis
+        // One undo step: snapshot the pre-preview nodes, then keep the spaced result.
+        _uiState.update { it.copy(nodes = base) }
+        pushSnapshot()
+        _uiState.update { it.copy(nodes = finalNodes, spacingOpen = false, spacingError = null, spacingOrder = emptyList()) }
+        resetSpacingSession()
+        announce("${ids.size} objects spaced, gap ${formatGap(s.spacingGap)}", undoable = true)
+    }
+
+    /** Closes the spacing section and restores the nodes it previewed. */
+    fun cancelSpacing() {
+        if (!_uiState.value.spacingOpen) return
+        val base = spacingBase
+        resetSpacingSession()
+        _uiState.update {
+            it.copy(
+                nodes = base ?: it.nodes,
+                spacingOpen = false,
+                spacingError = null,
+                spacingOrder = emptyList()
+            )
+        }
+    }
+
+    /** Opens the Step and repeat section for the selected object. */
+    fun openRepeatPanel() {
+        val s = _uiState.value
+        if (s.spacingOpen) cancelSpacing()
+        val sel = s.selectedIds.singleOrNull()?.let { id -> s.nodes.firstOrNull { it.id == id } }
+        if (sel == null) {
+            announce("Select 1 object")
+            return
+        }
+        repeatBase = sel
+        repeatBaseNodes = s.nodes
+        _uiState.update {
+            it.copy(
+                repeatOpen = true,
+                activeSheet = null,
+                repeatLive = true,
+                repeatError = null,
+                repeatNote = null
+            )
+        }
+        refreshRepeatPreview()
+    }
+
+    private fun repeatCountYNow(s: StudioUiState): Int = if (s.repeatGrid) s.repeatCountY else 1
+
+    fun setRepeatGrid(grid: Boolean) {
+        if (!_uiState.value.repeatOpen) return
+        _uiState.update { it.copy(repeatGrid = grid) }
+        refreshRepeatPreview()
+    }
+
+    fun setRepeatCountX(count: Int) {
+        if (!_uiState.value.repeatOpen) return
+        _uiState.update { it.copy(repeatCountX = count.coerceIn(1, 999)) }
+        refreshRepeatPreview()
+    }
+
+    fun setRepeatCountY(count: Int) {
+        if (!_uiState.value.repeatOpen) return
+        _uiState.update { it.copy(repeatCountY = count.coerceIn(1, 999)) }
+        refreshRepeatPreview()
+    }
+
+    fun setRepeatDx(dx: Float) {
+        if (!_uiState.value.repeatOpen) return
+        val clean = if (dx.isNaN() || dx.isInfinite()) 0f else dx.coerceIn(-20000f, 20000f)
+        _uiState.update { it.copy(repeatDx = clean) }
+        refreshRepeatPreview()
+    }
+
+    fun setRepeatDy(dy: Float) {
+        if (!_uiState.value.repeatOpen) return
+        val clean = if (dy.isNaN() || dy.isInfinite()) 0f else dy.coerceIn(-20000f, 20000f)
+        _uiState.update { it.copy(repeatDy = clean) }
+        refreshRepeatPreview()
+    }
+
+    fun setRepeatLive(live: Boolean) {
+        if (!_uiState.value.repeatOpen) return
+        _uiState.update { it.copy(repeatLive = live) }
+    }
+
+    /** Live preview: real copy nodes follow the offsets, capped at 200 copies. */
+    private fun refreshRepeatPreview() {
+        val baseNodes = repeatBaseNodes ?: return
+        val orig = repeatBase ?: return
+        val s = _uiState.value
+        val result = SpacingMath.stepAndRepeat(
+            box = nodeBox(orig),
+            dx = s.repeatDx,
+            dy = s.repeatDy,
+            countX = s.repeatCountX,
+            countY = repeatCountYNow(s),
+            maxCopies = SpacingMath.MAX_LIVE_COPIES
+        )
+        if (!result.ok) {
+            _uiState.update {
+                it.copy(nodes = baseNodes, repeatError = result.error, repeatNote = null, repeatAppliedCopies = 0)
+            }
+            return
+        }
+        val preview = result.copies.map { c -> newCopyNode(orig, c.dx, c.dy, preview = true) }
+        _uiState.update {
+            it.copy(
+                nodes = baseNodes + preview,
+                repeatError = null,
+                repeatNote = result.note,
+                repeatAppliedCopies = preview.size
+            )
+        }
+    }
+
+    /** Adds the previewed copies as real paths; the copies stay selected as one multi-selection. */
+    fun applyRepeat() {
+        val s = _uiState.value
+        if (!s.repeatOpen) return
+        val orig = repeatBase ?: return
+        val baseNodes = repeatBaseNodes ?: return
+        val result = SpacingMath.stepAndRepeat(
+            box = nodeBox(orig),
+            dx = s.repeatDx,
+            dy = s.repeatDy,
+            countX = s.repeatCountX,
+            countY = repeatCountYNow(s),
+            maxCopies = SpacingMath.MAX_LIVE_COPIES
+        )
+        if (!result.ok) {
+            announce(result.error ?: "Cannot repeat")
+            return
+        }
+        if (result.copies.isEmpty()) {
+            announce("No copies to add")
+            return
+        }
+        val copies = result.copies.map { c -> newCopyNode(orig, c.dx, c.dy) }
+        resetRepeatSession()
+        // One undo step removes every copy: snapshot the state without preview copies.
+        _uiState.update { it.copy(nodes = baseNodes) }
+        pushSnapshot()
+        _uiState.update {
+            it.copy(
+                nodes = baseNodes + copies,
+                selectedIds = copies.map { c -> c.id },
+                repeatOpen = false,
+                repeatError = null,
+                repeatNote = null,
+                repeatAppliedCopies = copies.size,
+                editingTextNodeId = null
+            )
+        }
+        val msg = if (result.capped) "${copies.size} copies added, limited to ${SpacingMath.MAX_LIVE_COPIES}"
+        else "${copies.size} copies added"
+        announce(msg, undoable = true)
+    }
+
+    /** Closes the repeat section and removes the preview copies. */
+    fun cancelRepeat() {
+        if (!_uiState.value.repeatOpen) return
+        val baseNodes = repeatBaseNodes
+        resetRepeatSession()
+        _uiState.update {
+            it.copy(
+                nodes = baseNodes ?: it.nodes,
+                repeatOpen = false,
+                repeatError = null,
+                repeatNote = null,
+                repeatAppliedCopies = 0
+            )
+        }
     }
 
     fun announce(msg: String, undoable: Boolean = false) {
@@ -448,6 +817,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun undo() {
+        if (_uiState.value.repeatOpen) cancelRepeat()
+        if (_uiState.value.spacingOpen) cancelSpacing()
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
         redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
@@ -469,6 +840,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun redo() {
+        if (_uiState.value.repeatOpen) cancelRepeat()
+        if (_uiState.value.spacingOpen) cancelSpacing()
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
         undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups))
@@ -1206,6 +1579,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectNodes(ids: List<String>) {
+        if (_uiState.value.repeatOpen) cancelRepeat()
+        if (_uiState.value.spacingOpen) cancelSpacing()
         _uiState.update { s ->
             val expanded = ids.flatMap { id ->
                 val gid = s.nodes.firstOrNull { it.id == id }?.groupId
@@ -1406,6 +1781,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun commitLiveNodeMutation(recordHistory: Boolean, transform: (List<SceneNode>) -> List<SceneNode>) {
+        val s0 = _uiState.value
+        val orig = repeatBase
+        val base = repeatBaseNodes
+        if (s0.repeatOpen && s0.repeatLive && orig != null && base != null) {
+            // Step and repeat live mode: dragging the object on the board sets the
+            // offset and the copies follow; the original returns to its place.
+            val moved = transform(base).firstOrNull { it.id == orig.id }
+            if (moved != null) {
+                val dx = moved.x - orig.x
+                val dy = moved.y - orig.y
+                if (dx != 0f || dy != 0f) {
+                    _uiState.update { it.copy(repeatDx = dx, repeatDy = dy) }
+                    refreshRepeatPreview()
+                    return
+                }
+            }
+        }
         if (recordHistory) pushSnapshot()
         _uiState.update { s -> s.copy(nodes = transform(s.nodes)) }
     }

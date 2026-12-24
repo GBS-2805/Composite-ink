@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.AlignVerticalBottom
 import androidx.compose.material.icons.rounded.AlignVerticalCenter
 import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material.icons.rounded.Widgets
@@ -262,6 +263,7 @@ fun SelectionActionBar(
     onPasteStyle: (() -> Unit)? = null,
     nudgePadActive: Boolean = false,
     onToggleNudgePad: (() -> Unit)? = null,
+    onOpenRepeat: (() -> Unit)? = null,
     leadLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
@@ -311,6 +313,9 @@ fun SelectionActionBar(
                 }
             }
             SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true)
+                if (onOpenRepeat != null) {
+                    SelectionActionItem("Repeat", Icons.Rounded.GridView, "Step and repeat", "sel_action_repeat", ink, onOpenRepeat)
+                }
             if (onPickFill != null) {
                 val swatchHex = currentFillHex?.takeIf { it.startsWith("#") } ?: "#6366F1"
                 val swatchColor = com.example.inkstudio.ui.theme.parseHexColor(swatchHex, MaterialTheme.colorScheme.primary)
@@ -455,6 +460,8 @@ fun MultiSelectQuickEditBar(
     onMatchWidth: () -> Unit,
     onMatchHeight: () -> Unit,
     onGroup: () -> Unit,
+    onOpenSpacing: (() -> Unit)? = null,
+    onOpenRepeat: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (selectedCount < 2) return
@@ -493,6 +500,32 @@ fun MultiSelectQuickEditBar(
                     .padding(start = 8.dp, end = 6.dp)
                     .testTag("multi_sel_count")
             )
+            if (onOpenSpacing != null) {
+                SelectionActionItem(
+                    label = "Space",
+                    icon = Icons.Rounded.Straighten,
+                    description = "Even spacing of selected layers",
+                    tag = "multi_sel_space",
+                    ink = accent,
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onOpenSpacing()
+                    }
+                )
+            }
+            if (onOpenRepeat != null) {
+                SelectionActionItem(
+                    label = "Repeat",
+                    icon = Icons.Rounded.GridView,
+                    description = "Step and repeat selected layers",
+                    tag = "multi_sel_repeat",
+                    ink = accent,
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onOpenRepeat()
+                    }
+                )
+            }
             Box {
                 SelectionActionItem(
                     label = "Align",

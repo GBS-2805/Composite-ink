@@ -80,12 +80,7 @@ object ProjectStore {
 
     fun save(context: Context, snapshot: ProjectSnapshot) {
         val file = File(context.filesDir, FILE_NAME)
-        val tmp = File(context.filesDir, "$FILE_NAME.tmp")
-        runCatching {
-            tmp.writeText(encode(snapshot))
-            if (file.exists()) file.delete()
-            tmp.renameTo(file)
-        }
+        BoardStore.writeAtomically(file, encode(snapshot))
     }
 
     fun load(context: Context): ProjectSnapshot? {
