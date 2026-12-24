@@ -1350,7 +1350,7 @@ class CanvasGestureMachine {
                         val nextNodes = st.initialNodes.map { n ->
                             if (n.id != init.id) n
                             else {
-                                val scaledAnchors = n.anchors?.map { a ->
+                                fun scaleAnchors(list: List<PathAnchor>?) = list?.map { a ->
                                     a.copy(
                                         x = a.x * scaleRatioX,
                                         y = a.y * scaleRatioY,
@@ -1365,7 +1365,8 @@ class CanvasGestureMachine {
                                     y = y,
                                     width = width,
                                     height = height,
-                                    anchors = scaledAnchors,
+                                    anchors = scaleAnchors(n.anchors),
+                                    extraContours = n.extraContours?.map { contour -> scaleAnchors(contour) ?: contour },
                                     fontSize = textFs ?: n.fontSize
                                 )
                             }

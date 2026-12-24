@@ -232,216 +232,676 @@ object FigmaBridge {
         val text = svgRaw.trim()
         if (!text.contains("<")) return emptyList()
         val nodes = mutableListOf<SceneNode>()
+        var seq = 0
 
-        try {
-            val factory = XmlPullParserFactory.newInstance()
-            val parser = factory.newPullParser()
-            parser.setInput(StringReader(text))
-            var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG) {
-                    when (parser.name.lowercase()) {
-                        "rect" -> {
-                            val x = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 40f
-                            val y = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 40f
-                            val w = max(8f, parser.getAttributeValue(null, "width")?.toFloatOrNull() ?: 120f)
-                            val h = max(8f, parser.getAttributeValue(null, "height")?.toFloatOrNull() ?: 90f)
-                            val rx = parser.getAttributeValue(null, "rx")?.toFloatOrNull() ?: 0f
-                            val fill = parser.getAttributeValue(null, "fill")?.takeIf { it != "none" } ?: "#EB631B"
-                            val stroke = parser.getAttributeValue(null, "stroke")?.takeIf { it != "none" } ?: "transparent"
-                            val sw = parser.getAttributeValue(null, "stroke-width")?.toFloatOrNull() ?: 0f
-                            nodes.add(
-                                SceneNode(
-                                    id = VectorMath.uid("svg"),
-                                    name = "SVG Rect",
-                                    type = NodeType.RECT,
-                                    x = x,
-                                    y = y,
-                                    width = w,
-                                    height = h,
-                                    fill = FillValue(fill),
-                                    strokeHex = stroke,
-                                    strokeWidth = sw,
-                                    cornerRadius = rx
-                                )
-                            )
+        val doc = try {
+            val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            factory.isNamespaceAware = true
+            val builder = factory.newDocumentBuilder()
+            builder.parse(org.xml.sax.InputSource(java.io.StringReader(text)))
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        val svgEl = doc.getElementsByTagName("svg").item(0) as? org.w3c.dom.Element ?: return emptyList()
+
+        val gradients = mutableMapOf<String, String>()
+        val allEls = svgEl.getElementsByTagName("*")
+        for (i in 0 until allEls.length) {
+            val el = allEls.item(i) as? org.w3c.dom.Element ?: continue
+            val tag = el.tagName.lowercase()
+            if (tag == "lineargradient" || tag == "radialgradient") {
+                val stops = el.getElementsByTagName("stop")
+                for (s in 0 until stops.length) {
+                    val st = stops.item(s) as? org.w3c.dom.Element ?: continue
+                    val sc = st.getAttribute("stop-color").takeIf { it.isNotBlank() }
+                        ?: run {
+                            val style = st.getAttribute("style")
+                            Regex("stop-color\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE).find(style)?.groupValues?.get(1)?.trim()
                         }
-                        "circle" -> {
-                            val cx = parser.getAttributeValue(null, "cx")?.toFloatOrNull() ?: 100f
-                            val cy = parser.getAttributeValue(null, "cy")?.toFloatOrNull() ?: 100f
-                            val r = max(4f, parser.getAttributeValue(null, "r")?.toFloatOrNull() ?: 48f)
-                            val fill = parser.getAttributeValue(null, "fill")?.takeIf { it != "none" } ?: "#2563EB"
-                            nodes.add(
-                                SceneNode(
-                                    id = VectorMath.uid("svg"),
-                                    name = "SVG Circle",
-                                    type = NodeType.ELLIPSE,
-                                    x = cx - r,
-                                    y = cy - r,
-                                    width = r * 2f,
-                                    height = r * 2f,
-                                    fill = FillValue(fill)
-                                )
-                            )
-                        }
-                        "ellipse" -> {
-                            val cx = parser.getAttributeValue(null, "cx")?.toFloatOrNull() ?: 100f
-                            val cy = parser.getAttributeValue(null, "cy")?.toFloatOrNull() ?: 100f
-                            val rx = max(4f, parser.getAttributeValue(null, "rx")?.toFloatOrNull() ?: 60f)
-                            val ry = max(4f, parser.getAttributeValue(null, "ry")?.toFloatOrNull() ?: 40f)
-                            val fill = parser.getAttributeValue(null, "fill")?.takeIf { it != "none" } ?: "#59B8EB"
-                            nodes.add(
-                                SceneNode(
-                                    id = VectorMath.uid("svg"),
-                                    name = "SVG Ellipse",
-                                    type = NodeType.ELLIPSE,
-                                    x = cx - rx,
-                                    y = cy - ry,
-                                    width = rx * 2f,
-                                    height = ry * 2f,
-                                    fill = FillValue(fill)
-                                )
-                            )
-                        }
-                        "path" -> {
-                            val d = parser.getAttributeValue(null, "d").orEmpty()
-                            val fill = parser.getAttributeValue(null, "fill")?.takeIf { it != "none" } ?: "#EB631B"
-                            val stroke = parser.getAttributeValue(null, "stroke")?.takeIf { it != "none" } ?: "transparent"
-                            val sw = parser.getAttributeValue(null, "stroke-width")?.toFloatOrNull() ?: 2f
-                            parseSvgPathData(d, fill, stroke, sw)?.let { nodes.add(it) }
-                        }
-                        "polygon", "polyline" -> {
-                            val rawPts = parser.getAttributeValue(null, "points").orEmpty()
-                            val nums = Regex("[-+]?[0-9]*\\.?[0-9]+").findAll(rawPts).mapNotNull { it.value.toFloatOrNull() }.toList()
-                            if (nums.size >= 4) {
-                                val anchors = mutableListOf<PathAnchor>()
-                                for (i in 0 until nums.size - 1 step 2) {
-                                    anchors.add(PathAnchor(VectorMath.uid("a"), nums[i], nums[i + 1], nums[i], nums[i + 1], nums[i], nums[i + 1], AnchorMode.CORNER))
-                                }
-                                val minX = anchors.minOf { it.x }
-                                val minY = anchors.minOf { it.y }
-                                val maxX = anchors.maxOf { it.x }
-                                val maxY = anchors.maxOf { it.y }
-                                val fill = parser.getAttributeValue(null, "fill")?.takeIf { it != "none" } ?: "#EB631B"
-                                nodes.add(
-                                    VectorMath.normalizeNodeFromAnchors(
-                                        SceneNode(
-                                            id = VectorMath.uid("svg"),
-                                            name = "SVG Polygon",
-                                            type = NodeType.PATH,
-                                            x = 0f,
-                                            y = 0f,
-                                            width = max(8f, maxX - minX),
-                                            height = max(8f, maxY - minY),
-                                            fill = FillValue(fill),
-                                            anchors = anchors,
-                                            closed = parser.name.equals("polygon", ignoreCase = true)
-                                        )
-                                    )
-                                )
-                            }
-                        }
-                        "text" -> {
-                            val x = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 40f
-                            val y = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 60f
-                            val fill = parser.getAttributeValue(null, "fill") ?: "#F4EFE6"
-                            val fontSize = parser.getAttributeValue(null, "font-size")?.replace("px", "")?.toFloatOrNull() ?: 20f
-                            val content = parser.nextText().trim().ifBlank { "SVG Text" }
-                            nodes.add(
-                                SceneNode(
-                                    id = VectorMath.uid("svg"),
-                                    name = content.take(20),
-                                    type = NodeType.TEXT,
-                                    x = x,
-                                    y = y,
-                                    width = max(80f, content.length * fontSize * 0.6f),
-                                    height = fontSize * 1.4f,
-                                    fill = FillValue(fill),
-                                    text = content,
-                                    fontSize = fontSize
-                                )
-                            )
-                        }
+                    if (!sc.isNullOrBlank()) {
+                        val id = el.getAttribute("id")
+                        if (id.isNotBlank()) gradients[id] = sc.trim()
+                        break
                     }
                 }
-                event = parser.next()
             }
-        } catch (_: Throwable) {
-            return nodes
         }
+
+        val idMap = mutableMapOf<String, org.w3c.dom.Element>()
+        val svgId = svgEl.getAttribute("id")
+        if (svgId.isNotBlank()) idMap[svgId] = svgEl
+        for (i in 0 until allEls.length) {
+            val el = allEls.item(i) as? org.w3c.dom.Element ?: continue
+            val id = el.getAttribute("id")
+            if (id.isNotBlank()) idMap[id] = el
+        }
+
+        val classRules = mutableMapOf<String, MutableMap<String, String>>()
+        val styleNodes = svgEl.getElementsByTagName("style")
+        for (i in 0 until styleNodes.length) {
+            val st = styleNodes.item(i) as? org.w3c.dom.Element ?: continue
+            val css = st.textContent ?: ""
+            val re = Regex("\\.([\\w-]+)\\s*\\{([^}]*)\\}")
+            re.findAll(css).forEach { m ->
+                val decls = mutableMapOf<String, String>()
+                m.groupValues[2].split(';').forEach { d ->
+                    val idx = d.indexOf(':')
+                    if (idx > 0) decls[d.substring(0, idx).trim()] = d.substring(idx + 1).trim()
+                }
+                val cls = m.groupValues[1]
+                val prev = classRules.getOrPut(cls) { mutableMapOf() }
+                prev.putAll(decls)
+            }
+        }
+
+        data class Mat(val a: Float, val b: Float, val c: Float, val d: Float, val e: Float, val f: Float)
+        val IDENT = Mat(1f, 0f, 0f, 1f, 0f, 0f)
+        fun matMul(m: Mat, n: Mat): Mat = Mat(
+            m.a * n.a + m.c * n.b,
+            m.b * n.a + m.d * n.b,
+            m.a * n.c + m.c * n.d,
+            m.b * n.c + m.d * n.d,
+            m.a * n.e + m.c * n.f + m.e,
+            m.b * n.e + m.d * n.f + m.f
+        )
+        fun matPt(m: Mat, x: Float, y: Float): Pair<Float, Float> =
+            Pair(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f)
+        fun parseTransform(attr: String?): Mat {
+            if (attr.isNullOrBlank()) return IDENT
+            var m: Mat = IDENT
+            val re = Regex("(matrix|translate|scale|rotate|skewX|skewY)\\s*\\(([^)]*)\\)")
+            re.findAll(attr).forEach { match ->
+                val args = Regex("[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(match.groupValues[2]).map { it.value.toFloatOrNull() ?: 0f }.toList()
+                val kind = match.groupValues[1]
+                var op: Mat = IDENT
+                when (kind) {
+                    "matrix" -> if (args.size >= 6) op = Mat(args[0], args[1], args[2], args[3], args[4], args[5])
+                    "translate" -> if (args.size >= 1) op = Mat(1f, 0f, 0f, 1f, args[0], if (args.size > 1) args[1] else 0f)
+                    "scale" -> if (args.size >= 1) op = Mat(args[0], 0f, 0f, if (args.size > 1) args[1] else args[0], 0f, 0f)
+                    "rotate" -> if (args.size >= 1) {
+                        val ang = Math.toRadians(args[0].toDouble())
+                        val cos = Math.cos(ang).toFloat()
+                        val sin = Math.sin(ang).toFloat()
+                        if (args.size >= 3) {
+                            val cx = args[1]; val cy = args[2]
+                            op = Mat(cos, sin, -sin, cos, cx - (cos * cx - sin * cy), cy - (sin * cx + cos * cy))
+                        } else {
+                            op = Mat(cos, sin, -sin, cos, 0f, 0f)
+                        }
+                    }
+                    "skewX" -> if (args.size >= 1) {
+                        val t = Math.tan(Math.toRadians(args[0].toDouble())).toFloat()
+                        op = Mat(1f, 0f, t, 1f, 0f, 0f)
+                    }
+                    "skewY" -> if (args.size >= 1) {
+                        val t = Math.tan(Math.toRadians(args[0].toDouble())).toFloat()
+                        op = Mat(1f, t, 0f, 1f, 0f, 0f)
+                    }
+                }
+                m = matMul(m, op)
+            }
+            return m
+        }
+        fun axisAligned(m: Mat): Boolean = Math.abs(m.b) < 1e-9f && Math.abs(m.c) < 1e-9f
+        fun resolvePaint(el: org.w3c.dom.Element): Triple<String?, String?, Float?> {
+            val inline = mutableMapOf<String, String>()
+            val styleAttr = el.getAttribute("style")
+            if (styleAttr.isNotBlank()) styleAttr.split(';').forEach { d ->
+                val idx = d.indexOf(':')
+                if (idx > 0) inline[d.substring(0, idx).trim()] = d.substring(idx + 1).trim()
+            }
+            val fromClass = mutableMapOf<String, String>()
+            el.getAttribute("class").split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { c ->
+                classRules[c]?.let { fromClass.putAll(it) }
+            }
+            fun styled(name: String): String? = inline[name] ?: fromClass[name]
+            fun inherited(name: String): String? {
+                var p: org.w3c.dom.Node? = el.parentNode
+                while (p != null && p is org.w3c.dom.Element && p.tagName.lowercase() != "svg") {
+                    val v = p.getAttribute(name)
+                    if (v.isNotBlank()) return v
+                    p = p.parentNode
+                }
+                return null
+            }
+            fun grad(v: String?): String? {
+                if (v.isNullOrBlank()) return null
+                val mm = Regex("url\\(\\s*['\"]?#([^'\")\\s]+)").find(v)
+                if (mm != null) return gradients[mm.groupValues[1]] ?: "#8a8a92"
+                return v
+            }
+            val fillRaw = styled("fill") ?: el.getAttribute("fill").takeIf { it.isNotBlank() } ?: inherited("fill")
+            val strokeRaw = styled("stroke") ?: el.getAttribute("stroke").takeIf { it.isNotBlank() } ?: inherited("stroke")
+            val swRaw = styled("stroke-width") ?: el.getAttribute("stroke-width").takeIf { it.isNotBlank() } ?: inherited("stroke-width")
+            return Triple(grad(fillRaw), grad(strokeRaw), swRaw?.toFloatOrNull())
+        }
+
+        val SKIP_TAGS = setOf("defs", "style", "title", "desc", "metadata", "clippath", "lineargradient", "radialgradient", "pattern", "mask", "filter", "marker")
+
+        fun resolveFillRule(el: org.w3c.dom.Element): String {
+            val styleAttr = el.getAttribute("style")
+            Regex("(?:^|;)\\s*fill-rule\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE).find(styleAttr)?.let {
+                return it.groupValues[1].trim().lowercase()
+            }
+            val fromClass = el.getAttribute("class").split(Regex("\\s+")).filter { it.isNotBlank() }
+                .firstNotNullOfOrNull { c -> classRules[c]?.get("fill-rule") }
+            if (!fromClass.isNullOrBlank()) return fromClass.trim().lowercase()
+            val attr = el.getAttribute("fill-rule")
+            if (attr.isNotBlank()) return attr.trim().lowercase()
+            var p: org.w3c.dom.Node? = el.parentNode
+            while (p != null && p is org.w3c.dom.Element) {
+                val v = p.getAttribute("fill-rule")
+                if (v.isNotBlank()) return v.trim().lowercase()
+                p = p.parentNode
+            }
+            return "nonzero"
+        }
+
+        fun pushNode(n: SceneNode) { nodes.add(n); seq++ }
+        fun svgPathDToSubpaths(d: String): List<Pair<MutableList<PathAnchor>, Boolean>> {
+            val subpaths = mutableListOf<Pair<MutableList<PathAnchor>, Boolean>>()
+            val anchors = mutableListOf<PathAnchor>()
+            var closed = false
+            val tokens = Regex("[a-zA-Z]|[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(d).map { it.value }.toList()
+            var i = 0
+            var cx = 0f; var cy = 0f; var sx = 0f; var sy = 0f
+            var cmd = ""
+            var rel = false
+            var lastQCtrl: Pair<Float, Float>? = null
+            fun addAnchor(x: Float, y: Float): PathAnchor {
+                val a = PathAnchor(VectorMath.uid("a"), x, y, x, y, x, y, AnchorMode.CORNER)
+                anchors.add(a)
+                return a
+            }
+            fun nextNums(n: Int): MutableList<Float> {
+                val out = mutableListOf<Float>()
+                while (out.size < n && i < tokens.size && Regex("^[-+0-9.eE]").containsMatchIn(tokens[i])) {
+                    tokens[i].toFloatOrNull()?.let { out.add(it) }
+                    i++
+                }
+                return out
+            }
+            fun relPt(v: Float, isX: Boolean): Float = if (rel) (if (isX) cx + v else cy + v) else v
+
+            fun arcToCubic(x1: Float, y1: Float, rxIn: Float, ryIn: Float, phiDeg: Float, largeArc: Int, sweep: Int, x2: Float, y2: Float): List<Array<Float>> {
+                val segs = mutableListOf<Array<Float>>()
+                var rx = Math.abs(rxIn); var ry = Math.abs(ryIn)
+                if (rx == 0f || ry == 0f || (x1 == x2 && y1 == y2)) {
+                    segs.add(arrayOf(x1, y1, x2, y2, x2, y2))
+                    return segs
+                }
+                val phi = Math.toRadians(phiDeg.toDouble())
+                val cosPhi = Math.cos(phi); val sinPhi = Math.sin(phi)
+                val dx2 = (x1 - x2) / 2.0; val dy2 = (y1 - y2) / 2.0
+                val x1p = cosPhi * dx2 + sinPhi * dy2
+                val y1p = -sinPhi * dx2 + cosPhi * dy2
+                var lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
+                if (lambda > 1) {
+                    val s = Math.sqrt(lambda)
+                    rx *= s.toFloat(); ry *= s.toFloat()
+                }
+                val sign = if (largeArc != sweep) 1 else -1
+                val den = rx * rx * y1p * y1p + ry * ry * x1p * x1p
+                val co = if (den > 0) sign * Math.sqrt(Math.max(0.0, (rx * rx * ry * ry - den) / den)) else 0.0
+                val cxp = (co * rx * y1p) / ry
+                val cyp = (-co * ry * x1p) / rx
+                val ccx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2.0
+                val ccy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2.0
+                val theta1 = Math.atan2((y1p - cyp) / ry, (x1p - cxp) / rx)
+                val theta2 = Math.atan2((-y1p - cyp) / ry, (-x1p - cxp) / rx)
+                var dTheta = theta2 - theta1
+                if (sweep == 0 && dTheta > 0) dTheta -= 2 * Math.PI
+                else if (sweep == 1 && dTheta < 0) dTheta += 2 * Math.PI
+                val nSegs = maxOf(1, Math.ceil(Math.abs(dTheta) / (Math.PI / 2)).toInt())
+                val delta = dTheta / nSegs
+                val t = (4.0 / 3.0) * Math.tan(delta / 4.0)
+                for (k in 0 until nSegs) {
+                    val th1 = theta1 + k * delta
+                    val th2 = th1 + delta
+                    val px1 = ccx + rx * Math.cos(th1) * cosPhi - ry * Math.sin(th1) * sinPhi
+                    val py1 = ccy + rx * Math.cos(th1) * sinPhi + ry * Math.sin(th1) * cosPhi
+                    val px2 = ccx + rx * Math.cos(th2) * cosPhi - ry * Math.sin(th2) * sinPhi
+                    val py2 = ccy + rx * Math.cos(th2) * sinPhi + ry * Math.sin(th2) * cosPhi
+                    val d1x = (-rx * Math.sin(th1) * cosPhi - ry * Math.cos(th1) * sinPhi) * t
+                    val d1y = (-rx * Math.sin(th1) * sinPhi + ry * Math.cos(th1) * cosPhi) * t
+                    val d2x = (-rx * Math.sin(th2) * cosPhi - ry * Math.cos(th2) * sinPhi) * t
+                    val d2y = (-rx * Math.sin(th2) * sinPhi + ry * Math.cos(th2) * cosPhi) * t
+                    segs.add(arrayOf(
+                        (px1 + d1x).toFloat(), (py1 + d1y).toFloat(),
+                        (px2 - d2x).toFloat(), (py2 - d2y).toFloat(),
+                        px2.toFloat(), py2.toFloat()
+                    ))
+                }
+                return segs
+            }
+
+            while (i < tokens.size) {
+                val t = tokens[i]
+                if (Regex("[a-zA-Z]").matches(t)) { cmd = t; i++ }
+                rel = cmd == cmd.lowercase()
+                val C = cmd.uppercase()
+                when (C) {
+                    "M" -> {
+                        val n = nextNums(2)
+                        if (n.size < 2) break
+                        if (anchors.isNotEmpty()) {
+                            subpaths.add(Pair(anchors.toMutableList(), closed))
+                            anchors.clear()
+                            closed = false
+                        }
+                        val px = relPt(n[0], true); val py = relPt(n[1], false)
+                        addAnchor(px, py)
+                        sx = px; sy = py; cx = px; cy = py
+                        lastQCtrl = null
+                        cmd = if (rel) "l" else "L"
+                    }
+                    "L" -> {
+                        val n = nextNums(2)
+                        if (n.size < 2) break
+                        val px = relPt(n[0], true); val py = relPt(n[1], false)
+                        addAnchor(px, py)
+                        cx = px; cy = py
+                        lastQCtrl = null
+                    }
+                    "H" -> {
+                        val n = nextNums(1)
+                        if (n.size < 1) break
+                        val px = relPt(n[0], true)
+                        addAnchor(px, cy)
+                        cx = px
+                        lastQCtrl = null
+                    }
+                    "V" -> {
+                        val n = nextNums(1)
+                        if (n.size < 1) break
+                        val py = relPt(n[0], false)
+                        addAnchor(cx, py)
+                        cy = py
+                        lastQCtrl = null
+                    }
+                    "C" -> {
+                        val n = nextNums(6)
+                        if (n.size < 6) break
+                        val x1 = relPt(n[0], true); val y1 = relPt(n[1], false)
+                        val x2 = relPt(n[2], true); val y2 = relPt(n[3], false)
+                        val px = relPt(n[4], true); val py = relPt(n[5], false)
+                        val prev = anchors.lastOrNull()
+                        if (prev != null && anchors.isNotEmpty()) { anchors[anchors.lastIndex] = prev.copy(outX = x1, outY = y1, mode = AnchorMode.SMOOTH) }
+                        addAnchor(px, py)
+                        anchors[anchors.lastIndex] = anchors.last().copy(inX = x2, inY = y2, mode = AnchorMode.SMOOTH)
+                        cx = px; cy = py
+                        lastQCtrl = null
+                    }
+                    "S" -> {
+                        val n = nextNums(4)
+                        if (n.size < 4) break
+                        val prev = anchors.lastOrNull()
+                        val x1 = prev?.let { 2 * it.x - it.outX } ?: cx
+                        val y1 = prev?.let { 2 * it.y - it.outY } ?: cy
+                        val x2 = relPt(n[0], true); val y2 = relPt(n[1], false)
+                        val px = relPt(n[2], true); val py = relPt(n[3], false)
+                        if (prev != null && anchors.isNotEmpty()) { anchors[anchors.lastIndex] = prev.copy(outX = x1, outY = y1, mode = AnchorMode.SMOOTH) }
+                        addAnchor(px, py)
+                        anchors[anchors.lastIndex] = anchors.last().copy(inX = x2, inY = y2, mode = AnchorMode.SMOOTH)
+                        cx = px; cy = py
+                        lastQCtrl = null
+                    }
+                    "Q" -> {
+                        val n = nextNums(4)
+                        if (n.size < 4) break
+                        val qx = relPt(n[0], true); val qy = relPt(n[1], false)
+                        val px = relPt(n[2], true); val py = relPt(n[3], false)
+                        val c1x = cx + (qx - cx) * 2f / 3f; val c1y = cy + (qy - cy) * 2f / 3f
+                        val c2x = px + (qx - px) * 2f / 3f; val c2y = py + (qy - py) * 2f / 3f
+                        lastQCtrl = Pair(qx, qy)
+                        val prev = anchors.lastOrNull()
+                        if (prev != null && anchors.isNotEmpty()) { anchors[anchors.lastIndex] = prev.copy(outX = c1x, outY = c1y, mode = AnchorMode.SMOOTH) }
+                        addAnchor(px, py)
+                        anchors[anchors.lastIndex] = anchors.last().copy(inX = c2x, inY = c2y, mode = AnchorMode.SMOOTH)
+                        cx = px; cy = py
+                    }
+                    "T" -> {
+                        val n = nextNums(2)
+                        if (n.size < 2) break
+                        val px = relPt(n[0], true); val py = relPt(n[1], false)
+                        val qx = lastQCtrl?.let { 2 * cx - it.first } ?: cx
+                        val qy = lastQCtrl?.let { 2 * cy - it.second } ?: cy
+                        val c1x = cx + (qx - cx) * 2f / 3f; val c1y = cy + (qy - cy) * 2f / 3f
+                        val c2x = px + (qx - px) * 2f / 3f; val c2y = py + (qy - py) * 2f / 3f
+                        val prev = anchors.lastOrNull()
+                        if (prev != null && anchors.isNotEmpty()) { anchors[anchors.lastIndex] = prev.copy(outX = c1x, outY = c1y, mode = AnchorMode.SMOOTH) }
+                        addAnchor(px, py)
+                        anchors[anchors.lastIndex] = anchors.last().copy(inX = c2x, inY = c2y, mode = AnchorMode.SMOOTH)
+                        lastQCtrl = Pair(qx, qy)
+                        cx = px; cy = py
+                    }
+                    "A" -> {
+                        val n = nextNums(7)
+                        if (n.size < 7) break
+                        val ex = if (rel) cx + n[5] else n[5]
+                        val ey = if (rel) cy + n[6] else n[6]
+                        val segs = arcToCubic(cx, cy, n[0], n[1], n[2], n[3].toInt(), n[4].toInt(), ex, ey)
+                        for (s in segs) {
+                            val prev = anchors.lastOrNull()
+                            if (prev != null && anchors.isNotEmpty()) { anchors[anchors.lastIndex] = prev.copy(outX = s[0], outY = s[1], mode = AnchorMode.SMOOTH) }
+                            addAnchor(s[4], s[5])
+                            anchors[anchors.lastIndex] = anchors.last().copy(inX = s[2], inY = s[3], mode = AnchorMode.SMOOTH)
+                        }
+                        cx = ex; cy = ey
+                        lastQCtrl = null
+                    }
+                    "Z" -> {
+                        closed = true
+                        cx = sx; cy = sy
+                        lastQCtrl = null
+                    }
+                    else -> i++
+                }
+            }
+            if (anchors.isNotEmpty()) subpaths.add(Pair(anchors.toMutableList(), closed))
+            return subpaths
+        }
+        fun walk(el: org.w3c.dom.Element, m: Mat, groupOpacity: Float, ctxFill: String? = null, ctxStroke: String? = null, ctxSw: Float? = null, depth: Int = 0) {
+            val tag = el.tagName.lowercase()
+            if (SKIP_TAGS.contains(tag)) return
+            val elM = matMul(m, parseTransform(el.getAttribute("transform")))
+            val paints = resolvePaint(el)
+            val opacity = (groupOpacity * (el.getAttribute("opacity").toFloatOrNull() ?: 1f)).coerceIn(0f, 1f)
+            val fillRaw = paints.first?.takeIf { it != "inherit" } ?: ctxFill
+            val strokeRaw = paints.second?.takeIf { it != "inherit" } ?: ctxStroke
+            val swRaw = paints.third ?: ctxSw
+            val fillV = if (fillRaw.isNullOrBlank() || fillRaw == "none") "transparent" else fillRaw
+            val strokeV = if (strokeRaw.isNullOrBlank() || strokeRaw == "none") "transparent" else strokeRaw
+            val swV = if (strokeV != "transparent") maxOf(1f, swRaw ?: 0f) else 0f
+
+            if (tag == "use") {
+                if (depth > 10) return
+                val href = el.getAttribute("href").takeIf { it.isNotBlank() }
+                    ?: el.getAttributeNS("http://www.w3.org/1999/xlink", "href").takeIf { it.isNotBlank() }
+                    ?: el.getAttribute("xlink:href").takeIf { it.isNotBlank() }
+                if (href != null && href.startsWith("#")) {
+                    val ref = idMap[href.substring(1)]
+                    if (ref != null && ref !== el) {
+                        val ux = el.getAttribute("x").toFloatOrNull() ?: 0f
+                        val uy = el.getAttribute("y").toFloatOrNull() ?: 0f
+                        val useM = matMul(elM, Mat(1f, 0f, 0f, 1f, ux, uy))
+                        walk(ref, useM, opacity, fillV, strokeV, swRaw, depth + 1)
+                    }
+                }
+                return
+            }
+
+            if (tag == "g" || tag == "svg" || tag == "a" || tag == "switch" || tag == "symbol") {
+                val kids = el.childNodes
+                for (k in 0 until kids.length) {
+                    val node = kids.item(k)
+                    if (node is org.w3c.dom.Element) walk(node, elM, opacity, fillV, strokeV, swRaw, depth)
+                }
+                return
+            }
+
+            when (tag) {
+                "path" -> {
+                    val d = el.getAttribute("d")
+                    if (d.isBlank()) return
+                    val subpaths = svgPathDToSubpaths(d).map { sub ->
+                        val pts = sub.first.map { a ->
+                            val p = matPt(elM, a.x, a.y)
+                            val pi = matPt(elM, a.inX, a.inY)
+                            val po = matPt(elM, a.outX, a.outY)
+                            a.copy(x = p.first, y = p.second, inX = pi.first, inY = pi.second, outX = po.first, outY = po.second)
+                        }
+                        sub.second to pts
+                    }.filter { it.second.size >= 2 }
+                    if (subpaths.isEmpty()) return
+                    val baseName = el.getAttribute("id").takeIf { it.isNotBlank() }
+                    var minX = Float.POSITIVE_INFINITY; var minY = Float.POSITIVE_INFINITY
+                    var maxX = Float.NEGATIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
+                    for ((_, pts) in subpaths) for (a in pts) {
+                        minX = minOf(minX, a.x); maxX = maxOf(maxX, a.x); minY = minOf(minY, a.y); maxY = maxOf(maxY, a.y)
+                    }
+                    val x0 = minX; val y0 = minY
+                    val w = maxOf(12f, maxX - minX); val h = maxOf(12f, maxY - minY)
+                    fun local(pts: List<PathAnchor>) = pts.map { a ->
+                        a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0)
+                    }
+                    // One node keeps all subpaths of this <path>: contours stay unjoined, and a nested
+                    // contour still cuts a hole through its parent instead of filling over it.
+                    val mainIdx = subpaths.indices.maxByOrNull { idx ->
+                        val pts = subpaths[idx].second
+                        (pts.maxOf { it.x } - pts.minOf { it.x }) * (pts.maxOf { it.y } - pts.minOf { it.y })
+                    } ?: 0
+                    val main = subpaths[mainIdx]
+                    val extras = subpaths.filterIndexed { idx, _ -> idx != mainIdx }.map { local(it.second) }
+                    val hasFill = fillV != "transparent"
+                    val anyClosed = subpaths.any { it.first }
+                    pushNode(SceneNode(
+                        id = VectorMath.uid("svg"),
+                        name = baseName ?: "Vector Path ${seq + 1}",
+                        type = NodeType.PATH,
+                        x = x0, y = y0, width = w, height = h,
+                        fill = FillValue(fillV),
+                        strokeHex = strokeV,
+                        strokeWidth = swV,
+                        opacity = opacity,
+                        anchors = local(main.second),
+                        anchorsModified = true,
+                        closed = if (subpaths.size > 1) (hasFill || anyClosed) else main.first,
+                        extraContours = extras.takeIf { it.isNotEmpty() },
+                        evenOddFill = extras.isNotEmpty() && resolveFillRule(el) == "evenodd"
+                    ))
+                }
+                "rect" -> {
+                    val rx0 = el.getAttribute("x").toFloatOrNull() ?: 0f
+                    val ry0 = el.getAttribute("y").toFloatOrNull() ?: 0f
+                    val rw = el.getAttribute("width").toFloatOrNull() ?: 0f
+                    val rh = el.getAttribute("height").toFloatOrNull() ?: 0f
+                    if (rw <= 0 || rh <= 0) return
+                    val rcorr = el.getAttribute("rx").toFloatOrNull() ?: 0f
+                    val name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Rect ${seq + 1}"
+                    if (axisAligned(elM)) {
+                        val p = matPt(elM, rx0, ry0)
+                        val ax = Math.abs(elM.a); val ay = Math.abs(elM.d)
+                        val x0 = if (elM.a < 0) p.first - ax * rw else p.first
+                        val y0 = if (elM.d < 0) p.second - ay * rh else p.second
+                        pushNode(SceneNode(
+                            id = VectorMath.uid("svg"),
+                            name = name,
+                            type = NodeType.RECT,
+                            x = x0, y = y0,
+                            width = maxOf(12f, ax * rw),
+                            height = maxOf(12f, ay * rh),
+                            cornerRadius = (rcorr * minOf(ax, ay)),
+                            fill = FillValue(fillV),
+                            strokeHex = strokeV,
+                            strokeWidth = swV,
+                            opacity = opacity
+                        ))
+                    } else {
+                        val corners = listOf(
+                            matPt(elM, rx0, ry0),
+                            matPt(elM, rx0 + rw, ry0),
+                            matPt(elM, rx0 + rw, ry0 + rh),
+                            matPt(elM, rx0, ry0 + rh)
+                        )
+                        val anchors = corners.map { pt ->
+                            PathAnchor(VectorMath.uid("a"), pt.first, pt.second, pt.first, pt.second, pt.first, pt.second, AnchorMode.CORNER)
+                        }.toMutableList()
+                        var minX = Float.POSITIVE_INFINITY; var minY = Float.POSITIVE_INFINITY
+                        var maxX = Float.NEGATIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
+                        for (a in anchors) { minX = minOf(minX, a.x); maxX = maxOf(maxX, a.x); minY = minOf(minY, a.y); maxY = maxOf(maxY, a.y) }
+                        val x0 = minX; val y0 = minY
+                        val w = maxOf(12f, maxX - minX); val h = maxOf(12f, maxY - minY)
+                        val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
+                        pushNode(SceneNode(
+                            id = VectorMath.uid("svg"),
+                            name = name,
+                            type = NodeType.PATH,
+                            x = x0, y = y0, width = w, height = h,
+                            fill = FillValue(fillV),
+                            strokeHex = strokeV,
+                            strokeWidth = swV,
+                            opacity = opacity,
+                            anchors = newAnchors,
+                            anchorsModified = true,
+                            closed = true
+                        ))
+                    }
+                }
+                "circle", "ellipse" -> {
+                    val cxx = el.getAttribute("cx").toFloatOrNull() ?: 0f
+                    val cyy = el.getAttribute("cy").toFloatOrNull() ?: 0f
+                    val rr = if (tag == "circle") (el.getAttribute("r").toFloatOrNull() ?: 0f) else 0f
+                    val rxx = if (tag == "circle") rr else (el.getAttribute("rx").toFloatOrNull() ?: 0f)
+                    val ryy = if (tag == "circle") rr else (el.getAttribute("ry").toFloatOrNull() ?: rxx)
+                    if (rxx <= 0 || ryy <= 0) return
+                    val name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Ellipse ${seq + 1}"
+                    if (axisAligned(elM)) {
+                        val p = matPt(elM, cxx, cyy)
+                        pushNode(SceneNode(
+                            id = VectorMath.uid("svg"),
+                            name = name,
+                            type = NodeType.ELLIPSE,
+                            x = p.first - Math.abs(elM.a) * rxx,
+                            y = p.second - Math.abs(elM.d) * ryy,
+                            width = maxOf(12f, 2 * Math.abs(elM.a) * rxx),
+                            height = maxOf(12f, 2 * Math.abs(elM.d) * ryy),
+                            fill = FillValue(fillV),
+                            strokeHex = strokeV,
+                            strokeWidth = swV,
+                            opacity = opacity
+                        ))
+                    } else {
+                        val k = 0.5522847498f
+                        fun pt(ax: Float, ay: Float) = matPt(elM, cxx + ax, cyy + ay)
+                        val anchors = mutableListOf<PathAnchor>()
+                        val p0 = pt(rxx, 0f); val ip0 = pt(rxx, -ryy * k); val op0 = pt(rxx, ryy * k)
+                        anchors.add(PathAnchor(VectorMath.uid("a"), p0.first, p0.second, ip0.first, ip0.second, op0.first, op0.second, AnchorMode.SMOOTH))
+                        val p1 = pt(0f, ryy); val ip1 = pt(rxx * k, ryy); val op1 = pt(-rxx * k, ryy)
+                        anchors.add(PathAnchor(VectorMath.uid("a"), p1.first, p1.second, ip1.first, ip1.second, op1.first, op1.second, AnchorMode.SMOOTH))
+                        val p2 = pt(-rxx, 0f); val ip2 = pt(-rxx, ryy * k); val op2 = pt(-rxx, -ryy * k)
+                        anchors.add(PathAnchor(VectorMath.uid("a"), p2.first, p2.second, ip2.first, ip2.second, op2.first, op2.second, AnchorMode.SMOOTH))
+                        val p3 = pt(0f, -ryy); val ip3 = pt(-rxx * k, -ryy); val op3 = pt(rxx * k, -ryy)
+                        anchors.add(PathAnchor(VectorMath.uid("a"), p3.first, p3.second, ip3.first, ip3.second, op3.first, op3.second, AnchorMode.SMOOTH))
+                        var minX = Float.POSITIVE_INFINITY; var minY = Float.POSITIVE_INFINITY
+                        var maxX = Float.NEGATIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
+                        for (a in anchors) { minX = minOf(minX, a.x); maxX = maxOf(maxX, a.x); minY = minOf(minY, a.y); maxY = maxOf(maxY, a.y) }
+                        val x0 = minX; val y0 = minY
+                        val w = maxOf(12f, maxX - minX); val h = maxOf(12f, maxY - minY)
+                        val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
+                        pushNode(SceneNode(
+                            id = VectorMath.uid("svg"),
+                            name = name,
+                            type = NodeType.PATH,
+                            x = x0, y = y0, width = w, height = h,
+                            fill = FillValue(fillV),
+                            strokeHex = strokeV,
+                            strokeWidth = swV,
+                            opacity = opacity,
+                            anchors = newAnchors,
+                            anchorsModified = true,
+                            closed = true
+                        ))
+                    }
+                }
+                "line" -> {
+                    val x1 = el.getAttribute("x1").toFloatOrNull() ?: 0f
+                    val y1 = el.getAttribute("y1").toFloatOrNull() ?: 0f
+                    val x2 = el.getAttribute("x2").toFloatOrNull() ?: 0f
+                    val y2 = el.getAttribute("y2").toFloatOrNull() ?: 0f
+                    val p1 = matPt(elM, x1, y1)
+                    val p2 = matPt(elM, x2, y2)
+                    pushNode(SceneNode(
+                        id = VectorMath.uid("svg"),
+                        name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Line ${seq + 1}",
+                        type = NodeType.LINE,
+                        x = minOf(p1.first, p2.first),
+                        y = minOf(p1.second, p2.second),
+                        width = maxOf(12f, Math.abs(p2.first - p1.first)),
+                        height = maxOf(4f, Math.abs(p2.second - p1.second)),
+                        fill = FillValue("transparent"),
+                        strokeHex = if (strokeV != "transparent") strokeV else fillV,
+                        strokeWidth = maxOf(2f, swRaw ?: 3f),
+                        opacity = opacity
+                    ))
+                }
+                "polygon", "polyline" -> {
+                    val rawPts = el.getAttribute("points")
+                    val nums = Regex("[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?").findAll(rawPts).mapNotNull { it.value.toFloatOrNull() }.toList()
+                    if (nums.size >= 4) {
+                        val anchors = mutableListOf<PathAnchor>()
+                        for (k in 0 until nums.size - 1 step 2) {
+                            val pt = matPt(elM, nums[k], nums[k + 1])
+                            anchors.add(PathAnchor(VectorMath.uid("a"), pt.first, pt.second, pt.first, pt.second, pt.first, pt.second, AnchorMode.CORNER))
+                        }
+                        val isPolygon = tag == "polygon"
+                        var minX = Float.POSITIVE_INFINITY; var minY = Float.POSITIVE_INFINITY
+                        var maxX = Float.NEGATIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
+                        for (a in anchors) { minX = minOf(minX, a.x); maxX = maxOf(maxX, a.x); minY = minOf(minY, a.y); maxY = maxOf(maxY, a.y) }
+                        val x0 = minX; val y0 = minY
+                        val w = maxOf(8f, maxX - minX); val h = maxOf(8f, maxY - minY)
+                        val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
+                        pushNode(SceneNode(
+                            id = VectorMath.uid("svg"),
+                            name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Shape ${seq + 1}",
+                            type = NodeType.PATH,
+                            x = x0, y = y0, width = w, height = h,
+                            fill = FillValue(fillV),
+                            strokeHex = strokeV,
+                            strokeWidth = swV,
+                            opacity = opacity,
+                            anchors = newAnchors,
+                            anchorsModified = true,
+                            closed = isPolygon
+                        ))
+                    }
+                }
+                "text" -> {
+                    val x = el.getAttribute("x").toFloatOrNull() ?: 40f
+                    val y = el.getAttribute("y").toFloatOrNull() ?: 60f
+                    val fontSize = (el.getAttribute("font-size").replace("px", "").toFloatOrNull() ?: 20f) * if (axisAligned(elM)) Math.abs(elM.a) else 1f
+                    val fs = maxOf(4f, fontSize)
+                    val content = el.textContent?.trim()?.ifBlank { "SVG Text" } ?: "SVG Text"
+                    val p = matPt(elM, x, y)
+                    pushNode(SceneNode(
+                        id = VectorMath.uid("svg"),
+                        name = content.take(20).ifBlank { "SVG Text ${seq + 1}" },
+                        type = NodeType.TEXT,
+                        x = p.first,
+                        y = p.second - fs,
+                        width = maxOf(60f, content.length * fs * 0.6f),
+                        height = (fs * 1.4f),
+                        fill = FillValue(fillV),
+                        strokeHex = "transparent",
+                        strokeWidth = 0f,
+                        opacity = opacity,
+                        text = content,
+                        fontSize = fs,
+                        fontWeight = 700
+                    ))
+                }
+            }
+        }
+
+        // Map viewBox coordinates to the SVG viewport (uniform meet, centred).
+        var rootM = IDENT
+        val vbParts = svgEl.getAttribute("viewBox").trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
+        if (vbParts.size >= 4 && vbParts[2] > 0f && vbParts[3] > 0f) {
+            fun parseDim(raw: String?): Float? {
+                if (raw.isNullOrBlank() || raw.contains("%")) return null
+                return Regex("[-+]?[0-9]*\\.?[0-9]+").find(raw)?.value?.toFloatOrNull()
+            }
+            val vpW = parseDim(svgEl.getAttribute("width")) ?: vbParts[2]
+            val vpH = parseDim(svgEl.getAttribute("height")) ?: vbParts[3]
+            val s = minOf(vpW / vbParts[2], vpH / vbParts[3])
+            val offX = (vpW - vbParts[2] * s) / 2f
+            val offY = (vpH - vbParts[3] * s) / 2f
+            rootM = Mat(s, 0f, 0f, s, offX - vbParts[0] * s, offY - vbParts[1] * s)
+        }
+
+        walk(svgEl, rootM, 1f, null, null, null, 0)
         return nodes
     }
-
-    private fun parseSvgPathData(d: String, fill: String, stroke: String, strokeWidth: Float): SceneNode? {
-        val tokens = Regex("[MLCQZmlcqz]|[-+]?[0-9]*\\.?[0-9]+").findAll(d).map { it.value }.toList()
-        if (tokens.isEmpty()) return null
-        val anchors = mutableListOf<PathAnchor>()
-        var closed = false
-        var i = 0
-        var cmd = "M"
-        var curX = 0f
-        var curY = 0f
-        while (i < tokens.size) {
-            val t = tokens[i]
-            if (t.length == 1 && t[0].isLetter()) {
-                cmd = t
-                i++
-                if (cmd.equals("Z", ignoreCase = true)) {
-                    closed = true
-                }
-                continue
-            }
-            when (cmd) {
-                "M", "L" -> {
-                    val x = tokens.getOrNull(i)?.toFloatOrNull() ?: break
-                    val y = tokens.getOrNull(i + 1)?.toFloatOrNull() ?: break
-                    curX = x; curY = y
-                    anchors.add(PathAnchor(VectorMath.uid("a"), x, y, x, y, x, y, AnchorMode.CORNER))
-                    i += 2
-                }
-                "m", "l" -> {
-                    val dx = tokens.getOrNull(i)?.toFloatOrNull() ?: break
-                    val dy = tokens.getOrNull(i + 1)?.toFloatOrNull() ?: break
-                    curX += dx; curY += dy
-                    anchors.add(PathAnchor(VectorMath.uid("a"), curX, curY, curX, curY, curX, curY, AnchorMode.CORNER))
-                    i += 2
-                }
-                "C" -> {
-                    val x1 = tokens.getOrNull(i)?.toFloatOrNull() ?: break
-                    val y1 = tokens.getOrNull(i + 1)?.toFloatOrNull() ?: break
-                    val x2 = tokens.getOrNull(i + 2)?.toFloatOrNull() ?: break
-                    val y2 = tokens.getOrNull(i + 3)?.toFloatOrNull() ?: break
-                    val x = tokens.getOrNull(i + 4)?.toFloatOrNull() ?: break
-                    val y = tokens.getOrNull(i + 5)?.toFloatOrNull() ?: break
-                    if (anchors.isNotEmpty()) {
-                        anchors[anchors.lastIndex] = anchors.last().copy(outX = x1, outY = y1, mode = AnchorMode.SMOOTH)
-                    }
-                    curX = x; curY = y
-                    anchors.add(PathAnchor(VectorMath.uid("a"), x, y, x2, y2, x, y, AnchorMode.SMOOTH))
-                    i += 6
-                }
-                else -> i++
-            }
-        }
-        if (anchors.size < 2) return null
-        return VectorMath.normalizeNodeFromAnchors(
-            SceneNode(
-                id = VectorMath.uid("svg"),
-                name = "SVG Path",
-                type = NodeType.PATH,
-                x = 0f,
-                y = 0f,
-                width = 100f,
-                height = 100f,
-                fill = FillValue(fill),
-                strokeHex = stroke,
-                strokeWidth = strokeWidth,
-                anchors = anchors,
-                closed = closed
-            )
-        )
-    }
-
     fun executePluginScript(
         script: String,
         artboard: Artboard,

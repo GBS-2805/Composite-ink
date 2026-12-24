@@ -263,6 +263,10 @@ data class SceneNode(
     val anchors: List<PathAnchor>? = null,
     val anchorsModified: Boolean = false,
     val closed: Boolean = true,
+    /** Extra closed contours in node-local space, drawn with [anchors]. Holds holes of a compound path. */
+    val extraContours: List<List<PathAnchor>>? = null,
+    /** Use the even-odd fill rule for [anchors] plus [extraContours]. */
+    val evenOddFill: Boolean = false,
     val text: String? = null,
     val fontSize: Float = 20f,
     val fontWeight: Int = 600,
