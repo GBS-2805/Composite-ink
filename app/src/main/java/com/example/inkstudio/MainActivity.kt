@@ -1255,7 +1255,12 @@ fun InkStudioApp(
                         start = 10.dp,
                         end = 10.dp,
                         bottom = if (sheetOpenNow) {
-                            (configuration.screenHeightDp * (state.sheetHeightPercent / 100f)).dp + 14.dp
+                            // Closing pass: the toast sits above the sheet, but never over the top bar.
+                            // A tall sheet pushes the toast down to just below the 57 dp header.
+                            val topBarInsetDp = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+                            val aboveSheet = (configuration.screenHeightDp * (state.sheetHeightPercent / 100f)).dp + 14.dp
+                            val belowTopBar = (configuration.screenHeightDp.dp - 57.dp - topBarInsetDp - 74.dp).coerceAtLeast(0.dp)
+                            minOf(aboveSheet, belowTopBar)
                         } else if (showSelectionBar) 190.dp else 126.dp
                     )
             ) {

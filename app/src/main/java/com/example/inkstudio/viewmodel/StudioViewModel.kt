@@ -137,6 +137,8 @@ import com.example.inkstudio.ui.canvas.CanvasPoint
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.canvasScreenToWorld
 import com.example.inkstudio.ui.canvas.canvasWorldToScreen
+import com.example.inkstudio.ui.canvas.viewportRevealingNode
+import com.example.inkstudio.ui.sheets.SheetMetrics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -193,6 +195,8 @@ data class StudioUiState(
     val activeLeftAsset: LeftWheelAsset = LeftWheelAsset.SHAPES,
     val activeSheet: SheetTab? = null,
     val sheetHeightPercent: Float = 50f,
+    /** Closing pass: last sheet height the user chose per tab, so a tab reopens where it was left. */
+    val sheetTabPercents: Map<SheetTab, Float> = emptyMap(),
     val recentDeviceIds: List<String> = emptyList(),
     val focusArtboardName: Boolean = false,
     val activeColorHex: String = KitsRepository.STARTER_TOKENS.primaryHex,
@@ -1736,10 +1740,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openSheet(tab: SheetTab?) {
         _uiState.update {
+            val openPercent = if (tab != null && it.activeSheet == null) {
+                SheetMetrics.openPercent(it.sheetTabPercents[tab])
+            } else {
+                it.sheetHeightPercent
+            }
             it.copy(
                 activeSheet = tab,
                 focusArtboardName = false,
-                sheetHeightPercent = if (tab != null && it.activeSheet == null) 50f else it.sheetHeightPercent,
+                sheetHeightPercent = openPercent,
                 atomInlineEdit = if (tab != null) null else it.atomInlineEdit
             )
         }
@@ -1751,7 +1760,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 activeSheet = SheetTab.FRAME,
                 focusArtboardName = focusName,
-                sheetHeightPercent = if (it.activeSheet == null) 50f else it.sheetHeightPercent,
+                sheetHeightPercent = if (it.activeSheet == null) {
+                    SheetMetrics.openPercent(it.sheetTabPercents[SheetTab.FRAME])
+                } else {
+                    it.sheetHeightPercent
+                },
                 atomInlineEdit = null
             )
         }
@@ -1781,7 +1794,36 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSheetHeightPercent(percent: Float) {
         val next = percent.coerceIn(24f, 92f)
-        _uiState.update { it.copy(sheetHeightPercent = next) }
+        _uiState.update { s ->
+            val tab = s.activeSheet
+            s.copy(
+                sheetHeightPercent = next,
+                sheetTabPercents = if (tab != null) s.sheetTabPercents + (tab to next) else s.sheetTabPercents
+            )
+        }
+    }
+
+    /**
+     * Closing pass (item 19): while a sheet is open, keep the single selected node and its
+     * corner dots inside the band of board that stays visible above the sheet. [sheetTopDp]
+     * is the sheet top in screen dp, measured by the sheet overlay.
+     */
+    fun revealSelectionAboveSheet(sheetTopDp: Float) {
+        val s = _uiState.value
+        if (s.activeSheet == null) return
+        val id = s.selectedIds.singleOrNull() ?: return
+        val node = s.nodes.firstOrNull { it.id == id } ?: return
+        if (node.artboardId.isNotBlank() && node.artboardId != s.activeArtboardId) return
+        val visibleBottom = (sheetTopDp - s.canvasOriginY).coerceIn(0f, s.canvasHeightDp)
+        val vp = viewportRevealingNode(
+            node = node,
+            board = s.artboard,
+            viewport = s.viewport,
+            canvasW = s.canvasWidthDp,
+            canvasH = s.canvasHeightDp,
+            visibleBottom = visibleBottom
+        ) ?: return
+        _uiState.update { it.copy(viewport = vp) }
     }
 
     /** Re-fits the board after a rotation or window resize without touching the sheet height. */
@@ -1819,7 +1861,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val next = if (it.activeSheet == tab) null else tab
             it.copy(
                 activeSheet = next,
-                sheetHeightPercent = if (next != null && it.activeSheet == null) 50f else it.sheetHeightPercent
+                sheetHeightPercent = if (next != null && it.activeSheet == null) {
+                    SheetMetrics.openPercent(it.sheetTabPercents[next])
+                } else {
+                    it.sheetHeightPercent
+                }
             )
         }
     }

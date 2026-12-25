@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,15 +100,17 @@ fun StudioSheetOverlay(
         )
         val activeDetentLabel = SheetMetrics.detentLabel(targetPercent)
 
+        val density = LocalDensity.current
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             val containerHeightPx = constraints.maxHeight.toFloat()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .clickable { vm.openSheet(null) }
-                    .testTag("sheet_scrim")
-            )
+            // Closing pass: no scrim covers the board. The canvas above the sheet stays live, so
+            // corner dots and other handles work while a card is open (item 19). An empty canvas
+            // tap still closes the sheet through the canvas tap gesture.
+            val sheetHeightPx = containerHeightPx * (animatedPercent / 100f).coerceIn(0.24f, 0.94f)
+            val sheetTopDp = (containerHeightPx - sheetHeightPx) / density.density
+            LaunchedEffect(state.activeSheet, state.selectedIds, animatedPercent, isDragging) {
+                if (!isDragging && state.activeSheet != null) vm.revealSelectionAboveSheet(sheetTopDp)
+            }
             Surface(
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = pal.bg,

@@ -71,3 +71,15 @@ No other fix was made. Differences that remain are the settled native reskin
 - The new controls (wrap card, links, preflight, lasso, pencil, brush, wand, bucket, photo card, layer effects, boolean card, all corners, group rows) have no web twin. The mockup pages draw only the shape bottom panel, the open colour wheel and the animation panel. For those controls the left image is the mockup language, not a mockup of the same control.
 - The native captures are emulator captures, not a real phone.
 - The native image on the right is a full phone screen; the web and mockup panels are 393 × 852 frames.
+
+## Closing pass 2: sheet peek, toast, live board
+
+Three faults from the phone review are fixed in the app (branch `feat/round2-screens`, 649 unit tests):
+
+1. **The sheet hides the board.** A sheet opens at Peek or Half (never Full) and the height is remembered per tab. While a sheet is open, the single selected node and its corner dots are panned into the band of board above the sheet; the canvas zooms out only when the node cannot fit. Drag the handle up for Full.
+2. **Toast over the top bar.** The toast sits above the open sheet, but never above the bottom of the 57 dp header, so Ink Studio / Studio / Explore stay visible even when the sheet is at Full.
+3. **Corner dots while the CORNERS card is open.** The dim scrim over the board is removed, so the canvas above the sheet stays live and a corner dot can be dragged with the card open. An empty-canvas tap still closes the sheet.
+
+Re-captured in this pass: `photo-card.png` (new raw capture `_src/nat_photo_card.png`: photo selected with its dots above the Half sheet, PHOTO card in view, no toast over the top bar).
+
+Not yet re-captured: `all-corners.png`, `pencil.png`, `brush.png`, `links.png`, `wrap-card.png`, `preflight.png`, `layer-effects.png`, `boolean-card.png`. Those eight still show the previous build (sheet at Full, toast over the top bar). Re-capturing them is the next step.

@@ -1,10 +1,13 @@
 package com.example.inkstudio.ui.canvas
 
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.viewmodel.StudioUiState
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /* ---------------------------------------------------- pen mode bar (Stage 2) */
 
@@ -282,4 +285,74 @@ fun rotateHudTopDp(
     if (shape.bottom <= bottomLimit || shape.top >= bottomSlotTop + hudHeight) return bottomSlotTop
     val above = shape.top - gap - hudHeight
     return if (above >= minTop) above else bottomSlotTop
+}
+
+/** Top of the free band under the page chips: a revealed node stays below this line. */
+const val SHEET_REVEAL_TOP_GUARD_DP: Float = 124f
+
+/**
+ * Closing pass (item 19): while a bottom sheet is open, the board above the sheet stays
+ * visible. [visibleBottom] is the sheet top in canvas dp. This returns a viewport that
+ * keeps [node] and its selection dots (padded box, see [rotateHudShapeBoxDp]) inside the
+ * band between the page chips and the sheet, or null when the node is already inside it.
+ * The node moves to the middle of the band; it zooms out only when it cannot fit.
+ */
+fun viewportRevealingNode(
+    node: SceneNode,
+    board: Artboard,
+    viewport: CanvasViewport,
+    canvasW: Float,
+    canvasH: Float,
+    visibleBottom: Float,
+    topGuard: Float = SHEET_REVEAL_TOP_GUARD_DP,
+    sideGuard: Float = 12f,
+    bottomGap: Float = 10f,
+    boxPad: Float = 34f,
+    minZoom: Float = 0.2f,
+    maxZoom: Float = 3f
+): CanvasViewport? {
+    if (canvasW <= 0f || canvasH <= 0f) return null
+    val z = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
+    val bandTop = topGuard.coerceIn(0f, canvasH)
+    val bandBottom = (visibleBottom - bottomGap).coerceIn(0f, canvasH)
+    if (bandBottom - bandTop < 60f) return null
+    val box = rotateHudShapeBoxDp(node, board, viewport.panX, viewport.panY, z, canvasW, canvasH, boxPad) ?: return null
+    val left = sideGuard
+    val right = canvasW - sideGuard
+    if (right - left < 40f) return null
+    if (box.left >= left && box.right <= right && box.top >= bandTop && box.bottom <= bandBottom) return null
+    val bw = box.right - box.left
+    val bh = box.bottom - box.top
+    val availW = right - left
+    val availH = bandBottom - bandTop
+    // The dot pad is a fixed dp value, so only the shape part scales with the zoom.
+    val shapeW = (bw - 2f * boxPad).coerceAtLeast(1f)
+    val shapeH = (bh - 2f * boxPad).coerceAtLeast(1f)
+    var newZoom = z
+    if (bw > availW || bh > availH) {
+        val fitW = (availW - 2f * boxPad).coerceAtLeast(1f)
+        val fitH = (availH - 2f * boxPad).coerceAtLeast(1f)
+        val zFit = min(z * fitW / shapeW, z * fitH / shapeH) * 0.98f
+        if (zFit < z) newZoom = zFit.coerceIn(minZoom, maxZoom)
+    }
+    val k = newZoom / z
+    val hw = shapeW * k / 2f + boxPad
+    val hh = shapeH * k / 2f + boxPad
+    val w = max(2f, node.width)
+    val h = max(2f, node.height)
+    val cx = node.x + w / 2f
+    val cy = node.y + h / 2f
+    val bcx = board.x + board.width / 2f
+    val bcy = board.y + board.height / 2f
+    val sx = canvasW / 2f + viewport.panX + (cx - bcx) * newZoom
+    val sy = canvasH / 2f + viewport.panY + (cy - bcy) * newZoom
+    val wantX = (left + right) / 2f
+    val wantY = (bandTop + bandBottom) / 2f
+    val targetX = wantX.coerceIn(left + hw, max(left + hw, right - hw))
+    val targetY = wantY.coerceIn(bandTop + hh, max(bandTop + hh, bandBottom - hh))
+    return viewport.copy(
+        panX = viewport.panX + (targetX - sx),
+        panY = viewport.panY + (targetY - sy),
+        zoom = newZoom
+    )
 }
