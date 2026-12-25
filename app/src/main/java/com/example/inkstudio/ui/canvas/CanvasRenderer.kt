@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
@@ -38,6 +42,7 @@ import com.example.inkstudio.data.DeviceCutoutType
 import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.LayoutGridMath
+import com.example.inkstudio.engine.LayerFx
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
@@ -851,10 +856,57 @@ object CanvasRenderer {
 
             }
             if (clipShape != null) clipPath(clipShape) { drawNodeBody() } else drawNodeBody()
+            // Phase H2 item 17: grain and texture overlays sit above the node body, clipped to its shape.
+            drawNodeFxOverlay(node, eval, w, h)
 
             if (MotionAtomType.ASCII_MATRIX in node.effects) {
                 val res = textMeasurer.measure(":: ## // **", TextStyle(color = StudioColors.ThermalCyan.copy(alpha = 0.55f), fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace))
                 drawText(res, topLeft = Offset(8f, 8f))
+            }
+        }
+    }
+
+    private val fxTiles = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+
+    private fun fxTile(key: String, pixels: IntArray): ImageBitmap = fxTiles.getOrPut(key) {
+        val bmp = android.graphics.Bitmap.createBitmap(LayerFx.TILE, LayerFx.TILE, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.setPixels(pixels, 0, LayerFx.TILE, 0, 0, LayerFx.TILE, LayerFx.TILE)
+        bmp.asImageBitmap()
+    }
+
+    /**
+     * Phase H2 item 17: film grain and built-in texture overlay for any node drawn by this renderer.
+     * Image nodes are skipped because their pixels already carry grain, texture and blur ([com.example.inkstudio.engine.PhotoFx.apply]).
+     */
+    fun DrawScope.drawNodeFxOverlay(node: SceneNode, eval: MotionEngine.EvaluatedTransform, w: Float, h: Float) {
+        val fx = node.fx ?: return
+        if (!fx.isActive || node.type == NodeType.IMAGE) return
+        val radius = node.cornerRadius.coerceAtLeast(0f)
+        val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius, radius))) }
+        if (fx.grain > 0f) {
+            val block = fx.grainSize.roundToInt().coerceIn(1, 8)
+            val tile = fxTile("grain-$block", LayerFx.noisePixels(block))
+            clipPath(shape) {
+                drawRect(
+                    brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated)),
+                    alpha = (fx.grain / 100f).coerceIn(0f, 1f) * eval.opacity.coerceIn(0f, 1f),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h),
+                    blendMode = BlendMode.Overlay
+                )
+            }
+        }
+        val texture = fx.texture
+        if (texture != null && fx.textureAmount > 0f) {
+            val tile = fxTile("tex-$texture", LayerFx.texturePixels(texture))
+            clipPath(shape) {
+                drawRect(
+                    brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated)),
+                    alpha = (fx.textureAmount / 100f).coerceIn(0f, 1f) * eval.opacity.coerceIn(0f, 1f),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h),
+                    blendMode = toComposeBlendMode(fx.textureBlend)
+                )
             }
         }
     }

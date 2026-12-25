@@ -61,6 +61,9 @@ import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.InspectorSubTab
 import com.example.inkstudio.engine.LayoutGridMath
+import com.example.inkstudio.engine.LayerFx
+import com.example.inkstudio.model.LayerFx as LayerFxModel
+import com.example.inkstudio.engine.PhotoFx
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.PdfVectorImporter
 import com.example.inkstudio.engine.PsdImporter
@@ -92,6 +95,8 @@ import com.example.inkstudio.model.PieceClip
 import com.example.inkstudio.model.PieceMotion
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.BlendModeType
+import com.example.inkstudio.model.ImageCrop
+import com.example.inkstudio.model.PhotoAdjust
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.BrandInfo
@@ -229,6 +234,8 @@ data class StudioUiState(
     val brushTaper: Boolean = true,
     /** Phase H1: magic wand and paint bucket colour tolerance, 0..100. */
     val colorTolerance: Int = 20,
+    /** Phase H2 item 16: crop frame corners in world coords (top-left, top-right, bottom-right, bottom-left) while the Crop tool is active. */
+    val cropFrame: List<androidx.compose.ui.geometry.Offset> = emptyList(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val announcement: String = "",
@@ -6880,6 +6887,226 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val local = CanvasPoint(drag.x - s.canvasOriginX, drag.y - s.canvasOriginY)
         val world = canvasScreenToWorld(local, s.viewport, s.artboard, s.canvasWidthDp, s.canvasHeightDp)
         placeDriveAsset(drag.item, world.x, world.y)
+    }
+
+    // ---- Phase H2 item 16: image crop, straighten and photo adjustments ----
+
+    private var cropBase: PhotoFx.CropBase? = null
+    private var cropNodeId: String? = null
+    private var cropDragRecorded = false
+    private var cropBounds: Pair<Int, Int>? = null
+    private var fxChangeActive = false
+
+    private fun singleSelectedNode(): SceneNode? {
+        val s = _uiState.value
+        val id = s.selectedIds.singleOrNull() ?: return null
+        return s.nodes.firstOrNull { it.id == id }
+    }
+
+    private fun imageBounds(uriString: String?): Pair<Int, Int>? {
+        if (uriString.isNullOrBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            if (uri.scheme == "file") BitmapFactory.decodeFile(uri.path, opts)
+            else getApplication<Application>().contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            if (opts.outWidth > 0 && opts.outHeight > 0) opts.outWidth to opts.outHeight else null
+        }.getOrNull()
+    }
+
+    /** Recomputes the crop frame of the selected image for the Crop tool; clears it for any other state. */
+    fun refreshCropFrame() {
+        val s = _uiState.value
+        val n = singleSelectedNode()
+        if (s.activeTool != ToolId.CROP || n == null || n.type != NodeType.IMAGE || n.imageUri.isNullOrBlank()) {
+            cropBase = null
+            cropNodeId = null
+            if (s.cropFrame.isNotEmpty()) _uiState.update { it.copy(cropFrame = emptyList()) }
+            return
+        }
+        val bounds = imageBounds(n.imageUri)
+        if (bounds == null) {
+            cropBase = null
+            cropNodeId = null
+            if (s.cropFrame.isNotEmpty()) _uiState.update { it.copy(cropFrame = emptyList()) }
+            return
+        }
+        val base = PhotoFx.cropBase(n.crop, n.x, n.y, n.width, n.height, bounds.first, bounds.second)
+        cropBase = base
+        cropNodeId = n.id
+        cropBounds = bounds
+        val c = base.crop
+        val corners = listOf(
+            Offset(PhotoFx.cornerWorld(base, c.left, c.top).first, PhotoFx.cornerWorld(base, c.left, c.top).second),
+            Offset(PhotoFx.cornerWorld(base, c.right, c.top).first, PhotoFx.cornerWorld(base, c.right, c.top).second),
+            Offset(PhotoFx.cornerWorld(base, c.right, c.bottom).first, PhotoFx.cornerWorld(base, c.right, c.bottom).second),
+            Offset(PhotoFx.cornerWorld(base, c.left, c.bottom).first, PhotoFx.cornerWorld(base, c.left, c.bottom).second)
+        )
+        if (s.cropFrame != corners) _uiState.update { it.copy(cropFrame = corners) }
+    }
+
+    /** One crop drag: the frame follows the handle, the source image stays put; a single undo step per drag. */
+    fun beginCropDrag(handle: Int) {
+        val s = _uiState.value
+        if (s.activeTool != ToolId.CROP) return
+        val n = singleSelectedNode() ?: return
+        if (n.type != NodeType.IMAGE) return
+        if (cropNodeId != n.id || cropBase == null) refreshCropFrame()
+        cropDragRecorded = false
+    }
+
+    fun cropDragTo(handle: Int, wx: Float, wy: Float) {
+        val base = cropBase ?: return
+        val id = cropNodeId ?: return
+        val s = _uiState.value
+        val n = s.nodes.firstOrNull { it.id == id } ?: return
+        val upd = PhotoFx.dragCropCorner(base, handle, wx, wy)
+        if (n.x == upd.x && n.y == upd.y && n.width == upd.w && n.height == upd.h && n.crop == upd.crop) return
+        if (!cropDragRecorded) {
+            pushSnapshot()
+            cropDragRecorded = true
+        }
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map {
+                if (it.id == id) it.copy(x = upd.x, y = upd.y, width = upd.w, height = upd.h, crop = upd.crop) else it
+            })
+        }
+        val c = upd.crop
+        val corners = listOf(
+            Offset(PhotoFx.cornerWorld(base, c.left, c.top).first, PhotoFx.cornerWorld(base, c.left, c.top).second),
+            Offset(PhotoFx.cornerWorld(base, c.right, c.top).first, PhotoFx.cornerWorld(base, c.right, c.top).second),
+            Offset(PhotoFx.cornerWorld(base, c.right, c.bottom).first, PhotoFx.cornerWorld(base, c.right, c.bottom).second),
+            Offset(PhotoFx.cornerWorld(base, c.left, c.bottom).first, PhotoFx.cornerWorld(base, c.left, c.bottom).second)
+        )
+        _uiState.update { it.copy(cropFrame = corners) }
+    }
+
+    fun endCropDrag() {
+        if (cropDragRecorded) announce("Crop applied", undoable = true)
+        cropDragRecorded = false
+    }
+
+    /** Straighten by [delta] degrees (-45..45), one undo step per call. */
+    fun cropStraighten(delta: Float) {
+        val n = singleSelectedNode() ?: return
+        if (n.type != NodeType.IMAGE) {
+            announce("Select an image to crop")
+            return
+        }
+        val cur = n.crop ?: ImageCrop()
+        val next = cur.copy(angle = (cur.angle + delta).coerceIn(-PhotoFx.ANGLE_MAX, PhotoFx.ANGLE_MAX))
+        if (next == cur) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(crop = next) else it }) }
+        if (_uiState.value.activeTool == ToolId.CROP) refreshCropFrame()
+        announce("Straighten ${next.angle.roundToInt()}°", undoable = true)
+    }
+
+    /** Reset crop: back to the whole image, angle 0, whole image visible in the node box. */
+    fun resetImageCrop() {
+        val n = singleSelectedNode() ?: return
+        if (n.type != NodeType.IMAGE) return
+        val bounds = imageBounds(n.imageUri) ?: cropBounds ?: return
+        val full = PhotoFx.fullImageBox(n.crop, n.x, n.y, n.width, n.height, bounds.first, bounds.second)
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map {
+                if (it.id == n.id) it.copy(x = full.x, y = full.y, width = full.w, height = full.h, crop = null) else it
+            })
+        }
+        cropBase = null
+        cropNodeId = null
+        refreshCropFrame()
+        announce("Crop reset", undoable = true)
+    }
+
+    /** One photo adjustment step (field: brightness, contrast, saturation, temperature, exposure; value -100..100). */
+    fun setImageAdjust(field: String, value: Float) {
+        val n = singleSelectedNode() ?: return
+        if (n.type != NodeType.IMAGE) return
+        val v = value.coerceIn(PhotoFx.ADJUST_MIN, PhotoFx.ADJUST_MAX)
+        val cur = n.adjust ?: PhotoAdjust()
+        val next = cur.with(field, v)
+        if (next == cur && n.adjust != null) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(adjust = if (next.isNeutral) null else next) else it }) }
+        announce("${field.replaceFirstChar { it.uppercase() }} ${v.roundToInt()}", undoable = true)
+    }
+
+    /** Reset all photo adjustments of the selected image. */
+    fun resetImageAdjust() {
+        val n = singleSelectedNode() ?: return
+        if (n.type != NodeType.IMAGE || n.adjust == null) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(adjust = null) else it }) }
+        announce("Adjustments reset", undoable = true)
+    }
+
+    // ---- Phase H2 item 17: layer effects (blur, grain, texture) ----
+
+    private fun storedFx(fx: LayerFxModel): LayerFxModel? = if (fx.blur < 0.5f && fx.grain <= 0f && fx.texture == null) null else fx
+
+    /** Starts a continuous change (slider drag): the next [setLayerFx] records the undo snapshot. */
+    fun beginFxChange() {
+        fxChangeActive = false
+    }
+
+    fun endFxChange() {
+        fxChangeActive = false
+    }
+
+    /** Blur radius (0..40), grain amount (0..100), grain size (1..8) or texture amount (0..100). */
+    fun setLayerFx(field: String, value: Float) {
+        val n = singleSelectedNode() ?: return
+        val cur = n.fx ?: LayerFxModel()
+        val next = when (field) {
+            "blur" -> cur.copy(blur = value.coerceIn(0f, LayerFx.BLUR_MAX))
+            "grain" -> cur.copy(grain = value.coerceIn(0f, LayerFx.GRAIN_MAX))
+            "grainSize" -> cur.copy(grainSize = value.coerceIn(LayerFx.GRAIN_SIZE_MIN, LayerFx.GRAIN_SIZE_MAX))
+            "textureAmount" -> cur.copy(textureAmount = value.coerceIn(0f, LayerFx.TEXTURE_AMOUNT_MAX))
+            else -> cur
+        }
+        if (next == cur && n.fx != null) return
+        if (!fxChangeActive) {
+            pushSnapshot()
+            fxChangeActive = true
+        }
+        val stored = storedFx(next)
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(fx = stored) else it }) }
+    }
+
+    /** Picks a built-in texture (null clears it): one undo step. */
+    fun setLayerFxTexture(name: String?) {
+        val n = singleSelectedNode() ?: return
+        val cur = n.fx ?: LayerFxModel()
+        val next = cur.copy(texture = name)
+        if (next == cur && n.fx != null) return
+        if (n.fx == null && storedFx(next) == null) return
+        pushSnapshot()
+        fxChangeActive = false
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(fx = storedFx(next)) else it }) }
+        announce("Texture ${LayerFx.textureLabel(name)}", undoable = true)
+    }
+
+    /** Blend mode of the texture overlay: one undo step. */
+    fun setLayerFxTextureBlend(mode: BlendModeType) {
+        val n = singleSelectedNode() ?: return
+        val cur = n.fx ?: return
+        if (cur.textureBlend == mode) return
+        pushSnapshot()
+        fxChangeActive = false
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(fx = cur.copy(textureBlend = mode)) else it }) }
+        announce("Texture blend ${PhotoFx.blendLabel(mode)}", undoable = true)
+    }
+
+    /** Clears blur, grain and texture on the selected node. */
+    fun resetLayerFx() {
+        val n = singleSelectedNode() ?: return
+        if (n.fx == null) return
+        pushSnapshot()
+        fxChangeActive = false
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == n.id) it.copy(fx = null) else it }) }
+        announce("Effects cleared", undoable = true)
     }
 
 }

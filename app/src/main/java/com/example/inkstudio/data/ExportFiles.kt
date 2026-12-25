@@ -179,6 +179,22 @@ object ExportFiles {
             val bytes = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             }.getOrNull() ?: return@forEach
+            // Phase H2 items 16 and 17: crop, straighten, adjustments and effects are baked into the embedded picture.
+            val fxActive = (node.crop?.isIdentity == false) || (node.adjust?.isNeutral == false) || (node.fx?.isActive == true)
+            if (fxActive) {
+                val processed = runCatching {
+                    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+                    val out = com.example.inkstudio.engine.PhotoFx.apply(bmp, node)
+                    java.io.ByteArrayOutputStream().use { stream ->
+                        out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+                        stream.toByteArray()
+                    }
+                }.getOrNull()
+                if (processed != null) {
+                    result[node.id] = SvgExporter.SvgImage("image/png", Base64.encodeToString(processed, Base64.NO_WRAP))
+                    return@forEach
+                }
+            }
             val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
                 ?.takeIf { it.startsWith("image/") }
                 ?: if (uriString.lowercase().endsWith(".jpg") || uriString.lowercase().endsWith(".jpeg")) {
