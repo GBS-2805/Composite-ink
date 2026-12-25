@@ -286,10 +286,11 @@ fun SelectionActionBar(
                 .navigationBarsPadding()
                 // Sits above the Add / Tools pills row, which starts at 74 dp.
                 .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                // Equal shares: every action stays on screen at any phone width (no cut Delete).
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
                 .background(surface.copy(alpha = 0.97f))
                 .border(1.dp, line, RoundedCornerShape(26.dp))
-                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .testTag("selection_action_bar"),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -310,24 +311,25 @@ fun SelectionActionBar(
                 )
             }
             if (liveBlockFit == "board" && onFitBlock != null) {
-                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block to board", "sel_action_fit_board", ink, onFitBlock)
+                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block to board", "sel_action_fit_board", ink, onFitBlock, modifier = Modifier.weight(1f))
             }
             if (liveBlockFit == "compact" && onFitBlock != null) {
-                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block content", "sel_action_fit_content", ink, onFitBlock)
+                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block content", "sel_action_fit_content", ink, onFitBlock, modifier = Modifier.weight(1f))
                 if (onFillBlock != null) {
-                    SelectionActionItem("Fill", Icons.Rounded.OpenInFull, "Fill board width", "sel_action_fill_width", ink, onFillBlock)
+                    SelectionActionItem("Fill", Icons.Rounded.OpenInFull, "Fill board width", "sel_action_fill_width", ink, onFillBlock, modifier = Modifier.weight(1f))
                 }
             }
-            SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true)
+            SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true, modifier = Modifier.weight(1f))
                 if (onOpenRepeat != null) {
-                    SelectionActionItem("Repeat", Icons.Rounded.GridView, "Step and repeat", "sel_action_repeat", ink, onOpenRepeat)
+                    SelectionActionItem("Repeat", Icons.Rounded.GridView, "Step and repeat", "sel_action_repeat", ink, onOpenRepeat, modifier = Modifier.weight(1f))
                 }
             if (onPickFill != null) {
                 val swatchHex = currentFillHex?.takeIf { it.startsWith("#") } ?: "#6366F1"
                 val swatchColor = com.example.inkstudio.ui.theme.parseHexColor(swatchHex, MaterialTheme.colorScheme.primary)
                 Column(
                     modifier = Modifier
-                        .size(48.dp)
+                        .weight(1f)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable { showFillPicker = true }
                         .semantics { contentDescription = "Quick fill color" }
@@ -350,7 +352,8 @@ fun SelectionActionBar(
                 val pct = Math.round(currentOpacity * 100f)
                 Column(
                     modifier = Modifier
-                        .size(48.dp)
+                        .weight(1f)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(onClick = onCycleOpacity)
                         .semantics { contentDescription = "Cycle opacity, currently $pct percent" }
@@ -370,13 +373,14 @@ fun SelectionActionBar(
                     tag = "sel_action_nudge",
                     ink = if (nudgePadActive) MaterialTheme.colorScheme.onPrimary else ink,
                     onClick = onToggleNudgePad,
-                    edit = nudgePadActive
+                    edit = nudgePadActive,
+                    modifier = Modifier.weight(1f)
                 )
             }
-            SelectionActionItem("Copy", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate)
-            SelectionActionItem("Delete", Icons.Rounded.DeleteOutline, "Delete selection", "sel_action_delete", error, onDelete)
-            Box {
-                SelectionActionItem("More", Icons.Rounded.MoreVert, "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen })
+            SelectionActionItem("Copy", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate, modifier = Modifier.weight(1f))
+            SelectionActionItem("Delete", Icons.Rounded.DeleteOutline, "Delete selection", "sel_action_delete", error, onDelete, modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f)) {
+                SelectionActionItem("More", Icons.Rounded.MoreVert, "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth())
                 DropdownMenu(
                     expanded = moreOpen,
                     onDismissRequest = { moreOpen = false },
@@ -653,10 +657,11 @@ private fun SelectionActionItem(
     tag: String,
     ink: Color,
     onClick: () -> Unit,
-    edit: Boolean = false
+    edit: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .size(48.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (edit) MaterialTheme.colorScheme.primary else Color.Transparent)
