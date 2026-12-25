@@ -765,7 +765,8 @@ object PdfVectorExporter {
             h: Float,
             map: (Float, Float) -> FloatArray
         ) {
-            val bitmap = images[node.id] ?: htmlPreviews[node.id]
+            // Phase H2 items 16 and 17: image crop, straighten, adjustments and effects are baked into the embedded picture.
+            val bitmap = images[node.id]?.let { PhotoFx.apply(it, node) } ?: htmlPreviews[node.id]
             val box = rectPath(node, eval, w, h, node.cornerRadius)
             if (bitmap == null) {
                 fillSolid(box, "#27272A", eval.opacity, BlendModeType.NORMAL, false)

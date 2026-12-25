@@ -39,6 +39,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.canvas.CanvasRenderer
 import com.example.inkstudio.ui.theme.parseHexColor
 import java.io.ByteArrayOutputStream
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -347,11 +348,18 @@ object ScenePngExporter {
                 // Live HTML blocks draw from their rendered block picture, keyed by node id.
                 // A live block without a picture keeps the legacy vector card below.
                 val htmlPreview = htmlPreviews[node.id]?.asImageBitmap()
-                with(CanvasRenderer) {
-                    drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f, htmlPreview = htmlPreview)
+                val fxBlur = node.fx?.blur ?: 0f
+                if (fxBlur > 0.5f && node.type != NodeType.IMAGE && node.htmlBlockId.isNullOrBlank()) {
+                    // Phase H2 item 17: vector nodes with a blur radius render to a layer, blur, then composite.
+                    drawBlurredNode(node, eval, fxBlur, textMeasurer)
+                } else {
+                    with(CanvasRenderer) {
+                        drawSceneNode(node, eval, textMeasurer, themeDark = false, fontScale = 1f, htmlPreview = htmlPreview)
+                    }
                 }
                 if (node.type == NodeType.IMAGE) {
-                    images[node.id]?.let { image -> drawImageNode(node, eval, image) }
+                    // Phase H2 items 16 and 17: crop, straighten, adjustments and effects are baked into exports.
+                    images[node.id]?.let { image -> drawImageNode(node, eval, PhotoFx.apply(image, node)) }
                 } else if (node.type == NodeType.COMPONENT && htmlPreview == null) {
                     drawComponentFallback(node, eval, textMeasurer)
                 }
@@ -371,6 +379,45 @@ object ScenePngExporter {
                 bottom = artboard.y + artboard.height
             ) { paintNodes() }
         }
+    }
+
+    /** Phase H2 item 17: renders a node to its own bitmap, applies the blur, and draws it back at the node position. */
+    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBlurredNode(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        blurPx: Float,
+        textMeasurer: TextMeasurer
+    ) {
+        val pad = ceil(blurPx * 2f + 4f).toInt()
+        val bw = node.width.roundToInt().coerceAtLeast(2) + pad * 2
+        val bh = node.height.roundToInt().coerceAtLeast(2) + pad * 2
+        if (bw <= 0 || bh <= 0 || bw > 4096 || bh > 4096) return
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val target = androidx.compose.ui.graphics.Canvas(bmp.asImageBitmap())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, target, Size(bw.toFloat(), bh.toFloat())) {
+            with(CanvasRenderer) {
+                drawSceneNode(
+                    node = node,
+                    eval = eval.copy(x = eval.x - node.x + pad, y = eval.y - node.y + pad),
+                    textMeasurer = textMeasurer,
+                    themeDark = false,
+                    fontScale = 1f,
+                    htmlPreview = null
+                )
+            }
+        }
+        val px = IntArray(bw * bh)
+        bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
+        PhotoFx.blurPixels(px, bw, bh, blurPx)
+        bmp.setPixels(px, 0, bw, 0, 0, bw, bh)
+        drawImage(
+            image = bmp.asImageBitmap(),
+            dstOffset = IntOffset((eval.x - pad).roundToInt(), (eval.y - pad).roundToInt()),
+            dstSize = IntSize(bw, bh),
+            alpha = eval.opacity.coerceIn(0f, 1f),
+            filterQuality = FilterQuality.High,
+            blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode)
+        )
     }
 
     private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawImageNode(

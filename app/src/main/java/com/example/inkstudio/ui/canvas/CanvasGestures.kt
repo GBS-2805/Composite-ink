@@ -1008,6 +1008,12 @@ class CanvasGestureMachine {
             return actions
         }
 
+        // Phase H2: the Crop tool drags its frame handles in VectorCanvasView; the machine draws nothing.
+        if (ctx.activeTool == ToolId.CROP) {
+            interaction = Interaction()
+            return actions
+        }
+
         if (ctx.activeTool != ToolId.SELECT && ctx.activeTool != ToolId.DIRECT_SELECT) {
             val snap = snapPoint(ctx, wp)
             actions += CanvasGestureAction.SetGuides(snap.guides)

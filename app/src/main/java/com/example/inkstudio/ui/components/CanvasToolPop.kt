@@ -99,6 +99,8 @@ object CanvasToolPopModel {
     const val ROW_BRUSH = "brush"
     const val ROW_WAND = "magic_wand"
     const val ROW_BUCKET = "bucket"
+    /** Phase H2: crop frame tool for the selected image. */
+    const val ROW_CROP = "crop"
 
     const val ASSET_SHAPES = "shapes"
     const val ASSET_KITS = "kits"
@@ -127,7 +129,8 @@ object CanvasToolPopModel {
         CanvasPopItem(ROW_PENCIL, "Pencil"),
         CanvasPopItem(ROW_BRUSH, "Brush"),
         CanvasPopItem(ROW_WAND, "Magic Wand"),
-        CanvasPopItem(ROW_BUCKET, "Paint Bucket")
+        CanvasPopItem(ROW_BUCKET, "Paint Bucket"),
+        CanvasPopItem(ROW_CROP, "Crop")
     )
 
     /** Row id that carries the accent and check for the active tool, or null. */
@@ -143,6 +146,7 @@ object CanvasToolPopModel {
         ToolId.BRUSH -> ROW_BRUSH
         ToolId.MAGIC_WAND -> ROW_WAND
         ToolId.BUCKET -> ROW_BUCKET
+        ToolId.CROP -> ROW_CROP
         else -> null
     }
 
@@ -159,6 +163,7 @@ object CanvasToolPopModel {
         ROW_BRUSH -> ToolId.BRUSH
         ROW_WAND -> ToolId.MAGIC_WAND
         ROW_BUCKET -> ToolId.BUCKET
+        ROW_CROP -> ToolId.CROP
         else -> null
     }
 
@@ -193,7 +198,8 @@ object CanvasToolPopModel {
         ToolId.BRUSH,
         ToolId.LASSO,
         ToolId.MAGIC_WAND,
-        ToolId.BUCKET -> true
+        ToolId.BUCKET,
+        ToolId.CROP -> true
         else -> false
     }
 }

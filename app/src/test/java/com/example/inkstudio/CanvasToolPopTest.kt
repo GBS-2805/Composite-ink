@@ -70,11 +70,11 @@ class CanvasToolPopTest {
             rows.take(6).map { it.id }
         )
         assertEquals(
-            listOf("Lasso", "Pencil", "Brush", "Magic Wand", "Paint Bucket"),
+            listOf("Lasso", "Pencil", "Brush", "Magic Wand", "Paint Bucket", "Crop"),
             rows.drop(6).map { it.label }
         )
         assertEquals(
-            listOf("lasso", "pencil", "brush", "magic_wand", "bucket"),
+            listOf("lasso", "pencil", "brush", "magic_wand", "bucket", "crop"),
             rows.drop(6).map { it.id }
         )
     }
@@ -96,6 +96,9 @@ class CanvasToolPopTest {
         assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.BRUSH))
         assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.MAGIC_WAND))
         assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.BUCKET))
+        assertEquals(ToolId.CROP, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_CROP))
+        assertEquals(CanvasToolPopModel.ROW_CROP, CanvasToolPopModel.activeToolRow(ToolId.CROP))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.CROP))
     }
 
     @Test

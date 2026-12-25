@@ -78,6 +78,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -86,7 +87,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.ExportFiles
 import com.example.inkstudio.data.ProjectStore
+import com.example.inkstudio.engine.LayerFx as LayerFxGen
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.PhotoFx
 import com.example.inkstudio.engine.TimelineMath
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.BooleanOp
@@ -96,6 +99,8 @@ import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.MotionAtomType
 import com.example.inkstudio.model.NodeConstraints
 import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.LayerFx
+import com.example.inkstudio.model.PhotoAdjust
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
@@ -429,6 +434,14 @@ internal fun WebInspectorTabB(
                 WrapCard(selectedNode, vm, pal)
                 Spacer(Modifier.height(14.dp))
             }
+            // Phase H2 item 16: photo adjustments and non-destructive crop, in a card of the Edit tab.
+            if (selectedNode.type == NodeType.IMAGE) {
+                ImagePhotoCard(selectedNode, state, vm, pal)
+                Spacer(Modifier.height(14.dp))
+            }
+            // Phase H2 item 17: layer effects (blur, grain, texture) for every layer type, in the Edit tab.
+            LayerFxCard(selectedNode, vm, pal)
+            Spacer(Modifier.height(14.dp))
             if (isVectorType(selectedNode.type)) {
                 WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
             } else {
@@ -4252,7 +4265,7 @@ private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: Stud
 
 /** True for the Phase H1 tools that have options in the Edit tab. */
 private fun isSketchTool(tool: ToolId): Boolean =
-    tool == ToolId.LASSO || tool == ToolId.PENCIL || tool == ToolId.BRUSH || tool == ToolId.MAGIC_WAND || tool == ToolId.BUCKET
+    tool == ToolId.LASSO || tool == ToolId.PENCIL || tool == ToolId.BRUSH || tool == ToolId.MAGIC_WAND || tool == ToolId.BUCKET || tool == ToolId.CROP
 
 /** Phase H1: options of the active tool. Existing Edit tab card, 48 dp chips with TalkBack labels. */
 @Composable
@@ -4326,6 +4339,16 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
                     color = pal.muted
                 )
             }
+            ToolId.CROP -> {
+                val img = state.nodes.firstOrNull { it.id == state.selectedIds.singleOrNull() && it.type == NodeType.IMAGE }
+                Text(
+                    text = if (img != null) "Drag the four handles on the board to crop this image. Straighten and Reset crop are in the PHOTO card."
+                    else "Select an image on the board. The crop handles, straighten and Reset crop are in the PHOTO card.",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = pal.muted
+                )
+            }
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     ToolChip("−", false, pal, "color_tolerance_minus", "Lower colour tolerance") { vm.setColorTolerance(state.colorTolerance - 5) }
@@ -4374,6 +4397,291 @@ private fun ToolChip(label: String, active: Boolean, pal: WebSheetPalette, tag: 
             fontWeight = FontWeight.SemiBold,
             color = if (active) pal.bg else pal.ink,
             maxLines = 1
+        )
+    }
+}
+
+/* ============================================================== PHOTO + LAYER FX (Phase H2 items 16 and 17) */
+
+private fun adjustValueOf(adjust: PhotoAdjust?, field: String): Float = when (field) {
+    "brightness" -> adjust?.brightness ?: 0f
+    "contrast" -> adjust?.contrast ?: 0f
+    "saturation" -> adjust?.saturation ?: 0f
+    "temperature" -> adjust?.temperature ?: 0f
+    else -> adjust?.exposure ?: 0f
+}
+
+/** Phase H2 item 16: crop, straighten and photo adjustments of the selected image, in the existing Edit tab. */
+@Composable
+private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioViewModel, pal: WebSheetPalette) {
+    val shape = RoundedCornerShape(13.dp)
+    val crop = node.crop
+    val cropToolOn = state.activeTool == ToolId.CROP
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("photo_card"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        WebSecRow("PHOTO", "CROP & ADJUST", pal, top = 0.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ToolChip(if (cropToolOn) "Crop on" else "Crop tool", cropToolOn, pal, "photo_crop_tool", "Crop tool: drag the frame handles on the image") {
+                vm.selectTool(if (cropToolOn) ToolId.SELECT else ToolId.CROP)
+                vm.announce(if (cropToolOn) ToolId.SELECT.label else "Crop tool")
+            }
+            Text(
+                text = if (crop == null || crop.isIdentity) "Whole image" else "Cropped",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = pal.muted,
+                modifier = Modifier.testTag("photo_crop_status")
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ToolChip("− 1°", false, pal, "photo_angle_minus", "Straighten one degree counterclockwise") { vm.cropStraighten(-1f) }
+            Text(
+                text = String.format(Locale.US, "%+.0f°", crop?.angle ?: 0f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 40.dp).testTag("photo_angle_value")
+            )
+            ToolChip("+ 1°", false, pal, "photo_angle_plus", "Straighten one degree clockwise") { vm.cropStraighten(1f) }
+            ToolChip("Reset crop", false, pal, "photo_crop_reset", "Reset crop and straighten to the whole image") { vm.resetImageCrop() }
+        }
+        Text(
+            text = "The image file is not changed. Crop and straighten are saved on this layer and Reset restores it.",
+            fontFamily = Jakarta,
+            fontSize = 11.sp,
+            color = pal.muted
+        )
+        WebSecRow("ADJUST", "LIVE", pal, top = 6.dp)
+        val adj = node.adjust
+        listOf(
+            "brightness" to "Brightness",
+            "contrast" to "Contrast",
+            "saturation" to "Saturation",
+            "temperature" to "Temperature",
+            "exposure" to "Exposure"
+        ).forEach { (field, label) ->
+            val v = adjustValueOf(adj, field)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = Jakarta,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink,
+                    modifier = Modifier.weight(1f)
+                )
+                ToolChip("−", false, pal, "photo_${field}_minus", "$label down 5") { vm.setImageAdjust(field, v - 5f) }
+                Text(
+                    text = (if (v > 0f) "+" else "") + v.roundToInt(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pal.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(min = 36.dp).testTag("photo_${field}_value")
+                )
+                ToolChip("+", false, pal, "photo_${field}_plus", "$label up 5") { vm.setImageAdjust(field, v + 5f) }
+            }
+        }
+        if (adj != null && !adj.isNeutral) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                ToolChip("Reset adjustments", false, pal, "photo_adjust_reset", "Reset all photo adjustments") { vm.resetImageAdjust() }
+            }
+        }
+    }
+}
+
+/** Phase H2 item 17: blur radius slider, grain amount and size, texture chips with blend mode. */
+@Composable
+private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette) {
+    val shape = RoundedCornerShape(13.dp)
+    val fx = node.fx ?: LayerFx()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("layer_fx_card"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        WebSecRow("LAYER EFFECTS", if (node.fx == null) "OFF" else "ON", pal, top = 0.dp)
+        FxSliderRow(
+            label = "Blur radius",
+            value = fx.blur,
+            range = 0f..LayerFxGen.BLUR_MAX,
+            display = "${fx.blur.roundToInt()} px",
+            tag = "fx_blur",
+            pal = pal,
+            onChange = { vm.setLayerFx("blur", it) },
+            onEnd = { vm.endFxChange() }
+        )
+        FxSliderRow(
+            label = "Grain amount",
+            value = fx.grain,
+            range = 0f..LayerFxGen.GRAIN_MAX,
+            display = "${fx.grain.roundToInt()}%",
+            tag = "fx_grain",
+            pal = pal,
+            onChange = { vm.setLayerFx("grain", it) },
+            onEnd = { vm.endFxChange() }
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Grain size",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink,
+                modifier = Modifier.weight(1f)
+            )
+            ToolChip("−", false, pal, "fx_grain_size_minus", "Smaller grain") {
+                vm.beginFxChange()
+                vm.setLayerFx("grainSize", fx.grainSize - 1f)
+                vm.endFxChange()
+            }
+            Text(
+                text = "${fx.grainSize.roundToInt()} px",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 44.dp).testTag("fx_grain_size_value")
+            )
+            ToolChip("+", false, pal, "fx_grain_size_plus", "Larger grain") {
+                vm.beginFxChange()
+                vm.setLayerFx("grainSize", fx.grainSize + 1f)
+                vm.endFxChange()
+            }
+        }
+        Text(
+            text = "TEXTURE",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = pal.muted
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            ToolChip("None", fx.texture == null, pal, "fx_texture_none", "No texture") { vm.setLayerFxTexture(null) }
+            LayerFxGen.TEXTURES.take(2).forEach { (id, label) ->
+                ToolChip(label, fx.texture == id, pal, "fx_texture_$id", "$label texture") { vm.setLayerFxTexture(id) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            LayerFxGen.TEXTURES.drop(2).forEach { (id, label) ->
+                ToolChip(label, fx.texture == id, pal, "fx_texture_$id", "$label texture") { vm.setLayerFxTexture(id) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            PhotoFx.TEXTURE_BLENDS.forEach { mode ->
+                val label = PhotoFx.blendLabel(mode)
+                ToolChip(label, fx.texture != null && fx.textureBlend == mode, pal, "fx_texture_blend_${mode.name.lowercase()}", "Texture blend $label") {
+                    vm.setLayerFxTextureBlend(mode)
+                }
+            }
+        }
+        FxSliderRow(
+            label = "Texture amount",
+            value = fx.textureAmount,
+            range = 0f..LayerFxGen.TEXTURE_AMOUNT_MAX,
+            display = "${fx.textureAmount.roundToInt()}%",
+            tag = "fx_texture_amount",
+            pal = pal,
+            enabled = fx.texture != null,
+            onChange = { vm.setLayerFx("textureAmount", it) },
+            onEnd = { vm.endFxChange() }
+        )
+        Text(
+            text = "Effects stay on this layer and can be changed or cleared at any time.",
+            fontFamily = Jakarta,
+            fontSize = 11.sp,
+            color = pal.muted
+        )
+        if (node.fx != null) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                ToolChip("Clear effects", false, pal, "fx_clear", "Clear blur, grain and texture") { vm.resetLayerFx() }
+            }
+        }
+    }
+}
+
+/** One slider row: label and value on top, the slider below. The whole row is at least 48 dp high. */
+@Composable
+private fun FxSliderRow(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    display: String,
+    tag: String,
+    pal: WebSheetPalette,
+    enabled: Boolean = true,
+    onChange: (Float) -> Unit,
+    onEnd: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = label,
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) pal.ink else pal.muted,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = display,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.muted,
+                modifier = Modifier.testTag("${tag}_value")
+            )
+        }
+        androidx.compose.material3.Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = { v -> onChange(v.roundToInt().toFloat().coerceIn(range.start, range.endInclusive)) },
+            onValueChangeFinished = { onEnd() },
+            valueRange = range,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("${tag}_slider")
+                .semantics { contentDescription = "$label, $display" },
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = pal.ink,
+                activeTrackColor = pal.ink,
+                inactiveTrackColor = pal.line
+            )
         )
     }
 }

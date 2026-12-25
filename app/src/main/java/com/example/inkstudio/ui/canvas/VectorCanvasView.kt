@@ -50,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -189,6 +191,11 @@ fun VectorCanvasView(
     onFreehandCommit: (List<CanvasPoint>) -> Unit = {},
     onWandAt: (Float, Float) -> Unit = { _, _ -> },
     onBucketAt: (Float, Float) -> Unit = { _, _ -> },
+    /** Phase H2 item 16: crop frame handle drag (handle 0..3 from top-left clockwise) and frame refresh. */
+    onCropRefresh: () -> Unit = {},
+    onCropDragStart: (Int) -> Unit = {},
+    onCropDragTo: (Int, Float, Float) -> Unit = { _, _, _ -> },
+    onCropDragEnd: () -> Unit = {},
     onZoomFitOrSelection: () -> Unit,
     onSelectAnchor: (Int) -> Unit = {},
     onToolReturnSelect: () -> Unit,
@@ -246,6 +253,20 @@ fun VectorCanvasView(
     val latestOnFreehandCommit by rememberUpdatedState(onFreehandCommit)
     val latestOnWandAt by rememberUpdatedState(onWandAt)
     val latestOnBucketAt by rememberUpdatedState(onBucketAt)
+    val latestOnCropRefresh by rememberUpdatedState(onCropRefresh)
+    val latestOnCropDragStart by rememberUpdatedState(onCropDragStart)
+    val latestOnCropDragTo by rememberUpdatedState(onCropDragTo)
+    val latestOnCropDragEnd by rememberUpdatedState(onCropDragEnd)
+    // Phase H2 item 17: blur layers for nodes with a blur radius (GraphicsLayer, API 31+).
+    val fxLayers = listOf(
+        androidx.compose.ui.graphics.rememberGraphicsLayer(),
+        androidx.compose.ui.graphics.rememberGraphicsLayer(),
+        androidx.compose.ui.graphics.rememberGraphicsLayer(),
+        androidx.compose.ui.graphics.rememberGraphicsLayer()
+    )
+    LaunchedEffect(state.activeTool, state.selectedIds, state.cropFrame, state.nodes) {
+        latestOnCropRefresh()
+    }
     val latestOnLiveGuides by rememberUpdatedState(onLiveGuides)
     val latestOnMutateNodes by rememberUpdatedState(onMutateNodes)
     val latestOnAddNode by rememberUpdatedState(onAddNode)
@@ -588,6 +609,9 @@ fun VectorCanvasView(
                     var cornerDotStartWX = 0f
                     var cornerDotStartWY = 0f
                     var cornerDotRecorded = false
+                    // Phase H2 item 16: crop frame handle drag (one undo step per drag).
+                    var cropPointer = -1
+                    var cropHandle = -1
                     coroutineScope {
                     val timerScope = this
                     try {
@@ -830,6 +854,48 @@ fun VectorCanvasView(
                                         continue
                                     }
                                 }
+                                // Phase H2 item 16: crop frame handles on the selected image when the Crop tool is active.
+                                // The handles win over the gesture machine; the frame moves, the image stays in place.
+                                if (st.activeTool == ToolId.CROP && st.editingTextNodeId == null && layoutW > 0f && st.cropFrame.size == 4) {
+                                    val zoomC = st.viewport.zoom.coerceAtLeast(0.001f)
+                                    val boardC = st.artboard
+                                    val bcxC = boardC.x + boardC.width / 2f
+                                    val bcyC = boardC.y + boardC.height / 2f
+                                    fun cropScreen(h: Offset): Pair<Float, Float> =
+                                        (layoutW / 2f + st.viewport.panX + (h.x - bcxC) * zoomC) to
+                                            (layoutH / 2f + st.viewport.panY + (h.y - bcyC) * zoomC)
+                                    if (cropPointer < 0 && isDown) {
+                                        var best = -1
+                                        var bestD = 24f
+                                        st.cropFrame.forEachIndexed { i, h ->
+                                            val (sx, sy) = cropScreen(h)
+                                            val dd = hypot(x - sx, y - sy)
+                                            if (dd <= bestD) { bestD = dd; best = i }
+                                        }
+                                        if (best >= 0) {
+                                            cropPointer = pointerId
+                                            cropHandle = best
+                                            latestOnCropDragStart(best)
+                                            longPressJob?.cancel()
+                                            longPressJob = null
+                                            change.consume()
+                                            continue
+                                        }
+                                    }
+                                    if (cropPointer == pointerId) {
+                                        if (change.pressed) {
+                                            val wx = bcxC + (x - layoutW / 2f - st.viewport.panX) / zoomC
+                                            val wy = bcyC + (y - layoutH / 2f - st.viewport.panY) / zoomC
+                                            latestOnCropDragTo(cropHandle, wx, wy)
+                                        } else {
+                                            cropPointer = -1
+                                            cropHandle = -1
+                                            latestOnCropDragEnd()
+                                        }
+                                        change.consume()
+                                        continue
+                                    }
+                                }
                                 val ctx = ctxFor(st, layoutW, layoutH)
                                 if (isDown) {
                                     val ss = st.selectedIds.singleOrNull()
@@ -951,6 +1017,7 @@ fun VectorCanvasView(
                             state.offsetPreview?.let { previewShapes.add(it) }
                             state.blendPreview?.let { previewShapes.addAll(it) }
                             val drawnPlaced = if (previewShapes.isEmpty()) placedNodes else placedNodes + previewShapes.map { com.example.inkstudio.data.MasterPages.Placed(it) }
+                            var blurSlot = 0
                             drawnPlaced.forEachIndexed { idx, placed ->
                                 val node = placed.node
                                 run {
@@ -989,7 +1056,20 @@ fun VectorCanvasView(
                                             pageNumber = pageNumber
                                         )
                                     }
-                                    if (placed.dx != 0f || placed.dy != 0f) {
+                                    val blurPx = if (android.os.Build.VERSION.SDK_INT >= 31) (node.fx?.blur ?: 0f).coerceIn(0f, 40f) else 0f
+                                    if (blurPx > 0.5f && node.type != NodeType.IMAGE && node.htmlBlockId == null) {
+                                        // Phase H2 item 17: gaussian blur through a GraphicsLayer render effect.
+                                        val pad = blurPx * 2f + 4f
+                                        val layer = fxLayers[blurSlot++ % fxLayers.size]
+                                        layer.renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx / 2f, blurPx / 2f, TileMode.Clamp)
+                                        val lw = (node.width + pad * 2f).coerceAtLeast(2f).roundToInt()
+                                        val lh = (node.height + pad * 2f).coerceAtLeast(2f).roundToInt()
+                                        layer.record(size = IntSize(lw, lh)) {
+                                            translate(left = pad - eval.x + placed.dx, top = pad - eval.y + placed.dy) { drawOne() }
+                                        }
+                                        layer.topLeft = IntOffset((eval.x - pad).roundToInt(), (eval.y - pad).roundToInt())
+                                        drawLayer(layer)
+                                    } else if (placed.dx != 0f || placed.dy != 0f) {
                                         translate(left = placed.dx, top = placed.dy) { drawOne() }
                                     } else {
                                         drawOne()
@@ -1143,6 +1223,26 @@ fun VectorCanvasView(
                                 color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
                                 style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
                             )
+                        }
+                    }
+                    // Phase H2 item 16: crop frame and corner handles for the selected image (world coords).
+                    if (state.activeTool == ToolId.CROP && state.cropFrame.size == 4) {
+                        val cr = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val f = state.cropFrame
+                        val cpath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(f[0].x, f[0].y); lineTo(f[1].x, f[1].y); lineTo(f[2].x, f[2].y); lineTo(f[3].x, f[3].y); close()
+                        }
+                        drawPath(cpath, color = cr.copy(alpha = 0.12f))
+                        drawPath(cpath, color = cr, style = Stroke(2f / renderScale))
+                        // Thirds guide lines.
+                        for (k in 1..2) {
+                            val t = k / 3f
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[1].x - f[0].x) * t, f[0].y + (f[1].y - f[0].y) * t), Offset(f[3].x + (f[2].x - f[3].x) * t, f[3].y + (f[2].y - f[3].y) * t), strokeWidth = 1f / renderScale)
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[3].x - f[0].x) * t, f[0].y + (f[3].y - f[0].y) * t), Offset(f[1].x + (f[2].x - f[1].x) * t, f[1].y + (f[2].y - f[1].y) * t), strokeWidth = 1f / renderScale)
+                        }
+                        f.forEach { p ->
+                            drawCircle(color = Color.White, radius = 8f / renderScale, center = Offset(p.x, p.y))
+                            drawCircle(color = cr, radius = 8f / renderScale, center = Offset(p.x, p.y), style = Stroke(2.4f / renderScale))
                         }
                     }
                     draftShapeRect?.let { r ->
@@ -1427,6 +1527,7 @@ fun VectorCanvasView(
                                 )
                             } else if (node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank()) {
                                 UriImageLayer(
+                                    node = node,
                                     uriString = node.imageUri,
                                     fit = node.imageFit,
                                     alpha = eval.opacity,
@@ -2348,6 +2449,7 @@ private fun createShapeNode(
 
 @Composable
 private fun UriImageLayer(
+    node: SceneNode,
     uriString: String,
     fit: String = "fill",
     alpha: Float = 1f,
@@ -2357,17 +2459,30 @@ private fun UriImageLayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(initialValue = null, uriString) {
-        value = withContext(Dispatchers.IO) {
+    // Phase H2 items 16 and 17: the bitmap is cropped, straightened, adjusted and effected off the main thread.
+    // The previous frame stays visible until the new one is ready, so sliders read as live.
+    val crop = node.crop
+    val adjust = node.adjust
+    val fx = node.fx
+    val boxW = node.width
+    val boxH = node.height
+    var bmp by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(uriString, crop, adjust, fx, boxW, boxH) {
+        val next = withContext(Dispatchers.IO) {
             try {
                 val uri = Uri.parse(uriString)
                 context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    val src = BitmapFactory.decodeStream(stream)
+                    if (src == null) null else com.example.inkstudio.engine.PhotoFx.apply(
+                        src,
+                        node.copy(crop = crop, adjust = adjust, fx = fx, width = boxW, height = boxH)
+                    ).asImageBitmap()
                 }
             } catch (_: Throwable) {
                 null
             }
         }
+        if (next != null) bmp = next else if (uriString.isBlank()) bmp = null
     }
     if (bmp != null) {
         val image = bmp!!

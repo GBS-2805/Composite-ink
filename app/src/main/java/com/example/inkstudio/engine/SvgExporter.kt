@@ -347,6 +347,17 @@ object SvgExporter {
         } else {
             " style=\"mix-blend-mode:${node.blendMode.name.lowercase(Locale.US)}\""
         }
+        // Phase H2 item 17: blur on non-image nodes becomes an SVG gaussian blur filter on the node group.
+        // Image nodes carry their blur inside the embedded picture (data/ExportFiles.kt).
+        val fxBlur = if (node.type == NodeType.IMAGE) 0f else (node.fx?.blur ?: 0f)
+        val filterAttr = if (fxBlur > 0.5f) {
+            val fid = "fxblur-${index}-${safeId(node.id)}"
+            defs.append(
+                "<filter id=\"$fid\" x=\"-30%\" y=\"-30%\" width=\"160%\" height=\"160%\">" +
+                    "<feGaussianBlur stdDeviation=\"${num(fxBlur / 2f)}\"/></filter>"
+            )
+            " filter=\"url(#$fid)\""
+        } else ""
 
         val content = StringBuilder()
         val gradientId = "grad-${index}-${safeId(node.id)}"
@@ -517,10 +528,10 @@ object SvgExporter {
                 clip.extraContours.forEach { contour -> append(pathData(contour, closed = true, cornerRadius = 0f)) }
             }
             defs.append("<clipPath id=\"$clipId\"><path d=\"$d\" clip-rule=\"evenodd\"/></clipPath>")
-            return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>" +
+            return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend$filterAttr>" +
                 "<g clip-path=\"url(#$clipId)\">$content</g></g>"
         }
-        return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend>${content}</g>"
+        return "<g id=\"${escape(node.id)}\" transform=\"$transform\" opacity=\"${num(opacity)}\"$blend$filterAttr>${content}</g>"
     }
 
     /** One clipped `<image>` tag; the clip path is added to [defs] under the node id. */

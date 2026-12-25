@@ -29,7 +29,58 @@ enum class ToolId(val label: String) {
     PENCIL("Pencil"),
     BRUSH("Brush"),
     MAGIC_WAND("Magic Wand"),
-    BUCKET("Paint Bucket")
+    BUCKET("Paint Bucket"),
+    // Phase H2
+    CROP("Crop")
+}
+
+/** Phase H2 item 16: non-destructive crop of an image node. Values are normalised source coordinates (0..1) plus a straighten angle in degrees. */
+@Serializable
+data class ImageCrop(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 1f,
+    val bottom: Float = 1f,
+    val angle: Float = 0f
+) {
+    val isIdentity: Boolean
+        get() = left <= 0.001f && top <= 0.001f && right >= 0.999f && bottom >= 0.999f && kotlin.math.abs(angle) < 0.01f
+}
+
+/** Phase H2 item 16: non-destructive photo adjustments for an image node. Each value is -100..100; 0 is neutral. */
+@Serializable
+data class PhotoAdjust(
+    val brightness: Float = 0f,
+    val contrast: Float = 0f,
+    val saturation: Float = 0f,
+    val temperature: Float = 0f,
+    val exposure: Float = 0f
+) {
+    val isNeutral: Boolean
+        get() = brightness == 0f && contrast == 0f && saturation == 0f && temperature == 0f && exposure == 0f
+
+    fun with(field: String, value: Float): PhotoAdjust = when (field) {
+        "brightness" -> copy(brightness = value)
+        "contrast" -> copy(contrast = value)
+        "saturation" -> copy(saturation = value)
+        "temperature" -> copy(temperature = value)
+        "exposure" -> copy(exposure = value)
+        else -> this
+    }
+}
+
+/** Phase H2 item 17: layer effects stored on a node. Blur radius and grain size are world px. */
+@Serializable
+data class LayerFx(
+    val blur: Float = 0f,
+    val grain: Float = 0f,
+    val grainSize: Float = 1f,
+    val texture: String? = null,
+    val textureBlend: BlendModeType = BlendModeType.OVERLAY,
+    val textureAmount: Float = 50f
+) {
+    val isActive: Boolean
+        get() = blur > 0.5f || grain > 0f || (texture != null && textureAmount > 0f)
 }
 
 enum class NodeType {
@@ -398,6 +449,12 @@ data class SceneNode(
     val master: Boolean = false,
     /** Phase G5: page ids where this master object is turned off. */
     val masterOffPages: List<String> = emptyList(),
+    /** Phase H2 item 16: non-destructive crop and straighten of an image node (null = whole image). */
+    val crop: ImageCrop? = null,
+    /** Phase H2 item 16: non-destructive photo adjustments of an image node (null = neutral). */
+    val adjust: PhotoAdjust? = null,
+    /** Phase H2 item 17: blur, grain and texture layer effects (null = none). */
+    val fx: LayerFx? = null,
     /** Interactive prototype link target artboard id (null = not linked; "__back__" = navigate back). */
     val linkTargetArtboardId: String? = null,
     /** Transition style used by PrototypePreviewOverlay when following this link. */
