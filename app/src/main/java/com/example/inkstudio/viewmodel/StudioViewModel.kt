@@ -78,6 +78,8 @@ import com.example.inkstudio.model.LayoutGrid
 import com.example.inkstudio.model.LayoutGridType
 import com.example.inkstudio.model.PinnedGuide
 import com.example.inkstudio.model.TextStory
+import com.example.inkstudio.model.ParagraphStyle
+import com.example.inkstudio.model.CharacterStyle
 import com.example.inkstudio.model.AtomEdit
 import com.example.inkstudio.model.AtomFingerprint
 import com.example.inkstudio.model.AtomPick
@@ -162,6 +164,9 @@ data class StudioUiState(
     val pageSheetOpen: Boolean = false,
     /** Phase G2: text stories held by text frames. */
     val stories: List<TextStory> = emptyList(),
+    /** Phase G3: named paragraph and character styles of this board. */
+    val paragraphStyles: List<ParagraphStyle> = emptyList(),
+    val characterStyles: List<CharacterStyle> = emptyList(),
     /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
     val linkCandidate: FrameLinkCandidate? = null,
     val boards: List<BoardMeta> = emptyList(),
@@ -394,6 +399,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     groups = loaded.file.project.groups,
                     pages = PageModel.normalize(ArtboardScene.sizedAll(loaded.file.project.artboards), loaded.file.project.pages),
                     stories = loaded.file.project.stories,
+                    paragraphStyles = loaded.file.project.paragraphStyles,
+                    characterStyles = loaded.file.project.characterStyles,
                     motion = loaded.file.project.motion.toState(),
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
@@ -483,7 +490,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         groups = state.groups,
         motion = MotionSnapshot.from(state.motion),
         pages = PageModel.normalize(state.artboards, state.pages),
-        stories = state.stories
+        stories = state.stories,
+        paragraphStyles = state.paragraphStyles,
+        characterStyles = state.characterStyles
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -1548,7 +1557,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories))
+        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
@@ -1574,7 +1583,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories))
+        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
         val prev = undoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1586,6 +1595,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 groups = prev.groups,
                 pages = PageModel.normalize(prev.artboards, prev.pages),
                 stories = prev.stories,
+                paragraphStyles = prev.paragraphStyles,
+                characterStyles = prev.characterStyles,
                 linkCandidate = null,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
@@ -1600,7 +1611,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories))
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
@@ -1612,6 +1623,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 groups = next.groups,
                 pages = PageModel.normalize(next.artboards, next.pages),
                 stories = next.stories,
+                paragraphStyles = next.paragraphStyles,
+                characterStyles = next.characterStyles,
                 linkCandidate = null,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
@@ -2193,6 +2206,150 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(artboards = boards, pages = pages) }
         if (pageId == s.activeArtboardId) fitBoard(announce = false)
         announce("Page size ${Math.round(w)} × ${Math.round(h)}")
+    }
+
+    // ---------------- Phase G3: named paragraph and character styles ----------------
+
+    /** The selected text frame (or plain text layer), when exactly one is selected. */
+    private fun selectedTextNode(s: StudioUiState): SceneNode? =
+        s.nodes.firstOrNull { it.id in s.selectedIds && it.type == NodeType.TEXT }
+
+    private fun styleUid(prefix: String): String =
+        prefix + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+
+    private fun nextStyleName(base: String, taken: List<String>): String {
+        val used = taken.toSet()
+        var n = 1
+        while ("$base $n" in used) n++
+        return "$base $n"
+    }
+
+    private fun nodeWithParagraphStyle(n: SceneNode, style: ParagraphStyle): SceneNode = n.copy(
+        paragraphStyleId = style.id,
+        fontFamily = style.fontFamily,
+        fontWeight = style.fontWeight,
+        fontSize = style.fontSize,
+        lineHeightMultiplier = style.lineHeight,
+        letterSpacingEm = style.letterSpacingEm,
+        textAlign = style.align,
+        textColorHex = style.colorHex,
+        spaceBefore = style.spaceBefore,
+        spaceAfter = style.spaceAfter
+    )
+
+    private fun nodeWithCharacterStyle(n: SceneNode, style: CharacterStyle): SceneNode = n.copy(
+        characterStyleId = style.id,
+        fontFamily = style.fontFamily,
+        fontWeight = style.fontWeight,
+        fontSize = style.fontSize,
+        letterSpacingEm = style.letterSpacingEm,
+        textTransform = style.textTransform,
+        textColorHex = style.colorHex
+    )
+
+    /** New from selection: makes a paragraph style from the selected frame's settings and applies it. */
+    fun newParagraphStyleFromSelection(): ParagraphStyle? {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return null }
+        pushSnapshot()
+        val style = ParagraphStyle(
+            id = styleUid("ps_"),
+            name = nextStyleName("Paragraph", s.paragraphStyles.map { it.name }),
+            fontFamily = n.fontFamily,
+            fontWeight = n.fontWeight,
+            fontSize = n.fontSize,
+            lineHeight = n.lineHeightMultiplier,
+            letterSpacingEm = n.letterSpacingEm,
+            align = n.textAlign,
+            colorHex = n.textColorHex ?: n.fill.solidHex,
+            spaceBefore = n.spaceBefore,
+            spaceAfter = n.spaceAfter
+        )
+        val updated = nodeWithParagraphStyle(n, style)
+        _uiState.update { st ->
+            st.copy(
+                paragraphStyles = st.paragraphStyles + style,
+                nodes = st.nodes.map { if (it.id == updated.id) updated else it }
+            )
+        }
+        announce("Made paragraph style ${style.name}")
+        return style
+    }
+
+    /** New from selection: makes a character style from the selected frame's text settings and applies it. */
+    fun newCharacterStyleFromSelection(): CharacterStyle? {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return null }
+        pushSnapshot()
+        val style = CharacterStyle(
+            id = styleUid("cs_"),
+            name = nextStyleName("Character", s.characterStyles.map { it.name }),
+            fontFamily = n.fontFamily,
+            fontWeight = n.fontWeight,
+            fontSize = n.fontSize,
+            letterSpacingEm = n.letterSpacingEm,
+            textTransform = n.textTransform,
+            colorHex = n.textColorHex ?: n.fill.solidHex
+        )
+        val updated = nodeWithCharacterStyle(n, style)
+        _uiState.update { st ->
+            st.copy(
+                characterStyles = st.characterStyles + style,
+                nodes = st.nodes.map { if (it.id == updated.id) updated else it }
+            )
+        }
+        announce("Made character style ${style.name}")
+        return style
+    }
+
+    /** Applies a paragraph style to the selected frame. Writes its settings into the frame; one undo step. */
+    fun applyParagraphStyle(styleId: String) {
+        val s = _uiState.value
+        val style = s.paragraphStyles.firstOrNull { it.id == styleId } ?: return
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        pushSnapshot()
+        val updated = nodeWithParagraphStyle(n, style)
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Applied ${style.name}")
+    }
+
+    /** Applies a character style to the selected frame's text. One undo step. */
+    fun applyCharacterStyle(styleId: String) {
+        val s = _uiState.value
+        val style = s.characterStyles.firstOrNull { it.id == styleId } ?: return
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        pushSnapshot()
+        val updated = nodeWithCharacterStyle(n, style)
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Applied ${style.name}")
+    }
+
+    /** Long-press edit: changes a paragraph style and every frame that uses it; one undo step. */
+    fun updateParagraphStyle(style: ParagraphStyle) {
+        val s = _uiState.value
+        if (s.paragraphStyles.none { it.id == style.id }) return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(
+                paragraphStyles = st.paragraphStyles.map { if (it.id == style.id) style else it },
+                nodes = st.nodes.map { n -> if (n.paragraphStyleId == style.id) nodeWithParagraphStyle(n, style) else n }
+            )
+        }
+        announce("Updated ${style.name}")
+    }
+
+    /** Long-press edit: changes a character style and every text layer that uses it; one undo step. */
+    fun updateCharacterStyle(style: CharacterStyle) {
+        val s = _uiState.value
+        if (s.characterStyles.none { it.id == style.id }) return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(
+                characterStyles = st.characterStyles.map { if (it.id == style.id) style else it },
+                nodes = st.nodes.map { n -> if (n.characterStyleId == style.id) nodeWithCharacterStyle(n, style) else n }
+            )
+        }
+        announce("Updated ${style.name}")
     }
 
     fun addPage() {
@@ -3940,6 +4097,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 groups = project.groups,
                 pages = PageModel.normalize(ArtboardScene.sizedAll(project.artboards), project.pages),
                 stories = project.stories,
+                paragraphStyles = project.paragraphStyles,
+                characterStyles = project.characterStyles,
                 linkCandidate = null,
                 pageSheetOpen = false,
                 motion = project.motion.toState(),

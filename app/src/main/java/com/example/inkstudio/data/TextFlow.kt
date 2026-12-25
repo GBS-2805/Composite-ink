@@ -26,14 +26,19 @@ data class FlowFrame(
     val lineHeightMultiplier: Float = 1.25f,
     val letterSpacingEm: Float = 0f,
     val monospace: Boolean = false,
-    val textAlign: String = "left"
+    val textAlign: String = "left",
+    /** Phase G3: paragraph space before / after the text inside the frame, in px. */
+    val spaceBefore: Float = 0f,
+    val spaceAfter: Float = 0f
 ) {
     val lineHeight: Float get() = max(1f, fontSize * lineHeightMultiplier)
-    val capacity: Int get() = floor(height / lineHeight).toInt().coerceAtLeast(1)
+    /** Space the frame keeps free for the paragraph spacing before and after the text. */
+    val inset: Float get() = spaceBefore.coerceAtLeast(0f) + spaceAfter.coerceAtLeast(0f)
+    val capacity: Int get() = floor((height - inset).coerceAtLeast(0f) / lineHeight).toInt().coerceAtLeast(1)
 
     /** Everything that changes the layout inside this frame. */
     val signature: String
-        get() = "$id|$x|$y|$width|$height|${nextFrameId ?: ""}|$fontSize|$lineHeightMultiplier|$letterSpacingEm|$monospace"
+        get() = "$id|$x|$y|$width|$height|${nextFrameId ?: ""}|$fontSize|$lineHeightMultiplier|$letterSpacingEm|$monospace|$spaceBefore|$spaceAfter"
 }
 
 /** The lines one frame shows, in top to bottom order. */
@@ -42,7 +47,9 @@ data class FrameSlice(
     val lines: List<String>,
     val lineHeight: Float,
     val fontSize: Float,
-    val textAlign: String = "left"
+    val textAlign: String = "left",
+    /** Phase G3: where the first line starts inside the box (paragraph space before). */
+    val topInset: Float = 0f
 )
 
 /** The complete layout of one story through its frame chain. */
@@ -106,7 +113,9 @@ object TextFlow {
             lineHeightMultiplier = node.lineHeightMultiplier,
             letterSpacingEm = node.letterSpacingEm,
             monospace = isMonospace(node.fontFamily),
-            textAlign = node.textAlign
+            textAlign = node.textAlign,
+            spaceBefore = node.spaceBefore.coerceAtLeast(0f),
+            spaceAfter = node.spaceAfter.coerceAtLeast(0f)
         )
     }
 
@@ -208,12 +217,12 @@ object TextFlow {
             }
             cursorPos = cursor.pos
             placed += lines.size
-            slices[frame.id] = FrameSlice(frame.id, lines, frame.lineHeight, frame.fontSize, frame.textAlign)
+            slices[frame.id] = FrameSlice(frame.id, lines, frame.lineHeight, frame.fontSize, frame.textAlign, frame.spaceBefore.coerceAtLeast(0f))
             if (lines.size >= cap) full += frame.id
         }
         // Frames of the story that the chain does not reach show an empty box.
         for (f in frames) {
-            if (f.id !in slices) slices[f.id] = FrameSlice(f.id, emptyList(), f.lineHeight, f.fontSize, f.textAlign)
+            if (f.id !in slices) slices[f.id] = FrameSlice(f.id, emptyList(), f.lineHeight, f.fontSize, f.textAlign, f.spaceBefore.coerceAtLeast(0f))
         }
         val rest = if (cursorPos < text.length) text.substring(cursorPos) else ""
         val overset: List<String> = if (rest.isEmpty()) {

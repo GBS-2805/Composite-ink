@@ -9,6 +9,8 @@ import com.example.inkstudio.model.Page
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.TextStory
+import com.example.inkstudio.model.ParagraphStyle
+import com.example.inkstudio.model.CharacterStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -68,7 +70,10 @@ data class ProjectSnapshot(
     /** Phase G1: document pages. Old files decode with an empty list and open as one page per artboard. */
     val pages: List<Page> = emptyList(),
     /** Phase G2: text stories held by text frames. Old files decode with an empty list. */
-    val stories: List<TextStory> = emptyList()
+    val stories: List<TextStory> = emptyList(),
+    /** Phase G3: named paragraph and character styles. Old files decode with empty lists. */
+    val paragraphStyles: List<ParagraphStyle> = emptyList(),
+    val characterStyles: List<CharacterStyle> = emptyList()
 )
 
 object ProjectStore {
