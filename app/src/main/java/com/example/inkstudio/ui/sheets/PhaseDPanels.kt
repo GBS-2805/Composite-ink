@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -167,6 +168,38 @@ internal fun CornersSection(
                         )
                     }
                 }
+            }
+        }
+        // Phase H3: one radius for all four corners at once, whatever the link chip says.
+        val allSame = radii.tl == radii.tr && radii.tr == radii.br && radii.br == radii.bl
+        val allBase = if (allSame) radii.tl else maxOf(radii.tl, radii.tr, radii.br, radii.bl)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "ALL CORNERS",
+                fontFamily = PHASE_DP_JAKARTA,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.muted,
+                modifier = Modifier.weight(1f)
+            )
+            CornerStepButton("−", "Decrease all four corners", "corner_all_minus", accent, pal) {
+                vm.setCornerAllCorners((allBase - 1f).coerceAtLeast(0f), true)
+            }
+            Text(
+                text = if (allSame) fmtRadius(radii.tl) else "Mixed",
+                fontFamily = PHASE_DP_MONO,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.ink,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 40.dp).testTag("corner_all_value")
+            )
+            CornerStepButton("+", "Increase all four corners", "corner_all_plus", accent, pal) {
+                vm.setCornerAllCorners(allBase + 1f, true)
             }
         }
         // Link + curve mode.
@@ -799,5 +832,23 @@ internal fun BlendSection(
                 }
             )
         }
+    }
+}
+
+/** Phase H3: 48 dp step button for the all-corners radius row. */
+@Composable
+private fun CornerStepButton(symbol: String, description: String, tag: String, accent: Color, pal: WebSheetPalette, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(pal.bg)
+            .border(1.dp, pal.line, RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, fontFamily = PHASE_DP_MONO, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = accent)
     }
 }

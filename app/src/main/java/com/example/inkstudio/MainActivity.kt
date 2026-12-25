@@ -118,6 +118,8 @@ import com.example.inkstudio.ui.components.SelectionActionBar
 import com.example.inkstudio.ui.canvas.liveBlockScreenRects
 import com.example.inkstudio.ui.canvas.showsBottomChrome
 import com.example.inkstudio.ui.components.canvasBottomState
+import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.ui.components.selectionLeadLabel
 import com.example.inkstudio.ui.components.StudioTopBar
 import com.example.inkstudio.ui.components.TesterOverlay
@@ -710,6 +712,10 @@ fun InkStudioApp(
                                         onGroup = vm::groupSelected,
                                         onOpenSpacing = vm::openSpacingPanel,
                                         onOpenRepeat = vm::openRepeatPanel,
+                                        // Phase H3: two-object quick action — only for exactly 2 closed shapes.
+                                        onUnite = if (selectedNodes.size == 2 && selectedNodes.all { VectorMath.supportsBoolean(it) }) {
+                                            ({ vm.applyBooleanOp(BooleanOp.UNION) })
+                                        } else null,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }

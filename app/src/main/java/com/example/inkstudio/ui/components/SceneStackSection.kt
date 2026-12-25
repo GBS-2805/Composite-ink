@@ -52,7 +52,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,12 +62,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -124,6 +130,9 @@ fun SceneStackSection(
     var confirmBatchDelete by remember { mutableStateOf(false) }
     var draggingNodeId by remember { mutableStateOf<String?>(null) }
     var dragVisualOffsetY by remember { mutableFloatStateOf(0f) }
+    // Phase H3: the group row under the finger while a layer is dragged, and every row's root bounds.
+    var dropGroupId by remember { mutableStateOf<String?>(null) }
+    val rowBounds = remember { mutableStateMapOf<String, Rect>() }
 
     val boardNodes = remember(state.nodes, state.activeArtboardId) {
         state.nodes.filter { it.artboardId == state.activeArtboardId || it.artboardId.isBlank() }
@@ -137,6 +146,10 @@ fun SceneStackSection(
         LayerTree.build(filteredNodes, groupsForRows)
     }
     val canDragReorder = searchQuery.isBlank() && activeFilter == LayerTree.LayerFilter.ALL && !batchMode
+    // Live group rows for the drag handler (it outlives recompositions while the finger is down).
+    val groupRowsRef by rememberUpdatedState(
+        rows.mapNotNull { r -> r.group?.let { r.key to it } }.toMap()
+    )
     val activeBatchNodes = remember(boardNodes, batchIds) {
         boardNodes.filter { it.id in batchIds }
     }
@@ -276,21 +289,8 @@ fun SceneStackSection(
             }
         }
 
-        // Quick status recovery bar when layers are hidden, locked, or actively dragging
-        if (draggingNodeId != null) {
-            Text(
-                text = "Dragging layer — slide up/down to change stack order",
-                fontFamily = Mono,
-                fontSize = 10.sp,
-                color = accentColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(accentColor.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("layers_dragging_hint")
-            )
-        } else if ((hiddenCount > 0 || lockedCount > 0) && !batchMode) {
+        // Quick status recovery bar when layers are hidden or locked
+        if ((hiddenCount > 0 || lockedCount > 0) && !batchMode) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -447,14 +447,21 @@ fun SceneStackSection(
                 )
             }
         } else {
+            // Phase H3: the drag hint floats over the list (no layout shift while a layer is dragged)
+            // and every row keeps its identity by key, so a reorder mid-drag does not cancel the drag.
+            Box(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 rows.forEach { row ->
+                    key(row.key) {
                     val groupRow = row.group
                     val node = row.node
+                    val dragActive = draggingNodeId != null
                     if (groupRow != null) {
                         val memberIds = LayerTree.descendantNodeIds(state.nodes, state.groups, groupRow.id)
                         val members = state.nodes.filter { it.id in memberIds }
                         val allHidden = members.isNotEmpty() && members.none { it.visible }
+                        val allLocked = members.isNotEmpty() && members.all { it.locked }
+                        val isDropTarget = dragActive && dropGroupId == groupRow.id
                         val allSel = memberIds.isNotEmpty() && if (batchMode) memberIds.all { it in batchIds } else memberIds.all { it in state.selectedIds }
                         val someSel = if (batchMode) memberIds.any { it in batchIds } else memberIds.any { it in state.selectedIds }
                         val rowShape = RoundedCornerShape(12.dp)
@@ -464,14 +471,21 @@ fun SceneStackSection(
                                 .padding(start = (row.depth * 12).dp)
                                 .heightIn(min = 56.dp)
                                 .clip(rowShape)
-                                .background(if (allSel || someSel) surface2Color else surfaceColor)
+                                .background(
+                                    when {
+                                        isDropTarget -> accentColor.copy(alpha = 0.14f)
+                                        allSel || someSel -> surface2Color
+                                        else -> surfaceColor
+                                    }
+                                )
                                 .border(
-                                    width = if (allSel || someSel) 1.4.dp else 0.8.dp,
-                                    color = if (allSel || someSel) accentColor else lineColor,
+                                    width = if (isDropTarget) 2.dp else if (allSel || someSel) 1.4.dp else 0.8.dp,
+                                    color = if (isDropTarget || allSel || someSel) accentColor else lineColor,
                                     shape = rowShape
                                 )
                                 .padding(start = 6.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
-                                .testTag("layer_group_row_${groupRow.id}"),
+                                .testTag("layer_group_row_${groupRow.id}")
+                                .onGloballyPositioned { rowBounds[row.key] = it.boundsInRoot() },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -557,7 +571,8 @@ fun SceneStackSection(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 val badge = "GROUP · ${memberIds.size} LAYER" + (if (memberIds.size == 1) "" else "S") +
-                                    (if (row.collapsed) " · COLLAPSED" else "")
+                                    (if (row.collapsed) " · COLLAPSED" else "") +
+                                    (if (isDropTarget) " · DROP HERE" else "")
                                 Text(
                                     text = badge,
                                     fontFamily = FontFamily.Monospace,
@@ -594,6 +609,19 @@ fun SceneStackSection(
                                             .padding(horizontal = 7.dp, vertical = 6.dp)
                                     )
                                 }
+                                // Phase H3: the group lock applies to the whole group (every child).
+                                LayerIconAction(
+                                    icon = if (allLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    contentDescription = if (allLocked) "Unlock ${groupRow.name}" else "Lock ${groupRow.name}",
+                                    tint = if (allLocked) accentColor else ink2Color,
+                                    bg = surface2Color,
+                                    border = lineColor,
+                                    tag = "layer_group_lock_${groupRow.id}",
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.toggleLayerLocked(LayerTarget(groupId = groupRow.id))
+                                    }
+                                )
                                 LayerIconAction(
                                     icon = if (allHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     contentDescription = if (allHidden) "Show ${groupRow.name}" else "Hide ${groupRow.name}",
@@ -614,11 +642,17 @@ fun SceneStackSection(
                     val rowShape = RoundedCornerShape(12.dp)
                     val nodeIdRef by rememberUpdatedState(node.id)
                     var dragAccum by remember(node.id) { mutableFloatStateOf(0f) }
+                    // Slot top of this row (measured before the drag translation), and where the finger
+                    // started in root coordinates. phase H3 drop-on-group-row targeting uses these.
+                    var slotTop by remember(node.id) { mutableFloatStateOf(0f) }
+                    var dragFingerStartY by remember(node.id) { mutableFloatStateOf(0f) }
+                    var dragTravel by remember(node.id) { mutableFloatStateOf(0f) }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .zIndex(if (isDragging) 10f else 0f)
+                            .onGloballyPositioned { slotTop = it.positionInRoot().y }
                             .graphicsLayer {
                                 translationY = if (isDragging) dragVisualOffsetY else 0f
                                 shadowElevation = if (isDragging) 16f else 0f
@@ -646,7 +680,8 @@ fun SceneStackSection(
                                 shape = rowShape
                             )
                             .padding(start = (6 + row.depth * 12).dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
-                            .testTag("layer_row_${node.id}"),
+                            .testTag("layer_row_${node.id}")
+                            .onGloballyPositioned { rowBounds[row.key] = it.boundsInRoot() },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -674,32 +709,60 @@ fun SceneStackSection(
                                     .pointerInput(node.id, canDragReorder) {
                                         if (!canDragReorder) return@pointerInput
                                         detectVerticalDragGestures(
-                                            onDragStart = {
+                                            onDragStart = { startOffset ->
                                                 draggingNodeId = nodeIdRef
                                                 dragAccum = 0f
                                                 dragVisualOffsetY = 0f
+                                                dropGroupId = null
+                                                dragTravel = 0f
+                                                dragFingerStartY = slotTop + startOffset.y
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             },
                                             onDragEnd = {
+                                                // Phase H3: dropping over a group row moves the layer into that group.
+                                                val targetGroup = dropGroupId
                                                 draggingNodeId = null
+                                                dropGroupId = null
                                                 dragAccum = 0f
                                                 dragVisualOffsetY = 0f
+                                                if (targetGroup != null) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    vm.moveLayerToGroup(nodeIdRef, targetGroup)
+                                                }
                                             },
                                             onDragCancel = {
                                                 draggingNodeId = null
+                                                dropGroupId = null
                                                 dragAccum = 0f
                                                 dragVisualOffsetY = 0f
                                             },
                                             onVerticalDrag = { change, dragAmount ->
                                                 change.consume()
-                                                dragAccum += dragAmount
-                                                dragVisualOffsetY = dragAccum
-                                                val steps = (dragAccum / rowStepPx).toInt()
-                                                if (steps != 0) {
-                                                    vm.moveLayerBy(nodeIdRef, steps)
-                                                    dragAccum -= steps * rowStepPx
+                                                // The finger's root Y: where the drag started plus the travel so far.
+                                                dragTravel += dragAmount
+                                                val rootY = dragFingerStartY + dragTravel
+                                                val overGroup = groupRowsRef.entries.firstOrNull { (key, _) ->
+                                                    rowBounds[key]?.let { b -> rootY >= b.top && rootY <= b.bottom } == true
+                                                }?.value
+                                                if (overGroup != null && overGroup.id != node.groupId) {
+                                                    // Hovering a group row: highlight it and hold the reorder steps.
+                                                    dragAccum = 0f
+                                                    dragVisualOffsetY = 0f
+                                                    if (dropGroupId != overGroup.id) {
+                                                        dropGroupId = overGroup.id
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                } else {
+                                                    dropGroupId = null
+                                                    dragAccum += dragAmount
                                                     dragVisualOffsetY = dragAccum
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    val steps = (dragAccum / rowStepPx).toInt()
+                                                    if (steps != 0) {
+                                                        vm.moveLayerBy(nodeIdRef, steps)
+                                                        dragAccum -= steps * rowStepPx
+                                                        dragVisualOffsetY = dragAccum
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
                                                 }
                                             }
                                         )
@@ -813,7 +876,25 @@ fun SceneStackSection(
                         )
                     }
                     }
+                    }
                 }
+            }
+            if (draggingNodeId != null) {
+                Text(
+                    text = "Dragging layer — slide to reorder, or drop on a group row to move it inside",
+                    fontFamily = Mono,
+                    fontSize = 10.sp,
+                    color = accentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(surfaceColor.copy(alpha = 0.96f))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("layers_dragging_hint")
+                )
+            }
             }
         }
     }

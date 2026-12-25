@@ -132,7 +132,11 @@ enum class BooleanOp(val label: String) {
     UNION("Union"),
     SUBTRACT("Subtract"),
     INTERSECT("Intersect"),
-    EXCLUDE("Exclude")
+    EXCLUDE("Exclude"),
+    /** Phase H3: removes the overlap; the non-overlapping parts stay as separate paths. */
+    TRIM("Trim"),
+    /** Phase H3: cuts the shapes into every separate piece they make together. */
+    DIVIDE("Divide")
 }
 
 enum class LeftWheelAsset(val tab: SheetTab, val label: String) {
