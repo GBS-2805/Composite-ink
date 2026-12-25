@@ -95,6 +95,10 @@ import com.example.inkstudio.ui.canvas.CanvasQuickMenuKind
 import com.example.inkstudio.ui.canvas.CanvasQuickMenuOverlay
 import com.example.inkstudio.ui.canvas.CanvasQuickMenuState
 import com.example.inkstudio.ui.canvas.CanvasRotateHud
+import com.example.inkstudio.ui.canvas.ROTATE_HUD_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.ROTATE_HUD_MIN_TOP_DP
+import com.example.inkstudio.ui.canvas.rotateHudShapeBoxDp
+import com.example.inkstudio.ui.canvas.rotateHudTopDp
 import com.example.inkstudio.ui.canvas.CanvasTextEditHud
 import com.example.inkstudio.ui.canvas.CanvasViewportMath
 import com.example.inkstudio.ui.canvas.VectorCanvasView
@@ -938,6 +942,26 @@ fun InkStudioApp(
 
                             if (showRotateHud && singleSelectedNode != null) {
                                 val hudNode = singleSelectedNode
+                                // Closing pass: the wheel stays above the selection bar unless that slot
+                                // would cover the selected shape or its corner dots; then it sits beside them.
+                                val hudShapeBox = rotateHudShapeBoxDp(
+                                    node = hudNode,
+                                    board = state.artboard,
+                                    panX = state.viewport.panX,
+                                    panY = state.viewport.panY,
+                                    zoom = state.viewport.zoom,
+                                    canvasW = state.canvasWidthDp,
+                                    canvasH = state.canvasHeightDp
+                                )
+                                val hudBottomSlotTop = state.canvasHeightDp - hudBottom.value - ROTATE_HUD_HEIGHT_DP - 28f
+                                val hudTop = rotateHudTopDp(
+                                    shape = hudShapeBox,
+                                    canvasH = state.canvasHeightDp,
+                                    bottomSlotTop = hudBottomSlotTop,
+                                    minTop = ROTATE_HUD_MIN_TOP_DP,
+                                    hudHeight = ROTATE_HUD_HEIGHT_DP
+                                )
+                                val hudAtBottomSlot = kotlin.math.abs(hudTop - hudBottomSlotTop) < 0.5f
                                 CanvasRotateHud(
                                     rotation = hudNode.rotation,
                                     onRotateBy = { delta ->
@@ -969,10 +993,13 @@ fun InkStudioApp(
                                         rotateDragPushed = false
                                         rotateStepLast = null
                                     },
-                                    modifier = Modifier
+                                    modifier = (if (hudAtBottomSlot) Modifier
                                         .align(Alignment.BottomCenter)
                                         .navigationBarsPadding()
                                         .padding(bottom = hudBottom)
+                                    else Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = hudTop.dp))
                                 )
                             }
 

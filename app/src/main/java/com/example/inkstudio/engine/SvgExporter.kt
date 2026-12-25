@@ -543,6 +543,36 @@ object SvgExporter {
             }
         }
 
+        // Closing pass: grain and texture on non-image nodes carry into SVG as tiled pattern fills
+        // with a blend mode, the same model the canvas draws (repeated 64 px tile over the node body,
+        // clipped to the rounded box, alpha = amount).
+        if (FxExport.hasOverlay(node)) {
+            val fx = node.fx!!
+            val fxClipId = "fxclip-${index}-${safeId(node.id)}"
+            defs.append(
+                "<clipPath id=\"$fxClipId\"><rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                    "rx=\"${num(node.cornerRadius.coerceAtLeast(0f))}\"/></clipPath>"
+            )
+            var layerIndex = 0
+            fun fxLayer(tile: IntArray, amount: Float, blend: com.example.inkstudio.model.BlendModeType) {
+                val a = (amount / 100f).coerceIn(0f, 1f)
+                if (a <= 0f) return
+                val pid = "fxp-${index}-${safeId(node.id)}-${layerIndex++}"
+                defs.append(
+                    "<pattern id=\"$pid\" patternUnits=\"userSpaceOnUse\" width=\"${LayerFx.TILE}\" height=\"${LayerFx.TILE}\">" +
+                        "<image x=\"0\" y=\"0\" width=\"${LayerFx.TILE}\" height=\"${LayerFx.TILE}\" href=\"${FxExport.tileDataUri(tile)}\"/></pattern>"
+                )
+                content.append(
+                    "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" fill=\"url(#$pid)\" " +
+                        "clip-path=\"url(#$fxClipId)\" opacity=\"${num(a)}\" " +
+                        "style=\"mix-blend-mode:${FxExport.cssBlend(blend)}\"/>"
+                )
+            }
+            if (fx.grain > 0f) fxLayer(FxExport.grainTile(fx.grainSize), fx.grain, com.example.inkstudio.model.BlendModeType.OVERLAY)
+            val texture = fx.texture
+            if (texture != null && fx.textureAmount > 0f) fxLayer(LayerFx.texturePixels(texture), fx.textureAmount, fx.textureBlend)
+        }
+
         val clip = node.clip
         if (clip != null) {
             val clipId = "mask-${index}-${safeId(node.id)}"

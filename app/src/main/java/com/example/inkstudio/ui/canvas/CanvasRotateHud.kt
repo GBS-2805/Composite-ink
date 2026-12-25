@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+/** Closing pass: wheel size and the lowest free top (below the artboard tag row) for its placement. */
+const val ROTATE_HUD_HEIGHT_DP = 56f
+const val ROTATE_HUD_MIN_TOP_DP = 104f
+
 /** One-finger rotation controls for a single selected object. */
 @Composable
 fun CanvasRotateHud(

@@ -645,7 +645,9 @@ fun SceneStackSection(
                     // Slot top of this row (measured before the drag translation), and where the finger
                     // started in root coordinates. phase H3 drop-on-group-row targeting uses these.
                     var slotTop by remember(node.id) { mutableFloatStateOf(0f) }
-                    var dragFingerStartY by remember(node.id) { mutableFloatStateOf(0f) }
+                    // Closing pass: the pointer input's onDragStart offset is not the finger position,
+                    // so the drop target reads the handle's own root top plus the pointer's local y.
+                    var dragHandleTop by remember(node.id) { mutableFloatStateOf(0f) }
                     var dragTravel by remember(node.id) { mutableFloatStateOf(0f) }
 
                     Row(
@@ -706,6 +708,7 @@ fun SceneStackSection(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .alpha(if (canDragReorder) 1f else 0.25f)
+                                    .onGloballyPositioned { dragHandleTop = it.positionInRoot().y }
                                     .pointerInput(node.id, canDragReorder) {
                                         if (!canDragReorder) return@pointerInput
                                         detectVerticalDragGestures(
@@ -715,7 +718,6 @@ fun SceneStackSection(
                                                 dragVisualOffsetY = 0f
                                                 dropGroupId = null
                                                 dragTravel = 0f
-                                                dragFingerStartY = slotTop + startOffset.y
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             },
                                             onDragEnd = {
@@ -738,9 +740,9 @@ fun SceneStackSection(
                                             },
                                             onVerticalDrag = { change, dragAmount ->
                                                 change.consume()
-                                                // The finger's root Y: where the drag started plus the travel so far.
+                                                // The finger's root Y: the handle's root top plus the pointer's local y.
                                                 dragTravel += dragAmount
-                                                val rootY = dragFingerStartY + dragTravel
+                                                val rootY = dragHandleTop + change.position.y
                                                 val overGroup = groupRowsRef.entries.firstOrNull { (key, _) ->
                                                     rowBounds[key]?.let { b -> rootY >= b.top && rootY <= b.bottom } == true
                                                 }?.value

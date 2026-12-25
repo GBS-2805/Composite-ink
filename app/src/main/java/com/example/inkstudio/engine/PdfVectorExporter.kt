@@ -503,6 +503,52 @@ object PdfVectorExporter {
                 NodeType.IMAGE -> drawImageNode(node, eval, w, h, map)
                 NodeType.COMPONENT -> drawComponentNode(node, eval, w, h, map)
             }
+            // Closing pass: grain and texture on non-image nodes carry into the PDF as a tiled bitmap
+            // drawn with a blend mode and an alpha constant, clipped to the node's rounded box.
+            if (FxExport.hasOverlay(node)) {
+                val fx = node.fx!!
+                if (fx.grain > 0f) {
+                    drawFxPattern(node, eval, w, h, map, FxExport.grainTile(fx.grainSize), fx.grain, BlendModeType.OVERLAY)
+                }
+                val texture = fx.texture
+                if (texture != null && fx.textureAmount > 0f) {
+                    drawFxPattern(node, eval, w, h, map, LayerFx.texturePixels(texture), fx.textureAmount, fx.textureBlend)
+                }
+            }
+            cs.restoreGraphicsState()
+        }
+
+        private var fxImageCount = 0
+
+        private fun drawFxPattern(
+            node: SceneNode,
+            eval: MotionEngine.EvaluatedTransform,
+            w: Float,
+            h: Float,
+            map: (Float, Float) -> FloatArray,
+            tile: IntArray,
+            amount: Float,
+            blend: BlendModeType
+        ) {
+            val a = (amount / 100f).coerceIn(0f, 1f)
+            if (a <= 0f) return
+            val k = minOf(1f, 2048f / max(w, h))
+            val pw = (w * k).roundToInt().coerceIn(2, 2048)
+            val ph = (h * k).roundToInt().coerceIn(2, 2048)
+            val bytes = FxExport.patternPng(tile, pw, ph)
+            val image = PDImageXObject.createFromByteArray(document, bytes, "fx_" + fxImageCount++)
+            val bl = map(0f, h)
+            val br = map(w, h)
+            val tl = map(0f, 0f)
+            cs.saveGraphicsState()
+            clipTo(rectPath(node, eval, w, h, node.cornerRadius.coerceAtLeast(0f)), evenOdd = false)
+            applyAlpha(a, eval.opacity.coerceIn(0f, 1f), blend)
+            val ta = br[0] - bl[0]
+            val tb = br[1] - bl[1]
+            val tc = tl[0] - bl[0]
+            val td = tl[1] - bl[1]
+            cs.transform(Matrix(ta, tb, tc, td, bl[0], bl[1]))
+            cs.drawImage(image, 0f, 0f, 1f, 1f)
             cs.restoreGraphicsState()
         }
 
