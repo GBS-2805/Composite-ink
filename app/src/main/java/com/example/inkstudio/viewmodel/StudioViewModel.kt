@@ -2405,6 +2405,58 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Phase G6: relink a placed image to a new file. One undo step. */
+    fun relinkAsset(nodeId: String, newUriString: String) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return@launch
+            if (!com.example.inkstudio.data.AssetLinks.isLink(n) && n.type != NodeType.IMAGE) return@launch
+            val result = withContext(Dispatchers.IO) {
+                val localUri = com.example.inkstudio.data.ImageStore.copyToAppStorage(context, newUriString)
+                if (localUri == null) return@withContext null
+                val state = com.example.inkstudio.data.AssetLinks.probeUri(context, localUri)
+                if (state == null) return@withContext null
+                Triple(localUri, newUriString, state)
+            }
+            if (result == null) {
+                announce("Could not read that file")
+                return@launch
+            }
+            // Keep the picked file's display name so the link row shows the new file name.
+            val displayName = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.query(
+                        android.net.Uri.parse(newUriString),
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+                    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                }.getOrNull()
+            }
+            pushSnapshot()
+            _uiState.update { s ->
+                s.copy(nodes = s.nodes.map {
+                    if (it.id == nodeId) {
+                        val relinked = com.example.inkstudio.data.AssetLinks.relinked(it, result.first, result.second, result.third)
+                        if (!displayName.isNullOrBlank()) relinked.copy(name = displayName) else relinked
+                    } else it
+                })
+            }
+            announce("Relinked ${displayName?.takeIf { it.isNotBlank() } ?: com.example.inkstudio.data.AssetLinks.fileName(n)}", undoable = true)
+        }
+    }
+
+    /** Phase G6: embed the copy into the document, so the image no longer depends on a source. One undo step. */
+    fun embedAsset(nodeId: String) {
+        val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (!com.example.inkstudio.data.AssetLinks.isLink(n)) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map {
+                if (it.id == nodeId) com.example.inkstudio.data.AssetLinks.embedded(it) else it
+            })
+        }
+        announce("Embedded ${com.example.inkstudio.data.AssetLinks.fileName(n)}", undoable = true)
+    }
+
     /** Phase G5: show this object on every page (master) or on its own page only. One undo step. */
     fun setMaster(nodeId: String, on: Boolean) {
         val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
@@ -4603,7 +4655,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 imageUri = localUri,
                 imageFit = "fit"
             )
-            addNode(node)
+            // Phase G6: the placed image keeps its source id, checksum and modified time.
+            val linkedNode = withContext(Dispatchers.IO) {
+                com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
+                    com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
+                }
+            }
+            addNode(linkedNode)
             openSheet(null)
             announce("Added image to canvas")
             persistState(_uiState.value)
@@ -4740,7 +4798,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             // One group per board keeps each page of an import together and still lets
             // Ungroup work on the active board. PSD layer groups stay inside that group.
             val boardIds = artwork.nodes.map { it.artboardId.ifBlank { nextActive } }.distinct()
-            var importNodes = artwork.nodes
+            // Phase G6: imported image files keep their source id, checksum and modified time.
+            val importContext = getApplication<Application>()
+            var importNodes = withContext(Dispatchers.IO) {
+                artwork.nodes.map { n ->
+                    com.example.inkstudio.data.AssetLinks.withSource(n) { node ->
+                        com.example.inkstudio.data.AssetLinks.probeUri(importContext, node.imageUri)
+                    }
+                }
+            }
             var importGroups = artwork.groups
             boardIds.forEach { boardId ->
                 val ids = artwork.nodes
@@ -6376,7 +6442,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             imageUri = localUri,
             imageFit = "fit"
         )
-        addNode(node)
+        // Phase G6: the placed image keeps its source id, checksum and modified time.
+        val linkedNode = com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
+            com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
+        }
+        addNode(linkedNode)
         announce("Added $name to canvas")
         persistState(_uiState.value)
     }

@@ -1240,6 +1240,16 @@ fun VectorCanvasView(
                     .requiredSize(boardWidthDp.dp, boardHeightDp.dp)
                     .clipToBounds()
             ) {
+                // Phase G6: link status of each image on this page; a missing link draws a placeholder with a badge.
+                val linkStatuses: Map<String, String> = remember(state.nodes, state.activeArtboardId) {
+                    state.nodes
+                        .filter { it.type == NodeType.IMAGE && com.example.inkstudio.data.AssetLinks.isLink(it) }
+                        .associate { n ->
+                            n.id to com.example.inkstudio.data.AssetLinks.statusOf(n) { x ->
+                                com.example.inkstudio.data.AssetLinks.probeUri(context, x.imageUri)
+                            }
+                        }
+                }
                 state.nodes.forEachIndexed { idx, node ->
                     if (!node.visible) return@forEachIndexed
                     if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
@@ -1347,6 +1357,7 @@ fun VectorCanvasView(
                                     fit = node.imageFit,
                                     alpha = eval.opacity,
                                     blendMode = CanvasRenderer.toComposeBlendMode(node.blendMode),
+                                    linkStatus = linkStatuses[node.id],
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -2267,6 +2278,8 @@ private fun UriImageLayer(
     fit: String = "fill",
     alpha: Float = 1f,
     blendMode: BlendMode = BlendMode.SrcOver,
+    /** Phase G6: link status of the image (ok / missing / changed); null when not a link. */
+    linkStatus: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -2284,27 +2297,45 @@ private fun UriImageLayer(
     }
     if (bmp != null) {
         val image = bmp!!
-        Canvas(modifier = modifier) {
-            if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val scale = if (fit == "fit") {
-                min(size.width / image.width, size.height / image.height)
-            } else {
-                max(size.width / image.width, size.height / image.height)
+        Box(modifier = modifier) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
+                val scale = if (fit == "fit") {
+                    min(size.width / image.width, size.height / image.height)
+                } else {
+                    max(size.width / image.width, size.height / image.height)
+                }
+                val drawWidth = image.width * scale
+                val drawHeight = image.height * scale
+                val left = (size.width - drawWidth) / 2f
+                val top = (size.height - drawHeight) / 2f
+                drawImage(
+                    image = image,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(image.width, image.height),
+                    dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                    dstSize = IntSize(drawWidth.roundToInt(), drawHeight.roundToInt()),
+                    alpha = alpha,
+                    blendMode = blendMode,
+                    filterQuality = FilterQuality.High
+                )
             }
-            val drawWidth = image.width * scale
-            val drawHeight = image.height * scale
-            val left = (size.width - drawWidth) / 2f
-            val top = (size.height - drawHeight) / 2f
-            drawImage(
-                image = image,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(image.width, image.height),
-                dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-                dstSize = IntSize(drawWidth.roundToInt(), drawHeight.roundToInt()),
-                alpha = alpha,
-                blendMode = blendMode,
-                filterQuality = FilterQuality.High
-            )
+            // Phase G6: the source file changed since the image was placed.
+            if (linkStatus == com.example.inkstudio.data.AssetLinks.CHANGED) {
+                LinkBadge(text = "CHANGED", color = Color(0xFFF59E0B), description = "Linked file changed")
+            }
+        }
+    } else if (linkStatus == com.example.inkstudio.data.AssetLinks.MISSING) {
+        // Phase G6: a missing link draws a placeholder with a badge; the document still opens.
+        Box(
+            modifier = modifier
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, Color(0xFFE5484D), RoundedCornerShape(4.dp))
+                .semantics { contentDescription = "Missing linked image" },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Missing image", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinkBadge(text = "MISSING LINK", color = Color(0xFFE5484D), description = "Missing linked file")
         }
     } else {
         Box(
@@ -2313,6 +2344,31 @@ private fun UriImageLayer(
         ) {
             Text("IMG", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** Phase G6: a small badge pinned to the top left of a linked image layer. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.LinkBadge(text: String, color: Color, description: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(4.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(color)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 8.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            maxLines = 1
+        )
     }
 }
 

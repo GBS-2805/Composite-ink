@@ -335,6 +335,12 @@ data class SceneNode(
     /** Phase G4: wrap offset in px (free space kept between the shape and the text). */
     val wrapOffset: Float = 0f,
     val imageUri: String? = null,
+    /** Phase G6: linked asset source id; null = not a link (embedded copy or an old file). */
+    val assetSourceId: String? = null,
+    /** Phase G6: checksum of the source bytes at placement (see AssetLinks.checksum). */
+    val assetChecksum: String? = null,
+    /** Phase G6: modified time of the source file at placement. */
+    val assetModifiedMs: Long = 0L,
     val cardEyebrow: String? = null,
     val cardTitle: String? = null,
     val cardSubtitle: String? = null,

@@ -116,6 +116,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 
@@ -437,6 +439,9 @@ internal fun WebInspectorTabB(
                 pct = "100%",
                 icon = { InspectorBoardIcon(pal) }
             )
+            Spacer(Modifier.height(10.dp))
+            // Phase G6: linked assets of the current page.
+            LinksCard(state, vm, pal)
             Spacer(Modifier.height(10.dp))
             WebSecRow("POSITION & SIZE", "FRAME 01", pal, top = 0.dp)
             val ab = state.artboard
@@ -2154,7 +2159,7 @@ internal fun WebExportTab(
                 }.getOrNull()
                 if (all != null) {
                     ExportFiles.share(context, listOf(all.first), "image/svg+xml", "Export SVG")
-                    vm.announce("Exported ${all.first.name}")
+                    vm.announce("Exported ${all.first.name}" + missingLinksSuffix(state.nodes, context))
                 } else {
                     vm.announce("Could not export SVG")
                 }
@@ -2173,7 +2178,7 @@ internal fun WebExportTab(
             val first = files?.firstOrNull()
             if (first != null) {
                 ExportFiles.share(context, listOf(first.first), "image/svg+xml", "Export SVG")
-                vm.announce("Exported ${first.first.name}")
+                vm.announce("Exported ${first.first.name}" + missingLinksSuffix(state.nodes, context))
             } else {
                 vm.announce("Could not export SVG")
             }
@@ -2248,7 +2253,7 @@ internal fun WebExportTab(
             mp4Progress = 0f
             result.onSuccess { file ->
                 ExportFiles.share(context, listOf(file), "application/pdf", "Export PDF")
-                vm.announce("Exported ${file.name}")
+                vm.announce("Exported ${file.name}" + missingLinksSuffix(state.nodes, context))
             }.onFailure { err ->
                 vm.announce("PDF export failed: ${err.message ?: "export failed"}")
             }
@@ -4213,6 +4218,140 @@ private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: Stud
     }
 }
 
+
+/* ============================================================== LINKED ASSETS (Phase G6) */
+
+/** Phase G6: links of the current page. A row shows the file name and status; tap it to relink or embed. */
+@Composable
+private fun LinksCard(state: StudioUiState, vm: StudioViewModel, pal: WebSheetPalette) {
+    val context = LocalContext.current
+    val firstBoardId = state.artboards.firstOrNull()?.id.orEmpty()
+    val links = remember(state.nodes, state.activeArtboardId) {
+        com.example.inkstudio.data.AssetLinks.pageLinks(state.nodes, state.activeArtboardId, firstBoardId) { n ->
+            com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
+        }
+    }
+    var openId by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = openId
+        if (uri != null && id != null) vm.relinkAsset(id, uri.toString())
+        openId = null
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .testTag("links_card"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = "LINKS",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = pal.muted
+        )
+        if (links.isEmpty()) {
+            Text(
+                text = "No linked files on this page",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                color = pal.muted,
+                modifier = Modifier.testTag("links_empty")
+            )
+        }
+        links.forEach { link ->
+            val expanded = openId == link.nodeId
+            val statusColor = when (link.status) {
+                com.example.inkstudio.data.AssetLinks.OK -> Color(0xFF22C55E)
+                com.example.inkstudio.data.AssetLinks.MISSING -> Color(0xFFE5484D)
+                else -> Color(0xFFF59E0B)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pal.bg)
+                        .clickable { openId = if (expanded) null else link.nodeId }
+                        .testTag("link_row_${link.nodeId}")
+                        .semantics {
+                            contentDescription = "Link ${link.fileName}, ${link.status}. Tap to relink or embed"
+                        }
+                        .padding(horizontal = 8.dp)
+                ) {
+                    Text(
+                        text = link.fileName,
+                        fontFamily = Jakarta,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pal.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = link.status.uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        color = statusColor
+                    )
+                }
+                if (expanded) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(pal.bg)
+                                .border(0.8.dp, pal.line, RoundedCornerShape(10.dp))
+                                .clickable { picker.launch(arrayOf("image/*")) }
+                                .testTag("link_relink_${link.nodeId}")
+                                .semantics { contentDescription = "Relink ${link.fileName} to a new file" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Relink…", fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(pal.bg)
+                                .border(0.8.dp, pal.line, RoundedCornerShape(10.dp))
+                                .clickable { openId = null; vm.embedAsset(link.nodeId) }
+                                .testTag("link_embed_${link.nodeId}")
+                                .semantics { contentDescription = "Embed copy of ${link.fileName} into the document" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Embed copy", fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Phase G6: a short warning text for links whose source file cannot be read. */
+private fun missingLinksSuffix(nodes: List<SceneNode>, context: android.content.Context): String {
+    val missing = nodes.count { n ->
+        com.example.inkstudio.data.AssetLinks.isLink(n) &&
+            com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri) == null
+    }
+    return if (missing > 0) " · $missing missing link${if (missing == 1) "" else "s"}" else ""
+}
 
 /* ============================================================== MASTER OBJECTS (Phase G5) */
 
