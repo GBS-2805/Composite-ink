@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -48,8 +49,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -226,6 +229,8 @@ fun PageSheet(
     onBleed: (Float) -> Unit,
     onSize: (Float, Float) -> Unit,
     onClose: () -> Unit,
+    /** Phase G5: show or hide a master object on this page. */
+    onMasterOnPage: (String, Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val card = if (themeDark) Color(0xFF18181C) else Color(0xFFFFFFFF)
@@ -258,7 +263,8 @@ fun PageSheet(
                 .padding(horizontal = 10.dp)
                 // With the keyboard open the card sits between the top bar and the keyboard and
                 // scrolls inside that space; otherwise it keeps clear of the dock.
-                .padding(top = if (keyboardOpen) 96.dp else 0.dp, bottom = if (keyboardOpen) 12.dp else 104.dp)
+                // Phase G5: keep the card top (and its close button) below the top bar; the card scrolls.
+                .padding(top = if (keyboardOpen) 96.dp else 150.dp, bottom = if (keyboardOpen) 12.dp else 104.dp)
                 .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(20.dp))
                 .background(card)
@@ -347,6 +353,60 @@ fun PageSheet(
                 SheetBtn("+ Add page", "Add page", "page_add", primary = true, accent = accentColor, bg = btnBg, line = line, ink = Color.White, onClick = onAdd, modifier = Modifier.weight(1f))
                 SheetBtn("Duplicate", "Duplicate page", "page_duplicate", bg = btnBg, line = line, ink = ink, onClick = onDuplicate, modifier = Modifier.weight(1f))
                 SheetBtn("Delete", "Delete page", "page_delete", enabled = pages.size > 1, bg = btnBg, line = line, ink = Color(0xFFE5484D), onClick = onDelete, modifier = Modifier.weight(1f))
+            }
+            // Phase G5: master objects, each with a switch for the active page.
+            val masterNodes = nodes.filter { it.master }
+            if (masterNodes.isNotEmpty()) {
+                Text(
+                    "MASTER OBJECTS",
+                    fontFamily = Mono,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = muted,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                masterNodes.forEach { n ->
+                    val shown = activeId !in n.masterOffPages
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .toggleable(
+                                value = shown,
+                                role = Role.Switch,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onValueChange = { onMasterOnPage(n.id, it) }
+                            )
+                            .testTag("page_master_${n.id}")
+                            .semantics {
+                                contentDescription = "Show ${n.name.ifBlank { "master object" }} on page ${index + 1}"
+                                stateDescription = if (shown) "On" else "Off"
+                            }
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            n.name.ifBlank { "Master object" },
+                            fontFamily = Jakarta,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (shown) "ON THIS PAGE" else "OFF THIS PAGE",
+                            fontFamily = Mono,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.6.sp,
+                            color = if (shown) accentColor else muted
+                        )
+                    }
+                }
             }
             if (active != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

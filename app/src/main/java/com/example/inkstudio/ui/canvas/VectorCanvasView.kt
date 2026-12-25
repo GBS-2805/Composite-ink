@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -220,7 +221,16 @@ fun VectorCanvasView(
     // Phase G2: story flow is cached. It is laid out again only when the story text,
     // a frame box (position, size, link) or a wrap setting changes.
     val storyFlowCache = remember { com.example.inkstudio.data.TextFlowCache() }
-    val storyFlows by androidx.compose.runtime.derivedStateOf { storyFlowCache.flows(state.stories, state.nodes) }
+    // Phase G5: the {page} token resolves to the active page number before stories are laid out.
+    val storyFlows by androidx.compose.runtime.derivedStateOf {
+        val pageNo = com.example.inkstudio.data.MasterPages.pageNumber(state.pages, state.artboards, state.activeArtboardId)
+        val stories = state.stories.map {
+            if (com.example.inkstudio.data.MasterPages.TOKEN in it.text) {
+                it.copy(text = com.example.inkstudio.data.MasterPages.resolveText(it.text, pageNo))
+            } else it
+        }
+        storyFlowCache.flows(stories, state.nodes)
+    }
     val density = LocalDensity.current
     val latestState by rememberUpdatedState(state)
     val latestOnViewportChange by rememberUpdatedState(onViewportChange)
@@ -897,9 +907,10 @@ fun VectorCanvasView(
                                     }
                                 }
                             }
-                            val boardNodesForContrast = state.nodes.filter {
-                                it.artboardId.ifBlank { state.activeArtboardId } == board.id
-                            }
+                            // Phase G5: own nodes plus the master objects that show on this page.
+                            val placedNodes = com.example.inkstudio.data.MasterPages.placedOn(state.nodes, state.artboards, board.id)
+                            val pageNumber = com.example.inkstudio.data.MasterPages.pageNumber(state.pages, state.artboards, board.id)
+                            val boardNodesForContrast = placedNodes.map { it.node }
                             val boardBgHex = if (board.device.isNotBlank()) {
                                 com.example.inkstudio.data.DeviceFrames.screenFillHex(board.backgroundHex, state.themeDark)
                             } else if (board.backgroundHex.equals("transparent", ignoreCase = true)) {
@@ -911,9 +922,10 @@ fun VectorCanvasView(
                             val previewShapes = ArrayList<SceneNode>(4)
                             state.offsetPreview?.let { previewShapes.add(it) }
                             state.blendPreview?.let { previewShapes.addAll(it) }
-                            (if (previewShapes.isEmpty()) state.nodes else state.nodes + previewShapes).forEachIndexed { idx, node ->
-                                val owner = node.artboardId.ifBlank { state.activeArtboardId }
-                                if (owner == board.id) {
+                            val drawnPlaced = if (previewShapes.isEmpty()) placedNodes else placedNodes + previewShapes.map { com.example.inkstudio.data.MasterPages.Placed(it) }
+                            drawnPlaced.forEachIndexed { idx, placed ->
+                                val node = placed.node
+                                run {
                                     // Web VectorCanvas.tsx line 1794: keyframes only apply
                                     // while playing or after time has moved past 0.
                                     val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
@@ -935,17 +947,25 @@ fun VectorCanvasView(
                                     val backdropHex = if (!state.themeDark && node.type == NodeType.TEXT) {
                                         com.example.inkstudio.engine.CanvasContrastMath.backdropHexBehind(node, boardNodesForContrast)
                                     } else null
-                                    drawSceneNode(
-                                        node = node,
-                                        eval = eval,
-                                        textMeasurer = textMeasurer,
-                                        themeDark = state.themeDark,
-                                        fontScale = densityScale,
-                                        htmlPreview = preview,
-                                        artboardBgHex = boardBgHex,
-                                        backdropHex = backdropHex,
-                                        storyFlows = storyFlows
-                                    )
+                                    val drawOne: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                                        drawSceneNode(
+                                            node = node,
+                                            eval = eval,
+                                            textMeasurer = textMeasurer,
+                                            themeDark = state.themeDark,
+                                            fontScale = densityScale,
+                                            htmlPreview = preview,
+                                            artboardBgHex = boardBgHex,
+                                            backdropHex = backdropHex,
+                                            storyFlows = storyFlows,
+                                            pageNumber = pageNumber
+                                        )
+                                    }
+                                    if (placed.dx != 0f || placed.dy != 0f) {
+                                        translate(left = placed.dx, top = placed.dy) { drawOne() }
+                                    } else {
+                                        drawOne()
+                                    }
                                 }
                             }
                         }

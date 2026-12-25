@@ -244,10 +244,9 @@ fun InkStudioApp(
         else -> 126.dp
     }
     // Stage 1f: the active board's layer count picks the bottom state.
-    val activeBoardLayerCount = state.nodes.count {
-        it.artboardId == state.activeArtboardId ||
-            (it.artboardId.isBlank() && state.artboards.firstOrNull()?.id == state.activeArtboardId)
-    }
+    // Phase G5: master objects placed on the active page count as layers there.
+    val activeBoardLayerCount = com.example.inkstudio.data.MasterPages
+        .placedOn(state.nodes, state.artboards, state.activeArtboardId).size
     val bottomState = canvasBottomState(activeBoardLayerCount, state.selectedIds.size)
     val emptyBoard = bottomState == CanvasBottomState.EMPTY_BOARD
     val hintStartTool = remember { state.activeTool }
@@ -982,6 +981,7 @@ fun InkStudioApp(
                                     onMargin = { m -> vm.updatePageMargins(state.activeArtboardId, margin = m) },
                                     onBleed = { b -> vm.updatePageMargins(state.activeArtboardId, bleed = b) },
                                     onSize = { w, h -> vm.updatePageSize(state.activeArtboardId, w, h) },
+                                    onMasterOnPage = { id, on -> vm.setMasterOnPage(id, state.activeArtboardId, on) },
                                     onClose = { vm.setPageSheetOpen(false) },
                                     modifier = Modifier.fillMaxSize()
                                 )

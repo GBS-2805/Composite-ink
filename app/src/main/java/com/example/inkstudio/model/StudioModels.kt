@@ -382,6 +382,10 @@ data class SceneNode(
     val storyId: String? = null,
     /** Phase G2: next frame of the story chain (same page or another page). */
     val nextFrameId: String? = null,
+    /** Phase G5: master object — repeats on every page unless turned off for a page. */
+    val master: Boolean = false,
+    /** Phase G5: page ids where this master object is turned off. */
+    val masterOffPages: List<String> = emptyList(),
     /** Interactive prototype link target artboard id (null = not linked; "__back__" = navigate back). */
     val linkTargetArtboardId: String? = null,
     /** Transition style used by PrototypePreviewOverlay when following this link. */

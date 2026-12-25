@@ -114,6 +114,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Slider
 import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 
 /* ============================ INSPECTOR ============================ */
 
@@ -412,6 +416,9 @@ internal fun WebInspectorTabB(
                     )
                 }
             }
+            // Phase G5: master object — repeats on every page.
+            MasterCard(selectedNode, vm, pal)
+            Spacer(Modifier.height(14.dp))
             if (selectedNode.type != NodeType.TEXT && selectedNode.type != NodeType.IMAGE) {
                 // Phase G4: text wrap around this shape.
                 WrapCard(selectedNode, vm, pal)
@@ -2159,7 +2166,8 @@ internal fun WebExportTab(
                     artboards = listOf(artboard),
                     nodes = state.nodes,
                     includeBackground = true,
-                    timeMs = state.motion.currentTimeMs
+                    timeMs = state.motion.currentTimeMs,
+                    allArtboards = state.artboards
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -2233,6 +2241,7 @@ internal fun WebExportTab(
                 timeMs = state.motion.currentTimeMs,
                 fontResolver = fontResolver,
                 startFirst = true,
+                allArtboards = state.artboards,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
@@ -4204,6 +4213,70 @@ private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: Stud
     }
 }
 
+
+/* ============================================================== MASTER OBJECTS (Phase G5) */
+
+/** Master toggle for a selected layer: show it on every page or on its own page only. */
+@Composable
+private fun MasterCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .toggleable(
+                value = node.master,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onValueChange = { vm.setMaster(node.id, it) }
+            )
+            .testTag("master_card")
+            .semantics {
+                contentDescription = "Show on every page"
+                stateDescription = if (node.master) "On" else "Off"
+            }
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "MASTER",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = pal.muted
+            )
+            Text(
+                text = if (node.master) "On every page" else "This page only",
+                fontFamily = Jakarta,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.ink
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .height(26.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(if (node.master) Color(0xFF3466E8) else pal.line),
+            contentAlignment = if (node.master) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+            )
+        }
+    }
+}
 
 /* ============================================================== TEXT WRAP (Phase G4) */
 

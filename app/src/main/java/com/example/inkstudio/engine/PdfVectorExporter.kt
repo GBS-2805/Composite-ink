@@ -53,7 +53,11 @@ object PdfVectorExporter {
         val timeMs: Long = 0L,
         val activeArtboardId: String = "",
         val startFirst: Boolean = true,
-        val fontProvider: (String) -> TrueTypeFont? = { null }
+        val fontProvider: (String) -> TrueTypeFont? = { null },
+        /** Phase G5: all document pages, so master objects are placed on each page. */
+        val artboards: List<Artboard> = emptyList(),
+        /** Phase G5: 1-based page number per page id for the {page} token. */
+        val pageNumbers: Map<String, Int> = emptyMap()
     )
 
     private sealed class Cmd {
@@ -99,7 +103,8 @@ object PdfVectorExporter {
                         options = options,
                         scale = scale,
                         pageW = pw,
-                        pageH = ph
+                        pageH = ph,
+                        pageNumber = options.pageNumbers[board.id] ?: (artboards.indexOfFirst { it.id == board.id } + 1)
                     ).paint()
                 }
                 onProgress((index + 1).toFloat() / ordered.size)
@@ -122,7 +127,8 @@ object PdfVectorExporter {
         private val options: Options,
         private val scale: Float,
         private val pageW: Float,
-        private val pageH: Float
+        private val pageH: Float,
+        private val pageNumber: Int = 0
     ) {
         private val fontCache = HashMap<String, TrueTypeFont?>()
 
@@ -141,9 +147,19 @@ object PdfVectorExporter {
             cs.saveGraphicsState()
             cs.addRect(0f, 0f, pageW, pageH)
             cs.clip()
-            nodes.forEachIndexed { index, node ->
-                val owner = node.artboardId.ifBlank { board.id }
-                if (owner != board.id || !node.visible) return@forEachIndexed
+            // Phase G5: own nodes plus the master objects that show on this page (shifted into it).
+            val placed = if (options.artboards.isNotEmpty()) {
+                com.example.inkstudio.data.MasterPages.placedOn(nodes, options.artboards, board.id)
+            } else {
+                nodes.mapNotNull { node ->
+                    val owner = node.artboardId.ifBlank { board.id }
+                    if (owner == board.id) com.example.inkstudio.data.MasterPages.Placed(node) else null
+                }
+            }
+            placed.forEachIndexed { index, p ->
+                val raw = p.node
+                if (!raw.visible) return@forEachIndexed
+                val node = if (p.master) raw.copy(x = raw.x + p.dx, y = raw.y + p.dy) else raw
                 drawNode(node, MotionEngine.evaluateNodeAtTime(node, options.timeMs, index))
             }
             cs.restoreGraphicsState()
@@ -598,7 +614,8 @@ object PdfVectorExporter {
             h: Float
         ) {
             val hex = if (node.textColorHex.isNullOrBlank()) node.fill.solidHex else node.textColorHex
-            val raw = (node.text ?: node.name).trim()
+            val rawText = node.text ?: node.name
+            val raw = (if (pageNumber > 0) com.example.inkstudio.data.MasterPages.resolveText(rawText, pageNumber) else rawText).trim()
             val outline = outlineText(
                 text = raw,
                 family = node.fontFamily,
