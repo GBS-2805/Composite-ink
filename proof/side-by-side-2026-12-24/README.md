@@ -51,7 +51,7 @@ No other fix was made. Differences that remain are the settled native reskin
 | `magic-wand.png` | MOCKUP `wheels.html` (left column 01) | Native WAND OPTIONS card: tolerance stepper. | No web twin. Mockup chip and card language; native matches. |
 | `paint-bucket.png` | MOCKUP `wheels.html` (left column 01) | Native BUCKET OPTIONS card: tolerance stepper and fill note. | No web twin. Mockup chip and card language; native matches. |
 | `photo-card.png` | MOCKUP `bottompanel.html` (colour-open panel 02) | Native PHOTO card with the crop frame and adjustments. | No web twin. Mockup shape and colour card language; native matches. |
-| `layer-effects.png` | MOCKUP `wheels.html` (left column 01) | Native LAYER EFFECTS card: Blur radius, Grain amount, Grain size, TEXTURE chips, blend chips, Texture amount. | No web twin. Mockup toggle and pill-slider cards; native sliders use the same pill track, fill and thumb. |
+| `layer-effects.png` | MOCKUP `wheels.html` (left column 01) | Native LAYER EFFECTS card at Full: header, Blur radius, Grain amount, Grain size, TEXTURE chips and blend chips (Overlay / Multiply / Screen / Lighten) all readable; toast "Texture blend Screen" with Undo just below the top bar. | No web twin. Mockup toggle and pill-slider cards; native sliders use the same pill track, fill and thumb. |
 | `boolean-card.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native BOOLEAN card with 2 shapes selected: UNION, SUBTRACT, INTERSECT, EXCLUDE, Trim, Divide. | No web twin. Mockup chip and card language; native matches. |
 | `all-corners.png` | MOCKUP `wheels.html` (left column 01) | Native CORNERS card at Half: TL / TR / BR / BL = 8, ALL CORNERS; the selected RECT and its corner dots stay on the board above the sheet. | No web twin. Mockup stepper and slider language; native matches. |
 | `group-rows.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native group row: chevron, group icon, name, GROUP · 2 LAYERS, Ungroup, lock, eye. | No web twin. Native keeps the group row inside the native Layers tab (see `layers-panel.png`). |
@@ -90,13 +90,13 @@ Nine images are new (all captured on the `049fd09` build; the left reference is 
 | `brush.png` | `_src/nat_brush.png` |
 | `links.png` | `_src/nat_links.png` (Board inspector, no layer selected: LINKS card with `source-photo.png` MISSING in red and the MISSING LINK badge on the board) |
 | `preflight.png` | `_src/nat_preflight.png` (PREFLIGHT · PDF: Missing link with Embed copy / Ignore, Missing font with Use Sans / Ignore, Cancel export) |
-| `layer-effects.png` | `_src/nat_layer_effects.png` (LAYER EFFECTS card at Half, toast "Texture blend Screen" with Undo above it) |
+| `layer-effects.png` | `_src/nat_layer_effects.png` (LAYER EFFECTS card at Full: header and blend chip row readable, toast "Texture blend Screen" with Undo just below the top bar) |
 | `boolean-card.png` | `_src/nat_boolean_card.png` (BOOLEAN · 2 SHAPES: UNION, SUBTRACT, INTERSECT, EXCLUDE, Trim, Divide) |
 | `photo-card.png` | `_src/nat_photo_card.png` |
 
 Proof frames for the three fixes (raw captures, not pairs):
 
-- **Toast:** `_src/nat_toast.png` — a toast ("Wrap: Around box") with the Half sheet open; it sits above the sheet and Ink Studio / Studio / Explore are fully visible under it. `wrap-card.png` and `preflight.png` show the same position.
+- **Toast:** `_src/nat_toast.png` — a toast ("Wrap: Around box") with the Half sheet open; it sits above the sheet and Ink Studio / Studio / Explore are fully visible under it. `wrap-card.png` and `preflight.png` show the same position. `layer-effects.png` shows the toast just below the top bar with the sheet at Full.
 - **Corners card with dots:** `_src/nat_all_corners.png` — the CORNERS card at Half (TL / TR / BR / BL = 8, ALL CORNERS) with the selected RECT and its corner dots on the board above the sheet. `_src/nat_corners_drag.png` — the same frame after dragging the TL dot: TL / TR / BR / BL = 0 and the red block is now a square (the board is live with the card open).
 - **Sheet peek:** every pair above shows the board above the Half sheet; `all-corners.png` and `photo-card.png` show the selection revealed above the sheet.
 
