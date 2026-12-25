@@ -183,6 +183,12 @@ fun VectorCanvasView(
     onCommitPenDraft: (Boolean) -> Unit,
     onCancelPenDraft: () -> Unit,
     onSampleColor: (SceneNode) -> Unit,
+    /** Phase H1: lasso loop closed, polygon vertex tapped, freehand stroke finished, wand and bucket taps. */
+    onLassoCommit: (List<CanvasPoint>) -> Unit = {},
+    onLassoPoint: (CanvasPoint) -> Unit = {},
+    onFreehandCommit: (List<CanvasPoint>) -> Unit = {},
+    onWandAt: (Float, Float) -> Unit = { _, _ -> },
+    onBucketAt: (Float, Float) -> Unit = { _, _ -> },
     onZoomFitOrSelection: () -> Unit,
     onSelectAnchor: (Int) -> Unit = {},
     onToolReturnSelect: () -> Unit,
@@ -235,6 +241,11 @@ fun VectorCanvasView(
     val latestState by rememberUpdatedState(state)
     val latestOnViewportChange by rememberUpdatedState(onViewportChange)
     val latestOnSelectNodes by rememberUpdatedState(onSelectNodes)
+    val latestOnLassoCommit by rememberUpdatedState(onLassoCommit)
+    val latestOnLassoPoint by rememberUpdatedState(onLassoPoint)
+    val latestOnFreehandCommit by rememberUpdatedState(onFreehandCommit)
+    val latestOnWandAt by rememberUpdatedState(onWandAt)
+    val latestOnBucketAt by rememberUpdatedState(onBucketAt)
     val latestOnLiveGuides by rememberUpdatedState(onLiveGuides)
     val latestOnMutateNodes by rememberUpdatedState(onMutateNodes)
     val latestOnAddNode by rememberUpdatedState(onAddNode)
@@ -271,6 +282,9 @@ fun VectorCanvasView(
     var lastRotationSnapStep by remember { mutableStateOf<Int?>(null) }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
     var draftShapeRect by remember { mutableStateOf<Rect?>(null) }
+    // Phase H1: live lasso loop and pencil / brush stroke in world coords.
+    var lassoPath by remember { mutableStateOf<List<CanvasPoint>?>(null) }
+    var freehandPath by remember { mutableStateOf<List<CanvasPoint>?>(null) }
     val context = LocalContext.current
     val latestOriginChange by rememberUpdatedState(onCanvasOriginChange)
     val blockPreviewImages = BlockPreviewStore.images
@@ -406,6 +420,19 @@ fun VectorCanvasView(
                                 is CanvasGestureAction.SetGuides -> latestOnLiveGuides(action.guides)
                                 is CanvasGestureAction.SetMarquee -> marqueeRect = action.rect?.toComposeRect()
                                 is CanvasGestureAction.SetDraftShape -> draftShapeRect = action.rect?.toComposeRect()
+                                is CanvasGestureAction.SetLassoPath -> lassoPath = action.points
+                                is CanvasGestureAction.LassoPolygonPoint -> latestOnLassoPoint(CanvasPoint(action.x, action.y))
+                                is CanvasGestureAction.CommitLasso -> {
+                                    lassoPath = null
+                                    latestOnLassoCommit(action.points)
+                                }
+                                is CanvasGestureAction.SetFreehandStroke -> freehandPath = action.points
+                                is CanvasGestureAction.CommitFreehandStroke -> {
+                                    freehandPath = null
+                                    latestOnFreehandCommit(action.points)
+                                }
+                                is CanvasGestureAction.WandAt -> latestOnWandAt(action.x, action.y)
+                                is CanvasGestureAction.BucketAt -> latestOnBucketAt(action.x, action.y)
                                 is CanvasGestureAction.StartTextEdit -> latestOnStartTextEdit(action.nodeId)
                                 CanvasGestureAction.OpenEditSheet -> latestOnOpenEditSheet()
                                 CanvasGestureAction.ZoomToSelection -> latestOnZoomFitOrSelection()
@@ -532,6 +559,7 @@ fun VectorCanvasView(
                             isEditingText = s.editingTextNodeId != null,
                             isPlaying = s.motion.isPlaying,
                             penDraftAnchors = s.penDraftAnchors,
+                            lassoMode = s.lassoMode,
                             atomModeNodeId = s.atomModeNodeId,
                             blockAtoms = s.blockAtoms,
                             blockAtomNatH = s.blockAtomNatH
@@ -1070,6 +1098,52 @@ fun VectorCanvasView(
                             size = Size(r.width, r.height),
                             style = Stroke(1.2f / renderScale)
                         )
+                    }
+                    // Phase H1: lasso loop and freehand stroke preview, in the wheel accent colour.
+                    run {
+                        val loopColor = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val loop: List<CanvasPoint> = when {
+                            lassoPath != null -> lassoPath!!
+                            state.activeTool == ToolId.LASSO && state.lassoMode == "polygon" && state.lassoDraft.isNotEmpty() ->
+                                state.lassoDraft.map { CanvasPoint(it.x, it.y) }
+                            else -> emptyList()
+                        }
+                        // These overlays draw in world coordinates (the canvas is translated and scaled).
+                        if (loop.isNotEmpty()) {
+                            val pts = loop
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            if (pts.size >= 3) {
+                                path.close()
+                                drawPath(path, color = loopColor.copy(alpha = 0.12f))
+                            }
+                            drawPath(
+                                path = path,
+                                color = loopColor,
+                                style = Stroke(
+                                    width = 1.6f / renderScale,
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(7f / renderScale, 5f / renderScale), 0f
+                                    )
+                                )
+                            )
+                            if (state.lassoMode == "polygon") {
+                                pts.forEach { drawCircle(color = loopColor, radius = 3.2f / renderScale, center = Offset(it.x, it.y)) }
+                            }
+                        }
+                        freehandPath?.takeIf { it.size >= 2 }?.let { pts ->
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            val brush = state.activeTool == ToolId.BRUSH
+                            val w = if (brush) state.freehandWidth else (state.freehandWidth * 0.6f).coerceAtLeast(1.5f)
+                            drawPath(
+                                path = path,
+                                color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
+                                style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                            )
+                        }
                     }
                     draftShapeRect?.let { r ->
                         val amber = parseHexColor(state.activeColorHex)

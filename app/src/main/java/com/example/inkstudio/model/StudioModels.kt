@@ -23,7 +23,13 @@ enum class ToolId(val label: String) {
     CARD("Card"),
     BLOB("Blob"),
     EYEDROPPER("Eyedropper"),
-    HAND("Hand")
+    HAND("Hand"),
+    // Phase H1
+    LASSO("Lasso"),
+    PENCIL("Pencil"),
+    BRUSH("Brush"),
+    MAGIC_WAND("Magic Wand"),
+    BUCKET("Paint Bucket")
 }
 
 enum class NodeType {

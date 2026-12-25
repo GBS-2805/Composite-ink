@@ -395,6 +395,9 @@ internal fun WebInspectorTabB(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp)
         ) {
+        // Phase H1: options for the active tool, above the layer or board card.
+        ToolOptionsCard(state, vm, pal)
+        if (isSketchTool(state.activeTool)) Spacer(Modifier.height(10.dp))
         if (selectedNodes.size == 1 && selectedNode != null) {
             val isTrueSource = !selectedNode.htmlBlockId.isNullOrBlank() && selectedNode.benchoBlock.isNullOrBlank()
             if (isTrueSource) {
@@ -4244,6 +4247,136 @@ private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: Stud
     }
 }
 
+
+/* ============================================================== TOOL OPTIONS (Phase H1) */
+
+/** True for the Phase H1 tools that have options in the Edit tab. */
+private fun isSketchTool(tool: ToolId): Boolean =
+    tool == ToolId.LASSO || tool == ToolId.PENCIL || tool == ToolId.BRUSH || tool == ToolId.MAGIC_WAND || tool == ToolId.BUCKET
+
+/** Phase H1: options of the active tool. Existing Edit tab card, 48 dp chips with TalkBack labels. */
+@Composable
+private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebSheetPalette) {
+    val tool = state.activeTool
+    if (!isSketchTool(tool)) return
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .testTag("tool_options_card"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "${tool.label.uppercase()} OPTIONS",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = pal.muted
+        )
+        when (tool) {
+            ToolId.LASSO -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ToolChip("Freehand", state.lassoMode == "freehand", pal, "lasso_mode_freehand", "Lasso freehand mode") { vm.setLassoMode("freehand") }
+                    ToolChip("Polygon", state.lassoMode == "polygon", pal, "lasso_mode_polygon", "Lasso polygon mode, tap points") { vm.setLassoMode("polygon") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ToolChip("New", state.lassoAction == "new", pal, "lasso_action_new", "Lasso replaces the selection") { vm.setLassoAction("new") }
+                    ToolChip("Add", state.lassoAction == "add", pal, "lasso_action_add", "Lasso adds to the selection") { vm.setLassoAction("add") }
+                    ToolChip("Subtract", state.lassoAction == "subtract", pal, "lasso_action_subtract", "Lasso subtracts from the selection") { vm.setLassoAction("subtract") }
+                }
+                if (state.lassoMode == "polygon") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        ToolChip("Close loop (${state.lassoDraft.size})", state.lassoDraft.size >= 3, pal, "lasso_close_loop", "Close the lasso loop and select") { vm.closeLassoPolygon() }
+                        ToolChip("Clear", state.lassoDraft.isNotEmpty(), pal, "lasso_clear", "Clear the lasso points") { vm.clearLassoDraft() }
+                    }
+                }
+                Text(
+                    text = if (state.lassoMode == "polygon") "Tap points around the shapes, then Close loop. Two fingers pan and zoom."
+                    else "Drag a loop around the shapes. Two fingers pan and zoom.",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = pal.muted
+                )
+            }
+            ToolId.PENCIL, ToolId.BRUSH -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ToolChip("−", false, pal, "freehand_width_minus", "Thinner stroke") { vm.setFreehandWidth(state.freehandWidth - 2f) }
+                    Text(
+                        text = "${Math.round(state.freehandWidth)} px",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.ink,
+                        modifier = Modifier.testTag("freehand_width_value")
+                    )
+                    ToolChip("+", false, pal, "freehand_width_plus", "Thicker stroke") { vm.setFreehandWidth(state.freehandWidth + 2f) }
+                    if (tool == ToolId.BRUSH) {
+                        ToolChip(if (state.brushTaper) "Taper on" else "Taper off", state.brushTaper, pal, "brush_taper", "Brush taper, " + if (state.brushTaper) "on" else "off") { vm.setBrushTaper(!state.brushTaper) }
+                    }
+                }
+                Text(
+                    text = if (tool == ToolId.BRUSH) "Draw a brush stroke. It becomes a filled path with editable nodes." else "Draw a line. It becomes a smoothed path with editable nodes.",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = pal.muted
+                )
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ToolChip("−", false, pal, "color_tolerance_minus", "Lower colour tolerance") { vm.setColorTolerance(state.colorTolerance - 5) }
+                    Text(
+                        text = "Tolerance ${state.colorTolerance}",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.ink,
+                        modifier = Modifier.testTag("color_tolerance_value")
+                    )
+                    ToolChip("+", false, pal, "color_tolerance_plus", "Higher colour tolerance") { vm.setColorTolerance(state.colorTolerance + 5) }
+                }
+                Text(
+                    text = if (tool == ToolId.MAGIC_WAND) "Tap a shape or an image colour. Touching objects with a similar fill join the selection."
+                    else "Tap a closed shape to fill it with the current colour, or tap an image colour region to replace it.",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = pal.muted
+                )
+            }
+        }
+    }
+}
+
+/** 48 dp option chip; the active chip uses the ink colour. */
+@Composable
+private fun ToolChip(label: String, active: Boolean, pal: WebSheetPalette, tag: String, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) pal.ink else pal.bg)
+            .border(0.8.dp, if (active) Color.Transparent else pal.line, RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .testTag(tag)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (active) pal.bg else pal.ink,
+            maxLines = 1
+        )
+    }
+}
 
 /* ============================================================== LINKED ASSETS (Phase G6) */
 
