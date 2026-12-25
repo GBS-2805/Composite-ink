@@ -1,5 +1,6 @@
 package com.example.inkstudio.ui.canvas
 
+import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -212,4 +213,73 @@ fun liveBlockScreenRects(
         val bottom = top + max(2f, n.height) * z + padMarginPx * 2f
         CoachRect(left, top, right, bottom)
     }
+}
+
+/**
+ * Closing pass: screen box (dp, canvas space) of one node, rotated and scaled, padded so the
+ * selection handles and corner dots around it are inside the box too.
+ */
+fun rotateHudShapeBoxDp(
+    node: SceneNode,
+    board: Artboard,
+    panX: Float,
+    panY: Float,
+    zoom: Float,
+    canvasW: Float,
+    canvasH: Float,
+    padDp: Float = 30f
+): CoachRect? {
+    if (canvasW <= 0f || canvasH <= 0f || zoom <= 0f) return null
+    val w = max(2f, node.width)
+    val h = max(2f, node.height)
+    val cx = node.x + w / 2f
+    val cy = node.y + h / 2f
+    val bcx = board.x + board.width / 2f
+    val bcy = board.y + board.height / 2f
+    val rad = Math.toRadians(node.rotation.toDouble())
+    val cos = kotlin.math.cos(rad).toFloat()
+    val sin = kotlin.math.sin(rad).toFloat()
+    val hw = w / 2f * node.scaleX
+    val hh = h / 2f * node.scaleY
+    var minX = Float.MAX_VALUE
+    var minY = Float.MAX_VALUE
+    var maxX = -Float.MAX_VALUE
+    var maxY = -Float.MAX_VALUE
+    for (sx in floatArrayOf(-1f, 1f)) {
+        for (sy in floatArrayOf(-1f, 1f)) {
+            val lx = sx * hw
+            val ly = sy * hh
+            val wx = cx + lx * cos - ly * sin
+            val wy = cy + lx * sin + ly * cos
+            val px = canvasW / 2f + panX + (wx - bcx) * zoom
+            val py = canvasH / 2f + panY + (wy - bcy) * zoom
+            if (px < minX) minX = px
+            if (px > maxX) maxX = px
+            if (py < minY) minY = py
+            if (py > maxY) maxY = py
+        }
+    }
+    return CoachRect(minX - padDp, minY - padDp, maxX + padDp, maxY + padDp)
+}
+
+/**
+ * Closing pass: the rotate wheel overlay starts in its bottom slot (above the selection bar,
+ * as on the web). When that slot would cover the selected shape or its corner dots, the
+ * overlay moves to the band just above the shape (clear of its corner dots and handles). When
+ * there is no room below the artboard tag row it stays on the bottom slot. Returns the top in canvas dp.
+ */
+fun rotateHudTopDp(
+    shape: CoachRect?,
+    canvasH: Float,
+    bottomSlotTop: Float,
+    minTop: Float,
+    hudHeight: Float,
+    gap: Float = 8f
+): Float {
+    if (shape == null || canvasH <= 0f) return bottomSlotTop
+    val bottomLimit = bottomSlotTop
+    // The bottom slot band is where the wheel itself sits: [bottomSlotTop, bottomSlotTop + hudHeight].
+    if (shape.bottom <= bottomLimit || shape.top >= bottomSlotTop + hudHeight) return bottomSlotTop
+    val above = shape.top - gap - hudHeight
+    return if (above >= minTop) above else bottomSlotTop
 }
