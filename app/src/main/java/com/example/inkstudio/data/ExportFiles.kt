@@ -508,6 +508,8 @@ object ExportFiles {
         fontResolver: FontFamily.Resolver,
         startFirst: Boolean = true,
         allArtboards: List<Artboard> = emptyList(),
+        bleeds: Map<String, Float> = emptyMap(),
+        cropMarks: Boolean = false,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
         // Phase G5: page numbers and master objects come from the whole document.
@@ -535,7 +537,9 @@ object ExportFiles {
                     startFirst = startFirst,
                     fontProvider = { family -> FontFiles.trueTypeFont(context, family) },
                     artboards = docs,
-                    pageNumbers = docs.mapIndexed { i, b -> b.id to i + 1 }.toMap()
+                    pageNumbers = docs.mapIndexed { i, b -> b.id to i + 1 }.toMap(),
+                    bleeds = bleeds,
+                    cropMarks = cropMarks
                 ),
                 onProgress = onProgress
             )

@@ -2247,6 +2247,8 @@ internal fun WebExportTab(
                 fontResolver = fontResolver,
                 startFirst = true,
                 allArtboards = state.artboards,
+                bleeds = state.pages.associate { it.id to it.bleed },
+                cropMarks = state.exportIncludeCropMarks,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
@@ -2900,6 +2902,28 @@ internal fun WebExportTab(
                 }
             }
 
+            if (xpFormat == "pdf") {
+                // Phase G7: crop marks toggle. It writes the existing export crop marks setting;
+                // bleed comes from the page value (Page sheet, Bleed).
+                val cropOn = state.exportIncludeCropMarks
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pal.line.copy(alpha = 0.35f))
+                        .clickable { vm.setExportIncludeCropMarks(!cropOn) }
+                        .testTag("export_crop_marks")
+                        .semantics { contentDescription = if (cropOn) "Crop marks, on" else "Crop marks, off" }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("CROP MARKS", fontFamily = FontFamily.Monospace, fontSize = 11.sp, letterSpacing = 0.8.sp, color = pal.ink)
+                    Text(if (cropOn) "ON" else "OFF", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (cropOn) pal.ink else pal.muted)
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2910,7 +2934,9 @@ internal fun WebExportTab(
                     .clickable(enabled = !encodingMp4) {
                         when (xpFormat) {
                             "poster" -> sharePoster("Export poster")
-                            "pdf" -> exportPdf()
+                            // Phase G7: preflight runs first. Export starts at once when nothing is unresolved;
+                            // otherwise the preflight sheet opens and this run is held until the sheet says go.
+                            "pdf" -> if (!encodingMp4) vm.requestExport("PDF") { exportPdf() }
                             "mp4" -> exportMp4()
                             "gif" -> exportGif()
                             "svg" -> exportSvg()

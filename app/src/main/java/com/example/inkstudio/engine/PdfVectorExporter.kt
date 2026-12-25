@@ -57,7 +57,11 @@ object PdfVectorExporter {
         /** Phase G5: all document pages, so master objects are placed on each page. */
         val artboards: List<Artboard> = emptyList(),
         /** Phase G5: 1-based page number per page id for the {page} token. */
-        val pageNumbers: Map<String, Int> = emptyMap()
+        val pageNumbers: Map<String, Int> = emptyMap(),
+        /** Phase G7: page bleed in world px per page id; 0 = no bleed. */
+        val bleeds: Map<String, Float> = emptyMap(),
+        /** Phase G7: draw crop marks at the trim corners (needs bleed to sit on the page). */
+        val cropMarks: Boolean = false
     )
 
     private sealed class Cmd {
@@ -88,8 +92,10 @@ object PdfVectorExporter {
                 val pageH0 = board.height.coerceAtLeast(1f)
                 val maxDim = max(pageW, pageH0)
                 val scale = if (maxDim > 1440f) 1440f / maxDim else 1f
-                val pw = (pageW * scale).coerceAtLeast(72f)
-                val ph = (pageH0 * scale).coerceAtLeast(72f)
+                // Phase G7: bleed widens the page on every side; the trim box stays the board size.
+                val bleedPt = (options.bleeds[board.id] ?: 0f).coerceIn(0f, 100f) * scale
+                val pw = (pageW * scale).coerceAtLeast(72f) + 2 * bleedPt
+                val ph = (pageH0 * scale).coerceAtLeast(72f) + 2 * bleedPt
                 val page = PDPage(PDRectangle(0f, 0f, pw, ph))
                 document.addPage(page)
                 PDPageContentStream(document, page).use { cs ->
@@ -104,7 +110,8 @@ object PdfVectorExporter {
                         scale = scale,
                         pageW = pw,
                         pageH = ph,
-                        pageNumber = options.pageNumbers[board.id] ?: (artboards.indexOfFirst { it.id == board.id } + 1)
+                        pageNumber = options.pageNumbers[board.id] ?: (artboards.indexOfFirst { it.id == board.id } + 1),
+                        bleed = bleedPt
                     ).paint()
                 }
                 onProgress((index + 1).toFloat() / ordered.size)
@@ -128,7 +135,9 @@ object PdfVectorExporter {
         private val scale: Float,
         private val pageW: Float,
         private val pageH: Float,
-        private val pageNumber: Int = 0
+        private val pageNumber: Int = 0,
+        /** Phase G7: bleed margin in PDF points on every side of the trim box. */
+        private val bleed: Float = 0f
     ) {
         private val fontCache = HashMap<String, TrueTypeFont?>()
 
@@ -163,12 +172,46 @@ object PdfVectorExporter {
                 drawNode(node, MotionEngine.evaluateNodeAtTime(node, options.timeMs, index))
             }
             cs.restoreGraphicsState()
+            // Phase G7: crop marks at the four trim corners, drawn in the bleed area.
+            if (options.cropMarks) {
+                val trimL = bleed
+                val trimR = pageW - bleed
+                val trimB = bleed
+                val trimT = pageH - bleed
+                val len = 8f
+                val gap = 3f
+                // Marks contrast with the page: white on a dark page, black on a light page.
+                val marksDarkPage = run {
+                    val bg = board.backgroundHex
+                    if (bg.length >= 7 && bg.startsWith("#")) {
+                        val r = bg.substring(1, 3).toInt(16)
+                        val g = bg.substring(3, 5).toInt(16)
+                        val b = bg.substring(5, 7).toInt(16)
+                        (r * 299 + g * 587 + b * 114) / 1000 < 128
+                    } else options.themeDark
+                }
+                if (marksDarkPage) cs.setStrokingColor(1f, 1f, 1f) else cs.setStrokingColor(0f, 0f, 0f)
+                cs.setLineWidth(0.5f)
+                fun mark(x1: Float, y1: Float, x2: Float, y2: Float) {
+                    cs.moveTo(x1, y1)
+                    cs.lineTo(x2, y2)
+                    cs.stroke()
+                }
+                for (y in listOf(trimB, trimT)) {
+                    mark(trimL - gap - len, y, trimL - gap, y)
+                    mark(trimR + gap, y, trimR + gap + len, y)
+                }
+                for (x in listOf(trimL, trimR)) {
+                    mark(x, trimB - gap - len, x, trimB - gap)
+                    mark(x, trimT + gap, x, trimT + gap + len)
+                }
+            }
         }
 
         // ---------- transforms ----------
 
-        private fun mapX(node: SceneNode, wx: Float): Float = (wx - board.x) * scale
-        private fun mapY(wy: Float): Float = pageH - (wy - board.y) * scale
+        private fun mapX(node: SceneNode, wx: Float): Float = (wx - board.x) * scale + bleed
+        private fun mapY(wy: Float): Float = pageH - (wy - board.y) * scale - bleed
 
         private fun localToPage(node: SceneNode, eval: MotionEngine.EvaluatedTransform, lx: Float, ly: Float): FloatArray {
             val w = max(2f, node.width)
