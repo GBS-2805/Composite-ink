@@ -257,9 +257,12 @@ object ExportFiles {
         artboards: List<Artboard>,
         nodes: List<SceneNode>,
         includeBackground: Boolean,
-        timeMs: Long
+        timeMs: Long,
+        allArtboards: List<Artboard> = emptyList()
     ): List<Pair<File, String>> = withContext(Dispatchers.IO) {
         val htmlPreviews = blockPreviews(context, nodes)
+        // Phase G5: page numbers and master objects come from the whole document.
+        val docs = allArtboards.ifEmpty { artboards }
         artboards.map { artboard ->
             val svg = SvgExporter.build(
                 artboard = artboard,
@@ -267,7 +270,9 @@ object ExportFiles {
                 options = SvgExporter.Options(
                     includeBackground = includeBackground,
                     timeMs = timeMs,
-                    images = svgImages(context, nodes, artboard) + svgBlockImages(htmlPreviews, nodes, artboard)
+                    images = svgImages(context, nodes, artboard) + svgBlockImages(htmlPreviews, nodes, artboard),
+                    artboards = docs,
+                    pageNumber = docs.indexOfFirst { it.id == artboard.id } + 1
                 )
             )
             write(context, SvgExporter.fileName(artboard), svg.toByteArray(Charsets.UTF_8)) to svg
@@ -502,8 +507,11 @@ object ExportFiles {
         timeMs: Long,
         fontResolver: FontFamily.Resolver,
         startFirst: Boolean = true,
+        allArtboards: List<Artboard> = emptyList(),
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
+        // Phase G5: page numbers and master objects come from the whole document.
+        val docs = allArtboards.ifEmpty { artboards }
         val textMeasurer = exportTextMeasurer(fontResolver)
         val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = withContext(Dispatchers.IO) {
@@ -525,7 +533,9 @@ object ExportFiles {
                     timeMs = timeMs,
                     activeArtboardId = activeArtboardId,
                     startFirst = startFirst,
-                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) }
+                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) },
+                    artboards = docs,
+                    pageNumbers = docs.mapIndexed { i, b -> b.id to i + 1 }.toMap()
                 ),
                 onProgress = onProgress
             )

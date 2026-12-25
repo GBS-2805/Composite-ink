@@ -2405,6 +2405,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Phase G5: show this object on every page (master) or on its own page only. One undo step. */
+    fun setMaster(nodeId: String, on: Boolean) {
+        val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (n.master == on) return
+        pushSnapshot()
+        _uiState.update { s ->
+            s.copy(nodes = s.nodes.map {
+                if (it.id == nodeId) it.copy(master = on, masterOffPages = if (on) it.masterOffPages else emptyList()) else it
+            })
+        }
+        announce(if (on) "Shows on every page" else "Shows on this page only", undoable = true)
+    }
+
+    /** Phase G5: turn a master object on or off for one page. One undo step. */
+    fun setMasterOnPage(nodeId: String, pageId: String, on: Boolean) {
+        val s0 = _uiState.value
+        val n = s0.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (!n.master) return
+        val off = n.masterOffPages
+        val next = if (on) off - pageId else if (pageId in off) off else off + pageId
+        if (next == off) return
+        pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(masterOffPages = next) else it }) }
+        val no = com.example.inkstudio.data.MasterPages.pageNumber(s0.pages, s0.artboards, pageId)
+        announce(if (on) "${n.name} on page $no" else "${n.name} off page $no", undoable = true)
+    }
+
     fun addPage() {
         val s = _uiState.value
         val src = s.artboard

@@ -451,7 +451,9 @@ object CanvasRenderer {
         htmlPreview: ImageBitmap? = null,
         artboardBgHex: String = if (themeDark) "#0E0E10" else "#FFFFFF",
         backdropHex: String? = null,
-        storyFlows: Map<String, com.example.inkstudio.data.StoryFlow> = emptyMap()
+        storyFlows: Map<String, com.example.inkstudio.data.StoryFlow> = emptyMap(),
+        /** Phase G5: 1-based page number for the {page} token; 0 leaves the token as written. */
+        pageNumber: Int = 0
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -706,7 +708,8 @@ object CanvasRenderer {
                             drawLine(plus, Offset(px, py - arm), Offset(px, py + arm), strokeWidth = 2.5f, cap = StrokeCap.Round)
                         }
                     } else {
-                    val rawInput = (node.text ?: node.name).trim()
+                    val rawText = (node.text ?: node.name).trim()
+                    val rawInput = if (pageNumber > 0) com.example.inkstudio.data.MasterPages.resolveText(rawText, pageNumber) else rawText
                     val transformed = com.example.inkstudio.engine.TypographyMath.applyTransform(rawInput, node.textTransform)
                     val tracking = com.example.inkstudio.engine.TypographyMath.effectiveLetterSpacingPx(fs, node.letterSpacingEm)
                     val lineHeightPx = com.example.inkstudio.engine.TypographyMath.effectiveLineHeightPx(fs, node.lineHeightMultiplier)

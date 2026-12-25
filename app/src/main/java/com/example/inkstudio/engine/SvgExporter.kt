@@ -35,16 +35,30 @@ object SvgExporter {
     data class Options(
         val includeBackground: Boolean = true,
         val timeMs: Long = 0L,
-        val images: Map<String, SvgImage> = emptyMap()
+        val images: Map<String, SvgImage> = emptyMap(),
+        /** Phase G5: all document pages, so master objects are placed on this board. */
+        val artboards: List<Artboard> = emptyList(),
+        /** Phase G5: 1-based page number for the {page} token; 0 leaves the token as written. */
+        val pageNumber: Int = 0
     )
 
     fun build(artboard: Artboard, nodes: List<SceneNode>, options: Options = Options()): String {
         val defs = StringBuilder()
         val body = StringBuilder()
 
-        nodes.forEachIndexed { index, node ->
-            val owner = node.artboardId.ifBlank { artboard.id }
-            if (owner != artboard.id || !node.visible) return@forEachIndexed
+        // Phase G5: own nodes plus the master objects that show on this board (shifted into it).
+        val placed = if (options.artboards.isNotEmpty()) {
+            com.example.inkstudio.data.MasterPages.placedOn(nodes, options.artboards, artboard.id)
+        } else {
+            nodes.mapNotNull { node ->
+                val owner = node.artboardId.ifBlank { artboard.id }
+                if (owner == artboard.id) com.example.inkstudio.data.MasterPages.Placed(node) else null
+            }
+        }
+        placed.forEachIndexed { index, p ->
+            val raw = p.node
+            if (!raw.visible) return@forEachIndexed
+            val node = if (p.master) raw.copy(x = raw.x + p.dx, y = raw.y + p.dy) else raw
             val eval = MotionEngine.evaluateNodeAtTime(node, options.timeMs, index)
             body.append(renderNode(node, eval, options, defs, index))
         }
@@ -96,7 +110,11 @@ object SvgExporter {
         val groups = StringBuilder()
         layout.placements.forEachIndexed { index, place ->
             val board = artboards.first { it.id == place.artboardId }
-            val boardOptions = if (imagesByBoard.isEmpty()) options else options.copy(images = imagesByBoard[board.id].orEmpty())
+            val boardOptions = (if (imagesByBoard.isEmpty()) options else options.copy(images = imagesByBoard[board.id].orEmpty()))
+                .copy(
+                    artboards = artboards,
+                    pageNumber = artboards.indexOfFirst { it.id == board.id } + 1
+                )
             val single = build(board, nodes, boardOptions)
             val inner = single.substring(single.indexOf('>').coerceAtLeast(-1) + 1).substringBeforeLast("</svg>")
                 .replace("device-screen-clip", "device-screen-clip-$index")
@@ -409,7 +427,9 @@ object SvgExporter {
                 val family = fontFamily(node.fontFamily)
                 val weight = fontWeight(node.fontWeight)
                 val size = node.fontSize.coerceIn(10f, 96f)
-                val transformed = TypographyMath.applyTransform(node.text ?: node.name, node.textTransform)
+                val rawText = node.text ?: node.name
+                val shownText = if (options.pageNumber > 0) com.example.inkstudio.data.MasterPages.resolveText(rawText, options.pageNumber) else rawText
+                val transformed = TypographyMath.applyTransform(shownText, node.textTransform)
                 val anchor = TypographyMath.svgTextAnchor(node.textAlign)
                 val xPos = when (anchor) {
                     "middle" -> w / 2f
