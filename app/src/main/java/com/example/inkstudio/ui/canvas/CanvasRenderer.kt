@@ -664,7 +664,9 @@ object CanvasRenderer {
                             cornerRadius = CornerRadius(min(node.cornerRadius, 10f), min(node.cornerRadius, 10f)),
                             style = Stroke(1f)
                         )
-                        slice?.lines?.forEachIndexed { index, line ->
+                        val flowTop = slice?.topInset ?: 0f
+                        slice?.lines?.forEachIndexed { index, rawLine ->
+                            val line = com.example.inkstudio.engine.TypographyMath.applyTransform(rawLine, node.textTransform)
                             if (line.isNotEmpty()) {
                                 val m = textMeasurer.measure(
                                     text = line,
@@ -688,7 +690,7 @@ object CanvasRenderer {
                                     "right" -> (w - lineW).coerceAtLeast(0f)
                                     else -> 0f
                                 }
-                                drawText(m, topLeft = Offset(ax, index * lineH + fs * 0.95f - m.firstBaseline))
+                                drawText(m, topLeft = Offset(ax, flowTop + index * lineH + fs * 0.95f - m.firstBaseline))
                             }
                         }
                         if (storyFlow != null && storyFlow.oversetFrameId == node.id) {

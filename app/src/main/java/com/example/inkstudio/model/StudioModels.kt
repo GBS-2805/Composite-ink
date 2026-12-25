@@ -322,6 +322,14 @@ data class SceneNode(
     val textAlign: String = "left",
     val textTransform: String = "none",
     val textItalic: Boolean = false,
+    /** Phase G3: named paragraph style applied to this text frame (null = none). */
+    val paragraphStyleId: String? = null,
+    /** Phase G3: named character style applied to this text (null = none). */
+    val characterStyleId: String? = null,
+    /** Phase G3: paragraph space before the first line inside a frame, in px. */
+    val spaceBefore: Float = 0f,
+    /** Phase G3: paragraph space after the last line inside a frame, in px. */
+    val spaceAfter: Float = 0f,
     val imageUri: String? = null,
     val cardEyebrow: String? = null,
     val cardTitle: String? = null,
@@ -583,7 +591,9 @@ data class EditorSnapshot(
     val tokens: DesignTokens,
     val groups: List<LayerGroup> = emptyList(),
     val pages: List<Page> = emptyList(),
-    val stories: List<TextStory> = emptyList()
+    val stories: List<TextStory> = emptyList(),
+    val paragraphStyles: List<ParagraphStyle> = emptyList(),
+    val characterStyles: List<CharacterStyle> = emptyList()
 )
 
 /**
@@ -594,6 +604,38 @@ data class EditorSnapshot(
 data class TextStory(
     val id: String,
     val text: String = ""
+)
+
+/**
+ * Phase G3: a named paragraph style for text frames. Applying it writes these settings into
+ * the frame and records [id] on the frame; editing the style updates every frame that uses it.
+ */
+@Serializable
+data class ParagraphStyle(
+    val id: String,
+    val name: String,
+    val fontFamily: String = "Sans",
+    val fontWeight: Int = 600,
+    val fontSize: Float = 20f,
+    val lineHeight: Float = 1.25f,
+    val letterSpacingEm: Float = 0f,
+    val align: String = "left",
+    val colorHex: String? = null,
+    val spaceBefore: Float = 0f,
+    val spaceAfter: Float = 0f
+)
+
+/** Phase G3: a named character style: font, weight, size, tracking, case and colour. */
+@Serializable
+data class CharacterStyle(
+    val id: String,
+    val name: String,
+    val fontFamily: String = "Sans",
+    val fontWeight: Int = 600,
+    val fontSize: Float = 20f,
+    val letterSpacingEm: Float = 0f,
+    val textTransform: String = "none",
+    val colorHex: String? = null
 )
 
 /**

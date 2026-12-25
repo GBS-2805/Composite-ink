@@ -81,6 +81,8 @@ import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.ParagraphStyle
+import com.example.inkstudio.model.CharacterStyle
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.ToolId
@@ -93,6 +95,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /* Web panel colours: dark tokens plus the mockup's light tokens. */
 internal object PC {
@@ -1746,6 +1752,10 @@ internal fun WebStylesTab(
         )
         Spacer(Modifier.height(13.dp))
 
+        // Phase G3: named paragraph and character styles: apply, long-press edit, new from selection.
+        TypeStylesSection(state = state, vm = vm)
+        Spacer(Modifier.height(13.dp))
+
         // Saved styles (web StyleSets)
         PanelSectionHead("SAVED STYLES", "${state.styleSets.size} ${if (state.styleSets.size == 1) "SET" else "SETS"}")
         Spacer(Modifier.height(7.dp))
@@ -2138,3 +2148,484 @@ private fun GradientBar(stops: List<GradientStop>, angle: Float) {
     }
 }
 
+
+/* ============================================================== TYPE STYLES (Phase G3) */
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun TypeStyleRow(
+    name: String,
+    meta: String,
+    badge: String,
+    a11y: String,
+    tag: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .testTag(tag)
+            .semantics(mergeDescendants = true) { contentDescription = a11y }
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                fontFamily = Jakarta,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = PC.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = meta,
+                fontFamily = Mono,
+                fontSize = 10.sp,
+                color = PC.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (badge.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(PC.accent.copy(alpha = 0.22f))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = badge,
+                    fontFamily = Mono,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    color = PC.ink,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypeStyleButton(
+    label: String,
+    a11y: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (primary) PC.accent else PC.card)
+            .border(0.8.dp, if (primary) PC.accent else PC.line, RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .testTag(tag)
+            .semantics { contentDescription = a11y }
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = Jakarta,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (primary) Color(0xFF17131C) else PC.ink,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun StyleEditField(
+    label: String,
+    value: String,
+    a11y: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    numeric: Boolean = false,
+    onChange: (String) -> Unit
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 9.sp,
+            letterSpacing = 0.5.sp,
+            color = PC.muted,
+            maxLines = 1
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(PC.bg)
+                .border(0.8.dp, PC.line, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { raw ->
+                    if (numeric) onChange(raw.filter { ch -> ch.isDigit() || ch == '.' }.take(6))
+                    else onChange(raw.take(24))
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = PC.ink, fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(PC.ink),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(tag)
+                    .semantics { contentDescription = a11y }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StyleChoiceRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    tagPrefix: String,
+    a11yPrefix: String,
+    onSelect: (String) -> Unit
+) {
+    Column {
+        Text(
+            text = label.uppercase(Locale.US),
+            fontFamily = Mono,
+            fontSize = 9.sp,
+            letterSpacing = 0.5.sp,
+            color = PC.muted,
+            maxLines = 1
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEach { (value, shown) ->
+                val sel = value == selected
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) PC.accent.copy(alpha = 0.25f) else PC.bg)
+                        .border(if (sel) 1.2.dp else 0.8.dp, if (sel) PC.accent else PC.line, RoundedCornerShape(10.dp))
+                        .clickable { onSelect(value) }
+                        .testTag("${tagPrefix}_$value")
+                        .semantics { contentDescription = "$a11yPrefix $shown" }
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = shown,
+                        fontFamily = Jakarta,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                        color = PC.ink,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val STYLE_WEIGHTS = listOf(
+    "400" to "Regular", "500" to "Medium", "600" to "Semi", "700" to "Bold", "800" to "Heavy"
+)
+private val STYLE_ALIGNS = listOf("left" to "Left", "center" to "Center", "right" to "Right")
+private val STYLE_CASES = listOf("none" to "None", "uppercase" to "UPPER", "lowercase" to "lower", "title" to "Title")
+
+@Composable
+private fun TypeStylesSection(state: StudioUiState, vm: StudioViewModel) {
+    val selected = state.nodes.firstOrNull { it.id in state.selectedIds && it.type == NodeType.TEXT }
+    var editingParagraph by remember { mutableStateOf<String?>(null) }
+    var editingCharacter by remember { mutableStateOf<String?>(null) }
+    val cardShape = RoundedCornerShape(10.dp)
+    PanelSectionHead("TYPE STYLES", "${state.paragraphStyles.size + state.characterStyles.size} SAVED")
+    Spacer(Modifier.height(7.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(PC.card)
+            .border(0.8.dp, PC.line, cardShape)
+            .padding(horizontal = 9.dp, vertical = 8.dp)
+            .testTag("type_styles_section"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = "PARAGRAPH STYLES",
+            fontFamily = Mono,
+            fontSize = 9.5.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.muted
+        )
+        if (state.paragraphStyles.isEmpty()) {
+            Text(
+                text = "No paragraph styles yet. Select a text frame and make one from its settings.",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                color = PC.muted
+            )
+        }
+        state.paragraphStyles.forEachIndexed { i, st ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(0.8.dp).background(PC.line))
+            val users = state.nodes.count { it.paragraphStyleId == st.id }
+            val onFrame = selected?.paragraphStyleId == st.id
+            val size = kotlin.math.round(st.fontSize).toInt()
+            TypeStyleRow(
+                name = st.name,
+                meta = "$size px / ${st.fontWeight} / ${st.align} / spacing ${st.spaceBefore.toInt()}+${st.spaceAfter.toInt()} / $users frame${if (users == 1) "" else "s"}",
+                badge = if (onFrame) "SELECTED FRAME" else "",
+                a11y = "Paragraph style ${st.name}, $size pixels, weight ${st.fontWeight}, ${st.align} align, used by $users frames" +
+                    (if (onFrame) ", used by the selected frame" else "") + ". Tap to apply, long press to edit.",
+                tag = "para_style_row_${st.id}",
+                onClick = { vm.applyParagraphStyle(st.id) },
+                onLongClick = {
+                    editingParagraph = st.id
+                    editingCharacter = null
+                }
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "CHARACTER STYLES",
+            fontFamily = Mono,
+            fontSize = 9.5.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.muted
+        )
+        if (state.characterStyles.isEmpty()) {
+            Text(
+                text = "No character styles yet. Make one from the selected text frame's font, weight, size, tracking, case and colour.",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                color = PC.muted
+            )
+        }
+        state.characterStyles.forEachIndexed { i, st ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(0.8.dp).background(PC.line))
+            val users = state.nodes.count { it.characterStyleId == st.id }
+            val onFrame = selected?.characterStyleId == st.id
+            val size = kotlin.math.round(st.fontSize).toInt()
+            TypeStyleRow(
+                name = st.name,
+                meta = "${st.fontFamily} / $size px / ${st.fontWeight} / ${st.textTransform} / $users frame${if (users == 1) "" else "s"}",
+                badge = if (onFrame) "SELECTED FRAME" else "",
+                a11y = "Character style ${st.name}, ${st.fontFamily} $size pixels, weight ${st.fontWeight}, ${st.textTransform}, used by $users frames" +
+                    (if (onFrame) ", used by the selected frame" else "") + ". Tap to apply, long press to edit.",
+                tag = "char_style_row_${st.id}",
+                onClick = { vm.applyCharacterStyle(st.id) },
+                onLongClick = {
+                    editingCharacter = st.id
+                    editingParagraph = null
+                }
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TypeStyleButton(
+                label = "New paragraph style",
+                a11y = "New paragraph style from the selected text frame",
+                tag = "new_paragraph_style",
+                primary = true,
+                onClick = { vm.newParagraphStyleFromSelection() },
+                modifier = Modifier.weight(1f)
+            )
+            TypeStyleButton(
+                label = "New character style",
+                a11y = "New character style from the selected text frame",
+                tag = "new_character_style",
+                onClick = { vm.newCharacterStyleFromSelection() },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+    val pEdit = editingParagraph?.let { id -> state.paragraphStyles.firstOrNull { it.id == id } }
+    if (pEdit != null) {
+        Spacer(Modifier.height(8.dp))
+        ParagraphStyleEditor(
+            style = pEdit,
+            onSave = { vm.updateParagraphStyle(it); editingParagraph = null },
+            onCancel = { editingParagraph = null }
+        )
+    }
+    val cEdit = editingCharacter?.let { id -> state.characterStyles.firstOrNull { it.id == id } }
+    if (cEdit != null) {
+        Spacer(Modifier.height(8.dp))
+        CharacterStyleEditor(
+            style = cEdit,
+            onSave = { vm.updateCharacterStyle(it); editingCharacter = null },
+            onCancel = { editingCharacter = null }
+        )
+    }
+}
+
+@Composable
+private fun ParagraphStyleEditor(style: ParagraphStyle, onSave: (ParagraphStyle) -> Unit, onCancel: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    var name by remember(style.id) { mutableStateOf(style.name) }
+    var size by remember(style.id) { mutableStateOf(style.fontSize.toString()) }
+    var lineH by remember(style.id) { mutableStateOf(style.lineHeight.toString()) }
+    var track by remember(style.id) { mutableStateOf(style.letterSpacingEm.toString()) }
+    var before by remember(style.id) { mutableStateOf(style.spaceBefore.toString()) }
+    var after by remember(style.id) { mutableStateOf(style.spaceAfter.toString()) }
+    var colour by remember(style.id) { mutableStateOf(style.colorHex.orEmpty()) }
+    var weight by remember(style.id) { mutableStateOf(style.fontWeight.toString()) }
+    var align by remember(style.id) { mutableStateOf(style.align) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(PC.card)
+            .border(1.dp, PC.accent, shape)
+            .padding(horizontal = 9.dp, vertical = 8.dp)
+            .testTag("paragraph_style_editor"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "EDIT PARAGRAPH STYLE / ${style.fontFamily.uppercase(Locale.US)}",
+            fontFamily = Mono,
+            fontSize = 9.5.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.muted
+        )
+        StyleEditField("Name", name, "Style name", "para_style_name") { name = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StyleEditField("Size px", size, "Style font size", "para_style_size", numeric = true, onChange = { size = it }, modifier = Modifier.weight(1f))
+            StyleEditField("Line height", lineH, "Style line height", "para_style_line_height", numeric = true, onChange = { lineH = it }, modifier = Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StyleEditField("Tracking em", track, "Style letter spacing", "para_style_tracking", numeric = true, onChange = { track = it }, modifier = Modifier.weight(1f))
+            StyleEditField("Before", before, "Style space before", "para_style_space_before", numeric = true, onChange = { before = it }, modifier = Modifier.weight(1f))
+            StyleEditField("After", after, "Style space after", "para_style_space_after", numeric = true, onChange = { after = it }, modifier = Modifier.weight(1f))
+        }
+        StyleChoiceRow("Weight", STYLE_WEIGHTS, weight, "para_style_weight", "Style weight") { weight = it }
+        StyleChoiceRow("Align", STYLE_ALIGNS, align, "para_style_align", "Style align") { align = it }
+        StyleEditField("Colour hex", colour, "Style colour hex", "para_style_colour") { colour = it }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TypeStyleButton(
+                label = "Save style",
+                a11y = "Save paragraph style and update every frame that uses it",
+                tag = "para_style_save",
+                primary = true,
+                onClick = {
+                    onSave(
+                        style.copy(
+                            name = name.trim().ifBlank { style.name },
+                            fontWeight = weight.toIntOrNull() ?: style.fontWeight,
+                            fontSize = (size.toFloatOrNull() ?: style.fontSize).coerceIn(8f, 96f),
+                            lineHeight = (lineH.toFloatOrNull() ?: style.lineHeight).coerceIn(0.6f, 3f),
+                            letterSpacingEm = (track.toFloatOrNull() ?: style.letterSpacingEm).coerceIn(-0.2f, 1f),
+                            align = align,
+                            colorHex = normalizeStyleHex(colour) ?: style.colorHex,
+                            spaceBefore = (before.toFloatOrNull() ?: style.spaceBefore).coerceIn(0f, 200f),
+                            spaceAfter = (after.toFloatOrNull() ?: style.spaceAfter).coerceIn(0f, 200f)
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            )
+            TypeStyleButton(
+                label = "Cancel",
+                a11y = "Cancel style edit",
+                tag = "para_style_cancel",
+                onClick = onCancel,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CharacterStyleEditor(style: CharacterStyle, onSave: (CharacterStyle) -> Unit, onCancel: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    var name by remember(style.id) { mutableStateOf(style.name) }
+    var size by remember(style.id) { mutableStateOf(style.fontSize.toString()) }
+    var track by remember(style.id) { mutableStateOf(style.letterSpacingEm.toString()) }
+    var colour by remember(style.id) { mutableStateOf(style.colorHex.orEmpty()) }
+    var weight by remember(style.id) { mutableStateOf(style.fontWeight.toString()) }
+    var textCase by remember(style.id) { mutableStateOf(style.textTransform) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(PC.card)
+            .border(1.dp, PC.accent, shape)
+            .padding(horizontal = 9.dp, vertical = 8.dp)
+            .testTag("character_style_editor"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "EDIT CHARACTER STYLE / ${style.fontFamily.uppercase(Locale.US)}",
+            fontFamily = Mono,
+            fontSize = 9.5.sp,
+            letterSpacing = 0.6.sp,
+            color = PC.muted
+        )
+        StyleEditField("Name", name, "Style name", "char_style_name") { name = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StyleEditField("Size px", size, "Style font size", "char_style_size", numeric = true, onChange = { size = it }, modifier = Modifier.weight(1f))
+            StyleEditField("Tracking em", track, "Style tracking", "char_style_tracking", numeric = true, onChange = { track = it }, modifier = Modifier.weight(1f))
+        }
+        StyleChoiceRow("Weight", STYLE_WEIGHTS, weight, "char_style_weight", "Style weight") { weight = it }
+        StyleChoiceRow("Case", STYLE_CASES, textCase, "char_style_case", "Style case") { textCase = it }
+        StyleEditField("Colour hex", colour, "Style colour hex", "char_style_colour") { colour = it }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TypeStyleButton(
+                label = "Save style",
+                a11y = "Save character style and update every frame that uses it",
+                tag = "char_style_save",
+                primary = true,
+                onClick = {
+                    onSave(
+                        style.copy(
+                            name = name.trim().ifBlank { style.name },
+                            fontWeight = weight.toIntOrNull() ?: style.fontWeight,
+                            fontSize = (size.toFloatOrNull() ?: style.fontSize).coerceIn(8f, 96f),
+                            letterSpacingEm = (track.toFloatOrNull() ?: style.letterSpacingEm).coerceIn(-0.2f, 1f),
+                            textTransform = textCase,
+                            colorHex = normalizeStyleHex(colour) ?: style.colorHex
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            )
+            TypeStyleButton(
+                label = "Cancel",
+                a11y = "Cancel style edit",
+                tag = "char_style_cancel",
+                onClick = onCancel,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/** Accepts #RGB or #RRGGBB and returns it in upper case, or null when it is not a colour. */
+private fun normalizeStyleHex(raw: String): String? {
+    val t = raw.trim()
+    return when {
+        Regex("^#[0-9a-fA-F]{6}$").matches(t) -> t.uppercase(Locale.US)
+        Regex("^#[0-9a-fA-F]{3}$").matches(t) -> ("#" + t.drop(1).map { "$it$it" }.joinToString("")).uppercase(Locale.US)
+        else -> null
+    }
+}
