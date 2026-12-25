@@ -34,6 +34,17 @@ object StudioFonts {
     val RobotoMono = FontFamily(Font(R.font.roboto_mono, FontWeight.Normal))
     val IbmPlexMono = FontFamily(Font(R.font.ibm_plex_mono, FontWeight.Normal))
 
+    /** Phase G7: true when the app bundles a font for this family name. */
+    fun isKnown(name: String): Boolean = when (name.trim().lowercase(Locale.US)) {
+        "", "sans", "system", "default",
+        "plus jakarta sans", "jakarta", "jakarta sans", "inter", "roboto", "open sans", "dm sans",
+        "poppins", "manrope", "montserrat", "space grotesk", "outfit", "bebas neue", "syne",
+        "righteous", "playfair display", "playfair", "lora", "merriweather", "fraunces",
+        "cormorant garamond", "cormorant", "pacifico", "jetbrains mono", "mono", "monospace",
+        "roboto mono", "ibm plex mono", "serif", "cursive" -> true
+        else -> false
+    }
+
     fun resolve(name: String): FontFamily = when (name.trim().lowercase(Locale.US)) {
         "plus jakarta sans", "jakarta", "jakarta sans" -> PlusJakartaSans
         "inter" -> Inter

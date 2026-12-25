@@ -169,6 +169,11 @@ data class StudioUiState(
     val characterStyles: List<CharacterStyle> = emptyList(),
     /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
     val linkCandidate: FrameLinkCandidate? = null,
+    /** Phase G7: preflight sheet. Open while a pending export has unresolved items. */
+    val preflightOpen: Boolean = false,
+    val preflightKind: String = "",
+    /** Phase G7: preflight items the user chose to ignore (item ids). */
+    val preflightIgnored: Set<String> = emptySet(),
     val boards: List<BoardMeta> = emptyList(),
     val activeBoardId: String = "",
     val selectedIds: List<String> = emptyList(),
@@ -2402,6 +2407,120 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (id != null && pushed) {
             val n = _uiState.value.nodes.firstOrNull { it.id == id }
             if (n != null) announce("Wrap offset ${Math.round(n.wrapOffset)} px")
+        }
+    }
+
+    /** Phase G7: the preflight items of the current document. */
+    fun preflightItems(): List<com.example.inkstudio.data.Preflight.Item> {
+        val s = _uiState.value
+        val ctx = getApplication<Application>()
+        return com.example.inkstudio.data.Preflight.run(
+            com.example.inkstudio.data.Preflight.Source(
+                nodes = s.nodes,
+                stories = s.stories,
+                artboards = s.artboards,
+                pages = s.pages,
+                flows = TextFlow.flowsOf(s.stories, s.nodes),
+                linkMissing = { n -> com.example.inkstudio.data.AssetLinks.probeUri(ctx, n.imageUri) == null },
+                fontKnown = { f -> com.example.inkstudio.ui.theme.StudioFonts.isKnown(f) }
+            )
+        )
+    }
+
+    private var pendingExport: (() -> Unit)? = null
+
+    /** Phase G7: run preflight first. Export runs at once when nothing is unresolved; else the sheet opens. */
+    fun requestExport(kind: String, run: () -> Unit) {
+        val s = _uiState.value
+        val blocking = com.example.inkstudio.data.Preflight.blocking(preflightItems(), s.preflightIgnored)
+        if (blocking.isEmpty()) {
+            pendingExport = null
+            run()
+            return
+        }
+        pendingExport = run
+        _uiState.update { it.copy(preflightOpen = true, preflightKind = kind) }
+        announce("Preflight found ${blocking.size} item${if (blocking.size == 1) "" else "s"}")
+    }
+
+    /** Phase G7: run the pending export once nothing unresolved is left. */
+    fun continuePreflight() {
+        val run = pendingExport
+        pendingExport = null
+        _uiState.update { it.copy(preflightOpen = false, preflightKind = "", preflightIgnored = emptySet()) }
+        run?.invoke()
+    }
+
+    /** Phase G7: stop the pending export. */
+    fun cancelPreflight() {
+        if (pendingExport == null && !_uiState.value.preflightOpen) return
+        pendingExport = null
+        _uiState.update { it.copy(preflightOpen = false, preflightKind = "", preflightIgnored = emptySet()) }
+        announce("Export stopped")
+    }
+
+    /** Phase G7: ignore one preflight item for this export run. */
+    fun ignorePreflightItem(id: String) {
+        _uiState.update { it.copy(preflightIgnored = it.preflightIgnored + id) }
+    }
+
+    /** Phase G7: apply the fix of one preflight item. One undo step. */
+    fun fixPreflightItem(item: com.example.inkstudio.data.Preflight.Item) {
+        val s = _uiState.value
+        val node = item.nodeId?.let { id -> s.nodes.firstOrNull { it.id == id } } ?: return
+        when (item.kind) {
+            com.example.inkstudio.data.Preflight.OVERSET -> {
+                val story = node.storyId?.let { sid -> s.stories.firstOrNull { it.id == sid } } ?: return
+                val frames = TextFlow.framesOf(s.nodes).filter { f ->
+                    s.nodes.firstOrNull { it.id == f.id }?.storyId == story.id
+                }
+                val size = com.example.inkstudio.data.Preflight.fitFontSize(story, frames, node.fontSize)
+                if (size >= node.fontSize) return
+                pushSnapshot()
+                _uiState.update { cur -> cur.copy(nodes = cur.nodes.map { if (it.id == node.id) it.copy(fontSize = size) else it }) }
+                announce("Fitted text to ${size.toInt()} px", undoable = true)
+            }
+            com.example.inkstudio.data.Preflight.MISSING_LINK -> {
+                pushSnapshot()
+                _uiState.update { cur ->
+                    cur.copy(nodes = cur.nodes.map {
+                        if (it.id == node.id) com.example.inkstudio.data.AssetLinks.embedded(it) else it
+                    })
+                }
+                announce("Embedded ${com.example.inkstudio.data.AssetLinks.fileName(node)}", undoable = true)
+            }
+            com.example.inkstudio.data.Preflight.MISSING_FONT -> {
+                pushSnapshot()
+                _uiState.update { cur ->
+                    cur.copy(nodes = cur.nodes.map {
+                        if (it.id == node.id) it.copy(fontFamily = com.example.inkstudio.data.Preflight.DEFAULT_FONT) else it
+                    })
+                }
+                announce("Font set to ${com.example.inkstudio.data.Preflight.DEFAULT_FONT}", undoable = true)
+            }
+            com.example.inkstudio.data.Preflight.EMPTY_FRAME -> {
+                val storyId = node.storyId
+                pushSnapshot()
+                _uiState.update { cur ->
+                    val rest = cur.nodes.filterNot { it.id == node.id }
+                    val stillUsed = storyId != null && rest.any { it.storyId == storyId }
+                    cur.copy(
+                        nodes = rest,
+                        stories = if (storyId != null && !stillUsed) cur.stories.filterNot { it.id == storyId } else cur.stories,
+                        selectedIds = cur.selectedIds - node.id
+                    )
+                }
+                announce("Removed empty frame", undoable = true)
+            }
+            com.example.inkstudio.data.Preflight.IMAGE_BLEED -> {
+                val firstBoardId = s.artboards.firstOrNull()?.id.orEmpty()
+                val board = s.artboards.firstOrNull { it.id == node.artboardId.ifBlank { firstBoardId } } ?: return
+                val fitted = com.example.inkstudio.data.Preflight.fitInsidePage(node, board)
+                if (fitted == node) return
+                pushSnapshot()
+                _uiState.update { cur -> cur.copy(nodes = cur.nodes.map { if (it.id == node.id) fitted else it }) }
+                announce("Image fitted to page", undoable = true)
+            }
         }
     }
 

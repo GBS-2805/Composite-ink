@@ -1341,6 +1341,25 @@ fun InkStudioApp(
                 )
             }
 
+            // Phase G7: preflight sheet, above the open export sheet. Export continues on its own
+            // once nothing is left to resolve.
+            if (state.preflightOpen) {
+                val pfItems = remember(state.nodes, state.stories, state.pages, state.artboards, state.preflightIgnored) {
+                    vm.preflightItems()
+                }
+                com.example.inkstudio.ui.components.PreflightSheet(
+                    kind = state.preflightKind,
+                    items = pfItems,
+                    ignored = state.preflightIgnored,
+                    themeDark = state.themeDark,
+                    onFix = vm::fixPreflightItem,
+                    onIgnore = { item -> vm.ignorePreflightItem(item.id) },
+                    onCancel = vm::cancelPreflight,
+                    onContinue = vm::continuePreflight,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             if (state.prototypePreviewOpen) {
                 com.example.inkstudio.ui.components.PrototypePreviewOverlay(
                     state = state,
