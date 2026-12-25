@@ -685,9 +685,12 @@ object CanvasRenderer {
                                     overflow = TextOverflow.Clip
                                 )
                                 val lineW = m.size.width.toFloat()
-                                val ax = when (node.textAlign.lowercase()) {
-                                    "center" -> ((w - lineW) / 2f).coerceAtLeast(0f)
-                                    "right" -> (w - lineW).coerceAtLeast(0f)
+                                // Phase G4: a wrapped line sits in its free gap beside the wrap shape.
+                                val gapLeft = (slice?.lineLefts?.getOrNull(index) ?: 0f).coerceIn(0f, w)
+                                val gapW = (slice?.lineWidths?.getOrNull(index) ?: w).coerceIn(0f, w - gapLeft)
+                                val ax = gapLeft + when (node.textAlign.lowercase()) {
+                                    "center" -> ((gapW - lineW) / 2f).coerceAtLeast(0f)
+                                    "right" -> (gapW - lineW).coerceAtLeast(0f)
                                     else -> 0f
                                 }
                                 drawText(m, topLeft = Offset(ax, flowTop + index * lineH + fs * 0.95f - m.firstBaseline))
