@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Merge
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.DropdownMenu
@@ -467,6 +468,7 @@ fun MultiSelectQuickEditBar(
     onGroup: () -> Unit,
     onOpenSpacing: (() -> Unit)? = null,
     onOpenRepeat: (() -> Unit)? = null,
+    onUnite: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (selectedCount < 2) return
@@ -612,6 +614,20 @@ fun MultiSelectQuickEditBar(
                     onMatchHeight()
                 }
             )
+            // Phase H3: two-object boolean quick action (only when exactly 2 closed shapes are selected).
+            if (onUnite != null) {
+                SelectionActionItem(
+                    label = "Unite",
+                    icon = Icons.Rounded.Merge,
+                    description = "Unite the 2 selected shapes into one path",
+                    tag = "multi_sel_unite",
+                    ink = accent,
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onUnite()
+                    }
+                )
+            }
             if (canGroup) {
                 SelectionActionItem(
                     label = "Group",

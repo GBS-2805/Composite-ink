@@ -362,6 +362,19 @@ private fun VectorBoolIcon(op: BooleanOp, ink: Color, bgCard: Color, palBg: Colo
                 drawRect(ink.copy(alpha = 0.22f), b, sz)
                 drawRect(palBg, b, Size(6f * s, 6f * s))
             }
+            BooleanOp.TRIM -> {
+                // Both shapes stay; the overlap is cut out.
+                drawRoundRect(ink, a, sz, r, style = st)
+                drawRoundRect(ink, b, sz, r, style = st)
+                drawRect(palBg, Offset(9f * s, 9f * s), Size(6f * s, 6f * s))
+            }
+            BooleanOp.DIVIDE -> {
+                // Every separate piece (a only, b only, overlap) is its own path.
+                drawRoundRect(ink, a, sz, r, style = Stroke(sw * 0.7f))
+                drawRoundRect(ink, b, sz, r, style = Stroke(sw * 0.7f))
+                drawRect(ink.copy(alpha = 0.30f), Offset(9f * s, 9f * s), Size(6f * s, 6f * s))
+                drawRect(ink, Offset(9f * s, 9f * s), Size(6f * s, 6f * s), style = Stroke(sw * 0.7f))
+            }
         }
     }
 }
@@ -515,6 +528,13 @@ internal fun WebInspectorTabB(
             if (count == 2) {
                 BlendSection(state, vm, pal, pass6Colors)
             }
+            // Phase H3: boolean commands for the current selection. Trim and Divide make one
+            // editable path per piece; the other modes make one path.
+            if (count >= 2) {
+                Spacer(Modifier.height(10.dp))
+                WebSecRow("BOOLEAN", "$count SHAPES", pal)
+                BooleanOpButtons(vm, pal, activeOp = null, modifier = Modifier.padding(top = 7.dp))
+            }
             Spacer(Modifier.height(10.dp))
             val actions = listOf(
                 "Duplicate" to { vm.duplicateSelected() },
@@ -583,6 +603,8 @@ private fun WebVectorInspector(
         node.name.lowercase(Locale.US).startsWith("subtract") -> BooleanOp.SUBTRACT
         node.name.lowercase(Locale.US).startsWith("intersect") -> BooleanOp.INTERSECT
         node.name.lowercase(Locale.US).startsWith("exclude") -> BooleanOp.EXCLUDE
+        node.name.lowercase(Locale.US).startsWith("trim") -> BooleanOp.TRIM
+        node.name.lowercase(Locale.US).startsWith("divide") -> BooleanOp.DIVIDE
         else -> null
     }
     // Live shapes get the five parametric chips (mockup 30). A PATH keeps Rotation + Radius.
@@ -791,44 +813,7 @@ private fun WebVectorInspector(
     }
 
     WebSecRow("BOOLEAN", if (node.name.contains("Path")) "LIVE PATH" else "SELECT 2+", pal)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        listOf(
-            BooleanOp.UNION to "UNION",
-            BooleanOp.SUBTRACT to "SUBTRACT",
-            BooleanOp.INTERSECT to "INTERSECT",
-            BooleanOp.EXCLUDE to "EXCLUDE"
-        ).forEach { (op, label) ->
-            val on = activeOp == op
-            val shape = RoundedCornerShape(10.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(66.dp)
-                    .clip(shape)
-                    .background(if (on) mockCard2(pal) else pal.card)
-                    .border(1.dp, if (on) mockLine2(pal) else pal.line, shape)
-                    .clickable { vm.applyBooleanOp(op) }
-                    .testTag("vector_bool_${op.name.lowercase(Locale.US)}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                VectorBoolIcon(op, pal.ink, mockCard2(pal), pal.bg)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = label,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    letterSpacing = 0.2.sp,
-                    color = if (on) pal.ink else pal.muted,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-
+    BooleanOpButtons(vm, pal, activeOp, Modifier.padding(top = 7.dp))
     WebSecRow("POSITION & SIZE", "DRAG TO SCRUB", pal)
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -4976,5 +4961,97 @@ private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette)
                     .semantics { contentDescription = "Wrap offset value ${Math.round(node.wrapOffset)} pixels" }
             )
         }
+    }
+}
+
+
+/** Phase H3: the boolean commands. Shared by the vector inspector and the multi-selection panel. */
+@Composable
+private fun BooleanOpButtons(
+    vm: StudioViewModel,
+    pal: WebSheetPalette,
+    activeOp: BooleanOp?,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        listOf(
+            BooleanOp.UNION to "UNION",
+            BooleanOp.SUBTRACT to "SUBTRACT",
+            BooleanOp.INTERSECT to "INTERSECT",
+            BooleanOp.EXCLUDE to "EXCLUDE"
+        ).forEach { (op, label) ->
+            val on = activeOp == op
+            val shape = RoundedCornerShape(10.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(66.dp)
+                    .clip(shape)
+                    .background(if (on) mockCard2(pal) else pal.card)
+                    .border(1.dp, if (on) mockLine2(pal) else pal.line, shape)
+                    .clickable { vm.applyBooleanOp(op) }
+                    .testTag("vector_bool_${op.name.lowercase(Locale.US)}"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                VectorBoolIcon(op, pal.ink, mockCard2(pal), pal.bg)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = label,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.2.sp,
+                    color = if (on) pal.ink else pal.muted,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+    // Phase H3: the two multi-path modes. Each result piece becomes its own editable path.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        listOf(
+            BooleanOp.TRIM to "TRIM",
+            BooleanOp.DIVIDE to "DIVIDE"
+        ).forEach { (op, label) ->
+            val on = activeOp == op
+            val shape = RoundedCornerShape(10.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(if (on) mockCard2(pal) else pal.card)
+                    .border(1.dp, if (on) mockLine2(pal) else pal.line, shape)
+                    .clickable { vm.applyBooleanOp(op) }
+                    .semantics {
+                        contentDescription = if (op == BooleanOp.TRIM) {
+                            "Trim: remove the overlap between the selected shapes"
+                        } else {
+                            "Divide: split the selected shapes into separate pieces"
+                        }
+                    }
+                    .testTag("vector_bool_${op.name.lowercase(Locale.US)}"),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                VectorBoolIcon(op, pal.ink, mockCard2(pal), pal.bg)
+                Text(
+                    text = label,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.2.sp,
+                    color = if (on) pal.ink else pal.muted,
+                    maxLines = 1
+                )
+            }
+        }
+    }
     }
 }

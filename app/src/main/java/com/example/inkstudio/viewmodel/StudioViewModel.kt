@@ -1179,6 +1179,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * Phase H3: one radius for all four corners of every selected shape, in one undo step.
+     * Works whatever the link flag says; the four corner values are all set to the clamped value.
+     */
+    fun setCornerAllCorners(value: Float, recordHistory: Boolean = true) {
+        val s = _uiState.value
+        val has = s.nodes.any { it.id in s.selectedIds && CornerMath.supportsCorners(it.type) }
+        if (!has) return
+        if (recordHistory) pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { n ->
+                if (n.id in cur.selectedIds && CornerMath.supportsCorners(n.type)) {
+                    val next = CornerMath.clampAll(CornerMath.Radii(value, value, value, value), n.width, n.height)
+                    n.copy(cornerRadii = next.list, cornerRadius = next.tl)
+                } else n
+            })
+        }
+    }
+
     /** Link-all toggle for corner edits on the selected layers. Preference only: no undo step. */
     fun setCornerLink(linked: Boolean) {
         val s = _uiState.value
@@ -3338,6 +3357,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(nodes = next) }
     }
 
+    /**
+     * Phase H3: drag a layer onto a group row. Moves the layer into that group,
+     * expands the group and counts as one undo step. No-op when it is already inside.
+     */
+    fun moveLayerToGroup(nodeId: String, groupId: String) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == nodeId } ?: return
+        val group = s.groups.firstOrNull { it.id == groupId } ?: return
+        if (node.groupId == groupId) return
+        val next = LayerTree.moveIntoGroup(s.nodes, nodeId, groupId)
+        if (next == s.nodes) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = next,
+                groups = cur.groups.map { if (it.id == groupId) it.copy(collapsed = false) else it }
+            )
+        }
+        announce("Moved ${node.name} into ${group.name}")
+    }
+
     fun setBatchVisibility(ids: Collection<String>, visible: Boolean) {
         val idSet = ids.toSet()
         if (idSet.isEmpty()) return
@@ -5322,22 +5362,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Select 2 or more shapes for ${op.label}")
             return
         }
-        val result = VectorMath.performBooleanOp(selected, op)
-        if (result == null) {
+        // Phase H3: Trim and Divide can make several paths; the other modes make one.
+        val results: List<SceneNode> = if (op == BooleanOp.TRIM || op == BooleanOp.DIVIDE) {
+            VectorMath.performBooleanOpAll(selected, op)
+        } else {
+            listOfNotNull(VectorMath.performBooleanOp(selected, op))
+        }
+        if (results.isEmpty()) {
             announce("Shapes do not form a valid ${op.label}")
             return
         }
         pushSnapshot()
         val removeIds = selected.map { it.id }.toSet()
-        val ownedResult = result.copy(artboardId = s.activeArtboardId)
+        val ownedResults = results.map { it.copy(artboardId = s.activeArtboardId) }
         _uiState.update {
             it.copy(
-                nodes = it.nodes.filterNot { n -> n.id in removeIds } + ownedResult,
-                selectedIds = listOf(ownedResult.id),
+                nodes = it.nodes.filterNot { n -> n.id in removeIds } + ownedResults,
+                selectedIds = ownedResults.map { n -> n.id },
                 selectedAnchorIndex = null
             )
         }
-        announce("Applied ${op.label} to ${selected.size} shapes")
+        announce(
+            if (ownedResults.size == 1) "Applied ${op.label} to ${selected.size} shapes"
+            else "Applied ${op.label} · ${ownedResults.size} paths"
+        )
     }
 
     // --- Pen Drafting Session ---

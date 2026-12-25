@@ -3,6 +3,7 @@ package com.example.inkstudio.engine
 import com.example.inkstudio.data.DeviceCutoutType
 import com.example.inkstudio.data.DeviceFrame
 import com.example.inkstudio.data.DeviceFrames
+import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlockFont
 import com.example.inkstudio.model.NodeType
@@ -391,12 +392,26 @@ object SvgExporter {
 
         when (node.type) {
             NodeType.RECT -> {
-                content.append(
-                    "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
-                        "rx=\"${num(node.cornerRadius)}\" fill=\"$fill\"" +
-                        (if (fillOpacity != null) " fill-opacity=\"$fillOpacity\"" else "") +
-                        "$strokeAttr/>"
-                )
+                // Phase H3: one <rect rx> when every corner matches; per-corner radii (or a smooth
+                // curve) export as a <path> with the real corner curves.
+                val radii = CornerMath.radiiOf(node)
+                val uniform = radii.tl == radii.tr && radii.tr == radii.br && radii.br == radii.bl
+                val smooth = node.cornerMode.equals(CornerMath.MODE_SMOOTH, ignoreCase = true)
+                if (uniform && !smooth) {
+                    content.append(
+                        "<rect x=\"0\" y=\"0\" width=\"${num(w)}\" height=\"${num(h)}\" " +
+                            "rx=\"${num(node.cornerRadius)}\" fill=\"$fill\"" +
+                            (if (fillOpacity != null) " fill-opacity=\"$fillOpacity\"" else "") +
+                            "$strokeAttr/>"
+                    )
+                } else {
+                    val shape = CornerMath.roundRectAnchors(w, h, radii, node.cornerMode)
+                    content.append(
+                        "<path d=\"${pathData(shape, closed = true, cornerRadius = 0f)}\" fill=\"$fill\"" +
+                            (if (fillOpacity != null) " fill-opacity=\"$fillOpacity\"" else "") +
+                            "$strokeAttr/>"
+                    )
+                }
             }
             NodeType.ELLIPSE -> {
                 content.append(
@@ -420,14 +435,22 @@ object SvgExporter {
                     VectorMath.nodeToAnchors(node.copy(width = w, height = h))
                 }
                 val pathFill = if (closed) fill else "none"
+                // Phase H3: per-corner radii on a closed path (index mod 4, like the canvas) are
+                // baked into the anchors; a uniform radius keeps the single-radius pathData route.
+                val radii = CornerMath.radiiOf(node)
+                val perCorner = closed && node.cornerRadii != null && radii.list.any { it > 0.01f }
+                val radiusAt: (Int) -> Float = { i -> radii.list[i % 4] }
+                val drawAnchors = if (perCorner) CornerMath.roundedPathAnchors(anchors, true, radiusAt, node.cornerMode) else anchors
+                val drawRadius = if (perCorner) 0f else node.cornerRadius
                 // Extra contours from an imported compound path stay in the same <path> so holes
                 // survive the round trip; the fill rule picks winding or even-odd.
                 val extraData = node.extraContours.orEmpty().joinToString("") { contour ->
-                    pathData(contour, closed = true, cornerRadius = node.cornerRadius)
+                    if (perCorner) pathData(CornerMath.roundedPathAnchors(contour, true, radiusAt, node.cornerMode), closed = true, cornerRadius = 0f)
+                    else pathData(contour, closed = true, cornerRadius = node.cornerRadius)
                 }
                 val fillRule = if (node.evenOddFill) " fill-rule=\"evenodd\"" else ""
                 content.append(
-                    "<path d=\"${pathData(anchors, closed, node.cornerRadius)}$extraData\" " +
+                    "<path d=\"${pathData(drawAnchors, closed, drawRadius)}$extraData\" " +
                         "fill=\"$pathFill\"$fillRule" +
                         (if (closed && fillOpacity != null) " fill-opacity=\"$fillOpacity\"" else "") +
                         "$strokeAttr/>"

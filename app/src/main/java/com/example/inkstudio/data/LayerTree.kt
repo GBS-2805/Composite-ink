@@ -145,7 +145,8 @@ object LayerTree {
             val entries = mutableListOf<Entry>()
 
             groups.filter { parentOf(it) == parentId }.forEach { g ->
-                if (g.id in path || desc(g.id).isEmpty()) return@forEach
+                // Phase H3: a group with no children keeps its row (count 0) so a layer can be dropped into it.
+                if (g.id in path) return@forEach
                 if (q.isNotEmpty() && !groupNameMatches(g) && !groupHasMatch(g)) return@forEach
                 // While searching, a group row appears for a matching child even if collapsed.
                 val children = if (g.collapsed && q.isEmpty()) emptyList() else walk(g.id, depth + 1, path + g.id)
@@ -284,6 +285,13 @@ object LayerTree {
             next = keep
         }
         return next
+    }
+
+    /** Phase H3: moves one layer into a group (the drag-onto-group-row drop). Pure list edit. */
+    fun moveIntoGroup(nodes: List<SceneNode>, nodeId: String, groupId: String?): List<SceneNode> {
+        val node = nodes.firstOrNull { it.id == nodeId } ?: return nodes
+        if (node.groupId == groupId) return nodes
+        return nodes.map { if (it.id == nodeId) it.copy(groupId = groupId) else it }
     }
 
     /** Moves one node above or below a target node in the scene list. */

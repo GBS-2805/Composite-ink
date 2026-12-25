@@ -523,42 +523,37 @@ object VectorMath {
 
     private data class Seg(val ax: Float, val ay: Float, val bx: Float, val by: Float)
 
-    private fun evalBool(inA: Boolean, inB: Boolean, op: BooleanOp): Boolean = when (op) {
-        BooleanOp.UNION -> inA || inB
-        BooleanOp.SUBTRACT -> inA && !inB
-        BooleanOp.INTERSECT -> inA && inB
-        BooleanOp.EXCLUDE -> inA != inB
+    /**
+     * Phase H3: true when the node is a closed shape the boolean commands can use.
+     * Text, images, lines and cards are not shapes for booleans.
+     */
+    fun supportsBoolean(node: SceneNode): Boolean {
+        if (node.type == NodeType.TEXT || node.type == NodeType.IMAGE || node.type == NodeType.LINE) return false
+        val (anchors, closed) = nodeToAnchors(node)
+        return closed && anchors.size >= 3
     }
 
-    /** Result of a boolean inside test: first shape combined with the rest in selection order. */
-    private fun insideShapes(shapes: List<List<List<Offset>>>, pt: Offset, op: BooleanOp): Boolean {
-        val flags = shapes.map { polys ->
+    private fun insideWithFlags(flags: List<Boolean>, op: BooleanOp): Boolean = when (op) {
+        BooleanOp.UNION -> flags.any { it }
+        BooleanOp.INTERSECT -> flags.all { it }
+        BooleanOp.SUBTRACT -> flags.firstOrNull() == true && flags.drop(1).none { it }
+        BooleanOp.EXCLUDE -> flags.count { it } % 2 == 1
+        else -> false
+    }
+
+    /** Inside test per shape at [pt]: the flags are "inside shape i". */
+    private fun insideFlags(regions: List<List<List<Offset>>>, pt: Offset): List<Boolean> =
+        regions.map { polys ->
             var inside = false
             for (poly in polys) if (pointInPolygon(pt, poly)) inside = !inside
             inside
         }
-        return when (op) {
-            BooleanOp.UNION -> flags.any { it }
-            BooleanOp.INTERSECT -> flags.all { it }
-            BooleanOp.SUBTRACT -> flags.firstOrNull() == true && flags.drop(1).none { it }
-            BooleanOp.EXCLUDE -> flags.count { it } % 2 == 1
-        }
-    }
 
-    /** Two-shape boolean (kept for existing callers). */
-    fun performBooleanOp(nodeA: SceneNode, nodeB: SceneNode, op: BooleanOp): SceneNode? =
-        performBooleanOp(listOf(nodeA, nodeB), op)
-
-    /**
-     * Boolean of two or more shapes. Curves are sampled into fine polygons, every
-     * result loop is kept (holes survive as [SceneNode.extraContours]) and loops
-     * are fitted back to smooth curves where the outline turns gently.
-     * Subtract removes every later shape from the first one.
-     */
-    fun performBooleanOp(shapes: List<SceneNode>, op: BooleanOp): SceneNode? {
-        if (shapes.size < 2) return null
-        val regions = shapes.map { nodeToWorldPolygons(it) }.filter { it.isNotEmpty() }
-        if (regions.size < 2) return null
+    /** Directed boundary segments of the region { pt | inside(flags(pt)) }. */
+    private fun boundarySegments(
+        regions: List<List<List<Offset>>>,
+        inside: (List<Boolean>) -> Boolean
+    ): List<Seg> {
         val regionSegs = regions.map { polys ->
             polys.flatMap { poly ->
                 poly.indices.map { i ->
@@ -583,8 +578,8 @@ object VectorMath {
                 if (len < 1e-4f) continue
                 val nx = (-dy / len) * 0.15f
                 val ny = (dx / len) * 0.15f
-                val leftRes = insideShapes(regions, Offset(mx + nx, my + ny), op)
-                val rightRes = insideShapes(regions, Offset(mx - nx, my - ny), op)
+                val leftRes = inside(insideFlags(regions, Offset(mx + nx, my + ny)))
+                val rightRes = inside(insideFlags(regions, Offset(mx - nx, my - ny)))
                 if (leftRes != rightRes) {
                     val directed = if (leftRes) s else Seg(s.bx, s.by, s.ax, s.ay)
                     val dup = kept.any { k ->
@@ -597,8 +592,12 @@ object VectorMath {
                 }
             }
         }
-        if (kept.size < 3) return null
+        return kept
+    }
 
+    /** Walks the directed segments into closed loops (world points, unsimplified). */
+    private fun assembleLoops(kept: List<Seg>): List<List<Offset>> {
+        if (kept.size < 3) return emptyList()
         val used = BooleanArray(kept.size)
         val loops = mutableListOf<List<Offset>>()
         for (i in kept.indices) {
@@ -628,6 +627,29 @@ object VectorMath {
             }
             if (loop.size >= 3 && abs(signedArea(loop)) > 0.5f) loops.add(loop)
         }
+        return loops
+    }
+
+    private fun loopsFor(regions: List<List<List<Offset>>>, inside: (List<Boolean>) -> Boolean): List<List<Offset>> =
+        assembleLoops(boundarySegments(regions, inside))
+
+    /** Two-shape boolean (kept for existing callers). */
+    fun performBooleanOp(nodeA: SceneNode, nodeB: SceneNode, op: BooleanOp): SceneNode? =
+        performBooleanOp(listOf(nodeA, nodeB), op)
+
+    /**
+     * Boolean of two or more shapes. Curves are sampled into fine polygons, every
+     * result loop is kept (holes survive as [SceneNode.extraContours]) and loops
+     * are fitted back to smooth curves where the outline turns gently.
+     * Subtract removes every later shape from the first one.
+     * Trim and Divide make several paths: use [performBooleanOpAll] for them.
+     */
+    fun performBooleanOp(shapes: List<SceneNode>, op: BooleanOp): SceneNode? {
+        if (shapes.size < 2) return null
+        if (op == BooleanOp.TRIM || op == BooleanOp.DIVIDE) return performBooleanOpAll(shapes, op).singleOrNull()
+        val regions = shapes.map { nodeToWorldPolygons(it) }.filter { it.isNotEmpty() }
+        if (regions.size < 2) return null
+        val loops = loopsFor(regions) { flags -> insideWithFlags(flags, op) }
         if (loops.isEmpty()) return null
 
         val ordered = loops.sortedByDescending { abs(signedArea(it)) }
@@ -642,7 +664,7 @@ object VectorMath {
         val fitted = simplified.mapIndexed { index, loop ->
             fitLoopAnchors(loop, minX, minY, if (index == 0) "a" else "h")
         }
-        val result = shapes.first().copy(
+        return shapes.first().copy(
             id = uid("path"),
             name = "${op.label} Path",
             type = NodeType.PATH,
@@ -661,7 +683,96 @@ object VectorMath {
             clip = null,
             keyframes = emptyMap()
         )
-        return result
+    }
+
+    /**
+     * Phase H3: the multi-path boolean commands.
+     * - TRIM: each shape minus every other shape, as its own path (the overlap is removed).
+     * - DIVIDE: every separate piece the shapes make together, each as its own path.
+     * Every piece is a closed PATH with editable anchors; a piece with a hole keeps it
+     * as an extra contour. Other operators return the single path of [performBooleanOp].
+     */
+    fun performBooleanOpAll(shapes: List<SceneNode>, op: BooleanOp): List<SceneNode> {
+        if (shapes.size < 2) return emptyList()
+        if (op != BooleanOp.TRIM && op != BooleanOp.DIVIDE) return listOfNotNull(performBooleanOp(shapes, op))
+        val regions = shapes.map { nodeToWorldPolygons(it) }.filter { it.isNotEmpty() }
+        if (regions.size < 2) return emptyList()
+        val n = regions.size
+        val out = mutableListOf<SceneNode>()
+        if (op == BooleanOp.TRIM) {
+            for (i in 0 until n) {
+                val loops = loopsFor(regions) { flags -> flags[i] && flags.indices.all { j -> j == i || !flags[j] } }
+                out += piecesFromLoops(loops, shapes.first(), op)
+            }
+        } else {
+            if (n > 4) return emptyList()
+            for (mask in 1 until (1 shl n)) {
+                val loops = loopsFor(regions) { flags ->
+                    var m = 0
+                    flags.forEachIndexed { i, b -> if (b) m = m or (1 shl i) }
+                    m == mask
+                }
+                out += piecesFromLoops(loops, shapes.first(), op)
+            }
+        }
+        return out
+    }
+
+    /** Turns each outline loop of a region into one closed PATH; loops inside it become its holes. */
+    private fun piecesFromLoops(loops: List<List<Offset>>, template: SceneNode, op: BooleanOp): List<SceneNode> {
+        if (loops.isEmpty()) return emptyList()
+        val simplified = loops.map { simplifyPolygon(it, 0.4f) }
+        val areas = simplified.map { abs(signedArea(it)) }
+        val parent = IntArray(simplified.size) { -1 }
+        for (i in simplified.indices) {
+            var best = -1
+            var bestArea = Float.MAX_VALUE
+            for (j in simplified.indices) {
+                if (i == j || areas[j] <= areas[i]) continue
+                if (pointInPolygon(simplified[i][0], simplified[j]) && areas[j] < bestArea) {
+                    bestArea = areas[j]
+                    best = j
+                }
+            }
+            parent[i] = best
+        }
+        val holesOf = HashMap<Int, MutableList<Int>>()
+        for (i in simplified.indices) {
+            val p = parent[i]
+            if (p >= 0) holesOf.getOrPut(p) { mutableListOf() }.add(i)
+        }
+        val out = mutableListOf<SceneNode>()
+        for (i in simplified.indices) {
+            if (parent[i] != -1) continue
+            val outline = simplified[i]
+            val minX = outline.minOf { it.x }
+            val minY = outline.minOf { it.y }
+            val maxX = outline.maxOf { it.x }
+            val maxY = outline.maxOf { it.y }
+            val holes = holesOf[i].orEmpty().sortedByDescending { areas[it] }
+            val fitted = fitLoopAnchors(outline, minX, minY, "a")
+            val holeAnchors = holes.map { h -> fitLoopAnchors(simplified[h], minX, minY, "h") }
+            out += template.copy(
+                id = uid("path"),
+                name = "${op.label} Path",
+                type = NodeType.PATH,
+                x = minX,
+                y = minY,
+                width = max(4f, maxX - minX),
+                height = max(4f, maxY - minY),
+                rotation = 0f,
+                scaleX = 1f,
+                scaleY = 1f,
+                anchors = fitted,
+                anchorsModified = true,
+                extraContours = holeAnchors.ifEmpty { null },
+                evenOddFill = holeAnchors.isNotEmpty(),
+                closed = true,
+                clip = null,
+                keyframes = emptyMap()
+            )
+        }
+        return out
     }
 
     private fun segmentIntersectionT(a: Seg, b: Seg): Pair<Float, Float>? {
