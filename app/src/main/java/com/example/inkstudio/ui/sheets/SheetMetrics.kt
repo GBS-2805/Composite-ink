@@ -12,6 +12,16 @@ object SheetMetrics {
     const val MAX_PERCENT = 92f
     val SNAP_PERCENTS = listOf(30f, 50f, 92f)
 
+    /**
+     * Closing pass: a sheet opens at Peek or Half (never Full), so the board and the
+     * live preview stay in view. Full is one drag away when the big view is wanted.
+     */
+    const val OPEN_MAX_PERCENT = 50f
+
+    /** Height a sheet opens at, from the last height the user chose for that tab. */
+    fun openPercent(remembered: Float?): Float =
+        (remembered ?: DEFAULT_PERCENT).coerceIn(MIN_PERCENT, OPEN_MAX_PERCENT)
+
     fun snapPercent(percent: Float): Float {
         val clamped = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
         return SNAP_PERCENTS.reduce { best, candidate ->

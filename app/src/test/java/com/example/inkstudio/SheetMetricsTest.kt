@@ -33,4 +33,18 @@ class SheetMetricsTest {
         assertEquals(50f, SheetMetrics.snapPercent(SheetMetrics.livePercent(50f, 1000f, 900f, 2236f)), 0.001f)
         assertEquals(92f, SheetMetrics.snapPercent(SheetMetrics.livePercent(50f, 1600f, 450f, 2236f)), 0.001f)
     }
+
+    @Test
+    fun sheetsOpenAtPeekOrHalfNeverFullAndRememberTheirTab() {
+        // No memory yet: Half.
+        assertEquals(50f, SheetMetrics.openPercent(null), 0.001f)
+        // A tab left at Peek reopens at Peek; one left at Half reopens at Half.
+        assertEquals(30f, SheetMetrics.openPercent(30f), 0.001f)
+        assertEquals(50f, SheetMetrics.openPercent(50f), 0.001f)
+        // A tab left at Full (or dragged taller) reopens at Half so the board stays in view.
+        assertEquals(50f, SheetMetrics.openPercent(92f), 0.001f)
+        assertEquals(50f, SheetMetrics.openPercent(70f), 0.001f)
+        // Never below the minimum.
+        assertEquals(24f, SheetMetrics.openPercent(10f), 0.001f)
+    }
 }

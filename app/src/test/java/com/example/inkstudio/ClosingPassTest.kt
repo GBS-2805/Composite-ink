@@ -8,6 +8,7 @@ import com.example.inkstudio.engine.PdfVectorExporter
 import com.example.inkstudio.engine.SvgExporter
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.BlendModeType
+import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.LayerFx
 import com.example.inkstudio.model.NodeType
@@ -188,5 +189,64 @@ class ClosingPassTest {
         val shape = com.example.inkstudio.ui.canvas.CoachRect(0f, 20f, 375f, 720f)
         val top = com.example.inkstudio.ui.canvas.rotateHudTopDp(shape, canvasH, bottomSlotTop, 104f, 56f)
         assertEquals(bottomSlotTop, top, 0.01f)
+    }
+
+    // ---------- sheet reveal (board stays in view above the sheet) ----------
+
+    private val canvasW = 393f
+    private val canvasH = 763f
+    private val zero = CanvasViewport(panX = 0f, panY = 0f, zoom = 1f)
+
+    private fun boxOf(node: SceneNode, vp: CanvasViewport) =
+        com.example.inkstudio.ui.canvas.rotateHudShapeBoxDp(node, board, vp.panX, vp.panY, vp.zoom, canvasW, canvasH)!!
+
+    @Test
+    fun nodeAlreadyAboveTheSheetKeepsTheViewport() {
+        // Centre at world (200, 130) -> screen y about 312 at zoom 1: inside the band above the sheet.
+        val node = rect("r1", x = 160f, y = 100f, w = 80f, h = 60f)
+        val vp = com.example.inkstudio.ui.canvas.viewportRevealingNode(
+            node, board, zero, canvasW, canvasH, visibleBottom = 400f
+        )
+        assertEquals(null, vp)
+    }
+
+    @Test
+    fun nodeUnderTheSheetIsPannedIntoTheBandAboveIt() {
+        // Centre at world (420, 420) -> screen y about 601 at zoom 1; sheet top at 400.
+        val node = rect("r1", x = 380f, y = 380f, w = 80f, h = 80f)
+        val vp = com.example.inkstudio.ui.canvas.viewportRevealingNode(
+            node, board, zero, canvasW, canvasH, visibleBottom = 400f
+        )
+        assertNotNull(vp)
+        val box = boxOf(node, vp!!)
+        assertTrue("dots must stay above the sheet: $box", box.bottom <= 390.01f)
+        assertTrue("dots must stay below the page chips: $box", box.top >= 95.99f)
+        assertTrue("shape must stay inside the canvas: $box", box.left >= 11.99f && box.right <= canvasW - 11.99f)
+        assertEquals("zoom is kept when only a pan is needed", 1f, vp.zoom, 0.0001f)
+        assertEquals(
+            null,
+            com.example.inkstudio.ui.canvas.viewportRevealingNode(node, board, vp, canvasW, canvasH, visibleBottom = 400f)
+        )
+    }
+
+    @Test
+    fun nodeTallerThanTheBandZoomsOutToFitWithItsDots() {
+        val node = rect("r1", x = 0f, y = 0f, w = 180f, h = 400f)
+        val vp = com.example.inkstudio.ui.canvas.viewportRevealingNode(
+            node, board, zero, canvasW, canvasH, visibleBottom = 400f
+        )
+        assertNotNull(vp)
+        assertTrue("zoom must drop to fit the band", vp!!.zoom < 1f)
+        val box = boxOf(node, vp)
+        assertTrue("padded box must fit the band: $box", box.top >= 95.99f && box.bottom <= 390.01f)
+    }
+
+    @Test
+    fun sheetAtFullHeightLeavesTooLittleBoardAndKeepsTheViewport() {
+        val node = rect("r1", x = 380f, y = 380f, w = 80f, h = 80f)
+        val vp = com.example.inkstudio.ui.canvas.viewportRevealingNode(
+            node, board, zero, canvasW, canvasH, visibleBottom = 90f
+        )
+        assertEquals(null, vp)
     }
 }
