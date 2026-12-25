@@ -552,5 +552,7 @@ Read-only comparison of the web editor (`src/ink/...`) with `ink-native/...` on 
 - Sheet opens at Peek/Half (SheetMetrics.openPercent, never Full), per-tab height memory (`sheetTabPercents`), and `viewportRevealingNode` pans/zooms the single selected node and its dots into the band above the open sheet (`revealSelectionAboveSheet` from the sheet overlay).
 - Toast bottom padding is capped below the 57 dp header so the top bar tabs are never covered.
 - Sheet scrim removed: the canvas above the sheet stays live (corner dots draggable with the CORNERS card open); an empty-canvas tap still closes the sheet.
-- Photo card proof re-captured (`_src/nat_photo_card.png`); the other eight fault images still need a re-capture. 649 unit tests pass.
+- All nine proof images re-captured on the `049fd09` build into `proof/side-by-side-2026-12-24/` (`all-corners`, `pencil`, `brush`, `links`, `wrap-card`, `preflight`, `layer-effects`, `boolean-card`, `photo-card`); new raw captures in `_src/nat_*.png`. 649 unit tests pass.
+- Proof frames for the three fixes (raw, in `_src/`): toast `nat_toast.png` (toast above the Half sheet, Ink Studio / Studio / Explore fully visible); corners `nat_all_corners.png` (CORNERS card at Half with the selected RECT and its dots above) and `nat_corners_drag.png` (TL dot dragged, TL/TR/BR/BL 8 → 0, board live with the card open).
+- Sheet scroll method: `adb shell uiautomator dump` → the sheet content scroller node with `scrollable="true"` at `[42,1760][990,2026]` (Half) → `input motionevent DOWN/MOVE/UP` inside it at x = 67, y 2008 → 1938 (`input swipe` and drags that start on a chip, slider or button did not move the content).
 

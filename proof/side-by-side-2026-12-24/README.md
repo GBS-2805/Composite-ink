@@ -42,7 +42,7 @@ No other fix was made. Differences that remain are the settled native reskin
 | `layers-panel.png` | WEB `/studio` | Web Layers tab: Artboard Frame presets and Scene Stack rows (name, type, opacity, blend). Native Layers tab: filter chips and rows with drag handle, type icon, name, type, opacity, eye, lock. | No fix. Settled reskin: native rows add a drag handle, a type icon and round eye/lock buttons, and group rows add Ungroup. Row text order (name, type, opacity) matches. |
 | `selection-bar.png` | WEB `/studio` | Web selection: corner brackets and a rotate dot, action bar with Edit, Duplicate, Delete. Native: corner dots, rotate wheel, action bar PATH, Edit, Repeat, Color, Fade, Nudge, Copy, Delete, More. | **Fix in `39426c4`**: the bar used to be wider than the screen (Delete cut, More off screen). It now gives each action an equal share of the width. Native keeps more actions than the web's three; that is the settled reskin. |
 | `rotation-wheel.png` | WEB `/studio` (zoom on the selection box and handle) | Web: rotate handle is a dot on a stem above the selection box. Native: rotate wheel HUD above the selected triangle, with the shape and its corner dots visible. | No fix in this pass. The web has no rotation wheel, so there is no web twin. The HUD placement was fixed in `7b2e5f6`. |
-| `wrap-card.png` | MOCKUP `bottompanel.html` (shape panel, colour open) | Native WRAP card in the Edit tab. | No web twin. Mockup card language: 24 radius card, mono uppercase label, chips, stepper. Native matches. |
+| `wrap-card.png` | MOCKUP `bottompanel.html` (shape panel, colour open) | Native WRAP card in the Edit tab (None / Around box / Around shape), Half sheet with the board above; toast "Wrap: Around shape" in the new position. | No web twin. Mockup card language: 24 radius card, mono uppercase label, chips, stepper. Native matches. |
 | `links.png` | MOCKUP `bottompanel.html` (shape panel 01) | Native LINKS card with the file name row and the red MISSING state, plus the MISSING LINK badge on the board. | No web twin. Mockup card and row language; native matches. |
 | `preflight.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native PREFLIGHT sheet: Missing link with Embed copy / Ignore, Missing font with Use Sans / Ignore, Cancel export. | No web twin. Mockup row, toggle and slider language; native matches. |
 | `lasso.png` | MOCKUP `wheels.html` (left column 01) | Native LASSO OPTIONS card: Freehand, Polygon, New, Add, Subtract. | No web twin. Mockup chip and card language; native matches. |
@@ -52,8 +52,8 @@ No other fix was made. Differences that remain are the settled native reskin
 | `paint-bucket.png` | MOCKUP `wheels.html` (left column 01) | Native BUCKET OPTIONS card: tolerance stepper and fill note. | No web twin. Mockup chip and card language; native matches. |
 | `photo-card.png` | MOCKUP `bottompanel.html` (colour-open panel 02) | Native PHOTO card with the crop frame and adjustments. | No web twin. Mockup shape and colour card language; native matches. |
 | `layer-effects.png` | MOCKUP `wheels.html` (left column 01) | Native LAYER EFFECTS card: Blur radius, Grain amount, Grain size, TEXTURE chips, blend chips, Texture amount. | No web twin. Mockup toggle and pill-slider cards; native sliders use the same pill track, fill and thumb. |
-| `boolean-card.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native BOOLEAN card: Unite, Subtract, Intersect, Exclude, Trim, Divide. | No web twin. Mockup chip and card language; native matches. |
-| `all-corners.png` | MOCKUP `wheels.html` (left column 01) | Native CORNERS card: TL / TR / BR / BL, ALL CORNERS with Mixed and +/-, Link, Round, Smooth, RADIUS slider. | No web twin. Mockup stepper and slider language; native matches. |
+| `boolean-card.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native BOOLEAN card with 2 shapes selected: UNION, SUBTRACT, INTERSECT, EXCLUDE, Trim, Divide. | No web twin. Mockup chip and card language; native matches. |
+| `all-corners.png` | MOCKUP `wheels.html` (left column 01) | Native CORNERS card at Half: TL / TR / BR / BL = 8, ALL CORNERS; the selected RECT and its corner dots stay on the board above the sheet. | No web twin. Mockup stepper and slider language; native matches. |
 | `group-rows.png` | MOCKUP `bottompanel.html` (animation panel 03) | Native group row: chevron, group icon, name, GROUP · 2 LAYERS, Ungroup, lock, eye. | No web twin. Native keeps the group row inside the native Layers tab (see `layers-panel.png`). |
 
 ## `_src/` raw captures
@@ -74,12 +74,30 @@ No other fix was made. Differences that remain are the settled native reskin
 
 ## Closing pass 2: sheet peek, toast, live board
 
-Three faults from the phone review are fixed in the app (branch `feat/round2-screens`, 649 unit tests):
+Three faults from the phone review are fixed in the app (branch `feat/round2-screens`, commit `049fd09`, 649 unit tests):
 
 1. **The sheet hides the board.** A sheet opens at Peek or Half (never Full) and the height is remembered per tab. While a sheet is open, the single selected node and its corner dots are panned into the band of board above the sheet; the canvas zooms out only when the node cannot fit. Drag the handle up for Full.
 2. **Toast over the top bar.** The toast sits above the open sheet, but never above the bottom of the 57 dp header, so Ink Studio / Studio / Explore stay visible even when the sheet is at Full.
 3. **Corner dots while the CORNERS card is open.** The dim scrim over the board is removed, so the canvas above the sheet stays live and a corner dot can be dragged with the card open. An empty-canvas tap still closes the sheet.
 
-Re-captured in this pass: `photo-card.png` (new raw capture `_src/nat_photo_card.png`: photo selected with its dots above the Half sheet, PHOTO card in view, no toast over the top bar).
+Nine images are new (all captured on the `049fd09` build; the left reference is the same as before):
 
-Not yet re-captured: `all-corners.png`, `pencil.png`, `brush.png`, `links.png`, `wrap-card.png`, `preflight.png`, `layer-effects.png`, `boolean-card.png`. Those eight still show the previous build (sheet at Full, toast over the top bar). Re-capturing them is the next step.
+| Image | New raw capture |
+| --- | --- |
+| `wrap-card.png` | `_src/nat_wrap_card.png` |
+| `all-corners.png` | `_src/nat_all_corners.png` |
+| `pencil.png` | `_src/nat_pencil.png` |
+| `brush.png` | `_src/nat_brush.png` |
+| `links.png` | `_src/nat_links.png` (Board inspector, no layer selected: LINKS card with `source-photo.png` MISSING in red and the MISSING LINK badge on the board) |
+| `preflight.png` | `_src/nat_preflight.png` (PREFLIGHT · PDF: Missing link with Embed copy / Ignore, Missing font with Use Sans / Ignore, Cancel export) |
+| `layer-effects.png` | `_src/nat_layer_effects.png` (LAYER EFFECTS card at Half, toast "Texture blend Screen" with Undo above it) |
+| `boolean-card.png` | `_src/nat_boolean_card.png` (BOOLEAN · 2 SHAPES: UNION, SUBTRACT, INTERSECT, EXCLUDE, Trim, Divide) |
+| `photo-card.png` | `_src/nat_photo_card.png` |
+
+Proof frames for the three fixes (raw captures, not pairs):
+
+- **Toast:** `_src/nat_toast.png` — a toast ("Wrap: Around box") with the Half sheet open; it sits above the sheet and Ink Studio / Studio / Explore are fully visible under it. `wrap-card.png` and `preflight.png` show the same position.
+- **Corners card with dots:** `_src/nat_all_corners.png` — the CORNERS card at Half (TL / TR / BR / BL = 8, ALL CORNERS) with the selected RECT and its corner dots on the board above the sheet. `_src/nat_corners_drag.png` — the same frame after dragging the TL dot: TL / TR / BR / BL = 0 and the red block is now a square (the board is live with the card open).
+- **Sheet peek:** every pair above shows the board above the Half sheet; `all-corners.png` and `photo-card.png` show the selection revealed above the sheet.
+
+What worked for the sheet scroll: `adb shell uiautomator dump` lists the sheet content scroller as the node with `scrollable="true"` at `[42,1760][990,2026]` for the Half sheet (the tab row `sheet_tab_row` is the other scrollable node). `input swipe` did not move the cards. `input motionevent DOWN / MOVE / UP` inside that node did: x = 67, drag 2008 → 1938 moves the content about 35–60 px per drag; longer drags inside the node move more. A drag that starts on a chip, slider or button does nothing. The Export tab has its own scroller; there a drag at x = 200 from y 1800 to 1690 works.
