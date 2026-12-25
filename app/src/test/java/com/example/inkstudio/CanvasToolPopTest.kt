@@ -60,14 +60,42 @@ class CanvasToolPopTest {
     @Test
     fun toolRows_haveSixPicksInMockupOrder() {
         val rows = CanvasToolPopModel.toolRows()
+        // The six mockup picks keep their order; Phase H1 tools follow them.
         assertEquals(
             listOf("Select", "Direct Select", "Pen", "Curvature Pen", "Text", "Picker"),
-            rows.map { it.label }
+            rows.take(6).map { it.label }
         )
         assertEquals(
             listOf("select", "direct_select", "pen", "curvature_pen", "text", "picker"),
-            rows.map { it.id }
+            rows.take(6).map { it.id }
         )
+        assertEquals(
+            listOf("Lasso", "Pencil", "Brush", "Magic Wand", "Paint Bucket"),
+            rows.drop(6).map { it.label }
+        )
+        assertEquals(
+            listOf("lasso", "pencil", "brush", "magic_wand", "bucket"),
+            rows.drop(6).map { it.id }
+        )
+    }
+
+    @Test
+    fun phaseH1RowsPickTheirRealTools() {
+        assertEquals(ToolId.LASSO, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_LASSO))
+        assertEquals(ToolId.PENCIL, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_PENCIL))
+        assertEquals(ToolId.BRUSH, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_BRUSH))
+        assertEquals(ToolId.MAGIC_WAND, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_WAND))
+        assertEquals(ToolId.BUCKET, CanvasToolPopModel.toolForRow(CanvasToolPopModel.ROW_BUCKET))
+        assertEquals(CanvasToolPopModel.ROW_LASSO, CanvasToolPopModel.activeToolRow(ToolId.LASSO))
+        assertEquals(CanvasToolPopModel.ROW_PENCIL, CanvasToolPopModel.activeToolRow(ToolId.PENCIL))
+        assertEquals(CanvasToolPopModel.ROW_BRUSH, CanvasToolPopModel.activeToolRow(ToolId.BRUSH))
+        assertEquals(CanvasToolPopModel.ROW_WAND, CanvasToolPopModel.activeToolRow(ToolId.MAGIC_WAND))
+        assertEquals(CanvasToolPopModel.ROW_BUCKET, CanvasToolPopModel.activeToolRow(ToolId.BUCKET))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.LASSO))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.PENCIL))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.BRUSH))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.MAGIC_WAND))
+        assertTrue(CanvasToolPopModel.toolsPillHot(ToolId.BUCKET))
     }
 
     @Test

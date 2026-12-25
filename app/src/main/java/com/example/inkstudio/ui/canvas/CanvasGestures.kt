@@ -581,6 +581,8 @@ data class CanvasGestureContext(
     val isEditingText: Boolean = false,
     val isPlaying: Boolean = false,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
+    /** Phase H1: lasso mode, "freehand" or "polygon". */
+    val lassoMode: String = "freehand",
     val atomModeNodeId: String? = null,
     val blockAtoms: Map<String, List<BlockAtom>> = emptyMap(),
     val blockAtomNatH: Map<String, Float> = emptyMap()
@@ -595,6 +597,20 @@ sealed class CanvasGestureAction {
     data class SetNodes(val nodes: List<SceneNode>, val recordHistory: Boolean) : CanvasGestureAction()
     data class SetGuides(val guides: List<SmartGuide>) : CanvasGestureAction()
     data class SetMarquee(val rect: CanvasRect?) : CanvasGestureAction()
+    /** Phase H1: live lasso loop in world coords; null clears it. */
+    data class SetLassoPath(val points: List<CanvasPoint>?) : CanvasGestureAction()
+    /** Phase H1: one polygon lasso vertex (a tap in polygon mode). */
+    data class LassoPolygonPoint(val x: Float, val y: Float) : CanvasGestureAction()
+    /** Phase H1: the lasso loop is closed; apply the selection. */
+    data class CommitLasso(val points: List<CanvasPoint>) : CanvasGestureAction()
+    /** Phase H1: live pencil or brush stroke in world coords; null clears it. */
+    data class SetFreehandStroke(val points: List<CanvasPoint>?) : CanvasGestureAction()
+    /** Phase H1: a pencil or brush stroke is finished. */
+    data class CommitFreehandStroke(val points: List<CanvasPoint>) : CanvasGestureAction()
+    /** Phase H1: magic wand tap at a world point. */
+    data class WandAt(val x: Float, val y: Float) : CanvasGestureAction()
+    /** Phase H1: paint bucket tap at a world point. */
+    data class BucketAt(val x: Float, val y: Float) : CanvasGestureAction()
     data class SetDraftShape(val rect: CanvasRect?) : CanvasGestureAction()
     data class StartTextEdit(val nodeId: String) : CanvasGestureAction()
     object OpenEditSheet : CanvasGestureAction()
@@ -625,6 +641,12 @@ enum class CanvasGestureMode {
     MARQUEE,
     DRAW,
     PEN,
+    /** Phase H1: pencil / brush stroke in progress. */
+    FREEHAND,
+    /** Phase H1: freehand lasso loop in progress. */
+    LASSO,
+    /** Phase H1: polygon lasso, waiting for taps. */
+    LASSO_POLYGON,
     ANCHOR,
     HANDLE_IN,
     HANDLE_OUT,
@@ -686,6 +708,8 @@ class CanvasGestureMachine {
     private var multiTouchStart: MultiTouchStart? = null
     private var interaction = Interaction()
     private var marquee: CanvasRect? = null
+    /** Phase H1: world points of the pencil, brush or lasso loop in progress. */
+    private val strokePoints = mutableListOf<CanvasPoint>()
     private var draftCurrent: CanvasPoint? = null
     private var lastTap = TapRecord()
     private var lastAnchorTap = AnchorTapRecord()
@@ -715,6 +739,7 @@ class CanvasGestureMachine {
         multiTouchStart = null
         interaction = Interaction()
         marquee = null
+        strokePoints.clear()
         draftCurrent = null
         lastTap = TapRecord()
         lastAnchorTap = AnchorTapRecord()
@@ -771,9 +796,12 @@ class CanvasGestureMachine {
             )
             interaction = Interaction()
             marquee = null
+            strokePoints.clear()
             draftCurrent = null
             longPressHold = null
             actions += CanvasGestureAction.SetMarquee(null)
+            actions += CanvasGestureAction.SetLassoPath(null)
+            actions += CanvasGestureAction.SetFreehandStroke(null)
             actions += CanvasGestureAction.SetDraftShape(null)
             actions += CanvasGestureAction.SetGuides(emptyList())
             return actions
@@ -892,6 +920,49 @@ class CanvasGestureMachine {
             hitTestNode(ctx, wp)?.let { actions += CanvasGestureAction.SampleNode(it.id) }
             actions += CanvasGestureAction.ReturnToSelect
             interaction = Interaction()
+            return actions
+        }
+
+        // Phase H1: magic wand and paint bucket act on the tapped point. They never pan or select.
+        if (ctx.activeTool == ToolId.MAGIC_WAND) {
+            actions += CanvasGestureAction.WandAt(wp.x, wp.y)
+            interaction = Interaction()
+            return actions
+        }
+        if (ctx.activeTool == ToolId.BUCKET) {
+            actions += CanvasGestureAction.BucketAt(wp.x, wp.y)
+            interaction = Interaction()
+            return actions
+        }
+
+        // Phase H1: lasso and freehand tools draw one finger; two fingers still pinch-pan.
+        if (ctx.activeTool == ToolId.LASSO) {
+            strokePoints.clear()
+            strokePoints += wp
+            val polygon = ctx.lassoMode == "polygon"
+            interaction = Interaction(
+                mode = if (polygon) CanvasGestureMode.LASSO_POLYGON else CanvasGestureMode.LASSO,
+                startScreen = p,
+                startWorld = wp,
+                startViewport = ctx.viewport,
+                initialNodes = ctx.nodes,
+                selection = ctx.selectedIds
+            )
+            if (!polygon) actions += CanvasGestureAction.SetLassoPath(listOf(wp))
+            return actions
+        }
+        if (ctx.activeTool == ToolId.PENCIL || ctx.activeTool == ToolId.BRUSH) {
+            strokePoints.clear()
+            strokePoints += wp
+            actions += CanvasGestureAction.SetFreehandStroke(listOf(wp))
+            interaction = Interaction(
+                mode = CanvasGestureMode.FREEHAND,
+                startScreen = p,
+                startWorld = wp,
+                startViewport = ctx.viewport,
+                initialNodes = ctx.nodes,
+                selection = ctx.selectedIds
+            )
             return actions
         }
 
@@ -1340,6 +1411,27 @@ class CanvasGestureMachine {
                 actions += CanvasGestureAction.SetMarquee(next)
             }
 
+            // Phase H1: freehand pencil / brush: record every point past 1.5 world px.
+            CanvasGestureMode.FREEHAND -> {
+                val last = strokePoints.lastOrNull()
+                if (last == null || hypot(wp.x - last.x, wp.y - last.y) >= 1.5f) {
+                    strokePoints += wp
+                    actions += CanvasGestureAction.SetFreehandStroke(strokePoints.toList())
+                }
+            }
+
+            // Phase H1: freehand lasso: record the loop while the finger moves.
+            CanvasGestureMode.LASSO -> {
+                val last = strokePoints.lastOrNull()
+                if (last == null || hypot(wp.x - last.x, wp.y - last.y) >= 1.5f) {
+                    strokePoints += wp
+                    actions += CanvasGestureAction.SetLassoPath(strokePoints.toList())
+                }
+            }
+
+            // Phase H1: polygon lasso ignores drags; a drag marks the tap as moved so no vertex lands.
+            CanvasGestureMode.LASSO_POLYGON -> Unit
+
             CanvasGestureMode.MOVE -> {
                 if (st.selection.isNotEmpty() && st.moved) {
                     val primaryInit = st.initialNodes.firstOrNull { it.id == st.selection.first() }
@@ -1655,8 +1747,32 @@ class CanvasGestureMachine {
         val mode = st.mode
         interaction = Interaction()
         actions += CanvasGestureAction.SetGuides(emptyList())
+        val wpEnd = canvasScreenToWorld(
+            CanvasPoint(x, y), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+        )
 
         when (mode) {
+            // Phase H1: pencil / brush stroke finished.
+            CanvasGestureMode.FREEHAND -> {
+                strokePoints += wpEnd
+                val pts = strokePoints.toList()
+                strokePoints.clear()
+                actions += CanvasGestureAction.SetFreehandStroke(null)
+                actions += CanvasGestureAction.CommitFreehandStroke(pts)
+            }
+            // Phase H1: freehand lasso closed on release.
+            CanvasGestureMode.LASSO -> {
+                strokePoints += wpEnd
+                val pts = strokePoints.toList()
+                strokePoints.clear()
+                actions += CanvasGestureAction.SetLassoPath(null)
+                actions += CanvasGestureAction.CommitLasso(pts)
+            }
+            // Phase H1: polygon lasso: a tap without a drag places one vertex.
+            CanvasGestureMode.LASSO_POLYGON -> {
+                strokePoints.clear()
+                if (!st.moved) actions += CanvasGestureAction.LassoPolygonPoint(wpEnd.x, wpEnd.y)
+            }
             CanvasGestureMode.DRAW -> {
                 val current = draftCurrent ?: st.startWorld
                 draftCurrent = null

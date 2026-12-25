@@ -33,11 +33,13 @@ import com.example.inkstudio.data.DriveFetchException
 import com.example.inkstudio.data.DriveFolder
 import com.example.inkstudio.data.DriveItem
 import com.example.inkstudio.data.DriveSamples
+import com.example.inkstudio.data.Freehand
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
 import com.example.inkstudio.data.ImportLimits
 import com.example.inkstudio.data.KitDefinition
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.data.Lasso
 import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.data.LoadedBoard
 import com.example.inkstudio.data.MotionSnapshot
@@ -48,6 +50,7 @@ import com.example.inkstudio.data.SavedStyleSet
 import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.data.TextFlow
+import com.example.inkstudio.data.ToolColor
 import com.example.inkstudio.data.WheelPalette
 import com.example.inkstudio.engine.BlendMath
 import com.example.inkstudio.engine.ImageTrace
@@ -214,6 +217,18 @@ data class StudioUiState(
     val showTimelinePocket: Boolean = false,
     val editingTextNodeId: String? = null,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
+    /** Phase H1: lasso mode: "freehand" or "polygon". */
+    val lassoMode: String = "freehand",
+    /** Phase H1: lasso action: "new", "add" or "subtract". */
+    val lassoAction: String = "new",
+    /** Phase H1: polygon lasso points placed so far (world coords). */
+    val lassoDraft: List<androidx.compose.ui.geometry.Offset> = emptyList(),
+    /** Phase H1: pencil and brush stroke width in px. */
+    val freehandWidth: Float = 8f,
+    /** Phase H1: brush taper on / off. */
+    val brushTaper: Boolean = true,
+    /** Phase H1: magic wand and paint bucket colour tolerance, 0..100. */
+    val colorTolerance: Int = 20,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val announcement: String = "",
@@ -1670,7 +1685,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 editingTextNodeId = if (tool != ToolId.SELECT && tool != ToolId.TEXT) null else it.editingTextNodeId,
                 // A tool change drops an unfinished pen path so the draft bar
                 // cannot outlive Pen mode.
-                penDraftAnchors = if (tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) it.penDraftAnchors else emptyList()
+                penDraftAnchors = if (tool == ToolId.PEN || tool == ToolId.CURVATURE_PEN) it.penDraftAnchors else emptyList(),
+                // Phase H1: an unfinished polygon lasso belongs to the Lasso tool only.
+                lassoDraft = if (tool == ToolId.LASSO) it.lassoDraft else emptyList()
             )
         }
     }
@@ -5369,6 +5386,267 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
      *  when the draft has fewer than 3 points (no Close Path ring to tap). */
     fun cancelPenDraft() {
         _uiState.update { it.copy(penDraftAnchors = emptyList(), activeTool = ToolId.SELECT) }
+    }
+
+    // --- Phase H1: lasso, freehand pencil / brush, magic wand, paint bucket ---
+
+    private fun activePageId(s: StudioUiState): String =
+        s.artboards.firstOrNull { it.id == s.activeArtboardId }?.id ?: s.artboards.firstOrNull()?.id.orEmpty()
+
+    fun setLassoMode(mode: String) {
+        val next = if (mode == "polygon") "polygon" else "freehand"
+        _uiState.update { it.copy(lassoMode = next, lassoDraft = if (next == "polygon") it.lassoDraft else emptyList()) }
+    }
+
+    fun setLassoAction(action: String) {
+        _uiState.update { it.copy(lassoAction = when (action) { "add", "subtract" -> action; else -> "new" }) }
+    }
+
+    fun setFreehandWidth(width: Float) {
+        _uiState.update { it.copy(freehandWidth = width.coerceIn(1f, 64f)) }
+    }
+
+    fun setBrushTaper(on: Boolean) {
+        _uiState.update { it.copy(brushTaper = on) }
+    }
+
+    fun setColorTolerance(value: Int) {
+        _uiState.update { it.copy(colorTolerance = value.coerceIn(0, 100)) }
+    }
+
+    /** Adds one point to the polygon lasso draft (world coords). */
+    fun addLassoDraftPoint(p: Offset) {
+        val s = _uiState.value
+        if (s.activeTool != ToolId.LASSO || s.lassoMode != "polygon") return
+        _uiState.update { it.copy(lassoDraft = it.lassoDraft + p) }
+        announce("Lasso point ${_uiState.value.lassoDraft.size}")
+    }
+
+    /** Closes the polygon lasso and applies its selection. */
+    fun closeLassoPolygon() {
+        val s = _uiState.value
+        val pts = s.lassoDraft
+        if (pts.size < 3) {
+            announce("Add 3 or more points to close the lasso")
+            return
+        }
+        _uiState.update { it.copy(lassoDraft = emptyList()) }
+        commitLasso(pts)
+    }
+
+    /** Clears the polygon lasso draft without selecting. */
+    fun clearLassoDraft() {
+        if (_uiState.value.lassoDraft.isEmpty()) return
+        _uiState.update { it.copy(lassoDraft = emptyList()) }
+        announce("Lasso cancelled")
+    }
+
+    /** Phase H1 item 13: applies a closed lasso loop as a selection. One undo step. */
+    fun commitLasso(points: List<Offset>) {
+        val s = _uiState.value
+        if (points.size < 3) {
+            announce("Draw a loop to select")
+            return
+        }
+        val page = activePageId(s)
+        val hits = Lasso.hits(s.nodes, page, page, points)
+        val next = Lasso.apply(hits, s.selectedIds, s.lassoAction)
+        if (next == s.selectedIds) {
+            announce("Lasso: ${hits.size} layer${if (hits.size == 1) "" else "s"} hit")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { it.copy(selectedIds = next, selectedAnchorIndex = null) }
+        announce("Lasso selected ${next.size} layer${if (next.size == 1) "" else "s"}", undoable = true)
+    }
+
+    /** Phase H1 item 14: pencil and brush. Turns the finger path into a real editable PATH node. One undo step. */
+    fun commitFreehandStroke(points: List<Offset>) {
+        val s = _uiState.value
+        val clean = Freehand.clean(points)
+        if (clean.size < 2) return
+        val minX = clean.minOf { it.x }
+        val maxX = clean.maxOf { it.x }
+        val minY = clean.minOf { it.y }
+        val maxY = clean.maxOf { it.y }
+        if (maxX - minX < 2f && maxY - minY < 2f) return
+        val brush = s.activeTool == ToolId.BRUSH
+        val raw = if (brush) {
+            val outline = Freehand.brushOutline(points, s.freehandWidth, s.brushTaper)
+            val anchors = VectorMath.fitFreeformLoop(outline, 0f, 0f, "br")
+            SceneNode(
+                id = VectorMath.uid("brush"),
+                name = "Brush Stroke",
+                type = NodeType.PATH,
+                x = 0f,
+                y = 0f,
+                width = 100f,
+                height = 100f,
+                fill = FillValue(s.activeColorHex),
+                strokeHex = "transparent",
+                strokeWidth = 0f,
+                anchors = anchors,
+                closed = true
+            )
+        } else {
+            val anchors = Freehand.fitStroke(points, closed = false)
+            if (anchors.isEmpty()) return
+            SceneNode(
+                id = VectorMath.uid("pencil"),
+                name = "Pencil Stroke",
+                type = NodeType.PATH,
+                x = 0f,
+                y = 0f,
+                width = 100f,
+                height = 100f,
+                fill = FillValue("transparent"),
+                strokeHex = s.activeColorHex,
+                strokeWidth = s.freehandWidth.coerceAtLeast(1f),
+                anchors = anchors,
+                closed = false
+            )
+        }
+        val normalized = VectorMath.normalizeNodeFromAnchors(raw)
+            .copy(artboardId = s.activeArtboardId, anchorsModified = true)
+        if (normalized.anchors.isNullOrEmpty()) return
+        addNode(normalized)
+        announce(
+            (if (brush) "Brush stroke" else "Pencil stroke") +
+                " · ${normalized.anchors!!.size} nodes · direct select to edit",
+            undoable = true
+        )
+    }
+
+    /** Decodes the image of a node to a mutable ARGB bitmap (for wand sampling and bucket fill). */
+    private fun decodeNodeBitmap(node: SceneNode): Bitmap? {
+        val uriString = node.imageUri ?: return null
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val decoded = if (uri.scheme == "file") {
+                BitmapFactory.decodeFile(uri.path)
+            } else {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            }
+            decoded?.copy(Bitmap.Config.ARGB_8888, true)
+        }.getOrNull()
+    }
+
+    /** Pixel colour under a world point of an image node, as #RRGGBB. */
+    private fun sampleImageHex(node: SceneNode, wx: Float, wy: Float): String? {
+        val bmp = decodeNodeBitmap(node) ?: return null
+        return try {
+            val u = ((wx - node.x) / node.width.coerceAtLeast(1f)).coerceIn(0f, 0.999f)
+            val v = ((wy - node.y) / node.height.coerceAtLeast(1f)).coerceIn(0f, 0.999f)
+            val px = (u * bmp.width).toInt().coerceIn(0, bmp.width - 1)
+            val py = (v * bmp.height).toInt().coerceIn(0, bmp.height - 1)
+            ToolColor.argbToHex(bmp.getPixel(px, py))
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    /** Phase H1 item 15: magic wand tap at a world point. Selects the clicked object and touching objects with a similar fill. */
+    fun wandTapAt(x: Float, y: Float) {
+        val s = _uiState.value
+        val page = activePageId(s)
+        val seed = ToolColor.hitNode(s.nodes, page, page, x, y)
+        if (seed == null) {
+            announce("Tap a shape or an image")
+            return
+        }
+        val targetHex = if (seed.type == NodeType.IMAGE) {
+            sampleImageHex(seed, x, y) ?: run {
+                announce("Could not read the image colour")
+                return
+            }
+        } else {
+            ToolColor.fillHex(seed) ?: run {
+                announce("${seed.name} has no fill colour to match")
+                return
+            }
+        }
+        val ids = ToolColor.wandSelected(s.nodes, page, page, seed.id, targetHex, s.colorTolerance)
+        if (ids == s.selectedIds) {
+            announce("Magic wand matched ${ids.size} layer${if (ids.size == 1) "" else "s"}")
+            return
+        }
+        pushSnapshot()
+        _uiState.update { it.copy(selectedIds = ids, selectedAnchorIndex = null) }
+        announce("Magic wand selected ${ids.size} layer${if (ids.size == 1) "" else "s"} · $targetHex", undoable = true)
+    }
+
+    /** Phase H1 item 15: paint bucket tap at a world point. Fills the clicked closed shape or image colour region. */
+    fun bucketTapAt(x: Float, y: Float) {
+        val s = _uiState.value
+        val page = activePageId(s)
+        val shape = ToolColor.closedShapeAt(s.nodes, page, page, x, y)
+        if (shape != null) {
+            val hex = s.activeColorHex
+            if (ToolColor.parse(hex) == null) {
+                announce("Pick a fill colour first")
+                return
+            }
+            if (ToolColor.fillHex(shape) == hex) {
+                announce("Already filled $hex")
+                return
+            }
+            pushSnapshot()
+            _uiState.update { cur -> cur.copy(nodes = cur.nodes.map { if (it.id == shape.id) it.copy(fill = FillValue(hex)) else it }) }
+            announce("Filled ${shape.name} · $hex", undoable = true)
+            return
+        }
+        val image = ToolColor.hitNode(s.nodes, page, page, x, y)?.takeIf { it.type == NodeType.IMAGE }
+        if (image == null) {
+            announce("Tap inside a shape or an image")
+            return
+        }
+        fillImageRegion(image, x, y)
+    }
+
+    private fun fillImageRegion(node: SceneNode, wx: Float, wy: Float) {
+        val rgb = ToolColor.parse(_uiState.value.activeColorHex) ?: run {
+            announce("Pick a fill colour first")
+            return
+        }
+        val newArgb = ToolColor.rgbToArgb(rgb)
+        val tolerance = _uiState.value.colorTolerance
+        viewModelScope.launch(Dispatchers.IO) {
+            val bmp = decodeNodeBitmap(node)
+            var changed = 0
+            var outFile: java.io.File? = null
+            if (bmp != null) {
+                val w = bmp.width
+                val h = bmp.height
+                val u = ((wx - node.x) / node.width.coerceAtLeast(1f)).coerceIn(0f, 0.999f)
+                val v = ((wy - node.y) / node.height.coerceAtLeast(1f)).coerceIn(0f, 0.999f)
+                val sx = (u * w).toInt().coerceIn(0, w - 1)
+                val sy = (v * h).toInt().coerceIn(0, h - 1)
+                val pixels = IntArray(w * h)
+                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                changed = ToolColor.replaceRegion(pixels, w, h, sx, sy, newArgb, tolerance)
+                if (changed > 0) {
+                    bmp.setPixels(pixels, 0, w, 0, 0, w, h)
+                    val dir = java.io.File(getApplication<Application>().filesDir, "images").apply { mkdirs() }
+                    val file = java.io.File(dir, "bucket-${System.currentTimeMillis()}.png")
+                    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    outFile = file
+                }
+                bmp.recycle()
+            }
+            val file = outFile
+            val count = changed
+            withContext(Dispatchers.Main) {
+                val live = _uiState.value.nodes.firstOrNull { it.id == node.id }
+                if (file != null && live != null && count > 0) {
+                    pushSnapshot()
+                    val newUri = Uri.fromFile(file).toString()
+                    _uiState.update { cur -> cur.copy(nodes = cur.nodes.map { if (it.id == node.id) it.copy(imageUri = newUri) else it }) }
+                    announce("Filled colour region · $count px", undoable = true)
+                } else {
+                    announce("No pixels in tolerance")
+                }
+            }
+        }
     }
 
     fun sampleColorFromNode(node: SceneNode) {

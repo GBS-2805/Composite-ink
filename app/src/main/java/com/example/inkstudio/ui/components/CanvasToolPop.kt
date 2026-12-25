@@ -93,6 +93,12 @@ object CanvasToolPopModel {
     const val ROW_CURVATURE_PEN = "curvature_pen"
     const val ROW_TEXT = "text"
     const val ROW_PICKER = "picker"
+    // Phase H1 tool rows.
+    const val ROW_LASSO = "lasso"
+    const val ROW_PENCIL = "pencil"
+    const val ROW_BRUSH = "brush"
+    const val ROW_WAND = "magic_wand"
+    const val ROW_BUCKET = "bucket"
 
     const val ASSET_SHAPES = "shapes"
     const val ASSET_KITS = "kits"
@@ -116,7 +122,12 @@ object CanvasToolPopModel {
         CanvasPopItem(ROW_PEN, "Pen"),
         CanvasPopItem(ROW_CURVATURE_PEN, "Curvature Pen"),
         CanvasPopItem(ROW_TEXT, "Text"),
-        CanvasPopItem(ROW_PICKER, "Picker")
+        CanvasPopItem(ROW_PICKER, "Picker"),
+        CanvasPopItem(ROW_LASSO, "Lasso"),
+        CanvasPopItem(ROW_PENCIL, "Pencil"),
+        CanvasPopItem(ROW_BRUSH, "Brush"),
+        CanvasPopItem(ROW_WAND, "Magic Wand"),
+        CanvasPopItem(ROW_BUCKET, "Paint Bucket")
     )
 
     /** Row id that carries the accent and check for the active tool, or null. */
@@ -127,6 +138,11 @@ object CanvasToolPopModel {
         ToolId.CURVATURE_PEN -> ROW_CURVATURE_PEN
         ToolId.TEXT -> ROW_TEXT
         ToolId.EYEDROPPER -> ROW_PICKER
+        ToolId.LASSO -> ROW_LASSO
+        ToolId.PENCIL -> ROW_PENCIL
+        ToolId.BRUSH -> ROW_BRUSH
+        ToolId.MAGIC_WAND -> ROW_WAND
+        ToolId.BUCKET -> ROW_BUCKET
         else -> null
     }
 
@@ -138,6 +154,11 @@ object CanvasToolPopModel {
         ROW_CURVATURE_PEN -> ToolId.CURVATURE_PEN
         ROW_TEXT -> ToolId.TEXT
         ROW_PICKER -> ToolId.EYEDROPPER
+        ROW_LASSO -> ToolId.LASSO
+        ROW_PENCIL -> ToolId.PENCIL
+        ROW_BRUSH -> ToolId.BRUSH
+        ROW_WAND -> ToolId.MAGIC_WAND
+        ROW_BUCKET -> ToolId.BUCKET
         else -> null
     }
 
@@ -167,7 +188,12 @@ object CanvasToolPopModel {
         ToolId.POLYGON,
         ToolId.STAR,
         ToolId.BLOB,
-        ToolId.CARD -> true
+        ToolId.CARD,
+        ToolId.PENCIL,
+        ToolId.BRUSH,
+        ToolId.LASSO,
+        ToolId.MAGIC_WAND,
+        ToolId.BUCKET -> true
         else -> false
     }
 }
@@ -237,7 +263,8 @@ fun CanvasToolDock(
     val hot = CanvasToolPopModel.toolsPillHot(activeTool)
     val toolLabel = CanvasToolPopModel.toolsPillLabel(activeTool)
     val toolIcon = when (activeTool) {
-        ToolId.PEN, ToolId.CURVATURE_PEN -> Icons.Rounded.Draw
+        ToolId.PEN, ToolId.CURVATURE_PEN, ToolId.PENCIL, ToolId.BRUSH, ToolId.LASSO -> Icons.Rounded.Draw
+        ToolId.MAGIC_WAND, ToolId.BUCKET -> Icons.Rounded.Tune
         else -> Icons.Rounded.NearMe
     }
     Box(modifier = modifier.fillMaxSize()) {
