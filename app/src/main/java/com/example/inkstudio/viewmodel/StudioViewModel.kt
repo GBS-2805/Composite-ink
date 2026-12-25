@@ -2352,6 +2352,59 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Updated ${style.name}")
     }
 
+    // ---------------- Phase G4: text wrap around shapes ----------------
+
+    private var wrapDragNodeId: String? = null
+    private var wrapDragPushed: Boolean = false
+
+    private fun updateNodeWrap(nodeId: String, recordHistory: Boolean, updater: (SceneNode) -> SceneNode) {
+        if (recordHistory) pushSnapshot()
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == nodeId) updater(it) else it }) }
+    }
+
+    /** Wrap mode of a shape: "none", "box" or "shape". One undo step. */
+    fun setWrapMode(nodeId: String, mode: String) {
+        val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (n.type == NodeType.TEXT || n.type == NodeType.IMAGE) return
+        if (n.wrapMode == mode) return
+        updateNodeWrap(nodeId, recordHistory = true) { it.copy(wrapMode = mode) }
+        announce(
+            when (mode) {
+                "box" -> "Wrap: Around box"
+                "shape" -> "Wrap: Around shape"
+                else -> "Wrap: None"
+            }
+        )
+    }
+
+    /** Start of an offset drag: the first live change pushes the one undo snapshot. */
+    fun setWrapOffsetLive(nodeId: String, offset: Float) {
+        val n = _uiState.value.nodes.firstOrNull { it.id == nodeId } ?: return
+        val value = offset.coerceIn(0f, 200f)
+        if (wrapDragNodeId != nodeId) {
+            wrapDragNodeId = nodeId
+            wrapDragPushed = false
+        }
+        if (n.wrapOffset == value) return
+        if (!wrapDragPushed) {
+            pushSnapshot()
+            wrapDragPushed = true
+        }
+        _uiState.update { s -> s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(wrapOffset = value) else it }) }
+    }
+
+    /** End of the offset drag: announce the value; the whole drag is one undo step. */
+    fun endWrapOffsetDrag() {
+        val id = wrapDragNodeId
+        val pushed = wrapDragPushed
+        wrapDragNodeId = null
+        wrapDragPushed = false
+        if (id != null && pushed) {
+            val n = _uiState.value.nodes.firstOrNull { it.id == id }
+            if (n != null) announce("Wrap offset ${Math.round(n.wrapOffset)} px")
+        }
+    }
+
     fun addPage() {
         val s = _uiState.value
         val src = s.artboard

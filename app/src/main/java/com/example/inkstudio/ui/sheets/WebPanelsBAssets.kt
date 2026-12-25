@@ -112,6 +112,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.material3.Slider
+import androidx.compose.ui.semantics.selected
 
 /* ============================ INSPECTOR ============================ */
 
@@ -409,6 +411,11 @@ internal fun WebInspectorTabB(
                         tag = "outline_text_button"
                     )
                 }
+            }
+            if (selectedNode.type != NodeType.TEXT && selectedNode.type != NodeType.IMAGE) {
+                // Phase G4: text wrap around this shape.
+                WrapCard(selectedNode, vm, pal)
+                Spacer(Modifier.height(14.dp))
             }
             if (isVectorType(selectedNode.type)) {
                 WebVectorInspector(selectedNode, state, vm, pal, state.inspectorSubTab, pass6Colors)
@@ -4192,6 +4199,102 @@ private fun VectorStrokeControls(node: SceneNode, pal: WebSheetPalette, vm: Stud
                 tag = "stroke_dash_off",
                 onValueChange = { v -> vm.updateSelectedNode(false) { it.copy(dashOff = v) } },
                 modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+
+/* ============================================================== TEXT WRAP (Phase G4) */
+
+/** Wrap controls for a selected shape: None / Around box / Around shape and the offset in px. */
+@Composable
+private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette) {
+    val shape = RoundedCornerShape(12.dp)
+    val modes = listOf("none" to "None", "box" to "Around box", "shape" to "Around shape")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp)
+            .clip(shape)
+            .background(pal.card)
+            .border(0.8.dp, pal.line, shape)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .testTag("wrap_card"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "WRAP",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = pal.muted
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            modes.forEach { (value, label) ->
+                val sel = node.wrapMode == value
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) Color(0x1F3466E8) else pal.bg)
+                        .border(if (sel) 1.2.dp else 0.8.dp, if (sel) Color(0xFF3466E8) else pal.line, RoundedCornerShape(10.dp))
+                        .clickable { vm.setWrapMode(node.id, value) }
+                        .testTag("wrap_mode_$value")
+                        .semantics {
+                            contentDescription = if (value == "none") "Wrap none" else "Wrap $label"
+                            selected = sel
+                        }
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = Jakarta,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                        color = pal.ink,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "OFFSET",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.6.sp,
+                color = pal.muted
+            )
+            Spacer(Modifier.width(6.dp))
+            Slider(
+                value = node.wrapOffset.coerceIn(0f, 80f),
+                onValueChange = { vm.setWrapOffsetLive(node.id, it) },
+                onValueChangeFinished = { vm.endWrapOffsetDrag() },
+                valueRange = 0f..80f,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("wrap_offset_slider")
+                    .semantics { contentDescription = "Wrap offset, ${Math.round(node.wrapOffset)} pixels" }
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "${Math.round(node.wrapOffset)} px",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = pal.ink,
+                maxLines = 1,
+                modifier = Modifier
+                    .widthIn(min = 44.dp)
+                    .testTag("wrap_offset_value")
+                    .semantics { contentDescription = "Wrap offset value ${Math.round(node.wrapOffset)} pixels" }
             )
         }
     }

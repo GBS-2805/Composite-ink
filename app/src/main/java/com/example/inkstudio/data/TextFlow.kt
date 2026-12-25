@@ -29,7 +29,9 @@ data class FlowFrame(
     val textAlign: String = "left",
     /** Phase G3: paragraph space before / after the text inside the frame, in px. */
     val spaceBefore: Float = 0f,
-    val spaceAfter: Float = 0f
+    val spaceAfter: Float = 0f,
+    /** Phase G4: wrap shapes above this frame on the same page. */
+    val obstacles: List<WrapObstacle> = emptyList()
 ) {
     val lineHeight: Float get() = max(1f, fontSize * lineHeightMultiplier)
     /** Space the frame keeps free for the paragraph spacing before and after the text. */
@@ -38,7 +40,8 @@ data class FlowFrame(
 
     /** Everything that changes the layout inside this frame. */
     val signature: String
-        get() = "$id|$x|$y|$width|$height|${nextFrameId ?: ""}|$fontSize|$lineHeightMultiplier|$letterSpacingEm|$monospace|$spaceBefore|$spaceAfter"
+        get() = "$id|$x|$y|$width|$height|${nextFrameId ?: ""}|$fontSize|$lineHeightMultiplier|$letterSpacingEm|$monospace|$spaceBefore|$spaceAfter|" +
+            obstacles.joinToString(";") { it.signature }
 }
 
 /** The lines one frame shows, in top to bottom order. */
@@ -49,7 +52,11 @@ data class FrameSlice(
     val fontSize: Float,
     val textAlign: String = "left",
     /** Phase G3: where the first line starts inside the box (paragraph space before). */
-    val topInset: Float = 0f
+    val topInset: Float = 0f,
+    /** Phase G4: x offset of each line from the frame's left edge (wrap). Empty = all 0. */
+    val lineLefts: List<Float> = emptyList(),
+    /** Phase G4: available width of each line (wrap). Empty = all frame width. */
+    val lineWidths: List<Float> = emptyList()
 )
 
 /** The complete layout of one story through its frame chain. */
@@ -99,7 +106,7 @@ object TextFlow {
     }
 
     /** A frame node as a [FlowFrame], or null when the node is not a story frame. */
-    fun frameOf(node: SceneNode): FlowFrame? {
+    fun frameOf(node: SceneNode, obstacles: List<WrapObstacle> = emptyList()): FlowFrame? {
         if (node.storyId.isNullOrBlank()) return null
         if (node.type != NodeType.TEXT) return null
         return FlowFrame(
@@ -115,13 +122,17 @@ object TextFlow {
             monospace = isMonospace(node.fontFamily),
             textAlign = node.textAlign,
             spaceBefore = node.spaceBefore.coerceAtLeast(0f),
-            spaceAfter = node.spaceAfter.coerceAtLeast(0f)
+            spaceAfter = node.spaceAfter.coerceAtLeast(0f),
+            obstacles = obstacles
         )
     }
 
-    /** All story frames in the node list, in node order. */
+    /**
+     * All story frames in the node list, in node order, each with the wrap shapes that sit
+     * above it on its page (to be an obstacle, a shape must be drawn after the frame).
+     */
     fun framesOf(nodes: List<SceneNode>): List<FlowFrame> =
-        nodes.mapNotNull { frameOf(it) }
+        nodes.mapIndexedNotNull { i, n -> frameOf(n, TextWrap.obstaclesBehind(nodes, i)) }
 
     /**
      * Builds one line at a time from a text cursor. The same cursor moves between frames,
@@ -130,7 +141,8 @@ object TextFlow {
     private class LineCursor(val text: String, val frame: FlowFrame) {
         var pos: Int = 0
 
-        fun next(): String? {
+        /** Next line wrapped to [width] (the frame width by default, a narrower wrap gap when wrapped). */
+        fun next(width: Float = frame.width): String? {
             if (pos >= text.length) return null
             val nl = text.indexOf('\n', pos)
             val paraEnd = if (nl < 0) text.length else nl
@@ -139,7 +151,7 @@ object TextFlow {
                 pos = paraEnd + 1
                 return ""
             }
-            val maxW = frame.width.coerceAtLeast(frame.fontSize)
+            val maxW = width.coerceAtLeast(frame.fontSize)
             val start = pos
             var lineEnd = -1
             var i = start
@@ -209,16 +221,46 @@ object TextFlow {
         for (frame in chain) {
             val cap = frame.capacity
             val lines = ArrayList<String>(cap)
+            val lefts = ArrayList<Float>(cap)
+            val widths = ArrayList<Float>(cap)
             val cursor = LineCursor(text, frame)
             cursor.pos = cursorPos
-            while (lines.size < cap) {
-                val line = cursor.next() ?: break
-                lines += line
+            val topInset = frame.spaceBefore.coerceAtLeast(0f)
+            val frameLeft = frame.x
+            val frameRight = frame.x + frame.width
+            val minGap = frame.fontSize * 0.6f
+            var skipped = false
+            if (frame.obstacles.isEmpty()) {
+                while (lines.size < cap) {
+                    val line = cursor.next() ?: break
+                    lines += line
+                    lefts += 0f
+                    widths += frame.width
+                }
+            } else {
+                // Phase G4: each line takes the widest free gap of its band beside the wrap shapes.
+                for (i in 0 until cap) {
+                    val bandTop = frame.y + topInset + i * frame.lineHeight
+                    val free = TextWrap.freeInterval(frameLeft, frameRight, frame.obstacles, bandTop, bandTop + frame.lineHeight)
+                    if (free == null || free.second - free.first < minGap) {
+                        skipped = true
+                        continue
+                    }
+                    val w = free.second - free.first
+                    val line = cursor.next(w) ?: break
+                    lines += line
+                    lefts += (free.first - frameLeft)
+                    widths += w
+                }
             }
             cursorPos = cursor.pos
             placed += lines.size
-            slices[frame.id] = FrameSlice(frame.id, lines, frame.lineHeight, frame.fontSize, frame.textAlign, frame.spaceBefore.coerceAtLeast(0f))
-            if (lines.size >= cap) full += frame.id
+            slices[frame.id] = FrameSlice(
+                frame.id, lines, frame.lineHeight, frame.fontSize, frame.textAlign, topInset,
+                lineLefts = if (frame.obstacles.isEmpty()) emptyList() else lefts,
+                lineWidths = if (frame.obstacles.isEmpty()) emptyList() else widths
+            )
+            if (lines.size >= cap || (skipped && cursor.pos < text.length)) full += frame.id
         }
         // Frames of the story that the chain does not reach show an empty box.
         for (f in frames) {
@@ -252,8 +294,10 @@ object TextFlow {
     /** Flows for every story that has at least one frame. */
     fun flowsOf(stories: List<TextStory>, nodes: List<SceneNode>): Map<String, StoryFlow> {
         val out = LinkedHashMap<String, StoryFlow>()
+        val allFrames = framesOf(nodes)
+        val storyOfNode = nodes.associate { it.id to it.storyId }
         for (story in stories) {
-            val storyFrames = nodes.mapNotNull { n -> frameOf(n)?.takeIf { n.storyId == story.id } }
+            val storyFrames = allFrames.filter { storyOfNode[it.id] == story.id }
             if (storyFrames.isEmpty()) continue
             out[story.id] = flow(story, storyFrames)
         }
@@ -301,8 +345,10 @@ class TextFlowCache {
     fun flows(stories: List<TextStory>, nodes: List<SceneNode>): Map<String, StoryFlow> {
         val out = HashMap<String, StoryFlow>()
         val alive = HashSet<String>()
+        val allFrames = TextFlow.framesOf(nodes)
+        val storyOfNode = nodes.associate { it.id to it.storyId }
         for (story in stories) {
-            val storyFrames = nodes.mapNotNull { n -> TextFlow.frameOf(n)?.takeIf { n.storyId == story.id } }
+            val storyFrames = allFrames.filter { storyOfNode[it.id] == story.id }
             if (storyFrames.isEmpty()) continue
             alive += story.id
             val key = story.text + "\u0001" + storyFrames.map { it.signature }.sorted().joinToString("\u0002")

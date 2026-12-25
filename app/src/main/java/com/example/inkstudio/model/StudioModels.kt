@@ -330,6 +330,10 @@ data class SceneNode(
     val spaceBefore: Float = 0f,
     /** Phase G3: paragraph space after the last line inside a frame, in px. */
     val spaceAfter: Float = 0f,
+    /** Phase G4: how text frames behind this shape wrap around it: "none", "box" or "shape". */
+    val wrapMode: String = "none",
+    /** Phase G4: wrap offset in px (free space kept between the shape and the text). */
+    val wrapOffset: Float = 0f,
     val imageUri: String? = null,
     val cardEyebrow: String? = null,
     val cardTitle: String? = null,
