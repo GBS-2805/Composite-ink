@@ -132,6 +132,71 @@ class CanvasGestureMachineTest {
         tool: ToolId = ToolId.SELECT
     ) = Harness(nodes, selected, viewport, tool, board, canvasW, canvasH)
 
+    /**
+     * One-finger pan on empty canvas, frame by frame, with the viewport the pointer
+     * loop sees one frame behind the drawn viewport (like collectAsState in the app).
+     * The pan offset must move one way on every frame, with no alternating sign.
+     */
+    @Test
+    fun panStepsOneWayEveryFrameWithAStaleViewportAndNeverAlternates() {
+        val machine = CanvasGestureMachine()
+        val base = CanvasGestureContext(
+            canvasWidth = 400f,
+            canvasHeight = 800f,
+            artboard = board,
+            viewport = CanvasViewport(panX = 0f, panY = 0f, zoom = 0.6f, rotation = 0f),
+            nodes = listOf(node(id = "n", x = 100f, y = 100f, w = 60f, h = 60f)),
+            selectedIds = listOf("n"),
+            activeTool = ToolId.SELECT,
+            snapToGrid = false,
+            snapToPixel = false,
+            smartGuidesEnabled = false
+        )
+        var drawn = base.viewport
+        val downX = 20f
+        val y = 650f
+        machine.onPointerDown(base.copy(viewport = base.viewport), 1, downX, y, 1000L)
+        val pans = mutableListOf<Float>()
+        val frameStep = 2f
+        for (frame in 1..40) {
+            val x = downX + frame * frameStep
+            // The loop reads the viewport drawn on the previous frame.
+            val ctx = base.copy(viewport = drawn)
+            val actions = machine.onPointerMove(ctx, 1, x, y, 1000L + frame * 16L)
+            val next = actions.filterIsInstance<CanvasGestureAction.SetViewport>().lastOrNull()
+            if (next != null) {
+                drawn = next.viewport
+                pans += drawn.panX
+            }
+        }
+        assertTrue("pan must run", pans.size >= 30)
+        val deltas = pans.zipWithNext { a, b -> b - a }
+        assertTrue("pan must never step backwards: $pans", deltas.all { it >= 0f })
+        assertTrue("pan must move on every frame after the start: $pans", deltas.all { it > 0f })
+        // Each frame adds the finger's screen delta, not a zoom-scaled or doubled value.
+        assertTrue(
+            "each frame delta equals the finger delta: $deltas",
+            deltas.all { kotlin.math.abs(it - frameStep) < 0.01f }
+        )
+        assertEquals("pan stays on the horizontal axis", 0f, drawn.panY, 0.001f)
+        assertEquals("pan must not outrun the finger", 40 * frameStep - 10f, drawn.panX, 0.01f)
+    }
+
+    @Test
+    fun panStartDoesNotJumpPastTheSlop() {
+        val h = makeHarness()
+        h.down(1, 20f, 650f, 1000L)
+        h.move(1, 30f, 650f, 1016L) // first move past 8 dp slop: pan starts, no jump
+        assertEquals(0f, h.ctx.viewport.panX, 0.001f)
+        h.move(1, 42f, 652f, 1032L) // 12 dp right, 2 dp down since the start point
+        assertEquals(12f, h.ctx.viewport.panX, 0.001f)
+        assertEquals(2f, h.ctx.viewport.panY, 0.001f)
+        h.move(1, 54f, 654f, 1048L)
+        assertEquals(24f, h.ctx.viewport.panX, 0.001f)
+        assertEquals(4f, h.ctx.viewport.panY, 0.001f)
+        h.up(1, 54f, 654f, 1060L)
+    }
+
     @Test
     fun fitBoardUsesTheWebFitFormula() {
         val ab = Artboard("ab", "A", 0f, 0f, 390f, 700f)
@@ -165,12 +230,14 @@ class CanvasGestureMachineTest {
         val n = node(x = 300f, y = 50f, w = 40f, h = 40f)
         val h = makeHarness(nodes = listOf(n), selected = listOf("n"))
         h.down(1, 20f, 700f, 1000L)
-        h.move(1, 70f, 730f, 1020L)
+        h.move(1, 70f, 730f, 1020L) // past the slop: the pan starts here with no jump
+        assertEquals(0f, h.ctx.viewport.panX, 0.001f)
+        h.move(1, 120f, 760f, 1040L)
         assertEquals(50f, h.ctx.viewport.panX, 0.001f)
         assertEquals(30f, h.ctx.viewport.panY, 0.001f)
         assertEquals(1f, h.ctx.viewport.zoom, 0.001f)
         assertEquals(0f, h.ctx.viewport.rotation, 0.001f)
-        h.up(1, 70f, 730f, 1040L)
+        h.up(1, 120f, 760f, 1060L)
         assertEquals(listOf("n"), h.ctx.selectedIds)
         assertFalse(h.actions.any { it is CanvasGestureAction.Select && it.ids.isEmpty() })
     }
@@ -270,10 +337,11 @@ class CanvasGestureMachineTest {
         // Next drag pans again instead of drawing a box.
         val before2 = h.actions.size
         h.down(1, 20f, 120f, 2000L)
-        h.move(1, 70f, 120f, 2020L)
+        h.move(1, 70f, 120f, 2020L) // past the slop: pan starts here
+        h.move(1, 120f, 120f, 2040L)
         assertTrue(h.actions.drop(before2).none { it is CanvasGestureAction.SetMarquee && it.rect != null })
         assertEquals(50f, h.ctx.viewport.panX, 0.001f)
-        h.up(1, 70f, 120f, 2040L)
+        h.up(1, 120f, 120f, 2060L)
     }
 
 
@@ -285,6 +353,7 @@ class CanvasGestureMachineTest {
         slow.up(1, 20f, 650f, 1040L)
         slow.down(1, 20f, 650f, 1380L)
         slow.move(1, 70f, 650f, 1400L)
+        slow.move(1, 120f, 650f, 1420L)
         assertEquals(50f, slow.ctx.viewport.panX, 0.001f)
         assertTrue(slow.actions.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
 
@@ -293,6 +362,7 @@ class CanvasGestureMachineTest {
         far.up(1, 20f, 650f, 1040L)
         far.down(1, 60f, 650f, 1120L) // 40 dp from the first tap: outside the double-tap slop
         far.move(1, 110f, 650f, 1140L)
+        far.move(1, 160f, 650f, 1160L)
         assertEquals(50f, far.ctx.viewport.panX, 0.001f)
         assertTrue(far.actions.none { it is CanvasGestureAction.SetMarquee && it.rect != null })
     }
@@ -538,6 +608,7 @@ class CanvasGestureMachineTest {
         h26.down(1, 206f, 210f, 1000L)
         assertEquals(CanvasGestureMode.NONE, h26.machine.mode)
         h26.move(1, 256f, 210f, 1020L)
+        h26.move(1, 306f, 210f, 1040L)
         assertEquals(50f, h26.ctx.viewport.panX, 0.001f)
     }
 

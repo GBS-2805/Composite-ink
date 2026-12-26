@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,7 +89,7 @@ import kotlin.math.min
  * A card tap drops the block on the board; a long press opens the bench.
  * The small info mark keeps source/install available.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CatalogueScreen(
     state: StudioUiState,
@@ -239,65 +241,61 @@ fun CatalogueScreen(
             }
         }
         // Tab row: Kits active, the other tabs open their real sheets.
-        Row(
+        // The row wraps onto a second line instead of cutting the last tab at the edge.
+        val tabs = if (activeTab == SheetTab.BLOCKS) {
+            listOf<Pair<String, SheetTab?>>(
+                "Import" to SheetTab.IMPORT,
+                "Board" to null,
+                "Shapes" to SheetTab.SHAPES,
+                "Kits" to SheetTab.KITS,
+                "Blocks" to SheetTab.BLOCKS,
+                "Images" to SheetTab.IMAGES,
+                "Motion" to SheetTab.MOTION
+            )
+        } else {
+            listOf<Pair<String, SheetTab?>>(
+                "Import" to SheetTab.IMPORT,
+                "Board" to null,
+                "Shapes" to SheetTab.SHAPES,
+                "Kits" to SheetTab.KITS,
+                "Images" to SheetTab.IMAGES,
+                "Icons" to SheetTab.ICONS,
+                "Plug-ins" to SheetTab.FIGMA,
+                "Motion" to SheetTab.MOTION
+            )
+        }
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val tabs = if (activeTab == SheetTab.BLOCKS) {
-                    listOf<Pair<String, SheetTab?>>(
-                        "Import" to SheetTab.IMPORT,
-                        "Board" to null,
-                        "Shapes" to SheetTab.SHAPES,
-                        "Kits" to SheetTab.KITS,
-                        "Blocks" to SheetTab.BLOCKS,
-                        "Images" to SheetTab.IMAGES,
-                        "Motion" to SheetTab.MOTION
-                    )
-                } else {
-                    listOf<Pair<String, SheetTab?>>(
-                        "Import" to SheetTab.IMPORT,
-                        "Board" to null,
-                        "Shapes" to SheetTab.SHAPES,
-                        "Kits" to SheetTab.KITS,
-                        "Images" to SheetTab.IMAGES,
-                        "Icons" to SheetTab.ICONS,
-                        "Plug-ins" to SheetTab.FIGMA,
-                        "Motion" to SheetTab.MOTION
-                    )
-                }
-                items(tabs, key = { it.first }) { (label, tab) ->
-                    val selected = tab == activeTab
+            tabs.forEach { (label, tab) ->
+                val selected = tab == activeTab
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) },
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .height(48.dp)
-                            .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) },
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .height(28.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                .padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontFamily = Jakarta,
-                                fontSize = 8.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = label,
+                            fontFamily = Jakarta,
+                            fontSize = 8.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
                     }
                 }
             }

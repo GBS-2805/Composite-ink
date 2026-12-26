@@ -99,6 +99,7 @@ import com.example.inkstudio.model.PieceSpring
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.components.FitText
 import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -340,6 +341,7 @@ internal fun normalizeHexInput(raw0: String): String {
 internal fun isHex6(value: String): Boolean =
     Regex("^#[0-9a-fA-F]{6}$").matches(value)
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WebStudioPhoneSheet(
     state: StudioUiState,
@@ -390,6 +392,8 @@ fun WebStudioPhoneSheet(
         if (topTabFor(activeTab) == SheetTopTab.LIBRARY) lastLibraryTab = activeTab
     }
     val moreTabName = moreTabs().firstOrNull { it.first == activeTab }?.second
+    val showSeparate = selectedNode?.htmlBlockId != null &&
+        selectedNode.benchoBlock == null && selectedNode.pieceClip == null
     val detailCard = kitDetail
     val meta = if (detailCard != null) {
         val brand = detailCard.brandLabel.uppercase(Locale.US)
@@ -408,25 +412,6 @@ fun WebStudioPhoneSheet(
         else -> pal.lav
     }
     val accentInk = if (state.wheelPalette == WheelPalette.THERMAL) Color(0xFF18181B) else pal.lavInk
-    val topTabListState = rememberLazyListState()
-    val showSeparate = selectedNode?.htmlBlockId != null &&
-        selectedNode.benchoBlock == null && selectedNode.pieceClip == null
-    // Keep the active chip fully inside the row. The More chip changes width when a
-    // More page is active, so re-check after the label (or the Separate button) changes.
-    LaunchedEffect(topTab, moreTabName, showSeparate) {
-        val index = SHEET_TOP_TABS.indexOf(topTab)
-        if (index < 0) return@LaunchedEffect
-        repeat(2) { pass ->
-            kotlinx.coroutines.delay(if (pass == 0) 40 else 140)
-            val info = topTabListState.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
-            if (item.offset < info.viewportStartOffset) {
-                topTabListState.animateScrollBy((item.offset - info.viewportStartOffset).toFloat())
-            } else if (item.offset + item.size > info.viewportEndOffset) {
-                topTabListState.animateScrollBy((item.offset + item.size - info.viewportEndOffset).toFloat())
-            }
-        }
-    }
 
     Box(
         modifier = modifier
@@ -606,82 +591,76 @@ fun WebStudioPhoneSheet(
             // I4: the tab row hides while the Find view is open.
             if (!findOpen) {
             var moreMenu by remember { mutableStateOf(false) }
+            // All six tabs share one row by weight and shrink to fit, so no tab is
+            // cut at the right edge at any font scale.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 8.dp)
+                    .testTag("sheet_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                LazyRow(
-                    state = topTabListState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                        .testTag("sheet_tab_row"),
-                    contentPadding = PaddingValues(start = 2.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    itemsIndexed(SHEET_TOP_TABS, key = { _, item -> item.name }) { _, top ->
-                        val selected = top == topTab
-                        val label = if (top == SheetTopTab.MORE && moreTabName != null) moreTabName else top.label
+                SHEET_TOP_TABS.forEach { top ->
+                    val selected = top == topTab
+                    val label = if (top == SheetTopTab.MORE && moreTabName != null) moreTabName else top.label
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clickable {
+                                if (top == SheetTopTab.MORE) {
+                                    moreMenu = true
+                                } else {
+                                    val target = defaultTabFor(top, lastLibraryTab)
+                                    if (target != null) vm.openSheet(target)
+                                }
+                            }
+                            .testTag("sheet_tab_${top.name.lowercase(Locale.US)}"),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Box(
                             modifier = Modifier
-                                .height(56.dp)
-                                .clickable {
-                                    if (top == SheetTopTab.MORE) {
-                                        moreMenu = true
-                                    } else {
-                                        val target = defaultTabFor(top, lastLibraryTab)
-                                        if (target != null) vm.openSheet(target)
-                                    }
-                                }
-                                .testTag("sheet_tab_${top.name.lowercase(Locale.US)}"),
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (selected) accent else Color.Transparent)
+                                .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(if (selected) accent else Color.Transparent)
-                                    .padding(horizontal = 11.dp),
-                                contentAlignment = Alignment.Center
+                            FitText(
+                                text = label,
+                                fontFamily = Jakarta,
+                                fontSize = 13.5.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (selected) accentInk else pal.ink,
+                                minFontSize = 6.sp
+                            )
+                        }
+                        if (top == SheetTopTab.MORE) {
+                            DropdownMenu(
+                                expanded = moreMenu,
+                                onDismissRequest = { moreMenu = false },
+                                modifier = Modifier.background(pal.surface)
                             ) {
-                                Text(
-                                    text = label,
-                                    fontFamily = Jakarta,
-                                    fontSize = 13.5.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (selected) accentInk else pal.ink,
-                                    maxLines = 1
-                                )
-                            }
-                            if (top == SheetTopTab.MORE) {
-                                DropdownMenu(
-                                    expanded = moreMenu,
-                                    onDismissRequest = { moreMenu = false },
-                                    modifier = Modifier.background(pal.surface)
-                                ) {
-                                    moreTabs().forEach { (tab, name) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = name,
-                                                    fontFamily = Jakarta,
-                                                    fontSize = 15.sp,
-                                                    fontWeight = if (tab == activeTab) FontWeight.Bold else FontWeight.Medium,
-                                                    color = pal.ink
-                                                )
-                                            },
-                                            onClick = {
-                                                moreMenu = false
-                                                vm.openSheet(tab)
-                                            },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        )
-                                    }
+                                moreTabs().forEach { (tab, name) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = name,
+                                                fontFamily = Jakarta,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (tab == activeTab) FontWeight.Bold else FontWeight.Medium,
+                                                color = pal.ink
+                                            )
+                                        },
+                                        onClick = {
+                                            moreMenu = false
+                                            vm.openSheet(tab)
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
                                 }
                             }
                         }
@@ -762,15 +741,17 @@ fun WebStudioPhoneSheet(
                     }
                     Column(Modifier.fillMaxSize()) {
                         if (subTabs.isNotEmpty()) {
-                            val subState = rememberLazyListState()
-                            LazyRow(
-                                state = subState,
-                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp).testTag("sheet_subtabs"),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
+                            // Pills wrap onto the next line instead of being cut at the right edge.
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 3.dp)
+                                    .testTag("sheet_subtabs"),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(0.dp)
                             ) {
-                                itemsIndexed(subTabs, key = { _, item -> item.first.name }) { _, (tab, label) ->
+                                subTabs.forEach { (tab, label) ->
                                     val on = tab == activeTab || (tab == SheetTab.KITS && activeTab == SheetTab.BLOCKS)
                                     Box(
                                         modifier = Modifier
@@ -782,20 +763,21 @@ fun WebStudioPhoneSheet(
                                         Box(
                                             modifier = Modifier
                                                 .height(36.dp)
+                                                .widthIn(max = 78.dp)
                                                 .clip(RoundedCornerShape(999.dp))
                                                 .background(if (on) pal.surface else pal.card)
                                                 .border(1.dp, if (on) accent else pal.line, RoundedCornerShape(999.dp))
-                                                .padding(horizontal = 14.dp),
+                                                .padding(horizontal = 12.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
+                                            FitText(
                                                 text = label,
                                                 fontFamily = Jakarta,
                                                 fontSize = 13.sp,
                                                 lineHeight = 17.sp,
                                                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (on) pal.ink else pal.muted,
-                                                maxLines = 1
+                                                minFontSize = 6.sp
                                             )
                                         }
                                     }

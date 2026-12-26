@@ -6653,6 +6653,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(driveError = message, driveLoading = false) }
     }
 
+    /** Clears the Drive error when a new sign-in attempt starts. */
+    fun driveClearError() {
+        _uiState.update { if (it.driveError == null) it else it.copy(driveError = null) }
+    }
+
     private fun driveFail(error: Throwable) {
         val message = error.message ?: "Could not load Drive assets."
         _uiState.update {
