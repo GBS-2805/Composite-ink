@@ -6,6 +6,9 @@ These 14 ticks are the default picks in `index.html`:
 - I1, I2, I3, I4, I5, I6 (all of section I)
 
 Section I takes more than one tick; every other section takes one.
+Section J (wave 4, canvas chrome) has no default tick yet: pick one of J0–J6.
+J0 is today for comparison; J1–J5 give the board more space; J6 combines J1 + J3 + J4.
+L5 and R5 hold light and RTL copies of all J frames (J0–J6) for comparison.
 Sections L and R have no tick of their own: L holds the light-theme copies
 and R holds the RTL (right-to-left) copies of all 14 picks, so they follow
 the A–H and I ticks. Change this list and the copies must be regenerated.
@@ -26,15 +29,22 @@ the A–H and I ticks. Change this list and the copies must be regenerated.
 | I | I4 find a control | New: search field at the top of the sheet, results with their path | Feature |
 | I | I5 block state visuals | New: selected, linked, wrapped and preflight-error outlines and badges | Feature; copies use the light frame (I5b) in L and the dark frame (I5a) in R |
 | I | I6 remember sheet state | New: reopen a block at the last stop, tab and scroll | Feature |
-| L | none | — | Light copies of all 14 picks — 17 frames |
-| R | none | — | RTL copies of all 14 picks — 17 frames |
+| L | none | — | Light copies of all 14 picks — 17 frames; L5 adds J0–J6 — 10 frames |
+| R | none | — | RTL copies of all 14 picks — 17 frames; R5 adds J0–J6 — 10 frames |
+| J | none yet — pick one of J0–J6 | Wave 4: canvas chrome. Less chrome, more board space | J0 = today for comparison (do not tick). J1 actions in the bottom bar · J2 chrome hides while touching · J3 one top row · J4 pills at the bottom edge, page pill only for 2+ pages · J5 slim icon-only bar · J6 combined J1 + J3 + J4 (band 742 dp, 83 %). Options combine. Light and RTL copies are in L5 and R5 |
 
 ## Copies
 
 - Light theme: L1 (A6, E6, H3), L2 (B9b, C4, D4), L3 (F6b, G3),
   L4 (I1, I2a, I2b, I2c, I3a, I3b, I4, I5b, I6) — 17 frames.
+  L5 (J0, J1 ×2, J2 ×2, J3, J4, J5 ×2, J6) — 10 frames.
 - RTL: R1 (A6, E6, H3), R2 (B9b, C4, D4), R3 (F6b, G3),
   R4 (I1, I2a, I2b, I2c, I3a, I3b, I4, I5a, I6) — 17 frames.
+  R5 (J0, J1 ×2, J2 ×2, J3, J4, J5 ×2, J6) — 10 frames.
+  - J copies: the chrome bars mirror in RTL (capsule and header at the right,
+    Edit at the right end, ••• at the left, Add at the right); the band tag
+    stays in LTR at the left as an annotation. Light copies use white pills
+    and bars, a #6A4CC0 dashed band and #B3261E for the Delete icon.
   - B9 is copied as the right-hand layout (B9b), the same side the RTL
     control set uses.
   - F6 is copied as F6b (Half, 20 % scrim); F6a Peek and F6c Full stay in
