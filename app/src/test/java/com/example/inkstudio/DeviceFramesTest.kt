@@ -47,8 +47,9 @@ class DeviceFramesTest {
             assertTrue("$name has a device frame", ab.device.isNotBlank())
             assertNotNull("$name frame exists", DeviceFrames.find(ab.device))
         }
-        // Canvas & print presets and the free board stay plain rectangles.
-        assertEquals("", preset("ab-first").device)
+        // The default board carries an iPhone 16 Pro frame; Canvas & print presets stay plain.
+        assertEquals("iphone-16-pro", preset("ab-first").device)
+        assertNotNull("default board frame exists", DeviceFrames.find(preset("ab-first").device))
         KitsRepository.ARTBOARD_PRESETS
             .filter { it.group == "Canvas & Print" }
             .forEach { assertEquals("${it.name} is plain", "", it.device) }
@@ -205,13 +206,18 @@ class DeviceFramesTest {
         val frame = DeviceFrames.find(iphone.device)!!
         val m = DeviceFrames.margins(frame)
         val vp = CanvasViewportMath.fitBoard(393f, 852f, iphone)
+        // The frame fits between the switcher pill row and the bottom tools (852 - 250 - 134).
+        val band = 852f - CanvasViewportMath.DEVICE_BOTTOM_ROOM - CanvasViewportMath.DEVICE_BAND_TOP
         val expected = min(
             (393f - 24f) / (iphone.width + m.left + m.right),
-            (852f - 120f - 117f) / (iphone.height + m.top + m.bottom)
+            band / (iphone.height + m.top + m.bottom)
         )
         assertEquals(expected, vp.zoom, 0.0001f)
         assertEquals(0f, vp.panX, 0.0001f)
-        assertEquals(41f, vp.panY, 0.0001f)
+        val outerTop = (852f - 57f) / 2f + vp.panY - vp.zoom * (iphone.height / 2f + m.top)
+        assertEquals(CanvasViewportMath.DEVICE_BAND_TOP, outerTop, 0.001f)
+        val outerBottom = outerTop + vp.zoom * (iphone.height + m.top + m.bottom)
+        assertEquals(852f - CanvasViewportMath.DEVICE_BOTTOM_ROOM, outerBottom, 0.001f)
 
         // A laptop deck sits below the screen, so the fit view moves the frame up.
         val mac = preset("ab-macbook-air-13")
@@ -219,7 +225,7 @@ class DeviceFramesTest {
         val macVp = CanvasViewportMath.fitBoard(1080f, 2400f, mac)
         assertTrue(mm.bottom > mm.top)
         assertTrue(macVp.panY < 0f)
-        assertEquals(-((mm.bottom - mm.top) / 2f) * macVp.zoom + 10f, macVp.panY, 0.0001f)
+        assertEquals(-29.5f - ((mm.bottom - mm.top) / 2f) * macVp.zoom, macVp.panY, 0.0001f)
 
         // On a phone-width canvas the whole laptop frame must still fit, which
         // needs a zoom below the old 0.45 floor.

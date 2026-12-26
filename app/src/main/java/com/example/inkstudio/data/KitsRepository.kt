@@ -41,7 +41,13 @@ enum class BoardTemplate(
     val height: Float,
     val group: String,
     val tags: List<String>,
-    val accentHex: String
+    val accentHex: String,
+    /** Device mockup frame id (see DeviceFrames.kt); empty for a plain board. */
+    val device: String = "",
+    /** Frame colour id (see DeviceFrames.FINISHES); empty uses the model's colour. */
+    val deviceFinish: String = "",
+    /** Paper colour of the new board; "transparent" follows the canvas theme. */
+    val backgroundHex: String = "transparent"
 ) {
     BLANK(
         id = "blank",
@@ -56,12 +62,15 @@ enum class BoardTemplate(
     STARTER(
         id = "starter",
         title = "First board",
-        subtitle = "390 × 700 welcome board with orb, card & motion blob",
-        width = 390f,
-        height = 700f,
+        subtitle = "402 × 874 iPhone 16 Pro mockup with a home screen UI",
+        width = 402f,
+        height = 874f,
         group = "Mobile",
         tags = listOf("starter", "motion"),
-        accentHex = "#E2B6F6"
+        accentHex = "#E2B6F6",
+        device = "iphone-16-pro",
+        deviceFinish = "graphite",
+        backgroundHex = "#0F1115"
     ),
     MOBILE_APP(
         id = "mobile_app",
@@ -250,7 +259,10 @@ object KitsRepository {
     }
 
     val ARTBOARD_PRESETS = listOf(
-        Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "#0F1115", "Board", listOf("board", "ui")),
+        Artboard(
+            "ab-first", "My first board", 0f, 0f, 402f, 874f, "#0F1115", "Board",
+            listOf("board", "ui", "iphone"), device = "iphone-16-pro", deviceFinish = "graphite"
+        ),
         devicePreset("ab-iphone-15-pro", "iPhone 15 Pro", "iphone-15-pro", "Phone", listOf("phone", "iphone")),
         devicePreset("ab-iphone-15-pro-max", "iPhone 15 Pro Max", "iphone-15-pro-max", "Phone", listOf("phone", "iphone")),
         devicePreset("ab-iphone-16", "iPhone 16", "iphone-16", "Phone", listOf("phone", "iphone")),
@@ -279,8 +291,10 @@ object KitsRepository {
     )
 
     /** The preset that owns a device frame, used for the board's model name, group and tags. */
+    /** The catalog preset of a device model. The default board ("ab-first") also wears a frame
+     *  but keeps its own name, so it is not the model's preset. */
     fun devicePresetFor(deviceId: String): Artboard? =
-        ARTBOARD_PRESETS.firstOrNull { it.device == deviceId }
+        ARTBOARD_PRESETS.firstOrNull { it.device == deviceId && it.id != "ab-first" }
 
     val ARTBOARD_GROUPS: List<Pair<String, List<Artboard>>> = listOf(
         "Board" to ARTBOARD_PRESETS.filter { it.group == "Board" },
@@ -506,93 +520,227 @@ object KitsRepository {
     }
 
     /**
-     * Default welcome board: 390 x 700 portrait on the dark paper, composed like a small
-     * poster. Warm gradient orb top right, two-line headline with the second word in amber,
-     * a one-line how-to, then the sample card beside the pulsing lilac pebble and a small
-     * spark. All content stays above world y 540 so the bottom chrome never covers it
-     * on landing. Three layers carry motion keyframes (both headline lines slide in, the pebble
-     * pulses) so Play shows motion straight away.
+     * Default welcome board: a 402 x 874 iPhone 16 Pro mockup (graphite frame) that holds a
+     * home-screen UI page on the dark paper. Status bar, greeting and amber avatar, the hero
+     * "Weekly report" card with a spark on its corner, two stat tiles, a "Recent boards" list
+     * with two rows, a pro-tip banner with the pulsing lilac pebble behind it, and a bottom
+     * tab bar. The greeting, hero card and both list rows slide in, and the pebble pulses, so
+     * Play shows motion straight away. All layers are normal editable nodes.
      */
-    fun createInitialScene(tokens: DesignTokens): List<SceneNode> = listOf(
-        SceneNode(
-            id = VectorMath.uid("orb"), name = "Amber Orb", type = NodeType.ELLIPSE,
-            x = 248f, y = 36f, width = 136f, height = 136f,
-            fill = FillValue(
-                solidHex = "#F59E0B",
-                radial = RadialGradientFill(
-                    stops = listOf(
-                        GradientStop(0f, "#FDE68A"),
-                        GradientStop(0.48f, "#F59E0B"),
-                        GradientStop(1f, "#C2410C")
-                    ),
-                    cx = 0.36f, cy = 0.3f, radius = 0.78f
-                )
+    fun createInitialScene(tokens: DesignTokens): List<SceneNode> {
+        val amberRadial = RadialGradientFill(
+            stops = listOf(
+                GradientStop(0f, "#FDE68A"),
+                GradientStop(0.48f, "#F59E0B"),
+                GradientStop(1f, "#C2410C")
             ),
-            staggerMs = 0L
-        ),
-        SceneNode(
-            id = VectorMath.uid("blob"), name = "Lilac Pebble", type = NodeType.BLOB,
-            x = 262f, y = 370f, width = 106f, height = 150f, fill = FillValue("#E2B6F6"),
-            opacity = 0.95f, anchors = VectorMath.generateBlobAnchors(106f, 150f, 6, 2.4f),
-            closed = true,
-            keyframes = mapOf(
-                KeyframeProperty.SCALE to listOf(
-                    Keyframe(VectorMath.uid("kf"), 0L, 0.97f, EasingType.SPRING),
-                    Keyframe(VectorMath.uid("kf"), 1100L, 1.05f, EasingType.SPRING),
-                    Keyframe(VectorMath.uid("kf"), 2200L, 0.97f, EasingType.SPRING)
-                )
-            ),
-            staggerMs = 0L
-        ),
-        SceneNode(
-            id = VectorMath.uid("kicker"), name = "Studio Kicker", type = NodeType.TEXT,
-            x = 30f, y = 54f, width = 210f, height = 20f, fill = FillValue(tokens.primaryHex),
-            text = "INK STUDIO", fontSize = 11.5f, fontWeight = 700, letterSpacingEm = 0.24f
-        ),
-        SceneNode(
-            id = VectorMath.uid("heading"), name = "Headline Ink", type = NodeType.TEXT,
-            x = 30f, y = 106f, width = 260f, height = 66f, fill = FillValue(tokens.inkHex),
-            text = "Make it", fontSize = 54f, fontWeight = 700, lineHeightMultiplier = 1.05f,
-            keyframes = mapOf(
-                KeyframeProperty.Y to listOf(
-                    Keyframe(VectorMath.uid("kf"), 0L, 120f, EasingType.EXPO_OUT),
-                    Keyframe(VectorMath.uid("kf"), 650L, 106f, EasingType.EXPO_OUT)
-                )
-            ),
-            staggerMs = 40L
-        ),
-        SceneNode(
-            id = VectorMath.uid("heading_accent"), name = "Headline Amber", type = NodeType.TEXT,
-            x = 30f, y = 164f, width = 220f, height = 66f, fill = FillValue(tokens.primaryHex),
-            text = "move.", fontSize = 54f, fontWeight = 700, lineHeightMultiplier = 1.05f,
-            keyframes = mapOf(
-                KeyframeProperty.Y to listOf(
-                    Keyframe(VectorMath.uid("kf"), 0L, 178f, EasingType.EXPO_OUT),
-                    Keyframe(VectorMath.uid("kf"), 650L, 164f, EasingType.EXPO_OUT)
-                )
-            ),
-            staggerMs = 90L
-        ),
-        SceneNode(
-            id = VectorMath.uid("subtitle"), name = "Starter Subtitle", type = NodeType.TEXT,
-            x = 30f, y = 248f, width = 292f, height = 44f, fill = FillValue("#A1A1AA"),
-            text = "Tap a layer to edit it. Press Play to preview the motion.",
-            fontSize = 13f, fontWeight = 400, lineHeightMultiplier = 1.45f, staggerMs = 50L
-        ),
-        SceneNode(
-            id = VectorMath.uid("card"), name = "Weekly report", type = NodeType.CARD,
-            x = 24f, y = 340f, width = 220f, height = 180f, fill = FillValue(tokens.surfaceHex),
-            strokeHex = "#3F3F46", strokeWidth = 1.25f, cornerRadius = 16f,
-            cardEyebrow = "STARTER CARD", cardTitle = "Weekly report",
-            cardSubtitle = "Your highlights, summarised every Monday morning.",
-            cardAction = "View report ->", staggerMs = 60L
-        ),
-        SceneNode(
-            id = VectorMath.uid("spark"), name = "Amber Spark", type = NodeType.STAR,
-            x = 346f, y = 332f, width = 26f, height = 26f, fill = FillValue(tokens.primaryHex),
-            sides = 5, pointsCount = 5, innerRadius = 0.45f
+            cx = 0.36f, cy = 0.3f, radius = 0.78f
         )
-    )
+        fun amberFill() = FillValue(solidHex = "#F59E0B", radial = amberRadial)
+        fun slideIn(from: Float, to: Float) = mapOf(
+            KeyframeProperty.Y to listOf(
+                Keyframe(VectorMath.uid("kf"), 0L, from, EasingType.EXPO_OUT),
+                Keyframe(VectorMath.uid("kf"), 650L, to, EasingType.EXPO_OUT)
+            )
+        )
+        val ink = "#F4F4F5"
+        val muted = "#A1A1AA"
+        val surface = "#18181B"
+        val border = "#3F3F46"
+        val amber = "#F59E0B"
+        fun statusBar(): List<SceneNode> {
+            val bars = listOf(304f to 4f, 310f to 6f, 316f to 8f, 322f to 10f)
+            return listOf(
+                SceneNode(
+                    id = VectorMath.uid("time"), name = "Status Time", type = NodeType.TEXT,
+                    x = 34f, y = 21f, width = 60f, height = 20f, fill = FillValue(ink),
+                    text = "9:41", fontSize = 15f, fontWeight = 700
+                )
+            ) + bars.mapIndexed { i, (bx, bh) ->
+                SceneNode(
+                    id = VectorMath.uid("sig"), name = "Signal ${i + 1}", type = NodeType.RECT,
+                    x = bx, y = 38f - bh, width = 4f, height = bh, cornerRadius = 1.5f,
+                    fill = FillValue(ink)
+                )
+            } + listOf(
+                SceneNode(
+                    id = VectorMath.uid("battery"), name = "Battery", type = NodeType.RECT,
+                    x = 348f, y = 26f, width = 24f, height = 12f, cornerRadius = 3.5f,
+                    fill = FillValue(ink)
+                ),
+                SceneNode(
+                    id = VectorMath.uid("battery_tip"), name = "Battery Tip", type = NodeType.RECT,
+                    x = 373.5f, y = 30f, width = 2.5f, height = 4f, cornerRadius = 1.25f,
+                    fill = FillValue(muted)
+                )
+            )
+        }
+        fun statTile(key: String, name: String, x: Float, label: String, value: String, delta: String): List<SceneNode> = listOf(
+            SceneNode(
+                id = VectorMath.uid(key), name = "$name Tile", type = NodeType.RECT,
+                x = x, y = 328f, width = 171f, height = 112f, cornerRadius = 20f,
+                fill = FillValue(surface), strokeHex = border, strokeWidth = 1.2f
+            ),
+            SceneNode(
+                id = VectorMath.uid(key), name = "$name Label", type = NodeType.TEXT,
+                x = x + 18f, y = 348f, width = 140f, height = 16f, fill = FillValue(muted),
+                text = label, fontSize = 12f, fontWeight = 600
+            ),
+            SceneNode(
+                id = VectorMath.uid(key), name = "$name Value", type = NodeType.TEXT,
+                x = x + 18f, y = 370f, width = 144f, height = 34f, fill = FillValue(ink),
+                text = value, fontSize = 26f, fontWeight = 700
+            ),
+            SceneNode(
+                id = VectorMath.uid(key), name = "$name Delta", type = NodeType.TEXT,
+                x = x + 18f, y = 410f, width = 144f, height = 14f, fill = FillValue(amber),
+                text = delta, fontSize = 11f, fontWeight = 700
+            )
+        )
+        fun listRow(key: String, name: String, y: Float, title: String, meta: String, iconFill: FillValue, delay: Long): List<SceneNode> {
+            // Each layer slides up from 14 px below its own resting Y, so the row moves as one piece.
+            fun slide(restY: Float) = slideIn(restY + 14f, restY)
+            return listOf(
+                SceneNode(
+                    id = VectorMath.uid(key), name = "$name Row", type = NodeType.RECT,
+                    x = 24f, y = y, width = 354f, height = 68f, cornerRadius = 18f,
+                    fill = FillValue(surface), strokeHex = border, strokeWidth = 1.2f,
+                    keyframes = slide(y), staggerMs = delay
+                ),
+                SceneNode(
+                    id = VectorMath.uid(key), name = "$name Icon", type = NodeType.RECT,
+                    x = 38f, y = y + 14f, width = 40f, height = 40f, cornerRadius = 12f,
+                    fill = iconFill, keyframes = slide(y + 14f), staggerMs = delay
+                ),
+                SceneNode(
+                    id = VectorMath.uid(key), name = "$name Title", type = NodeType.TEXT,
+                    x = 92f, y = y + 12f, width = 230f, height = 20f, fill = FillValue(ink),
+                    text = title, fontSize = 15f, fontWeight = 600,
+                    keyframes = slide(y + 12f), staggerMs = delay
+                ),
+                SceneNode(
+                    id = VectorMath.uid(key), name = "$name Meta", type = NodeType.TEXT,
+                    x = 92f, y = y + 34f, width = 230f, height = 16f, fill = FillValue(muted),
+                    text = meta, fontSize = 12f, fontWeight = 400,
+                    keyframes = slide(y + 34f), staggerMs = delay
+                )
+            )
+        }
+        val navTop = 786f
+        return statusBar() +
+            listOf(
+                SceneNode(
+                    id = VectorMath.uid("date"), name = "Date", type = NodeType.TEXT,
+                    x = 24f, y = 68f, width = 230f, height = 16f, fill = FillValue(muted),
+                    text = "FRIDAY, 26 SEPT", fontSize = 11f, fontWeight = 700, letterSpacingEm = 0.14f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("greeting"), name = "Greeting", type = NodeType.TEXT,
+                    x = 24f, y = 86f, width = 280f, height = 42f, fill = FillValue(ink),
+                    text = "Hello, Alex", fontSize = 30f, fontWeight = 700,
+                    keyframes = slideIn(100f, 86f), staggerMs = 0L
+                ),
+                SceneNode(
+                    id = VectorMath.uid("avatar"), name = "Amber Avatar", type = NodeType.ELLIPSE,
+                    x = 334f, y = 74f, width = 44f, height = 44f, fill = amberFill()
+                ),
+                SceneNode(
+                    id = VectorMath.uid("avatar_initial"), name = "Avatar Initial", type = NodeType.TEXT,
+                    x = 334f, y = 85f, width = 44f, height = 24f, fill = FillValue("#2A1603"),
+                    text = "A", fontSize = 17f, fontWeight = 700, textAlign = "center"
+                ),
+                SceneNode(
+                    id = VectorMath.uid("card"), name = "Weekly report", type = NodeType.CARD,
+                    x = 24f, y = 136f, width = 354f, height = 172f, fill = FillValue("#111214"),
+                    strokeHex = border, strokeWidth = 1.25f, cornerRadius = 22f,
+                    cardEyebrow = "THIS WEEK", cardTitle = "Weekly report",
+                    cardSubtitle = "Your highlights, summarised every Monday morning.",
+                    cardAction = "View report ->", keyframes = slideIn(152f, 136f), staggerMs = 60L
+                ),
+                SceneNode(
+                    id = VectorMath.uid("spark"), name = "Amber Spark", type = NodeType.STAR,
+                    x = 352f, y = 116f, width = 24f, height = 24f, fill = FillValue(amber),
+                    sides = 5, pointsCount = 5, innerRadius = 0.45f
+                )
+            ) +
+            statTile("focus", "Focus", 24f, "Focus time", "4h 20m", "12% above avg") +
+            statTile("tasks", "Tasks", 207f, "Tasks done", "18 / 24", "On track") +
+            listOf(
+                SceneNode(
+                    id = VectorMath.uid("recent"), name = "Recent Heading", type = NodeType.TEXT,
+                    x = 24f, y = 462f, width = 220f, height = 24f, fill = FillValue(ink),
+                    text = "Recent boards", fontSize = 18f, fontWeight = 700
+                ),
+                SceneNode(
+                    id = VectorMath.uid("see_all"), name = "See All", type = NodeType.TEXT,
+                    x = 314f, y = 467f, width = 64f, height = 16f, fill = FillValue(amber),
+                    text = "See all", fontSize = 12f, fontWeight = 700, textAlign = "right"
+                )
+            ) +
+            listRow("row_one", "Row One", 502f, "Make it move", "Edited 2 min ago", amberFill(), 200L) +
+            listRow("row_two", "Row Two", 580f, "Onboarding flow", "Edited yesterday", FillValue("#E2B6F6"), 250L) +
+            listOf(
+                SceneNode(
+                    id = VectorMath.uid("blob"), name = "Lilac Pebble", type = NodeType.BLOB,
+                    x = 316f, y = 646f, width = 76f, height = 98f, fill = FillValue("#E2B6F6"),
+                    opacity = 0.95f, anchors = VectorMath.generateBlobAnchors(76f, 98f, 6, 2.4f),
+                    closed = true,
+                    keyframes = mapOf(
+                        KeyframeProperty.SCALE to listOf(
+                            Keyframe(VectorMath.uid("kf"), 0L, 0.96f, EasingType.SPRING),
+                            Keyframe(VectorMath.uid("kf"), 1100L, 1.06f, EasingType.SPRING),
+                            Keyframe(VectorMath.uid("kf"), 2200L, 0.96f, EasingType.SPRING)
+                        )
+                    ),
+                    staggerMs = 0L
+                ),
+                SceneNode(
+                    id = VectorMath.uid("tip"), name = "Tip Banner", type = NodeType.RECT,
+                    x = 24f, y = 668f, width = 354f, height = 96f, cornerRadius = 22f,
+                    fill = amberFill()
+                ),
+                SceneNode(
+                    id = VectorMath.uid("tip_eyebrow"), name = "Tip Eyebrow", type = NodeType.TEXT,
+                    x = 44f, y = 682f, width = 220f, height = 14f, fill = FillValue("#5A2D06"),
+                    text = "PRO TIP", fontSize = 10f, fontWeight = 700, letterSpacingEm = 0.16f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("tip_title"), name = "Tip Title", type = NodeType.TEXT,
+                    x = 44f, y = 698f, width = 260f, height = 28f, fill = FillValue("#1A1203"),
+                    text = "Watch your motion", fontSize = 19f, fontWeight = 700
+                ),
+                SceneNode(
+                    id = VectorMath.uid("tip_meta"), name = "Tip Meta", type = NodeType.TEXT,
+                    x = 44f, y = 730f, width = 290f, height = 16f, fill = FillValue("#5A2D06"),
+                    text = "Press Play to preview the timeline.", fontSize = 12f, fontWeight = 500
+                ),
+                SceneNode(
+                    id = VectorMath.uid("nav"), name = "Nav Bar", type = NodeType.RECT,
+                    x = 24f, y = navTop, width = 354f, height = 58f, cornerRadius = 29f,
+                    fill = FillValue(surface), strokeHex = border, strokeWidth = 1.2f
+                ),
+                SceneNode(
+                    id = VectorMath.uid("nav_active"), name = "Nav Active Pill", type = NodeType.RECT,
+                    x = 34f, y = navTop + 10f, width = 110f, height = 38f, cornerRadius = 19f,
+                    fill = FillValue(amber)
+                ),
+                SceneNode(
+                    id = VectorMath.uid("nav_home"), name = "Nav Home", type = NodeType.TEXT,
+                    x = 34f, y = navTop + 20f, width = 110f, height = 18f, fill = FillValue("#111214"),
+                    text = "Home", fontSize = 13f, fontWeight = 700, textAlign = "center"
+                ),
+                SceneNode(
+                    id = VectorMath.uid("nav_boards"), name = "Nav Boards", type = NodeType.TEXT,
+                    x = 146f, y = navTop + 20f, width = 110f, height = 18f, fill = FillValue(muted),
+                    text = "Boards", fontSize = 13f, fontWeight = 600, textAlign = "center"
+                ),
+                SceneNode(
+                    id = VectorMath.uid("nav_profile"), name = "Nav Profile", type = NodeType.TEXT,
+                    x = 258f, y = navTop + 20f, width = 110f, height = 18f, fill = FillValue(muted),
+                    text = "Profile", fontSize = 13f, fontWeight = 600, textAlign = "center"
+                )
+            )
+    }
 
     fun createTemplateScene(template: BoardTemplate, tokens: DesignTokens, artboardId: String): List<SceneNode> {
         val raw = when (template) {
