@@ -3,14 +3,16 @@ package com.example.inkstudio.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,7 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.Artboard
@@ -45,6 +46,7 @@ import com.example.inkstudio.ui.theme.Mono
  * Compact floating horizontal artboard switcher anchored below the canvas top bar.
  * Lets users jump between artboards in one tap and see each board's layer count.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArtboardSwitcherStrip(
     artboards: List<Artboard>,
@@ -64,13 +66,22 @@ fun ArtboardSwitcherStrip(
     val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)
     val muted = if (themeDark) Color(0xFFA1A1AA) else Color(0xFF5A5651)
 
-    Row(
+    // Chips wrap onto the next line instead of being cut at the right edge (same
+    // pattern as the Library sub-tabs): each pill caps its width and the name shrinks
+    // to fit, so the name and its layer count always stay whole.
+    FlowRow(
         modifier = modifier
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = ARTBOARD_SWITCHER_VERTICAL_PADDING_DP.dp)
+            .fillMaxWidth()
+            .padding(
+                start = 12.dp,
+                top = ARTBOARD_SWITCHER_VERTICAL_PADDING_DP.dp,
+                end = 4.dp,
+                bottom = ARTBOARD_SWITCHER_VERTICAL_PADDING_DP.dp
+            )
             .testTag("artboard_switcher_strip"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         artboards.forEach { board ->
             val active = board.id == activeArtboardId
@@ -98,18 +109,19 @@ fun ArtboardSwitcherStrip(
                             color = if (active) accentColor else pillLine,
                             shape = RoundedCornerShape(999.dp)
                         )
+                        .widthIn(max = 150.dp)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
+                    FitText(
                         text = board.name.ifBlank { "Board" },
                         fontFamily = Jakarta,
                         fontSize = 11.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         color = if (active) ink else muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minFontSize = 6.sp,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Box(
                         modifier = Modifier
