@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One-finger UI mockups — waves 1–3 — Ink Studio</title>
+<title>One-finger UI mockups — waves 1–4 — Ink Studio</title>
 <style>
 :root{
   --page:#070708; --bg:#0B0B0E; --surf:#18171A; --surf2:#211F24; --line:#2F2C34; --line2:#3B3841;
@@ -23,6 +23,7 @@ a{color:var(--acc)}
 .tabs button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line);background:#131217;color:var(--tx);cursor:pointer;font:500 12.5px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;white-space:nowrap}
 .tabs button:hover{border-color:var(--acc);color:var(--acc)}
 .tabs button b{font-weight:650;color:#8F8998}
+.tabs button .tn{font:500 12.5px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx)}
 .tabs button span{color:#8F8998}
 .tabs button.on{border-color:var(--acc);background:#CBB6EE1A;color:#FFF}
 .tabs button.on b{color:var(--acc)}
@@ -449,6 +450,39 @@ a{color:var(--acc)}
 .screen.light .dflt,.screen.light .hintline,.screen.light .peekline,.screen.light .pv{color:var(--mut)}
 .screen.light .hintpill{background:#ECE8DF;border-color:var(--line);color:#4A4652}
 .screen.rtl .coach .cnum{left:auto;right:-10px}
+/* ---------- wave 4: canvas chrome (J) ---------- */
+.ch-band{position:absolute;left:8px;right:8px;border:1.5px dashed #CBB6EE59;border-radius:18px;z-index:4;pointer-events:none}
+.ch-band.on{border-color:#CBB6EEAA}
+.ch-bt{position:absolute;z-index:13;font:600 9px/1.3 ui-monospace,monospace;letter-spacing:.08em;color:#CBB6EE;text-transform:uppercase;white-space:nowrap}
+.bhdr{position:absolute;left:0;right:0;top:62px;height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:5}
+.bhdr .circ{width:34px;height:34px}
+.bhdr-t{flex:1;min-width:0}
+.bhdr-t b{display:block;font-size:13px;line-height:1.15;font-weight:650;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bhdr-t span{font:600 8px/1.7 ui-monospace,monospace;letter-spacing:.12em;color:var(--mut)}
+.dock{position:absolute;left:14px;right:14px;bottom:74px;display:flex;justify-content:space-between;align-items:center;z-index:9;gap:8px}
+.dock.edge{bottom:12px}
+.dpill{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px;border-radius:24px;background:#18171AEE;border:1px solid var(--line2);font-size:13px;font-weight:650;color:var(--tx);white-space:nowrap}
+.dpill .ic{width:18px;height:18px}
+.dpill.slim{height:44px;padding:0 12px;border-radius:22px}
+.dpill.round{padding:0;width:44px;height:44px;justify-content:center}
+.pgpill{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);height:48px;min-width:86px;padding:0 12px;display:flex;align-items:center;justify-content:center;border-radius:24px;background:#18171AEE;border:1px solid var(--line2);font:700 13px ui-monospace,monospace;color:var(--tx);z-index:9;white-space:nowrap}
+.hintchip{position:absolute;left:50%;bottom:131px;transform:translateX(-50%);height:36px;padding:0 14px;border-radius:18px;background:#1E1C22;border:1px solid #3A3740;font-size:12px;color:#B9B4BE;z-index:9;display:flex;align-items:center;white-space:nowrap}
+.chandle{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);height:36px;padding:0 14px;border-radius:18px;background:#1E1C22CC;border:1px solid #3A3740;display:flex;align-items:center;gap:6px;font-size:11px;color:#B9B4BE;z-index:9;white-space:nowrap}
+.chandle .ic{width:15px;height:15px}
+.chbar{position:absolute;left:14px;right:14px;bottom:74px;height:52px;border-radius:26px;background:#18171AEE;border:1px solid var(--line2);display:flex;align-items:center;gap:4px;padding:0 6px;z-index:9}
+.chbar.edge{bottom:12px}
+.chbar .plab{height:40px;border-radius:20px;padding:0 10px}
+.chbar .btn-cream{height:40px;border-radius:20px;padding:0 12px;font-size:12.5px}
+.chbar .spacer{flex:1}
+.jdanger{color:#FF9C8C}
+.screen.light .dpill,.screen.light .pgpill,.screen.light .chbar{background:#FFFFFFEE;border-color:var(--line2);color:var(--tx)}
+.screen.light .chandle{background:#FFFFFFE6;border-color:var(--line2);color:#4A4652}
+.screen.light .ch-band{border-color:#6a4cc059}
+.screen.light .ch-band.on{border-color:#6a4cc099}
+.screen.light .ch-bt{color:var(--acc)}
+.screen.light .jdanger{color:#B3261E}
+.screen.rtl .ch-bt{direction:ltr}
+.screen.rtl .bhdr-t span{direction:ltr;unicode-bidi:isolate;text-align:right}
 /* hit boxes toggle */
 body.showhits .hit{outline:1.5px dashed #7FE3B0;outline-offset:-1px;border-radius:10px}
 @media (max-width:720px){
@@ -458,9 +492,9 @@ body.showhits .hit{outline:1.5px dashed #7FE3B0;outline-offset:-1px;border-radiu
   .top-head p{font-size:13px}
   .meta-row{gap:6px;margin:12px 0 6px}
   .meta-pill{height:30px;font-size:11.5px;padding:0 10px}
-  .tabs{position:static;flex-wrap:nowrap;overflow-x:auto;padding:8px 0;margin:10px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .tabs::-webkit-scrollbar{display:none}
+  .tabs{position:static;flex-wrap:wrap;overflow:visible;padding:8px 0;margin:10px 0 2px}
   .tabs button{flex:none}
+  .tabs .tn{display:none}
   .picks{padding:10px 12px;gap:6px}
   .pchip{height:28px}
   .picktext{font-size:11px}
@@ -515,8 +549,8 @@ body.showhits .hit{outline:1.5px dashed #7FE3B0;outline-offset:-1px;border-radiu
 
 <div class="wrap">
   <header class="top-head">
-    <h1>One-finger UI mockups — waves 1–3</h1>
-    <p>Static phone frames for the <a href="../../docs/MOCKUP-PLAN.md">mockup plan</a>: wave 1 (core one-finger controls, sheet fixes, canvas-first fixes), wave 2 (more menu, slider, value, preview, toolbar and sheet variants) and wave 3 (toolbar, reorder, hints, search, block states, I6 remember-state, plus light-theme and RTL copies of the picked set in <a href="PICKS.md">PICKS.md</a>). Each frame is 412 × 894 dp, dark theme unless marked light, same board fixture as the closing pass.</p>
+    <h1>One-finger UI mockups — waves 1–4</h1>
+    <p>Static phone frames for the <a href="../../docs/MOCKUP-PLAN.md">mockup plan</a>: wave 1 (core one-finger controls, sheet fixes, canvas-first fixes), wave 2 (more menu, slider, value, preview, toolbar and sheet variants), wave 3 (toolbar, reorder, hints, search, block states, I6 remember-state, plus light-theme and RTL copies of the picked set in <a href="PICKS.md">PICKS.md</a>) and wave 4 (canvas chrome: J0–J6, less chrome and more board space, plus light and RTL copies in L5 and R5). Each frame is 412 × 894 dp, dark theme unless marked light, same board fixture as the closing pass.</p>
     <div class="meta-row">
       <span class="meta-pill"><b id="stat-v">45</b> variants</span>
       <span class="meta-pill"><b id="stat-f">0</b> frames</span>
@@ -660,8 +694,9 @@ const GROUPS = [
   {k:'G', name:'Press-hold-drag reorder', blurb:'Change block order with one finger: on the canvas or from a list.'},
   {k:'H', name:'Hint capsule and teaching', blurb:'Teach each one-finger gesture once, in place, then get out of the way. H1–H3 are one family: pick at most one, plus H4/H5 if wanted.'},
   {k:'I', name:'Carry-over fixes from the ranked lists', blurb:'Whole-sheet scroll, fixed chip rows, the top mode capsule, plus wave 3: find a control, block states, remembered sheet state. All six can ship together, so this section takes more than one tick. I2 and I3 still need one layout each.'},
-  {k:'L', name:'Light-theme copies of the picked set', blurb:'All 14 picked frames on a light surface: A6, B9, C4, D4, E6, F6, G3, H3 and I1–I6 (I2 and I3 show every layout). 17 frames. Token check: text ≥ 4.5:1 on its own surface, selected = dark fill with light text.'},
-  {k:'R', name:'RTL mirrors of the picked set', blurb:'All 14 picked frames with direction: rtl: chip rows, capsule, value rows, blend grid, sheet rows, reorder list, coach marks, search rows, state cards and the mode capsule mirror; the board fixture keeps fixed canvas coordinates. 17 frames. Directional icons (back, chevrons, reset arrow) mirror with scaleX(-1), and slider fill and thumb use inset-inline-start, so tracks fill from the right edge.'}
+  {k:'J', name:'Canvas chrome: less chrome, more canvas (new)', blurb:'Wave 4. A 412 × 894 dp frame today gives the board 134 → 644 dp: 510 dp, 57 % of the screen. The rest is chrome: mode capsule, board header, floating selection pill, Add / Tools dock and the “1 / 1” page pill. J0 shows that baseline; J1–J5 are the options. J6 combines J1 + J3 + J4 in one phone. Pick one. The options combine (for example J1 + J4 + J3). L5 and R5 hold light and RTL copies of all J frames for comparison.'},
+  {k:'L', name:'Light-theme copies of the picked set', blurb:'All 14 picked frames on a light surface: A6, B9, C4, D4, E6, F6, G3, H3 and I1–I6 (I2 and I3 show every layout). 17 frames, plus L5 (10 light frames for J0–J6). Token check: text ≥ 4.5:1 on its own surface, selected = dark fill with light text.'},
+  {k:'R', name:'RTL mirrors of the picked set', blurb:'All 14 picked frames with direction: rtl: chip rows, capsule, value rows, blend grid, sheet rows, reorder list, coach marks, search rows, state cards and the mode capsule mirror; the board fixture keeps fixed canvas coordinates. 17 frames, plus R5 (10 RTL frames for J0–J6). Directional icons (back, chevrons, reset arrow) mirror with scaleX(-1), and slider fill and thumb use inset-inline-start, so tracks fill from the right edge.'}
 ];
 
 const VARIANTS = [];
@@ -1703,6 +1738,157 @@ VARIANTS.push({
   ]
 });
 
+/* ================= WAVE 4: J. canvas chrome ================= */
+const jCap = (rtl=false, more=false) => `<div class="modecap hit" style="top:8px;${rtl?'right:16px':'left:16px'}"><span class="mc-brand"><i></i>Ink Studio</span><span class="mc-tab on">${ic('layers')}Studio</span><span class="mc-tab">${ic('compass')}Explore</span></div>` +
+  `<span class="toptool hit" style="position:absolute;left:${rtl?12:360}px;top:15px;z-index:9">${ic(more?'more':'sun')}</span>`;
+const jHead = (rtl=false) => `<div class="bhdr"${rtl?' style="direction:rtl"':''}><span class="circ hit">${ic('back')}</span><div class="bhdr-t"><b>My first board</b><span>402 × 874 · 52%</span></div><span class="circ hit">${ic('sun')}</span><span class="circ hit">${ic('more')}</span></div>`;
+const jTop = (rtl=false) => jCap(rtl) + jHead(rtl);
+const jBand = (top, bottom, on=true) => `<div class="ch-band${on?' on':''}" style="top:${top}px;bottom:${bottom}px"></div>`;
+const jTag = (top, txt) => `<span class="ch-bt" style="left:16px;top:${top}px">${txt}</span>`;
+const jDock = (edge=false, rtl=false) => `<div class="dock${edge?' edge':''}"${rtl?' style="direction:rtl"':''}><span class="dpill hit">${ic('plus')}Add</span><span class="dpill hit">${ic('edit')}Tools</span></div>`;
+const jPage = () => `<div class="pgpill hit">1 / 1</div>`;
+const jSelBar = (rtl=false, edge=false) => `<div class="chbar${edge?' edge':''}"${rtl?' style="direction:rtl"':''}><span class="btn-cream hit">${ic('edit')}Edit</span><span class="plab hit">${ic('copy')}Duplicate</span><span class="plab danger hit">${ic('trash')}Delete</span><span class="spacer"></span><span class="srb hit" style="width:40px;height:40px">${ic('more')}</span></div>`;
+const jSlimBar = (sel=true, rtl=false) => `<div class="chbar edge"${rtl?' style="height:44px;bottom:12px;direction:rtl"':' style="height:44px;bottom:12px"'}>` + (sel
+  ? `<span class="btn-cream hit" style="height:36px;border-radius:18px;padding:0 12px">${ic('edit')}Edit</span>` +
+    `<span class="dpill slim round hit" style="background:none;border-color:transparent">${ic('copy')}</span>` +
+    `<span class="dpill slim round hit jdanger" style="background:none;border-color:transparent">${ic('trash')}</span><span class="spacer"></span>` +
+    `<span class="dpill slim round hit">${ic('more')}</span>`
+  : `<span class="spacer"></span><span class="dpill slim round hit">${ic('plus')}</span><span class="dpill slim round hit">${ic('edit')}</span><span class="spacer"></span>`) + `</div>`;
+const pickJ0 = (o={}) => screen({ ...o, top:false, selbar:false, footer:false, dy:16, extra:
+  jTop(o.rtl) + selbar(o.rtl ? {rev:true} : {}) + jPage() + jDock(false, o.rtl) +
+  jBand(134, 250, false) + jTag(122, 'TODAY · 3 PILL LAYERS · BAND 510 DP · 57%') });
+const pickJ1 = (sel=true, o={}) => screen({ ...o, top:false, selbar:false, footer:false, sel: sel ? 'grain' : 'none', dy:16, extra:
+  jTop(o.rtl) + (sel ? jSelBar(o.rtl) : jDock(false, o.rtl)) + jBand(134, 134, true) +
+  jTag(122, sel ? 'ACTIONS REPLACE THE PILLS · BAND 626 DP · 70%' : 'NO SELECTION · ADD / TOOLS · BAND 626 DP · 70%') });
+const pickJ2 = (working=false, o={}) => screen({ ...o, top:false, selbar:false, footer:false, sel: working ? 'none' : 'grain', dy: working ? -98 : 16, extra:
+  working
+    ? jBand(16, 16, true) + jTag(24, 'TOUCHING · CHROME HIDDEN · BAND 862 DP · 96%') + `<div class="chandle hit">${ic('chevu')}Chrome</div>` + finger(o.rtl ? 82 : 330, 700)
+    : jTop(o.rtl) + selbar(o.rtl ? {rev:true} : {}) + jPage() + jDock(false, o.rtl) + jBand(134, 250, true) + jTag(122, 'AT REST · CHROME SHOWN · BAND 510 DP · 57%') });
+const pickJ3 = (o={}) => screen({ ...o, top:false, selbar:false, footer:false, dy:-38, extra:
+  jCap(o.rtl, true) + selbar(o.rtl ? {rev:true} : {}) + jPage() + jDock(false, o.rtl) +
+  jBand(76, 250, true) + jTag(64, 'ONE TOP ROW · NAME IN MENU · BAND 568 DP · 64%') });
+const pickJ4 = (o={}) => screen({ ...o, top:false, selbar:false, footer:false, dy:16, extra:
+  jTop(o.rtl) + selbar(o.rtl ? {rev:true} : {}) + jDock(true, o.rtl) +
+  jBand(134, 72, true) + jTag(122, 'PILLS AT THE EDGE · NO "1 / 1" · BAND 688 DP · 77%') });
+const pickJ5 = (sel=true, o={}) => screen({ ...o, top:false, selbar:false, footer:false, sel: sel ? 'grain' : 'none', dy:16, extra:
+  jTop(o.rtl) + jSlimBar(sel, o.rtl) +
+  jBand(134, 68, true) + jTag(122, sel ? 'SLIM ICON BAR · 44 DP · BAND 692 DP · 77%' : 'NO SELECTION · ADD / TOOLS ICONS · BAND 692 DP · 77%') });
+const pickJ6 = (o={}) => screen({ ...o, top:false, selbar:false, footer:false, dy:-38, extra:
+  jCap(o.rtl, true) + jSelBar(o.rtl, true) +
+  jBand(76, 76, true) + jTag(64, 'J1 + J3 + J4 · ONE ROW + EDGE BAR · BAND 742 DP · 83%') });
+
+VARIANTS.push({
+  group:'J', id:'J0', title:'Today, for comparison: floating pill + Add / Tools dock + “1 / 1” page pill',
+  path:'Select a layer: the floating pill shows Edit, Duplicate, Delete; the Add / Tools pills sit 74 dp above the bottom edge; the page pill sits 92 dp up.',
+  fixes:'Reference frame only: this is today’s chrome, and the starting point for J1–J5.',
+  states:'Grain text selected. Floating selection pill at 668; “1 / 1” page pill; Add / Tools dock at bottom 74. Dashed box = board band 134 → 644 dp: 510 dp, 57 % of the 894 dp screen.',
+  risks:'Not an option. Do not tick it unless you want no change.',
+  phones:[{cap:'J0 · today', html: pickJ0()}]
+});
+
+VARIANTS.push({
+  group:'J', id:'J1', title:'Selection actions move to the bottom bar; the floating pill goes away',
+  path:'Select a layer → the Add / Tools row becomes Edit · Duplicate · Delete · •••. Deselect → Add / Tools come back. One row, one place, always at the bottom.',
+  fixes:'Today a selection shows two rows at once: the floating pill over the board and the dock below it. Merging them gives the board band 116 dp more height.',
+  states:'Two frames: Grain text selected (Edit cream, Duplicate, Delete, •••) and nothing selected (Add, Tools). No “1 / 1” pill. Band 134 → 760 dp: 626 dp, 70 %.',
+  risks:'Group / Ungroup needs a slot: put it behind •••, or swap Duplicate for Group when 2+ layers are selected. Smart 3 (E6) merges into this bar instead of floating over the board.',
+  phones:[
+    {cap:'J1 · selected · actions in the bar', html: pickJ1(true)},
+    {cap:'J1 · no selection · Add / Tools', html: pickJ1(false)}
+  ]
+});
+
+VARIANTS.push({
+  group:'J', id:'J2', title:'Chrome hides while you touch the canvas; tap brings it back',
+  path:'Pan, zoom or drag a handle → the top rows, the dock and the selection pill fade out. Tap empty canvas → they come back.',
+  fixes:'The chrome sits in front of the board all the time. Hiding it while you work gives the board the full height.',
+  states:'Two frames: at rest (today’s chrome, band 510 dp, 57 %) and while touching (no chrome, a small “Chrome” handle at the bottom edge, finger on the board, band 862 dp, 96 %).',
+  risks:'Users must find the tools again: keep the handle visible. A tap on empty canvas already deselects, so the rule must be: tap with nothing selected shows the chrome, or a swipe up on the handle.',
+  phones:[
+    {cap:'J2 · at rest', html: pickJ2(false)},
+    {cap:'J2 · touching the canvas', html: pickJ2(true)}
+  ]
+});
+
+VARIANTS.push({
+  group:'J', id:'J3', title:'One top row: capsule + ••• only; board name and zoom move to the menu',
+  path:'Read the board name, size and zoom in the ••• menu, or switch theme there. The top of the canvas is one 50 dp capsule row.',
+  fixes:'The top holds two rows: the mode capsule (57 dp) and the board header (56 dp). Removing the second row moves the band top from 134 to 76 dp.',
+  states:'One frame: mode capsule + ••• at the top. Band 76 → 644 dp: 568 dp, 64 %. Bottom chrome unchanged.',
+  risks:'The zoom % and the board name are no longer visible at a glance. Show the zoom in the ••• label, or keep the name in the Artboards sheet.',
+  phones:[{cap:'J3 · one top row', html: pickJ3()}]
+});
+
+VARIANTS.push({
+  group:'J', id:'J4', title:'Pills at the bottom edge; the “1 / 1” page pill only shows with 2+ pages',
+  path:'Add / Tools move from 74 dp to 12 dp above the bottom edge. One page → no page pill.',
+  fixes:'The 74 dp lift and the one-page page pill each take space from the board. The band grows from 510 to 688 dp.',
+  states:'One frame: dock at bottom 12, no page pill, selection pill unchanged. Band 134 → 822 dp: 688 dp, 77 %.',
+  risks:'Pills at the bottom edge sit near the home gesture: keep 12 dp clear. With the keyboard open or a 3-button nav bar, measure the safe inset; do not use a fixed number.',
+  phones:[{cap:'J4 · pills at the edge', html: pickJ4()}]
+});
+
+VARIANTS.push({
+  group:'J', id:'J5', title:'Slim icon-only bar, 44 dp tall, pinned to the bottom edge',
+  path:'Tap an icon: Edit is a small cream pill; Duplicate, Delete and ••• are round icon buttons. Nothing selected → Add and Tools icons.',
+  fixes:'Text labels make each pill about 90 dp wide and 48 dp tall. Icons only cut the bar to 44 dp and drop to one row at the bottom edge.',
+  states:'Two frames: selected (Edit, Duplicate, Delete, •••) and no selection (Add, Tools). Band 134 → 826 dp: 692 dp, 77 %.',
+  risks:'Icons alone are less clear: keep a 48 dp touch target around each 44 dp button and add content descriptions. Add and Tools need clear icons (+ and pencil).',
+  phones:[
+    {cap:'J5 · selected · icon bar', html: pickJ5(true)},
+    {cap:'J5 · no selection · Add / Tools icons', html: pickJ5(false)}
+  ]
+});
+
+VARIANTS.push({
+  group:'J', id:'J6', title:'Combined: J1 + J3 + J4 in one phone — one top row, actions in a bottom-edge bar',
+  path:'Compare the three options stacked: tap a layer → the bottom-edge bar shows Edit · Duplicate · Delete · •••; the top is one row (capsule + •••); the page pill is hidden for one page.',
+  fixes:'Shows how the options add up: J3 moves the band top to 76 dp, J1 removes the floating pill, J4 moves the bar to the bottom edge (12 dp). The band grows from 510 to 742 dp.',
+  states:'One frame, Grain text selected. Band 76 → 818 dp: 742 dp, 83 %. Mode capsule + ••• row, action bar at bottom 12, no floating pill, no page pill.',
+  risks:'This frame does not show the no-selection state: Add / Tools would take the same bottom-edge slot. J1 + J3 + J4 can also ship as three separate changes if you want to judge each one.',
+  phones:[{cap:'J6 · combined J1 + J3 + J4', html: pickJ6()}]
+});
+
+VARIANTS.push({
+  group:'L', id:'L5', title:'Light theme · canvas chrome: J0–J6',
+  path:'Same paths as J0–J6 on a light surface: compare the chrome levels and the combined frame.',
+  fixes:'The J options must read right in light theme: white pills and bars on the cream board, and a lavender dashed band.',
+  states:'J0 today, J1 selected and no selection, J2 at rest and touching, J3 one top row, J4 pills at the edge, J5 icon bar selected and no selection, J6 combined (J1 + J3 + J4). 10 frames.',
+  risks:'All options are shown until you tick one in J. Pills and bars turn white with a line border; the Delete icon uses #B3261E; the dashed band uses #6A4CC0 at 35–60 % opacity; the light band tag uses #6A4CC0.',
+  phones:[
+    {cap:'J0 · light', html: pickJ0({light:true})},
+    {cap:'J1 · light · selected', html: pickJ1(true, {light:true})},
+    {cap:'J1 · light · no selection', html: pickJ1(false, {light:true})},
+    {cap:'J2 · light · at rest', html: pickJ2(false, {light:true})},
+    {cap:'J2 · light · touching', html: pickJ2(true, {light:true})},
+    {cap:'J3 · light', html: pickJ3({light:true})},
+    {cap:'J4 · light', html: pickJ4({light:true})},
+    {cap:'J5 · light · selected', html: pickJ5(true, {light:true})},
+    {cap:'J5 · light · no selection', html: pickJ5(false, {light:true})},
+    {cap:'J6 · light · combined', html: pickJ6({light:true})}
+  ]
+});
+
+VARIANTS.push({
+  group:'R', id:'R5', title:'RTL mirror · canvas chrome: J0–J6',
+  path:'Same paths. The capsule and the board header anchor right; bars flow right to left: Edit at the right end, ••• at the left, Add at the right; the finger and handle mirror.',
+  fixes:'These bars hold the main editing actions; each one must flip its order and padding in RTL.',
+  states:'J0 today (capsule at the right, selection pill mirrored), J1 selected and no selection (Edit at the right), J2 at rest and touching (finger at the left), J3 one top row (••• at the left), J4 pills at the edge (Add at the right), J5 icon bar, J6 combined. 10 frames.',
+  risks:'The band tag stays in LTR at the left as an annotation. The mode capsule keeps the brand at the right with the RTL margin rule. The bottom-edge bar must respect the home inset on both sides.',
+  phones:[
+    {cap:'J0 · RTL', html: pickJ0({rtl:true})},
+    {cap:'J1 · RTL · selected', html: pickJ1(true, {rtl:true})},
+    {cap:'J1 · RTL · no selection', html: pickJ1(false, {rtl:true})},
+    {cap:'J2 · RTL · at rest', html: pickJ2(false, {rtl:true})},
+    {cap:'J2 · RTL · touching', html: pickJ2(true, {rtl:true})},
+    {cap:'J3 · RTL', html: pickJ3({rtl:true})},
+    {cap:'J4 · RTL', html: pickJ4({rtl:true})},
+    {cap:'J5 · RTL · selected', html: pickJ5(true, {rtl:true})},
+    {cap:'J5 · RTL · no selection', html: pickJ5(false, {rtl:true})},
+    {cap:'J6 · RTL · combined', html: pickJ6({rtl:true})}
+  ]
+});
+
 (function render(){
   const root = document.getElementById('gallery');
   const tabsEl = document.getElementById('tabs');
@@ -1722,8 +1908,8 @@ VARIANTS.push({
   } catch (e) { console.warn('Picks could not be loaded from this browser; default picks are used:', e.message); Object.keys(picked).forEach(k => delete picked[k]); pickDefault(); }
   const save = () => { try { localStorage.setItem(PKEY, JSON.stringify(picked)); } catch (e) { console.warn('Picks are kept for this page load only:', e.message); } };
 
-  tabsEl.innerHTML = `<button type="button" role="tab" data-tab="index" aria-controls="pane-index" aria-selected="true" class="on"><b>Index</b> all variants</button>` +
-    gv.map(g => `<button type="button" role="tab" data-tab="${g.k}" aria-controls="pane-${g.k}" aria-selected="false"><b>${g.k}</b> ${g.name} <span>· ${VARIANTS.filter(v => v.group === g.k).length}</span><i class="tickmark" hidden></i></button>`).join('');
+  tabsEl.innerHTML = `<button type="button" role="tab" data-tab="index" aria-controls="pane-index" aria-selected="true" class="on"><b>Index</b> <em class="tn">all variants</em></button>` +
+    gv.map(g => `<button type="button" role="tab" data-tab="${g.k}" aria-controls="pane-${g.k}" aria-selected="false"><b>${g.k}</b> <em class="tn">${g.name}</em> <span>· ${VARIANTS.filter(v => v.group === g.k).length}</span><i class="tickmark" hidden></i></button>`).join('');
   picksEl.innerHTML = `<b class="lbl">My picks</b><span id="pcount"></span>` +
     gv.map(g => `<button type="button" class="pchip" data-tab="${g.k}"></button>`).join('') +
     `<span class="sp"></span><button type="button" class="pbtn" id="copy-picks">Copy picks</button><button type="button" class="pbtn" id="clear-picks">Clear</button><input class="picktext" id="picktext" readonly aria-label="Picks text">`;
