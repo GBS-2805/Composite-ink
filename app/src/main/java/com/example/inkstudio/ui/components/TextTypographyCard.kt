@@ -27,8 +27,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -54,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.TypographyMath
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.sheets.SheetSlider
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.StudioFonts
@@ -468,8 +467,10 @@ fun TextTypographyCard(
 
         // Font size slider
         SliderHeader("FONT SIZE", "${node.fontSize.roundToInt()} px", ink, muted)
-        Slider(
+        SheetSlider(
             value = node.fontSize.coerceIn(10f, 96f),
+            min = 10f,
+            max = 96f,
             onValueChange = { v ->
                 val rounded = v.roundToInt()
                 if (rounded != lastSizeTick) {
@@ -478,9 +479,10 @@ fun TextTypographyCard(
                 }
                 onUpdateNode(false) { n -> n.copy(fontSize = rounded.toFloat()) }
             },
-            valueRange = 10f..96f,
-            modifier = Modifier.fillMaxWidth().testTag("type_size_slider"),
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = outline)
+            trackColor = outline,
+            accent = accent,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("type_size_slider")
         )
 
         // Line height slider
@@ -490,29 +492,35 @@ fun TextTypographyCard(
             ink,
             muted
         )
-        Slider(
+        SheetSlider(
             value = node.lineHeightMultiplier.coerceIn(0.85f, 2.4f),
+            min = 0.85f,
+            max = 2.4f,
             onValueChange = { v ->
                 val snapped = (v * 20f).roundToInt() / 20f
                 onUpdateNode(false) { n -> n.copy(lineHeightMultiplier = snapped) }
             },
-            valueRange = 0.85f..2.4f,
-            modifier = Modifier.fillMaxWidth().testTag("type_line_height_slider"),
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = outline)
+            trackColor = outline,
+            accent = accent,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("type_line_height_slider")
         )
 
         // Letter spacing slider
         val lsDisplay = if (node.letterSpacingEm == 0f) "Auto" else String.format(Locale.US, "%+.2fem", node.letterSpacingEm)
         SliderHeader("LETTER SPACING", lsDisplay, ink, muted)
-        Slider(
+        SheetSlider(
             value = node.letterSpacingEm.coerceIn(-0.08f, 0.30f),
+            min = -0.08f,
+            max = 0.30f,
             onValueChange = { v ->
                 val snapped = (v * 100f).roundToInt() / 100f
                 onUpdateNode(false) { n -> n.copy(letterSpacingEm = snapped) }
             },
-            valueRange = -0.08f..0.30f,
-            modifier = Modifier.fillMaxWidth().testTag("type_letter_spacing_slider"),
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = outline)
+            trackColor = outline,
+            accent = accent,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("type_letter_spacing_slider")
         )
 
         // Contrast & recent colors

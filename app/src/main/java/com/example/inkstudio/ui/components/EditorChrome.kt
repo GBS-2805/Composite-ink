@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,10 +75,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -271,6 +274,13 @@ fun SelectionActionBar(
     onToggleNudgePad: (() -> Unit)? = null,
     onOpenRepeat: (() -> Unit)? = null,
     leadLabel: String? = null,
+    // E6 Smart 3: one selected block shows Edit + one type action + Delete + More.
+    singleSelection: Boolean = false,
+    /** B9: right-hand layout puts the Edit pill at the right end of the Smart 3 bar. */
+    editOnRight: Boolean = false,
+    smartSecondLabel: String? = null,
+    smartSecondIcon: ImageVector? = null,
+    onSmartSecond: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var moreOpen by remember { mutableStateOf(false) }
@@ -279,8 +289,178 @@ fun SelectionActionBar(
     val line = MaterialTheme.colorScheme.outline
     val ink = MaterialTheme.colorScheme.onSurface
     val error = MaterialTheme.colorScheme.error
-    Box(modifier = modifier.fillMaxSize()) {
+
+    // E6: Smart 3 row and its full action list under More.
+    @Composable
+    fun BoxScope.SmartRow() {
+        val itemText: @Composable (String, Color) -> Unit = { label, tint ->
+            Text(label, fontFamily = Jakarta, fontSize = 12.sp, color = tint, maxLines = 1)
+        }
         Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(surface.copy(alpha = 0.97f))
+                .border(1.dp, line, RoundedCornerShape(26.dp))
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .testTag("selection_action_bar"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 1. Edit (cream pill).
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(onClick = onEdit)
+                    .semantics { contentDescription = "Edit selection" }
+                    .testTag("sel_action_edit")
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    text = "Edit",
+                    fontFamily = Jakarta,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1
+                )
+            }
+            // 2. Type-specific second action (Blend / Photo), fallback Copy.
+            val secondLabel = smartSecondLabel ?: "Copy"
+            val secondIcon = smartSecondIcon ?: Icons.Rounded.ContentCopy
+            val secondAction = onSmartSecond ?: onDuplicate
+            val secondTag = if (onSmartSecond != null) "sel_action_smart" else "sel_action_duplicate"
+            val secondDesc = if (onSmartSecond != null) "$secondLabel selection" else "Duplicate selection"
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(onClick = secondAction)
+                    .semantics { contentDescription = secondDesc }
+                    .testTag(secondTag)
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(secondIcon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    text = secondLabel,
+                    fontFamily = Jakarta,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink,
+                    maxLines = 1
+                )
+            }
+            // 3. Delete (red).
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(onClick = onDelete)
+                    .semantics { contentDescription = "Delete selection" }
+                    .testTag("sel_action_delete")
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = error, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    text = "Delete",
+                    fontFamily = Jakarta,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = error,
+                    maxLines = 1
+                )
+            }
+            // 4. More: the full list.
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable { moreOpen = !moreOpen }
+                        .semantics { contentDescription = "More selection actions" }
+                        .testTag("sel_action_more"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(
+                    expanded = moreOpen,
+                    onDismissRequest = { moreOpen = false },
+                    containerColor = surface,
+                    modifier = Modifier.testTag("selection_more_menu")
+                ) {
+                    if (liveBlockFit == "board" && onFitBlock != null) {
+                        DropdownMenuItem(text = { itemText("Fit block to board", ink) }, onClick = { moreOpen = false; onFitBlock() }, modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                    if (liveBlockFit == "compact" && onFitBlock != null) {
+                        DropdownMenuItem(text = { itemText("Fit block content", ink) }, onClick = { moreOpen = false; onFitBlock() }, modifier = Modifier.heightIn(min = 48.dp))
+                        if (onFillBlock != null) {
+                            DropdownMenuItem(text = { itemText("Fill board width", ink) }, onClick = { moreOpen = false; onFillBlock() }, modifier = Modifier.heightIn(min = 48.dp))
+                        }
+                    }
+                    if (onOpenRepeat != null) {
+                        DropdownMenuItem(text = { itemText("Repeat", ink) }, onClick = { moreOpen = false; onOpenRepeat() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_repeat"))
+                    }
+                    if (onPickFill != null) {
+                        DropdownMenuItem(text = { itemText("Color", ink) }, onClick = { moreOpen = false; showFillPicker = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_color"))
+                    }
+                    if (onCycleOpacity != null && currentOpacity != null) {
+                        val pct = Math.round(currentOpacity * 100f)
+                        DropdownMenuItem(text = { itemText("Fade · $pct%", ink) }, onClick = { moreOpen = false; onCycleOpacity() }, modifier = Modifier.heightIn(min = 48.dp))
+                        if (onSetOpacity != null) {
+                            DropdownMenuItem(text = { itemText("Opacity 100%", ink) }, onClick = { moreOpen = false; onSetOpacity(1f) }, modifier = Modifier.heightIn(min = 48.dp))
+                        }
+                    }
+                    if (onToggleNudgePad != null) {
+                        DropdownMenuItem(text = { itemText(if (nudgePadActive) "Hide nudge pad" else "Nudge pad", ink) }, onClick = { moreOpen = false; onToggleNudgePad() }, modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                    DropdownMenuItem(text = { itemText("Copy", ink) }, onClick = { moreOpen = false; onDuplicate() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_action_duplicate"))
+                    if (canGroup) {
+                        DropdownMenuItem(text = { itemText("Group", ink) }, onClick = { moreOpen = false; onGroup() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_group"))
+                    }
+                    if (canUngroup) {
+                        DropdownMenuItem(text = { itemText("Ungroup", ink) }, onClick = { moreOpen = false; onUngroup() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_ungroup"))
+                    }
+                    DropdownMenuItem(text = { itemText("Arrange in Layers", ink) }, onClick = { moreOpen = false; onOpenLayers() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_layers"))
+                    if (onCopyStyle != null) {
+                        DropdownMenuItem(text = { itemText("Copy style", ink) }, onClick = { moreOpen = false; onCopyStyle() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_copy_style"))
+                    }
+                    if (hasCopiedStyle && onPasteStyle != null) {
+                        DropdownMenuItem(text = { itemText("Paste style", ink) }, onClick = { moreOpen = false; onPasteStyle() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_paste_style"))
+                    }
+                    DropdownMenuItem(text = { itemText("Frame options", ink) }, onClick = { moreOpen = false; onOpenFrame() }, modifier = Modifier.heightIn(min = 48.dp).testTag("sel_more_frame"))
+                }
+            }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (singleSelection) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    if (editOnRight) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+            ) {
+                SmartRow()
+            }
+        } else Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -680,6 +860,7 @@ private fun SelectionActionItem(
             fontWeight = FontWeight.SemiBold,
             color = ink,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
     }

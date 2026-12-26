@@ -1083,6 +1083,161 @@ object CanvasRenderer {
         }
     }
 
+    /**
+     * I5: block state visuals drawn over the board. Called in world space (after the viewport
+     * transform), so sizes use [worldPerDp] (density / renderScale) to stay dp-sized on screen.
+     *
+     * - linked: lavender pill with a chain glyph at the top-right.
+     * - wrapped: cream pill with a wrap glyph at the top-left.
+     * - preflight: red dashed outline around the frame and a red alert pill at the top-right.
+     */
+    fun DrawScope.drawBlockStateVisuals(
+        nodes: List<SceneNode>,
+        artboardId: String,
+        oversetIds: Set<String>,
+        themeDark: Boolean,
+        worldPerDp: Float
+    ) {
+        val u = max(0.01f, worldPerDp)
+        val linkedBg = if (themeDark) Color(0xFFCBB6EE) else Color(0xFF6A4CC0)
+        val linkedInk = if (themeDark) Color(0xFF0B0B0E) else Color(0xFFF7F4EC)
+        val wrappedBg = if (themeDark) Color(0xFFF1EBDD) else Color(0xFF232128)
+        val wrappedInk = if (themeDark) Color(0xFF0B0B0E) else Color(0xFFF7F4EC)
+        val errorColor = if (themeDark) Color(0xFFFF9C8C) else Color(0xFFB3261E)
+        val errorInk = if (themeDark) Color(0xFF2B0D0A) else Color.White
+        val badgeW = 30f * u
+        val badgeH = 20f * u
+        val gap = 4f * u
+        nodes.forEach { node ->
+            if (!node.visible) return@forEach
+            if (node.artboardId.ifBlank { artboardId } != artboardId) return@forEach
+            val state = BlockStateVisual.of(node, overset = node.id in oversetIds)
+            if (!state.any) return@forEach
+            val x = node.x
+            val y = node.y
+            val w = max(2f, node.width)
+            val h = max(2f, node.height)
+            if (state.preflight) {
+                val inset = 3f * u
+                val radius = min(node.cornerRadius, 16f).coerceAtLeast(0f) + inset
+                drawRoundRect(
+                    color = errorColor,
+                    topLeft = Offset(x - inset, y - inset),
+                    size = Size(w + inset * 2f, h + inset * 2f),
+                    cornerRadius = CornerRadius(radius, radius),
+                    style = Stroke(
+                        width = 2f * u,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f * u, 5f * u), 0f)
+                    )
+                )
+            }
+            if (state.linked) {
+                drawStateBadge(
+                    left = x + w - gap - badgeW,
+                    top = y + gap,
+                    w = badgeW,
+                    h = badgeH,
+                    u = u,
+                    bg = linkedBg,
+                    ink = linkedInk,
+                    glyph = StateBadgeGlyph.LINK
+                )
+            }
+            if (state.preflight) {
+                val slotX = x + w - gap - badgeW - (if (state.linked) badgeW + gap else 0f)
+                drawStateBadge(
+                    left = slotX,
+                    top = y + gap,
+                    w = badgeW,
+                    h = badgeH,
+                    u = u,
+                    bg = errorColor,
+                    ink = errorInk,
+                    glyph = StateBadgeGlyph.ALERT
+                )
+            }
+            if (state.wrapped) {
+                drawStateBadge(
+                    left = x + gap,
+                    top = y + gap,
+                    w = badgeW,
+                    h = badgeH,
+                    u = u,
+                    bg = wrappedBg,
+                    ink = wrappedInk,
+                    glyph = StateBadgeGlyph.WRAP
+                )
+            }
+        }
+    }
+
+    private enum class StateBadgeGlyph { LINK, WRAP, ALERT }
+
+    private fun DrawScope.drawStateBadge(
+        left: Float,
+        top: Float,
+        w: Float,
+        h: Float,
+        u: Float,
+        bg: Color,
+        ink: Color,
+        glyph: StateBadgeGlyph
+    ) {
+        val r = h / 2f
+        // Soft shadow so the badge reads over any block fill.
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.28f),
+            topLeft = Offset(left, top + 1.5f * u),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(r, r)
+        )
+        drawRoundRect(
+            color = bg,
+            topLeft = Offset(left, top),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(r, r)
+        )
+        val cx = left + w / 2f
+        val cy = top + h / 2f
+        val stroke = 1.6f * u
+        when (glyph) {
+            StateBadgeGlyph.LINK -> {
+                // Two interlocked rounded links, like a chain.
+                val linkW = 7.5f * u
+                val linkH = 5f * u
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(cx - 6.2f * u, cy - linkH / 2f),
+                    size = Size(linkW, linkH),
+                    cornerRadius = CornerRadius(linkH / 2f, linkH / 2f),
+                    style = Stroke(stroke)
+                )
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(cx - 1.3f * u, cy - linkH / 2f),
+                    size = Size(linkW, linkH),
+                    cornerRadius = CornerRadius(linkH / 2f, linkH / 2f),
+                    style = Stroke(stroke)
+                )
+            }
+            StateBadgeGlyph.WRAP -> {
+                // Three text lines with a return arrow: text flowing around the shape.
+                val l = cx - 6f * u
+                val rr = cx + 4.2f * u
+                drawLine(ink, Offset(l, cy - 3.6f * u), Offset(rr, cy - 3.6f * u), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(l, cy), Offset(rr, cy), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(l, cy + 3.6f * u), Offset(cx, cy + 3.6f * u), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(rr, cy + 3.6f * u), Offset(rr, cy + 1.0f * u), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(rr - 2.2f * u, cy + 2.0f * u), Offset(rr, cy), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(rr + 2.2f * u, cy + 2.0f * u), Offset(rr, cy), stroke, StrokeCap.Round)
+            }
+            StateBadgeGlyph.ALERT -> {
+                drawLine(ink, Offset(cx, cy - 4.6f * u), Offset(cx, cy + 0.6f * u), 2.2f * u, StrokeCap.Round)
+                drawCircle(ink, radius = 1.35f * u, center = Offset(cx, cy + 3.9f * u))
+            }
+        }
+    }
+
     /** Phase D: small draggable corner dots on the single selected shape (48 dp touch targets). */
     fun DrawScope.drawCornerDots(node: SceneNode, zoom: Float, accent: Color, activeIndex: Int = -1) {
         val z = max(0.05f, zoom)

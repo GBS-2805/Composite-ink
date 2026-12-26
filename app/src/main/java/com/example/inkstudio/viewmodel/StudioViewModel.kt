@@ -3403,6 +3403,45 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(nodes = next) }
     }
 
+    /** G3: the whole grip drag is one undo step. */
+    private var layerDragBase: List<SceneNode>? = null
+
+    fun beginLayerDrag(nodeId: String) {
+        layerDragBase = _uiState.value.nodes
+    }
+
+    /** Live reorder while the grip is held; no undo step is pushed until the drop. */
+    fun moveLayerByDuringDrag(nodeId: String, delta: Int) {
+        val s = _uiState.value
+        val visibleTopFirst = s.nodes
+            .filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+            .map { it.id }
+            .asReversed()
+        val next = LayerTree.moveBy(s.nodes, visibleTopFirst, nodeId, delta)
+        if (next == s.nodes) return
+        if (layerDragBase == null) pushSnapshot()
+        _uiState.update { it.copy(nodes = next, canUndo = true, canRedo = false) }
+    }
+
+    /** Ends a grip drag: pushes the pre-drag order once and announces the new place. */
+    fun endLayerDrag(nodeId: String) {
+        val base = layerDragBase ?: return
+        layerDragBase = null
+        val cur = _uiState.value
+        if (cur.nodes == base) return
+        undoStack.addLast(EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        val topFirst = cur.nodes
+            .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
+            .map { it.id }
+            .asReversed()
+        val moved = cur.nodes.firstOrNull { it.id == nodeId }
+        val pos = topFirst.indexOf(nodeId)
+        if (moved != null && pos >= 0) announce("Moved ${moved.name} to ${pos + 1} of ${topFirst.size}")
+        _uiState.update { it.copy(canUndo = true, canRedo = false) }
+    }
+
     /**
      * Phase H3: drag a layer onto a group row. Moves the layer into that group,
      * expands the group and counts as one undo step. No-op when it is already inside.

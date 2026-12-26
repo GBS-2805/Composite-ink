@@ -4,9 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -311,6 +308,7 @@ private fun CornerRadiusSlider(
     modifier: Modifier = Modifier
 ) {
     val latest by rememberUpdatedState(onWhole)
+    val latestValue by rememberUpdatedState(value)
     val maxRef by rememberUpdatedState(max)
     Box(modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -342,22 +340,22 @@ private fun CornerRadiusSlider(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(max) {
-                    awaitEachGesture {
-                        var first = true
-                        fun update(x: Float) {
-                            val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            val whole = (f * maxRef).roundToInt().toFloat()
-                            latest(whole, first)
-                            first = false
-                        }
-                        val down = awaitFirstDown()
-                        update(down.position.x)
-                        down.consume()
-                        drag(down.id) { change ->
-                            update(change.position.x)
-                            change.consume()
-                        }
-                    }
+                    var first = true
+                    val r = 8.dp.toPx()
+                    sheetSliderGestures(
+                        min = 0f,
+                        max = maxRef,
+                        thumbX = { v, w ->
+                            val x0 = r
+                            val x1 = (w - r).coerceAtLeast(x0 + 0.5f)
+                            x0 + (x1 - x0) * (v / maxRef.coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+                        },
+                        valueAtX = { x, w -> ((x / w.coerceAtLeast(1f)).coerceIn(0f, 1f) * maxRef).roundToInt().toFloat() },
+                        hitRadiusPx = r + 12.dp.toPx(),
+                        currentValue = { latestValue },
+                        onValueChange = { whole -> latest(whole, first); first = false },
+                        onValueChangeFinished = { first = true }
+                    )
                 }
         )
     }
@@ -509,6 +507,7 @@ private fun PhaseDUnitSlider(
     modifier: Modifier = Modifier
 ) {
     val latest by rememberUpdatedState(onWhole)
+    val latestValue by rememberUpdatedState(value)
     Box(modifier = modifier.semantics { contentDescription = a11y }) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cy = size.height / 2f
@@ -535,19 +534,22 @@ private fun PhaseDUnitSlider(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(min, max) {
-                    awaitEachGesture {
-                        var first = true
-                        fun update(x: Float) {
-                            val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            val whole = (min + f * (max - min)).roundToInt().toFloat()
-                            latest(whole, first)
-                            first = false
-                        }
-                        val down = awaitFirstDown()
-                        update(down.position.x)
-                        down.consume()
-                        drag(down.id) { change -> update(change.position.x); change.consume() }
-                    }
+                    var first = true
+                    val r = 8.dp.toPx()
+                    sheetSliderGestures(
+                        min = min,
+                        max = max,
+                        thumbX = { v, w ->
+                            val x0 = r
+                            val x1 = (w - r).coerceAtLeast(x0 + 0.5f)
+                            x0 + (x1 - x0) * ((v - min) / (max - min).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+                        },
+                        valueAtX = { x, w -> (min + (x / w.coerceAtLeast(1f)).coerceIn(0f, 1f) * (max - min)).roundToInt().toFloat() },
+                        hitRadiusPx = r + 12.dp.toPx(),
+                        currentValue = { latestValue },
+                        onValueChange = { whole -> latest(whole, first); first = false },
+                        onValueChangeFinished = { first = true }
+                    )
                 }
         )
     }

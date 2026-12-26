@@ -202,6 +202,8 @@ fun VectorCanvasView(
     onOpenEditSheet: () -> Unit,
     onLongPressEmpty: (Float, Float) -> Unit = { _, _ -> },
     onLongPressSelection: (Float, Float) -> Unit = { _, _ -> },
+    /** A6: long-press on a block opens the contextual chip row (id, touch x, touch y in canvas px). */
+    onBlockContextMenu: ((String, Float, Float) -> Unit)? = null,
     onToggleSelection: (List<String>, Boolean) -> Unit = { _, _ -> },
     onDuplicateSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
@@ -244,6 +246,10 @@ fun VectorCanvasView(
         }
         storyFlowCache.flows(stories, state.nodes)
     }
+    // I5: ids of frames whose story text does not fit (preflight error).
+    val oversetFrameIds by androidx.compose.runtime.derivedStateOf {
+        storyFlows.values.filter { it.isOverset }.mapNotNull { it.oversetFrameId }.toSet()
+    }
     val density = LocalDensity.current
     val latestState by rememberUpdatedState(state)
     val latestOnViewportChange by rememberUpdatedState(onViewportChange)
@@ -282,6 +288,7 @@ fun VectorCanvasView(
     val latestOnOpenEditSheet by rememberUpdatedState(onOpenEditSheet)
     val latestOnLongPressEmpty by rememberUpdatedState(onLongPressEmpty)
     val latestOnLongPressSelection by rememberUpdatedState(onLongPressSelection)
+    val latestOnBlockContextMenu by rememberUpdatedState(onBlockContextMenu)
     val latestOnToggleSelection by rememberUpdatedState(onToggleSelection)
     val latestOnBlockEngineState by rememberUpdatedState(onBlockEngineState)
     val latestOnEnterAtomMode by rememberUpdatedState(onEnterAtomMode)
@@ -299,6 +306,9 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
+    // A6: long-press on a block opens the contextual chip row when a listener is set.
+    gestureMachine.blockContextMenuEnabled = onBlockContextMenu != null
+    gestureMachine.onBlockContextMenu = { id, x, y -> latestOnBlockContextMenu?.invoke(id, x, y) }
     val haptic = rememberGatedHaptic()
     var lastRotationSnapStep by remember { mutableStateOf<Int?>(null) }
     var marqueeRect by remember { mutableStateOf<Rect?>(null) }
@@ -1683,6 +1693,27 @@ fun VectorCanvasView(
                         if (dotNode != null) {
                             drawCornerDots(dotNode, zoom, selAccent, state.cornerActiveIndex)
                         }
+                    }
+                }
+                // I5: block state visuals (linked / wrapped / preflight) sit over the board.
+                if (state.nodes.isNotEmpty() && renderScale > 0.01f) {
+                    withTransform({
+                        translate(left = originX, top = originY)
+                        scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
+                        if (abs(state.viewport.rotation) > 0.01f) {
+                            rotate(
+                                degrees = state.viewport.rotation,
+                                pivot = Offset(boardCenterX, boardCenterY)
+                            )
+                        }
+                    }) {
+                        drawBlockStateVisuals(
+                            nodes = state.nodes,
+                            artboardId = state.activeArtboardId,
+                            oversetIds = oversetFrameIds,
+                            themeDark = state.themeDark,
+                            worldPerDp = densityScale / renderScale
+                        )
                     }
                 }
             }

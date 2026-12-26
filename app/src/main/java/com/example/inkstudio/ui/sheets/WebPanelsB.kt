@@ -2400,6 +2400,29 @@ internal fun WebSettingsTab(
             )
         }
 
+        // B9: controls side (left / right hand).
+        var controlsSide by com.example.inkstudio.ui.components.rememberControlsSide()
+        WebLiSec("CONTROLS SIDE", controlsSide.name, pal)
+        Column(
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = "Put the Edit pill on the side of your thumb.",
+                fontFamily = Jakarta,
+                fontSize = 11.sp,
+                color = pal.muted
+            )
+            Spacer(Modifier.height(8.dp))
+            com.example.inkstudio.ui.components.ControlsSideToggle(
+                dark = state.themeDark,
+                side = controlsSide,
+                onChange = {
+                    controlsSide = it
+                    vm.announce("Controls on the ${it.name.lowercase()} side")
+                }
+            )
+        }
+
         // Mockup 24: Editing (Snap to guides, Haptics).
         WebLiSec("EDITING", if (haptics) "HAPTICS ON" else "HAPTICS OFF", pal)
         Column(
@@ -2568,17 +2591,16 @@ private fun WheelSettingSlider(
             Text(label, fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
             Text(valueText, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = pal.muted)
         }
-        androidx.compose.material3.Slider(
+        SheetSlider(
             value = value,
+            min = range.start,
+            max = range.endInclusive,
             onValueChange = onChange,
-            valueRange = range,
             steps = steps,
-            modifier = Modifier.fillMaxWidth().height(28.dp).testTag(tag),
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = pal.ink,
-                activeTrackColor = pal.ink,
-                inactiveTrackColor = pal.line
-            )
+            trackColor = pal.line,
+            accent = pal.ink,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(tag)
         )
     }
 }
