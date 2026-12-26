@@ -286,21 +286,23 @@ private fun ModeCapsuleTab(
     activeInk: Color,
     muted: Color,
     tag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .height(38.dp)
             .clip(RoundedCornerShape(19.dp))
             .background(if (active) activeBg else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 8.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
@@ -308,13 +310,15 @@ private fun ModeCapsuleTab(
                 tint = if (active) activeInk else muted,
                 modifier = Modifier.size(16.dp)
             )
-            Text(
+            Spacer(Modifier.width(5.dp))
+            FitText(
                 text = label,
                 fontFamily = Jakarta,
                 fontSize = 13.5.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (active) activeInk else muted,
-                maxLines = 1
+                minFontSize = 6.sp,
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
     }
@@ -372,7 +376,7 @@ fun SiteChromeBar(
             ) {
                 Row(
                     modifier = Modifier
-                        .weight(1f, fill = false)
+                        .weight(1.25f)
                         .height(38.dp)
                         .clip(RoundedCornerShape(19.dp))
                         .clickable(onClick = onWordmarkClick)
@@ -386,15 +390,15 @@ fun SiteChromeBar(
                             .background(accent, CircleShape)
                     )
                     Spacer(Modifier.width(7.dp))
-                    Text(
+                    FitText(
                         text = "Ink Studio",
                         fontFamily = Jakarta,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.15).sp,
                         color = ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minFontSize = 6.sp,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 ModeCapsuleTab(
@@ -405,7 +409,8 @@ fun SiteChromeBar(
                     activeInk = activeInk,
                     muted = muted,
                     tag = "site_tab_studio",
-                    onClick = onStudioClick
+                    onClick = onStudioClick,
+                    modifier = Modifier.weight(1f)
                 )
                 ModeCapsuleTab(
                     label = "Explore",
@@ -415,7 +420,8 @@ fun SiteChromeBar(
                     activeInk = activeInk,
                     muted = muted,
                     tag = "site_tab_explore",
-                    onClick = onExploreClick
+                    onClick = onExploreClick,
+                    modifier = Modifier.weight(1f)
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -519,7 +525,7 @@ fun BoardPhoneHeader(
                 .testTag("artboard_menu_button"),
             contentAlignment = Alignment.CenterStart
         ) {
-            Text(
+            FitText(
                 text = state.artboard.name,
                 fontFamily = Jakarta,
                 fontSize = 15.sp,
@@ -527,9 +533,8 @@ fun BoardPhoneHeader(
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.145.sp,
                 color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
+                minFontSize = 7.sp,
+                modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

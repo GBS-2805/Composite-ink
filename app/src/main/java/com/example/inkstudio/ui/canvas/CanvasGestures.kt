@@ -721,6 +721,8 @@ class CanvasGestureMachine {
     private val touchRouter = GestureRouter()
     private var routerActive = false
     private var routerPanBase: CanvasViewport? = null
+    // Screen dp point where the pan actually starts (just past the touch slop).
+    private var routerPanAnchorScreen: CanvasPoint? = null
     private var routerPanX = 0f
     private var routerPanY = 0f
     private var routerDragBase: List<SceneNode>? = null
@@ -786,9 +788,10 @@ class CanvasGestureMachine {
                     val ids = routerDragIds.toSet()
                     if (ids.isNotEmpty()) actions += CanvasGestureAction.SetNodes(base, recordHistory = false)
                 }
-                val wp0 = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
+                // The router works in screen dp so a pan delta never depends on the
+                // (one frame behind) viewport state.
                 touchRouter.down(
-                    RouterTool.SELECT, wp0.x, wp0.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
+                    RouterTool.SELECT, p.x, p.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
                 )
                 beginRouterGesture()
             }
@@ -1220,7 +1223,7 @@ class CanvasGestureMachine {
             routerActive = true
             lastTap = TapRecord(time = 0L, x = 0f, y = 0f, nodeId = null)
             val raw = touchRouter.down(
-                RouterTool.SELECT, wp.x, wp.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
+                RouterTool.SELECT, p.x, p.y, pointerId, timeMs, routerNodes(ctx), ctx.selectedIds
             )
             return mapRouterActions(ctx, raw, p)
         }
@@ -1357,8 +1360,7 @@ class CanvasGestureMachine {
             val midX = (pts[0].x + pts[1].x) / 2f
             val midY = (pts[0].y + pts[1].y) / 2f
             if (routerActive) {
-                val wpPinch = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
-                touchRouter.move(wpPinch.x, wpPinch.y, pointerId, timeMs)
+                touchRouter.move(p.x, p.y, pointerId, timeMs)
             }
             val start = multiTouchStart!!
             val startZoom = safeZoom(start.viewport.zoom)
@@ -1381,8 +1383,33 @@ class CanvasGestureMachine {
         }
 
         if (routerActive) {
-            val wpR = canvasScreenToWorld(p, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
-            return mapRouterActions(ctx, touchRouter.move(wpR.x, wpR.y, pointerId, timeMs), p)
+            // Router coordinates are screen dp. Pan deltas come from the finger on
+            // screen, never from the viewport state, so they cannot feed back.
+            val raw = touchRouter.move(p.x, p.y, pointerId, timeMs)
+            val routing = touchRouter.routing
+            val panning = routing == "PAN" || (routing == "PINCH" && pointers.size == 1)
+            val actions = mapRouterActions(
+                ctx,
+                if (panning) raw.filterNot { it is RouterAction.PanBy } else raw,
+                p
+            ).toMutableList()
+            if (panning) {
+                val base = routerPanBase
+                val anchor = routerPanAnchorScreen
+                if (base == null || anchor == null) {
+                    // The slop just broke: start the pan here with no jump.
+                    routerPanBase = ctx.viewport
+                    routerPanAnchorScreen = p
+                } else {
+                    actions += CanvasGestureAction.SetViewport(
+                        base.copy(
+                            panX = base.panX + (p.x - anchor.x),
+                            panY = base.panY + (p.y - anchor.y)
+                        )
+                    )
+                }
+            }
+            return actions
         }
 
         val st = interaction
@@ -1747,8 +1774,7 @@ class CanvasGestureMachine {
         longPressHold = null
 
         if (routerActive) {
-            val wpU = canvasScreenToWorld(CanvasPoint(x, y), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight)
-            val raw = touchRouter.up(wpU.x, wpU.y, pointerId, timeMs)
+            val raw = touchRouter.up(x, y, pointerId, timeMs)
             val routed = mapRouterActions(ctx, raw, CanvasPoint(x, y)).toMutableList()
             routed += CanvasGestureAction.SetGuides(emptyList())
             if (pointers.isEmpty()) {
@@ -1933,6 +1959,7 @@ class CanvasGestureMachine {
 
     private fun beginRouterGesture() {
         routerPanBase = null
+        routerPanAnchorScreen = null
         routerPanX = 0f
         routerPanY = 0f
         routerDragBase = null
@@ -1977,9 +2004,17 @@ class CanvasGestureMachine {
         // Live step-and-repeat preview copies never take a touch: a drag on the
         // board always grabs the original and sets the offset.
         activeNodes(ctx).filter { it.visible && !it.locked && !it.id.startsWith("prev-") }.map { n ->
+            // Node bounds convert to screen dp, the space the router works in.
+            val bb = rotatedAabb(n)
+            val tl = canvasWorldToScreen(
+                CanvasPoint(bb.left, bb.top), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+            )
+            val br = canvasWorldToScreen(
+                CanvasPoint(bb.right, bb.bottom), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+            )
             RouterNode(
                 id = n.id,
-                bounds = rotatedAabb(n),
+                bounds = TouchBounds(tl.x, tl.y, br.x, br.y),
                 isText = n.type == NodeType.TEXT,
                 groupId = n.groupId
             )
@@ -2004,10 +2039,10 @@ class CanvasGestureMachine {
                     actions += CanvasGestureAction.Select(emptyList())
                 }
                 is RouterAction.PanBy -> {
+                    // Router coordinates are screen dp: one pan delta, applied once.
                     val base = routerPanBase ?: ctx.viewport.also { routerPanBase = it }
-                    // Router coordinates are world units; viewport pan is in screen dp.
-                    routerPanX += action.dxDp * zoom
-                    routerPanY += action.dyDp * zoom
+                    routerPanX += action.dxDp
+                    routerPanY += action.dyDp
                     actions += CanvasGestureAction.SetViewport(
                         base.copy(panX = base.panX + routerPanX, panY = base.panY + routerPanY)
                     )
@@ -2020,8 +2055,9 @@ class CanvasGestureMachine {
                         routerDy = 0f
                         routerHistoryRecorded = false
                     }
-                    routerDx += action.dxDp
-                    routerDy += action.dyDp
+                    // Router deltas are screen dp; node positions are world units.
+                    routerDx += action.dxDp / zoom
+                    routerDy += action.dyDp / zoom
                     val ids = routerDragIds.toSet()
                     val primary = base.firstOrNull { it.id in ids } ?: ctx.nodes.firstOrNull { it.id in ids }
                     var finalDx = routerDx
@@ -2066,8 +2102,14 @@ class CanvasGestureMachine {
                     if (rect == null) {
                         actions += CanvasGestureAction.SetMarquee(null)
                     } else {
-                        // The router works in world units, the same space as the marquee.
-                        actions += CanvasGestureAction.SetMarquee(CanvasRect(rect.left, rect.top, rect.right, rect.bottom))
+                        // The router works in screen dp; the marquee draws in world units.
+                        val tl = canvasScreenToWorld(
+                            CanvasPoint(rect.left, rect.top), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+                        )
+                        val br = canvasScreenToWorld(
+                            CanvasPoint(rect.right, rect.bottom), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+                        )
+                        actions += CanvasGestureAction.SetMarquee(CanvasRect(tl.x, tl.y, br.x, br.y))
                     }
                 }
                 RouterAction.MarqueeArmed -> Unit
