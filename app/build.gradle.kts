@@ -48,8 +48,8 @@ android {
         applicationId = "com.aistudio.inkstudio.mlabkx"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -62,6 +62,22 @@ android {
                 keyPassword = "android"
             }
         }
+        // Release signing comes from the environment, so no key or password lives in
+        // the repo. Without all four variables the release APK stays unsigned.
+        val storePath = System.getenv("INK_RELEASE_STORE_FILE")
+        val storePassword = System.getenv("INK_RELEASE_STORE_PASSWORD")
+        val keyAlias = System.getenv("INK_RELEASE_KEY_ALIAS")
+        val keyPassword = System.getenv("INK_RELEASE_KEY_PASSWORD")
+        if (!storePath.isNullOrBlank() && !storePassword.isNullOrBlank() &&
+            !keyAlias.isNullOrBlank() && !keyPassword.isNullOrBlank()
+        ) {
+            create("releaseConfig") {
+                storeFile = rootProject.file(storePath)
+                this.storePassword = storePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -71,7 +87,10 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            // R8 removes unused code and resources; the APK gets much smaller.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("releaseConfig")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
