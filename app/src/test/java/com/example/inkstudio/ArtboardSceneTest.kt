@@ -2,7 +2,9 @@ package com.example.inkstudio
 
 import com.example.inkstudio.data.ArtboardScene
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
 import org.junit.Assert.assertEquals
@@ -123,6 +125,35 @@ class ArtboardSceneTest {
         assertEquals(700f, bounds.height)
         assertEquals(982f, bounds.right)
         assertEquals(700f, bounds.bottom)
+    }
+
+    @Test
+    fun landingBoardRowsSlideInOnTime() {
+        val tokens = DesignTokens("Ink", "#EB631B", "#2563EB", "#F4EFE6", "#18181B", "#71717A", 12f, 8f)
+        val nodes = KitsRepository.createInitialScene(tokens)
+        val rowOne = nodes.first { it.name == "Row One Row" }
+        val rowTwo = nodes.first { it.name == "Row Two Row" }
+        val card = nodes.first { it.name == "Weekly report" }
+        // Delays are keyframe offsets now, not staggerMs (staggerMs x layer index).
+        assertEquals(0L, rowOne.staggerMs)
+        assertEquals(0L, rowTwo.staggerMs)
+        assertEquals(0L, card.staggerMs)
+
+        val i1 = nodes.indexOf(rowOne)
+        val i2 = nodes.indexOf(rowTwo)
+        val iCard = nodes.indexOf(card)
+        // At t = 0 each layer waits below its resting place.
+        assertEquals(rowOne.y + 14f, MotionEngine.evaluateNodeAtTime(rowOne, 0L, i1).y, 0.01f)
+        assertEquals(rowTwo.y + 14f, MotionEngine.evaluateNodeAtTime(rowTwo, 0L, i2).y, 0.01f)
+        assertEquals(card.y + 16f, MotionEngine.evaluateNodeAtTime(card, 0L, iCard).y, 0.01f)
+        // Row one holds until 200 ms and lands at 850 ms; row two holds until 250 ms and lands at 900 ms.
+        assertEquals(rowOne.y + 14f, MotionEngine.evaluateNodeAtTime(rowOne, 200L, i1).y, 0.01f)
+        assertEquals(rowOne.y, MotionEngine.evaluateNodeAtTime(rowOne, 850L, i1).y, 0.01f)
+        assertEquals(rowTwo.y + 14f, MotionEngine.evaluateNodeAtTime(rowTwo, 250L, i2).y, 0.01f)
+        assertEquals(rowTwo.y, MotionEngine.evaluateNodeAtTime(rowTwo, 900L, i2).y, 0.01f)
+        // Both rows rest at their places well inside the 2.4 s timeline.
+        assertEquals(rowOne.y, MotionEngine.evaluateNodeAtTime(rowOne, 2400L, i1).y, 0.01f)
+        assertEquals(rowTwo.y, MotionEngine.evaluateNodeAtTime(rowTwo, 2400L, i2).y, 0.01f)
     }
 
     @Test

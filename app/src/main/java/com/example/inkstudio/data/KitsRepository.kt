@@ -537,10 +537,13 @@ object KitsRepository {
             cx = 0.36f, cy = 0.3f, radius = 0.78f
         )
         fun amberFill() = FillValue(solidHex = "#F59E0B", radial = amberRadial)
-        fun slideIn(from: Float, to: Float) = mapOf(
+        // The delay is a keyframe offset, not staggerMs: staggerMs is multiplied by the
+        // layer index on this board (41 layers), so 200/250 ms became 4.6/6.8 s and the
+        // rows never reached their resting place inside the 2.4 s timeline.
+        fun slideIn(from: Float, to: Float, delayMs: Long = 0L) = mapOf(
             KeyframeProperty.Y to listOf(
-                Keyframe(VectorMath.uid("kf"), 0L, from, EasingType.EXPO_OUT),
-                Keyframe(VectorMath.uid("kf"), 650L, to, EasingType.EXPO_OUT)
+                Keyframe(VectorMath.uid("kf"), delayMs, from, EasingType.EXPO_OUT),
+                Keyframe(VectorMath.uid("kf"), delayMs + 650L, to, EasingType.EXPO_OUT)
             )
         )
         val ink = "#F4F4F5"
@@ -599,30 +602,30 @@ object KitsRepository {
         )
         fun listRow(key: String, name: String, y: Float, title: String, meta: String, iconFill: FillValue, delay: Long): List<SceneNode> {
             // Each layer slides up from 14 px below its own resting Y, so the row moves as one piece.
-            fun slide(restY: Float) = slideIn(restY + 14f, restY)
+            fun slide(restY: Float) = slideIn(restY + 14f, restY, delay)
             return listOf(
                 SceneNode(
                     id = VectorMath.uid(key), name = "$name Row", type = NodeType.RECT,
                     x = 24f, y = y, width = 354f, height = 68f, cornerRadius = 18f,
                     fill = FillValue(surface), strokeHex = border, strokeWidth = 1.2f,
-                    keyframes = slide(y), staggerMs = delay
+                    keyframes = slide(y)
                 ),
                 SceneNode(
                     id = VectorMath.uid(key), name = "$name Icon", type = NodeType.RECT,
                     x = 38f, y = y + 14f, width = 40f, height = 40f, cornerRadius = 12f,
-                    fill = iconFill, keyframes = slide(y + 14f), staggerMs = delay
+                    fill = iconFill, keyframes = slide(y + 14f)
                 ),
                 SceneNode(
                     id = VectorMath.uid(key), name = "$name Title", type = NodeType.TEXT,
                     x = 92f, y = y + 12f, width = 230f, height = 20f, fill = FillValue(ink),
                     text = title, fontSize = 15f, fontWeight = 600,
-                    keyframes = slide(y + 12f), staggerMs = delay
+                    keyframes = slide(y + 12f)
                 ),
                 SceneNode(
                     id = VectorMath.uid(key), name = "$name Meta", type = NodeType.TEXT,
                     x = 92f, y = y + 34f, width = 230f, height = 16f, fill = FillValue(muted),
                     text = meta, fontSize = 12f, fontWeight = 400,
-                    keyframes = slide(y + 34f), staggerMs = delay
+                    keyframes = slide(y + 34f)
                 )
             )
         }
@@ -655,7 +658,7 @@ object KitsRepository {
                     strokeHex = border, strokeWidth = 1.25f, cornerRadius = 22f,
                     cardEyebrow = "THIS WEEK", cardTitle = "Weekly report",
                     cardSubtitle = "Your highlights, summarised every Monday morning.",
-                    cardAction = "View report ->", keyframes = slideIn(152f, 136f), staggerMs = 60L
+                    cardAction = "View report ->", keyframes = slideIn(152f, 136f, 60L)
                 ),
                 SceneNode(
                     id = VectorMath.uid("spark"), name = "Amber Spark", type = NodeType.STAR,
