@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +66,7 @@ import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.sheets.ColorPickTarget
 import com.example.inkstudio.ui.sheets.SheetColorPickerDialog
+import com.example.inkstudio.ui.sheets.SheetSlider
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -552,15 +552,19 @@ fun MultiSelectBatchCard(
             Text("OPACITY", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
             Text("${(opacityDraft * 100).roundToInt()}%", fontFamily = Mono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.ink)
         }
-        Slider(
+        SheetSlider(
             value = opacityDraft,
+            min = 0.1f,
+            max = 1f,
             onValueChange = { v ->
                 opacityDraft = v
                 onBatchOpacity(v, false)
             },
             onValueChangeFinished = { onBatchOpacity(opacityDraft, true) },
-            valueRange = 0.1f..1f,
-            modifier = Modifier.fillMaxWidth().testTag("batch_opacity_slider")
+            trackColor = colors.line,
+            accent = colors.accent,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("batch_opacity_slider")
         )
 
         // Batch Corner Radius
@@ -572,15 +576,19 @@ fun MultiSelectBatchCard(
             Text("CORNER RADIUS", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
             Text("${radiusDraft.roundToInt()}px", fontFamily = Mono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.ink)
         }
-        Slider(
+        SheetSlider(
             value = radiusDraft,
+            min = 0f,
+            max = 64f,
             onValueChange = { v ->
                 radiusDraft = v
                 onBatchRadius(v, false)
             },
             onValueChangeFinished = { onBatchRadius(radiusDraft, true) },
-            valueRange = 0f..64f,
-            modifier = Modifier.fillMaxWidth().testTag("batch_radius_slider")
+            trackColor = colors.line,
+            accent = colors.accent,
+            thumbRadius = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("batch_radius_slider")
         )
 
         // Quick Stroke chips

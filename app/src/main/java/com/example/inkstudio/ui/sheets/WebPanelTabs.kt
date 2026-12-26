@@ -8,9 +8,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -567,26 +565,29 @@ private fun WebRangeSlider(
     modifier: Modifier = Modifier
 ) {
     val fraction = ((value - min).toFloat() / (max - min).coerceAtLeast(1)).coerceIn(0f, 1f)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnChange by rememberUpdatedState(onChange)
     Canvas(
         modifier = modifier
             .pointerInput(min, max) {
-                fun update(x: Float) {
-                    val left = 1.2.dp.toPx()
-                    val right = (size.width - 3.4.dp.toPx()).coerceAtLeast(left + 1f)
-                    val r = 7.5.dp.toPx()
-                    val usable = (right - left - 2f * r).coerceAtLeast(1f)
-                    val f = ((x - left - r) / usable).coerceIn(0f, 1f)
-                    val next = min + (f * (max - min)).roundToInt()
-                    onChange(next.coerceIn(min, max))
+                val left = 1.2.dp.toPx()
+                val r = 7.5.dp.toPx()
+                fun usable(w: Float): Float {
+                    val right = (w - 3.4.dp.toPx()).coerceAtLeast(left + 1f)
+                    return (right - left - 2f * r).coerceAtLeast(1f)
                 }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    update(down.position.x)
-                    drag(down.id) { change ->
-                        update(change.position.x)
-                        change.consume()
+                sheetSliderGestures(
+                    min = min.toFloat(),
+                    max = max.toFloat(),
+                    thumbX = { v, w -> left + r + ((v - min) / (max - min).coerceAtLeast(1)).coerceIn(0f, 1f) * usable(w) },
+                    valueAtX = { x, w -> min + ((x - left - r) / usable(w)).coerceIn(0f, 1f) * (max - min) },
+                    hitRadiusPx = r + 12.dp.toPx(),
+                    currentValue = { latestValue.toFloat() },
+                    onValueChange = { raw ->
+                        val next = raw.roundToInt().coerceIn(min, max)
+                        if (next != latestValue) latestOnChange(next)
                     }
-                }
+                )
             }
             .testTag("polygon_range")
     ) {

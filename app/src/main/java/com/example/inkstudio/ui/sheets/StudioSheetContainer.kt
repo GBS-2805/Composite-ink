@@ -23,11 +23,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,15 +47,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.components.rememberGatedHaptic
+import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
+import kotlinx.coroutines.delay
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 
@@ -80,6 +89,53 @@ fun StudioSheetOverlay(
     } else {
         val pal = webSheetPalette(state.themeDark)
         val haptic = rememberGatedHaptic()
+        // I6: remember the sheet state per block (stop, tab, Edit scroll).
+        val memoryContext = LocalContext.current
+        val editScroll = rememberScrollState()
+        val singleId = if (state.selectedIds.size == 1) state.selectedIds[0] else null
+        val activeTabNow = state.activeSheet
+        var restoredFor by remember { mutableStateOf<String?>(null) }
+        var restoredPill by remember { mutableStateOf<String?>(null) }
+        val latestHeight by rememberUpdatedState(state.sheetHeightPercent)
+        val latestTab by rememberUpdatedState(activeTabNow)
+        LaunchedEffect(restoredPill) {
+            if (restoredPill != null) {
+                delay(2800)
+                restoredPill = null
+            }
+        }
+        // Restore once per open: saved stop, saved tab and saved Edit scroll.
+        LaunchedEffect(singleId, activeTabNow) {
+            val id = singleId ?: return@LaunchedEffect
+            val tab = activeTabNow ?: return@LaunchedEffect
+            if (restoredFor == id) return@LaunchedEffect
+            restoredFor = id
+            val rec = SheetMemory.load(memoryContext, id) ?: return@LaunchedEffect
+            if (tab != rec.tab) vm.openSheet(rec.tab)
+            vm.setSheetHeightPercent(rec.heightPercent)
+            if (rec.scrollPx > 0) {
+                for (i in 0 until 20) {
+                    delay(50)
+                    if (editScroll.maxValue > 0) {
+                        val target = rec.scrollPx.coerceAtMost(editScroll.maxValue)
+                        if (editScroll.value != target) editScroll.scrollTo(target)
+                        break
+                    }
+                }
+            }
+            val densityNow = memoryContext.applicationContext.resources.displayMetrics.density
+            restoredPill = sheetRestoredLabel(rec.heightPercent, sheetTabMemoryLabel(rec.tab), rec.scrollPx, densityNow)
+        }
+        // Save when the sheet closes, the selection changes or the node changes.
+        DisposableEffect(singleId) {
+            onDispose {
+                val id = singleId
+                val tab = latestTab
+                if (id != null && tab != null && restoredFor == id) {
+                    SheetMemory.save(memoryContext, id, SheetMemoryRecord(latestHeight, tab, editScroll.value))
+                }
+            }
+        }
         val currentPercent by rememberUpdatedState(state.sheetHeightPercent)
         var isDragging by remember { mutableStateOf(false) }
         var dragPercent by remember { mutableFloatStateOf(state.sheetHeightPercent) }
@@ -108,6 +164,20 @@ fun StudioSheetOverlay(
             // tap still closes the sheet through the canvas tap gesture.
             val sheetHeightPx = containerHeightPx * (animatedPercent / 100f).coerceIn(0.24f, 0.94f)
             val sheetTopDp = (containerHeightPx - sheetHeightPx) / density.density
+            // F6: soft scrim over the board that follows the sheet stop.
+            // Peek 0 %, Half 20 %, Full 40 %. No pointer input, so visible blocks still take taps.
+            val scrimAlpha = when {
+                animatedPercent <= 30f -> 0f
+                animatedPercent <= 50f -> 0.20f * ((animatedPercent - 30f) / 20f)
+                animatedPercent <= 92f -> 0.20f + 0.20f * ((animatedPercent - 50f) / 42f)
+                else -> 0.40f
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
+                    .testTag("sheet_scrim")
+            )
             LaunchedEffect(state.activeSheet, state.selectedIds, animatedPercent, isDragging) {
                 if (!isDragging && state.activeSheet != null) vm.revealSelectionAboveSheet(sheetTopDp)
             }
@@ -230,8 +300,46 @@ fun StudioSheetOverlay(
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        WebStudioPhoneSheet(state = state, vm = vm, modifier = Modifier.fillMaxSize())
+                        WebStudioPhoneSheet(state = state, vm = vm, modifier = Modifier.fillMaxSize(), editScroll = editScroll)
                     }
+                }
+            }
+            // I6: restored pill above the sheet for about 3 seconds.
+            restoredPill?.let { pillText ->
+                val pillTop = (sheetTopDp.dp - 46.dp).coerceAtLeast(8.dp)
+                val darkPill = state.themeDark
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = pillTop, start = 12.dp, end = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (darkPill) Color(0xFF1E1C22) else Color(0xFFFFFFFF))
+                        .border(
+                            1.dp,
+                            if (darkPill) Color(0xFF3A3740) else Color(0xFFC7C1B5),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { restoredPill = null }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .testTag("sheet_restored_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        tint = if (darkPill) Color(0xFFCBB6EE) else Color(0xFF6A4CC0),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = pillText,
+                        fontFamily = Jakarta,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (darkPill) Color(0xFFF1EBDD) else Color(0xFF1C1B1F),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

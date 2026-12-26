@@ -8,9 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -35,8 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -45,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +59,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -86,17 +79,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.ExportFiles
-import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.engine.LayerFx as LayerFxGen
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.PhotoFx
 import com.example.inkstudio.engine.TimelineMath
 import com.example.inkstudio.engine.VectorMath
+import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.BooleanOp
 import com.example.inkstudio.model.EasingType
-import com.example.inkstudio.model.Keyframe
 import com.example.inkstudio.model.KeyframeProperty
-import com.example.inkstudio.model.MotionAtomType
 import com.example.inkstudio.model.NodeConstraints
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.LayerFx
@@ -109,15 +100,11 @@ import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import androidx.compose.material3.Slider
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
@@ -406,11 +393,12 @@ internal fun WebInspectorTabB(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
         }
+        val editScroll = LocalEditInspectorScroll.current ?: rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(editScroll)
                 .padding(bottom = 32.dp)
         ) {
         // Phase H1: options for the active tool, above the layer or board card.
@@ -4278,20 +4266,33 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
         )
         when (tool) {
             ToolId.LASSO -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    ToolChip("Freehand", state.lassoMode == "freehand", pal, "lasso_mode_freehand", "Lasso freehand mode") { vm.setLassoMode("freehand") }
-                    ToolChip("Polygon", state.lassoMode == "polygon", pal, "lasso_mode_polygon", "Lasso polygon mode, tap points") { vm.setLassoMode("polygon") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    ToolChip("New", state.lassoAction == "new", pal, "lasso_action_new", "Lasso replaces the selection") { vm.setLassoAction("new") }
-                    ToolChip("Add", state.lassoAction == "add", pal, "lasso_action_add", "Lasso adds to the selection") { vm.setLassoAction("add") }
-                    ToolChip("Subtract", state.lassoAction == "subtract", pal, "lasso_action_subtract", "Lasso subtracts from the selection") { vm.setLassoAction("subtract") }
-                }
+                // I2: fixed 48 dp chips in equal columns.
+                SheetChipWrap(
+                    items = listOf(
+                        SheetChipItem("Freehand", state.lassoMode == "freehand", "lasso_mode_freehand", "Lasso freehand mode") { vm.setLassoMode("freehand") },
+                        SheetChipItem("Polygon", state.lassoMode == "polygon", "lasso_mode_polygon", "Lasso polygon mode, tap points") { vm.setLassoMode("polygon") }
+                    ),
+                    perRow = 2,
+                    pal = pal
+                )
+                SheetChipWrap(
+                    items = listOf(
+                        SheetChipItem("New", state.lassoAction == "new", "lasso_action_new", "Lasso replaces the selection") { vm.setLassoAction("new") },
+                        SheetChipItem("Add", state.lassoAction == "add", "lasso_action_add", "Lasso adds to the selection") { vm.setLassoAction("add") },
+                        SheetChipItem("Subtract", state.lassoAction == "subtract", "lasso_action_subtract", "Lasso subtracts from the selection") { vm.setLassoAction("subtract") }
+                    ),
+                    perRow = 3,
+                    pal = pal
+                )
                 if (state.lassoMode == "polygon") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        ToolChip("Close loop (${state.lassoDraft.size})", state.lassoDraft.size >= 3, pal, "lasso_close_loop", "Close the lasso loop and select") { vm.closeLassoPolygon() }
-                        ToolChip("Clear", state.lassoDraft.isNotEmpty(), pal, "lasso_clear", "Clear the lasso points") { vm.clearLassoDraft() }
-                    }
+                    SheetChipWrap(
+                        items = listOf(
+                            SheetChipItem("Close loop (${state.lassoDraft.size})", state.lassoDraft.size >= 3, "lasso_close_loop", "Close the lasso loop and select") { vm.closeLassoPolygon() },
+                            SheetChipItem("Clear", state.lassoDraft.isNotEmpty(), "lasso_clear", "Clear the lasso points") { vm.clearLassoDraft() }
+                        ),
+                        perRow = 2,
+                        pal = pal
+                    )
                 }
                 Text(
                     text = if (state.lassoMode == "polygon") "Tap points around the shapes, then Close loop. Two fingers pan and zoom."
@@ -4303,7 +4304,7 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
             }
             ToolId.PENCIL, ToolId.BRUSH -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    ToolChip("−", false, pal, "freehand_width_minus", "Thinner stroke") { vm.setFreehandWidth(state.freehandWidth - 2f) }
+                    SheetActionChip("−", "freehand_width_minus", "Thinner stroke", pal) { vm.setFreehandWidth(state.freehandWidth - 2f) }
                     Text(
                         text = "${Math.round(state.freehandWidth)} px",
                         fontFamily = FontFamily.Monospace,
@@ -4312,9 +4313,9 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
                         color = pal.ink,
                         modifier = Modifier.testTag("freehand_width_value")
                     )
-                    ToolChip("+", false, pal, "freehand_width_plus", "Thicker stroke") { vm.setFreehandWidth(state.freehandWidth + 2f) }
+                    SheetActionChip("+", "freehand_width_plus", "Thicker stroke", pal) { vm.setFreehandWidth(state.freehandWidth + 2f) }
                     if (tool == ToolId.BRUSH) {
-                        ToolChip(if (state.brushTaper) "Taper on" else "Taper off", state.brushTaper, pal, "brush_taper", "Brush taper, " + if (state.brushTaper) "on" else "off") { vm.setBrushTaper(!state.brushTaper) }
+                        SheetChip(SheetChipItem(if (state.brushTaper) "Taper on" else "Taper off", state.brushTaper, "brush_taper", "Brush taper, " + if (state.brushTaper) "on" else "off") { vm.setBrushTaper(!state.brushTaper) }, pal)
                     }
                 }
                 Text(
@@ -4336,7 +4337,7 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
             }
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    ToolChip("−", false, pal, "color_tolerance_minus", "Lower colour tolerance") { vm.setColorTolerance(state.colorTolerance - 5) }
+                    SheetActionChip("−", "color_tolerance_minus", "Lower colour tolerance", pal) { vm.setColorTolerance(state.colorTolerance - 5) }
                     Text(
                         text = "Tolerance ${state.colorTolerance}",
                         fontFamily = FontFamily.Monospace,
@@ -4345,7 +4346,7 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
                         color = pal.ink,
                         modifier = Modifier.testTag("color_tolerance_value")
                     )
-                    ToolChip("+", false, pal, "color_tolerance_plus", "Higher colour tolerance") { vm.setColorTolerance(state.colorTolerance + 5) }
+                    SheetActionChip("+", "color_tolerance_plus", "Higher colour tolerance", pal) { vm.setColorTolerance(state.colorTolerance + 5) }
                 }
                 Text(
                     text = if (tool == ToolId.MAGIC_WAND) "Tap a shape or an image colour. Touching objects with a similar fill join the selection."
@@ -4356,33 +4357,6 @@ private fun ToolOptionsCard(state: StudioUiState, vm: StudioViewModel, pal: WebS
                 )
             }
         }
-    }
-}
-
-/** 48 dp option chip; the active chip uses the ink colour. */
-@Composable
-private fun ToolChip(label: String, active: Boolean, pal: WebSheetPalette, tag: String, description: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 56.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) pal.ink else pal.bg)
-            .border(0.8.dp, if (active) Color.Transparent else pal.line, RoundedCornerShape(10.dp))
-            .clickable { onClick() }
-            .testTag(tag)
-            .semantics { contentDescription = description }
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontFamily = Jakarta,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (active) pal.bg else pal.ink,
-            maxLines = 1
-        )
     }
 }
 
@@ -4418,10 +4392,10 @@ private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioView
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            ToolChip(if (cropToolOn) "Crop on" else "Crop tool", cropToolOn, pal, "photo_crop_tool", "Crop tool: drag the frame handles on the image") {
+            SheetChip(SheetChipItem(if (cropToolOn) "Crop on" else "Crop tool", cropToolOn, "photo_crop_tool", "Crop tool: drag the frame handles on the image") {
                 vm.selectTool(if (cropToolOn) ToolId.SELECT else ToolId.CROP)
                 vm.announce(if (cropToolOn) ToolId.SELECT.label else "Crop tool")
-            }
+            }, pal)
             Text(
                 text = if (crop == null || crop.isIdentity) "Whole image" else "Cropped",
                 fontFamily = FontFamily.Monospace,
@@ -4435,7 +4409,7 @@ private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioView
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            ToolChip("− 1°", false, pal, "photo_angle_minus", "Straighten one degree counterclockwise") { vm.cropStraighten(-1f) }
+            SheetActionChip("− 1°", "photo_angle_minus", "Straighten one degree counterclockwise", pal) { vm.cropStraighten(-1f) }
             Text(
                 text = String.format(Locale.US, "%+.0f°", crop?.angle ?: 0f),
                 fontFamily = FontFamily.Monospace,
@@ -4445,8 +4419,8 @@ private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioView
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = 40.dp).testTag("photo_angle_value")
             )
-            ToolChip("+ 1°", false, pal, "photo_angle_plus", "Straighten one degree clockwise") { vm.cropStraighten(1f) }
-            ToolChip("Reset crop", false, pal, "photo_crop_reset", "Reset crop and straighten to the whole image") { vm.resetImageCrop() }
+            SheetActionChip("+ 1°", "photo_angle_plus", "Straighten one degree clockwise", pal) { vm.cropStraighten(1f) }
+            SheetActionChip("Reset crop", "photo_crop_reset", "Reset crop and straighten to the whole image", pal) { vm.resetImageCrop() }
         }
         Text(
             text = "The image file is not changed. Crop and straighten are saved on this layer and Reset restores it.",
@@ -4477,7 +4451,7 @@ private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioView
                     color = pal.ink,
                     modifier = Modifier.weight(1f)
                 )
-                ToolChip("−", false, pal, "photo_${field}_minus", "$label down 5") { vm.setImageAdjust(field, v - 5f) }
+                SheetActionChip("−", "photo_${field}_minus", "$label down 5", pal) { vm.setImageAdjust(field, v - 5f) }
                 Text(
                     text = (if (v > 0f) "+" else "") + v.roundToInt(),
                     fontFamily = FontFamily.Monospace,
@@ -4487,12 +4461,12 @@ private fun ImagePhotoCard(node: SceneNode, state: StudioUiState, vm: StudioView
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 36.dp).testTag("photo_${field}_value")
                 )
-                ToolChip("+", false, pal, "photo_${field}_plus", "$label up 5") { vm.setImageAdjust(field, v + 5f) }
+                SheetActionChip("+", "photo_${field}_plus", "$label up 5", pal) { vm.setImageAdjust(field, v + 5f) }
             }
         }
         if (adj != null && !adj.isNeutral) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                ToolChip("Reset adjustments", false, pal, "photo_adjust_reset", "Reset all photo adjustments") { vm.resetImageAdjust() }
+                SheetActionChip("Reset adjustments", "photo_adjust_reset", "Reset all photo adjustments", pal) { vm.resetImageAdjust() }
             }
         }
     }
@@ -4521,6 +4495,8 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
             display = "${fx.blur.roundToInt()} px",
             tag = "fx_blur",
             pal = pal,
+            defaultValue = 0f,
+            defaultLabel = "0 px",
             onChange = { vm.setLayerFx("blur", it) },
             onEnd = { vm.endFxChange() }
         )
@@ -4531,6 +4507,8 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
             display = "${fx.grain.roundToInt()}%",
             tag = "fx_grain",
             pal = pal,
+            defaultValue = 0f,
+            defaultLabel = "0%",
             onChange = { vm.setLayerFx("grain", it) },
             onEnd = { vm.endFxChange() }
         )
@@ -4547,7 +4525,7 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
                 color = pal.ink,
                 modifier = Modifier.weight(1f)
             )
-            ToolChip("−", false, pal, "fx_grain_size_minus", "Smaller grain") {
+            SheetActionChip("−", "fx_grain_size_minus", "Smaller grain", pal) {
                 vm.beginFxChange()
                 vm.setLayerFx("grainSize", fx.grainSize - 1f)
                 vm.endFxChange()
@@ -4561,7 +4539,21 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = 44.dp).testTag("fx_grain_size_value")
             )
-            ToolChip("+", false, pal, "fx_grain_size_plus", "Larger grain") {
+            // C4: reset arrow only when grain size differs from its default (1 px).
+            SheetResetAction(
+                value = fx.grainSize,
+                defaultValue = 1f,
+                defaultLabel = "1 px",
+                description = "Reset Grain size to default 1 px",
+                accent = pal.lav,
+                muted = pal.muted,
+                onReset = {
+                    vm.beginFxChange()
+                    vm.setLayerFx("grainSize", 1f)
+                    vm.endFxChange()
+                }
+            )
+            SheetActionChip("+", "fx_grain_size_plus", "Larger grain", pal) {
                 vm.beginFxChange()
                 vm.setLayerFx("grainSize", fx.grainSize + 1f)
                 vm.endFxChange()
@@ -4575,25 +4567,33 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
             letterSpacing = 0.8.sp,
             color = pal.muted
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            ToolChip("None", fx.texture == null, pal, "fx_texture_none", "No texture") { vm.setLayerFxTexture(null) }
-            LayerFxGen.TEXTURES.take(2).forEach { (id, label) ->
-                ToolChip(label, fx.texture == id, pal, "fx_texture_$id", "$label texture") { vm.setLayerFxTexture(id) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            LayerFxGen.TEXTURES.drop(2).forEach { (id, label) ->
-                ToolChip(label, fx.texture == id, pal, "fx_texture_$id", "$label texture") { vm.setLayerFxTexture(id) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            PhotoFx.TEXTURE_BLENDS.forEach { mode ->
+        // I2: fixed 48 dp chip rows. Texture chips wrap 3 + 2; blend chips scroll in one row.
+        SheetChipWrap(
+            items = buildList {
+                add(SheetChipItem("None", fx.texture == null, "fx_texture_none", "No texture") { vm.setLayerFxTexture(null) })
+                LayerFxGen.TEXTURES.forEach { (id, label) ->
+                    add(SheetChipItem(label, fx.texture == id, "fx_texture_$id", "$label texture") { vm.setLayerFxTexture(id) })
+                }
+            },
+            perRow = 3,
+            pal = pal
+        )
+        SheetChipScrollRow(
+            items = PhotoFx.TEXTURE_BLENDS.map { mode ->
                 val label = PhotoFx.blendLabel(mode)
-                ToolChip(label, fx.texture != null && fx.textureBlend == mode, pal, "fx_texture_blend_${mode.name.lowercase()}", "Texture blend $label") {
+                // D4: each blend chip carries a static preview tile of this node with that blend.
+                SheetChipItem(
+                    label,
+                    fx.texture != null && fx.textureBlend == mode,
+                    "fx_texture_blend_${mode.name.lowercase()}",
+                    "Texture blend $label",
+                    preview = { BlendPreviewTile(mode, node.fill.solidHex, pal) }
+                ) {
                     vm.setLayerFxTextureBlend(mode)
                 }
-            }
-        }
+            },
+            pal = pal
+        )
         FxSliderRow(
             label = "Texture amount",
             value = fx.textureAmount,
@@ -4602,6 +4602,8 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
             tag = "fx_texture_amount",
             pal = pal,
             enabled = fx.texture != null,
+            defaultValue = 50f,
+            defaultLabel = "50%",
             onChange = { vm.setLayerFx("textureAmount", it) },
             onEnd = { vm.endFxChange() }
         )
@@ -4613,7 +4615,54 @@ private fun LayerFxCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalet
         )
         if (node.fx != null) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                ToolChip("Clear effects", false, pal, "fx_clear", "Clear blur, grain and texture") { vm.resetLayerFx() }
+                SheetActionChip("Clear effects", "fx_clear", "Clear blur, grain and texture", pal) { vm.resetLayerFx() }
+            }
+        }
+    }
+}
+
+/** D4: small static sample of the node colour with a texture blended in that mode. */
+@Composable
+private fun BlendPreviewTile(mode: BlendModeType, fillHex: String?, pal: WebSheetPalette) {
+    val base = colorFromHex(fillHex, Color(0xFFB8523D)).let { if (it.alpha < 0.05f) Color(0xFFB8523D) else it }
+    fun mix(c: Color, t: Float) = Color(c.red + (1f - c.red) * t, c.green + (1f - c.green) * t, c.blue + (1f - c.blue) * t, 1f)
+    fun shade(c: Color, f: Float) = Color(c.red * f, c.green * f, c.blue * f, 1f)
+    val start: Color
+    val end: Color
+    val dot: Color
+    var alternate = false
+    when (mode) {
+        BlendModeType.OVERLAY -> {
+            start = shade(base, 0.5f); end = mix(base, 0.55f); dot = Color(1f, 0.96f, 0.9f, 0.8f); alternate = true
+        }
+        BlendModeType.MULTIPLY -> {
+            start = shade(base, 0.55f); end = shade(base, 0.32f); dot = shade(base, 0.16f).copy(alpha = 0.85f)
+        }
+        BlendModeType.SCREEN -> {
+            start = mix(base, 0.38f); end = mix(base, 0.78f); dot = Color.White.copy(alpha = 0.8f)
+        }
+        BlendModeType.LIGHTEN -> {
+            start = mix(base, 0.58f); end = mix(base, 0.93f); dot = Color.White.copy(alpha = 0.92f)
+        }
+        else -> {
+            start = base; end = mix(base, 0.25f); dot = Color.White.copy(alpha = 0.45f)
+        }
+    }
+    val shape = RoundedCornerShape(8.dp)
+    Canvas(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(shape)
+            .border(0.8.dp, pal.line, shape)
+            .testTag("fx_blend_tile_${mode.name.lowercase()}")
+    ) {
+        drawRect(brush = Brush.linearGradient(listOf(start, end), start = Offset.Zero, end = Offset(size.width, size.height)))
+        val step = size.width / 5f
+        val r = size.width / 22f
+        for (row in 0..4) {
+            for (col in 0..4) {
+                val c = if (alternate && (row + col) % 2 == 0) shade(base, 0.2f).copy(alpha = 0.85f) else dot
+                drawCircle(color = c, radius = r, center = Offset(step * (col + 0.5f), step * (row + 0.5f)))
             }
         }
     }
@@ -4629,6 +4678,8 @@ private fun FxSliderRow(
     tag: String,
     pal: WebSheetPalette,
     enabled: Boolean = true,
+    defaultValue: Float? = null,
+    defaultLabel: String = "",
     onChange: (Float) -> Unit,
     onEnd: () -> Unit
 ) {
@@ -4642,6 +4693,22 @@ private fun FxSliderRow(
                 color = if (enabled) pal.ink else pal.muted,
                 modifier = Modifier.weight(1f)
             )
+            if (defaultValue != null && enabled) {
+                // C4: reset arrow + "default N" hint show only when the value differs.
+                SheetResetAction(
+                    value = value,
+                    defaultValue = defaultValue,
+                    defaultLabel = defaultLabel,
+                    description = "Reset $label to default $defaultLabel",
+                    accent = pal.lav,
+                    muted = pal.muted,
+                    onReset = {
+                        onChange(defaultValue)
+                        onEnd()
+                    },
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
             Text(
                 text = display,
                 fontFamily = FontFamily.Monospace,
@@ -4651,22 +4718,21 @@ private fun FxSliderRow(
                 modifier = Modifier.testTag("${tag}_value")
             )
         }
-        androidx.compose.material3.Slider(
+        SheetSlider(
             value = value.coerceIn(range.start, range.endInclusive),
+            min = range.start,
+            max = range.endInclusive,
+            trackColor = pal.line,
             onValueChange = { v -> onChange(v.roundToInt().toFloat().coerceIn(range.start, range.endInclusive)) },
             onValueChangeFinished = { onEnd() },
-            valueRange = range,
             enabled = enabled,
+            accent = if (enabled) pal.ink else pal.muted,
+            thumbRadius = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .testTag("${tag}_slider")
-                .semantics { contentDescription = "$label, $display" },
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = pal.ink,
-                activeTrackColor = pal.ink,
-                inactiveTrackColor = pal.line
-            )
+                .semantics { contentDescription = "$label, $display" }
         )
     }
 }
@@ -4875,7 +4941,8 @@ private fun MasterCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalett
 @Composable
 private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette) {
     val shape = RoundedCornerShape(12.dp)
-    val modes = listOf("none" to "None", "box" to "Around box", "shape" to "Around shape")
+    // Short labels stay readable at large system fonts; the full name is in the TalkBack description.
+    val modes = listOf("none" to "None", "box" to "Box", "shape" to "Shape")
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -4895,36 +4962,17 @@ private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette)
             letterSpacing = 0.8.sp,
             color = pal.muted
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            modes.forEach { (value, label) ->
-                val sel = node.wrapMode == value
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) Color(0x1F3466E8) else pal.bg)
-                        .border(if (sel) 1.2.dp else 0.8.dp, if (sel) Color(0xFF3466E8) else pal.line, RoundedCornerShape(10.dp))
-                        .clickable { vm.setWrapMode(node.id, value) }
-                        .testTag("wrap_mode_$value")
-                        .semantics {
-                            contentDescription = if (value == "none") "Wrap none" else "Wrap $label"
-                            selected = sel
-                        }
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        fontFamily = Jakarta,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                        color = pal.ink,
-                        maxLines = 1
-                    )
+        // I2: fixed 48 dp chips in three equal columns.
+        SheetChipWrap(
+            items = modes.map { (value, label) ->
+                val full = when (value) { "none" -> "none"; "box" -> "Around box"; else -> "Around shape" }
+                SheetChipItem(label, node.wrapMode == value, "wrap_mode_$value", "Wrap $full", maxLines = 2) {
+                    vm.setWrapMode(node.id, value)
                 }
-            }
-        }
+            },
+            perRow = 3,
+            pal = pal
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
@@ -4937,13 +4985,18 @@ private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette)
                 color = pal.muted
             )
             Spacer(Modifier.width(6.dp))
-            Slider(
+            SheetSlider(
                 value = node.wrapOffset.coerceIn(0f, 80f),
+                min = 0f,
+                max = 80f,
                 onValueChange = { vm.setWrapOffsetLive(node.id, it) },
                 onValueChangeFinished = { vm.endWrapOffsetDrag() },
-                valueRange = 0f..80f,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                accent = MaterialTheme.colorScheme.primary,
+                thumbRadius = 10.dp,
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .testTag("wrap_offset_slider")
                     .semantics { contentDescription = "Wrap offset, ${Math.round(node.wrapOffset)} pixels" }
             )
@@ -4959,6 +5012,20 @@ private fun WrapCard(node: SceneNode, vm: StudioViewModel, pal: WebSheetPalette)
                     .widthIn(min = 44.dp)
                     .testTag("wrap_offset_value")
                     .semantics { contentDescription = "Wrap offset value ${Math.round(node.wrapOffset)} pixels" }
+            )
+            // C4: reset arrow + "default 0 px" hint show only when the offset differs from 0.
+            SheetResetAction(
+                value = node.wrapOffset,
+                defaultValue = 0f,
+                defaultLabel = "0 px",
+                description = "Reset Wrap offset to default 0 px",
+                accent = MaterialTheme.colorScheme.primary,
+                muted = pal.muted,
+                onReset = {
+                    vm.setWrapOffsetLive(node.id, 0f)
+                    vm.endWrapOffsetDrag()
+                },
+                modifier = Modifier.padding(start = 4.dp)
             )
         }
     }

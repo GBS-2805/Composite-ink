@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +63,7 @@ import com.example.inkstudio.engine.PrototypeMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.LinearGradientFill
+import com.example.inkstudio.ui.sheets.SheetSlider
 import com.example.inkstudio.model.RadialGradientFill
 import com.example.inkstudio.model.PrototypeTransition
 import com.example.inkstudio.model.PrototypeTrigger
@@ -510,13 +511,17 @@ fun GradientStopEditorCard(
                     Text("ANGLE", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
                     Text("${angle.roundToInt()}° · Drag handles on canvas", fontFamily = Mono, fontSize = 10.sp, color = colors.muted)
                 }
-                Slider(
+                SheetSlider(
                     value = angle.coerceIn(0f, 360f),
+                    min = 0f,
+                    max = 360f,
                     onValueChange = { next ->
                         onUpdateGradient(linear.copy(angle = next), false)
                     },
-                    valueRange = 0f..360f,
-                    modifier = Modifier.fillMaxWidth().testTag("gradient_angle_slider")
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    accent = MaterialTheme.colorScheme.primary,
+                    thumbRadius = 10.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("gradient_angle_slider")
                 )
             }
             stops.forEachIndexed { idx, stop ->
@@ -549,14 +554,19 @@ fun GradientStopEditorCard(
                             fontSize = 10.5.sp,
                             color = colors.ink
                         )
-                        Slider(
+                        SheetSlider(
                             value = stop.offset.coerceIn(0f, 1f),
+                            min = 0f,
+                            max = 1f,
                             onValueChange = { off ->
                                 val next = stops.toMutableList()
                                 next[idx] = stop.copy(offset = off)
                                 applyStops(next.sortedBy { it.offset }, false)
                             },
-                            valueRange = 0f..1f
+                            trackColor = colors.line,
+                            accent = colors.accent,
+                            thumbRadius = 10.dp,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         )
                     }
                     if (stops.size > 2) {

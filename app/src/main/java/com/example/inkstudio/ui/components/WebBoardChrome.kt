@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -64,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -273,7 +276,55 @@ private fun ImageGlyph(sizeDp: Dp, color: Color, strokeWidth: Float) {
 
 /* --------------------------------------------------------------- site bar */
 
-/** Web SiteChrome.tsx: 56px row + 1px bottom border, canvas/85, px-4 gap-3. */
+/** One tab inside the mode capsule: 16 dp icon + label, cream fill when active. */
+@Composable
+private fun ModeCapsuleTab(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    activeBg: Color,
+    activeInk: Color,
+    muted: Color,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(19.dp))
+            .background(if (active) activeBg else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) activeInk else muted,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                fontFamily = Jakarta,
+                fontSize = 13.5.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (active) activeInk else muted,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * I3b (one-finger carry-over, mockups/one-finger pick I3): one 50 dp mode capsule at the top.
+ * Brand and tabs share one round capsule; each tab has a 16 dp icon and a label; the active area is filled in cream. The theme toggle
+ * is a separate circle at the right. The old full-width bar and divider are gone.
+ */
 @Composable
 fun SiteChromeBar(
     themeDark: Boolean,
@@ -284,8 +335,14 @@ fun SiteChromeBar(
 ) {
     val ink = chromeInk(themeDark)
     val muted = chromeMuted(themeDark)
-    val surface2 = chromeSurface2(themeDark)
     val line = chromeLine(themeDark)
+    val capsuleBg = if (themeDark) Color(0xFF17161A) else Color(0xFFFFFFFF)
+    val capsuleLine = if (themeDark) Color(0xFF34323A) else Color(0xFFDAD5CA)
+    val activeBg = if (themeDark) Color(0xFFF1EBDD) else Color(0xFF232128)
+    val activeInk = if (themeDark) Color(0xFF0B0B0E) else Color(0xFFF7F4EC)
+    val accent = if (themeDark) Color(0xFFCBB6EE) else Color(0xFF6A4CC0)
+    val toolBg = if (themeDark) Color(0xFF121116) else Color(0xFFFFFFFF)
+    val capsuleShape = RoundedCornerShape(25.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -293,107 +350,97 @@ fun SiteChromeBar(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .testTag("site_chrome")
     ) {
+        // 57 dp stays: 7 dp gap + 50 dp capsule. DeviceFramesTest relies on this height.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 16.dp),
+                .height(57.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .clickable(onClick = onWordmarkClick)
-                    .padding(horizontal = 4.dp)
-                    .testTag("site_wordmark"),
-                verticalAlignment = Alignment.CenterVertically
+                    .weight(1f, fill = false)
+                    .height(50.dp)
+                    .shadow(10.dp, capsuleShape)
+                    .clip(capsuleShape)
+                    .background(capsuleBg)
+                    .border(1.dp, capsuleLine, capsuleShape)
+                    .padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(10.dp)
-                        .background(ink, CircleShape)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Ink Studio",
-                    fontFamily = Jakarta,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = (-0.15).sp,
-                    color = ink,
-                    maxLines = 1
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(surface2)
-                        .border(1.dp, line, RoundedCornerShape(7.dp))
-                        .clickable(onClick = onStudioClick)
-                        .padding(horizontal = 10.dp)
-                        .testTag("site_tab_studio"),
-                    contentAlignment = Alignment.Center
+                        .weight(1f, fill = false)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .clickable(onClick = onWordmarkClick)
+                        .padding(horizontal = 2.dp)
+                        .testTag("site_wordmark"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .background(accent, CircleShape)
+                    )
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        text = "Studio",
+                        text = "Ink Studio",
                         fontFamily = Jakarta,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.15).sp,
                         color = ink,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.width(4.dp))
-                Box(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .clickable(onClick = onExploreClick)
-                        .padding(horizontal = 10.dp)
-                        .testTag("site_tab_explore"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Explore",
-                        fontFamily = Jakarta,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = muted,
-                        maxLines = 1
-                    )
-                }
+                ModeCapsuleTab(
+                    label = "Studio",
+                    icon = Icons.Rounded.Layers,
+                    active = true,
+                    activeBg = activeBg,
+                    activeInk = activeInk,
+                    muted = muted,
+                    tag = "site_tab_studio",
+                    onClick = onStudioClick
+                )
+                ModeCapsuleTab(
+                    label = "Explore",
+                    icon = Icons.Rounded.Explore,
+                    active = false,
+                    activeBg = activeBg,
+                    activeInk = activeInk,
+                    muted = muted,
+                    tag = "site_tab_explore",
+                    onClick = onExploreClick
+                )
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(toolBg)
+                    .border(1.dp, line, CircleShape)
                     .clickable(onClick = onThemeToggle)
                     .testTag("site_theme_button"),
                 contentAlignment = Alignment.Center
             ) {
                 if (themeDark) {
-                    SunGlyph(sizeDp = 16.dp, color = muted, strokeWidth = 2f)
+                    SunGlyph(sizeDp = 16.dp, color = ink, strokeWidth = 2f)
                 } else {
                     Icon(
                         Icons.Rounded.DarkMode,
                         contentDescription = "Switch to dark mode",
-                        tint = muted,
+                        tint = ink,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(line)
-        )
     }
 }
 

@@ -473,19 +473,15 @@ internal fun SheetColorPickerDialog(
                             .testTag("color_picker_hue")
                             .semantics { contentDescription = "Hue bar" }
                             .pointerInput(Unit) {
-                                fun update(x: Float) {
-                                    hue = ((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * 360f)
-                                        .coerceIn(0f, 359.99f)
-                                }
-                                awaitEachGesture {
-                                    val down = awaitFirstDown()
-                                    update(down.position.x)
-                                    down.consume()
-                                    drag(down.id) { change ->
-                                        update(change.position.x)
-                                        change.consume()
-                                    }
-                                }
+                                sheetSliderGestures(
+                                    min = 0f,
+                                    max = 360f,
+                                    thumbX = { v, w -> (v / 360f).coerceIn(0f, 1f) * w },
+                                    valueAtX = { x, w -> ((x / w.coerceAtLeast(1f)).coerceIn(0f, 1f) * 360f).coerceIn(0f, 359.99f) },
+                                    hitRadiusPx = 22.dp.toPx(),
+                                    currentValue = { hue },
+                                    onValueChange = { hue = it }
+                                )
                             }
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -533,20 +529,18 @@ internal fun SheetColorPickerDialog(
                                 .testTag("color_picker_opacity")
                                 .semantics { contentDescription = "Opacity slider" }
                                 .pointerInput(Unit) {
-                                    fun update(x: Float) {
-                                        val next = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                        alphaDraft = next
-                                        onAlphaChange?.invoke(next)
-                                    }
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        update(down.position.x)
-                                        down.consume()
-                                        drag(down.id) { change ->
-                                            update(change.position.x)
-                                            change.consume()
+                                    sheetSliderGestures(
+                                        min = 0f,
+                                        max = 1f,
+                                        thumbX = { v, w -> v.coerceIn(0f, 1f) * w },
+                                        valueAtX = { x, w -> (x / w.coerceAtLeast(1f)).coerceIn(0f, 1f) },
+                                        hitRadiusPx = 22.dp.toPx(),
+                                        currentValue = { alphaDraft },
+                                        onValueChange = { next ->
+                                            alphaDraft = next
+                                            onAlphaChange?.invoke(next)
                                         }
-                                    }
+                                    )
                                 }
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {

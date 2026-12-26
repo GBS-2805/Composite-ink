@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -185,6 +187,12 @@ fun InkStudioApp(
     var focusMode by rememberSaveable { mutableStateOf(false) }
     var expandedSide by rememberSaveable { mutableStateOf<String?>(null) }
     var quickMenu by remember { mutableStateOf<CanvasQuickMenuState?>(null) }
+    // A6: block id whose contextual chip row is open (long-press on a block).
+    var ctxMenu by remember { mutableStateOf<String?>(null) }
+    // H3: first-run coach marks (shown once, then never again).
+    var showH3 by remember { mutableStateOf(com.example.inkstudio.ui.components.CoachMarksPrefs.shouldShow(hostContext)) }
+    // B9: controls side (left / right hand).
+    val controlsSide by com.example.inkstudio.ui.components.rememberControlsSide()
     var openPop by remember { mutableStateOf<CanvasPopSide?>(null) }
     var rotateDragLast by remember { mutableStateOf<Float?>(null) }
     var rotateDragPushed by remember { mutableStateOf(false) }
@@ -484,6 +492,11 @@ fun InkStudioApp(
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     quickMenu = CanvasQuickMenuState(CanvasQuickMenuKind.SELECTION, x, y)
                                 },
+                                onBlockContextMenu = { id, _, _ ->
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    quickMenu = null
+                                    ctxMenu = id
+                                },
                                 onToggleSelection = { ids, add ->
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.toggleSelection(ids, add)
@@ -702,6 +715,12 @@ fun InkStudioApp(
                                         onToggleNudgePad = vm::toggleNudgePad,
                                         onOpenRepeat = vm::openRepeatPanel,
                                         leadLabel = selectionLeadLabel(selectedNodes),
+                                        // E6 Smart 3: single block → Edit, Blend (or Photo), Delete, More.
+                                        singleSelection = selectedNodes.size == 1,
+                                        editOnRight = controlsSide == com.example.inkstudio.ui.components.ControlsSide.RIGHT,
+                                        smartSecondLabel = if (selectedNodes.singleOrNull()?.type == com.example.inkstudio.model.NodeType.IMAGE) "Photo" else "Blend",
+                                        smartSecondIcon = if (selectedNodes.singleOrNull()?.type == com.example.inkstudio.model.NodeType.IMAGE) Icons.Rounded.Image else Icons.Rounded.Layers,
+                                        onSmartSecond = { vm.openSheet(SheetTab.INSPECTOR) },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -1052,6 +1071,53 @@ fun InkStudioApp(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+
+                            // A6: contextual chip row above the block (long-press on a block).
+                            ctxMenu?.let { ctxId ->
+                                val ctxNode = state.nodes.firstOrNull { it.id == ctxId }
+                                if (ctxNode != null) {
+                                    val dctx = androidx.compose.ui.platform.LocalDensity.current.density
+                                    val zctx = if (state.viewport.zoom < 0.0001f) 1f else state.viewport.zoom
+                                    val ab = state.artboard
+                                    val cx = state.canvasWidthDp / 2f + state.viewport.panX
+                                    val cy = state.canvasHeightDp / 2f + state.viewport.panY
+                                    val bx = ab.x + ab.width / 2f
+                                    val by = ab.y + ab.height / 2f
+                                    val anchor = androidx.compose.ui.geometry.Rect(
+                                        left = (cx + (ctxNode.x - bx) * zctx) * dctx,
+                                        top = (cy + (ctxNode.y - by) * zctx) * dctx,
+                                        right = (cx + (ctxNode.x + ctxNode.width - bx) * zctx) * dctx,
+                                        bottom = (cy + (ctxNode.y + ctxNode.height - by) * zctx) * dctx
+                                    )
+                                    com.example.inkstudio.ui.canvas.BlockContextMenu(
+                                        anchor = anchor,
+                                        nodeName = ctxNode.name,
+                                        dark = state.themeDark,
+                                        canWrap = ctxNode.type != com.example.inkstudio.model.NodeType.TEXT && ctxNode.type != com.example.inkstudio.model.NodeType.IMAGE,
+                                        canLink = true,
+                                        onEdit = { ctxMenu = null; vm.selectNodes(listOf(ctxId)); vm.openSheet(SheetTab.INSPECTOR) },
+                                        onDuplicate = { ctxMenu = null; vm.selectNodes(listOf(ctxId)); vm.duplicateSelected() },
+                                        onLink = {
+                                            ctxMenu = null
+                                            vm.selectNodes(listOf(ctxId))
+                                            vm.openSheet(SheetTab.INSPECTOR)
+                                            vm.announce("Link: open Flow in Edit")
+                                        },
+                                        onWrap = {
+                                            ctxMenu = null
+                                            vm.setWrapMode(ctxId, if (ctxNode.wrapMode == "none") "box" else "none")
+                                        },
+                                        onDelete = { ctxMenu = null; vm.selectNodes(listOf(ctxId)); vm.deleteSelected() },
+                                        onMore = {
+                                            ctxMenu = null
+                                            vm.selectNodes(listOf(ctxId))
+                                            vm.openSheet(SheetTab.LAYERS)
+                                        },
+                                        onDismiss = { ctxMenu = null },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
                                 }
                             }
                         }
@@ -1385,6 +1451,16 @@ fun InkStudioApp(
                         showGuide = false
                     },
                     measuredPillBounds = toolsPillRect
+                )
+            }
+
+            // H3: first-run coach marks (three bubbles, once per install).
+            if (showH3 && !isExpanded && state.destination == StudioDestination.CANVAS && state.activeSheet == null && !showGuide) {
+                com.example.inkstudio.ui.components.CoachMarksOverlay(
+                    dark = state.themeDark,
+                    show = true,
+                    onDone = { showH3 = false },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 

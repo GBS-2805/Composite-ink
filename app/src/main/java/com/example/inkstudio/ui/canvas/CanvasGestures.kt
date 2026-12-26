@@ -733,6 +733,16 @@ class CanvasGestureMachine {
     val mode: CanvasGestureMode get() = interaction.mode
     val pointerCount: Int get() = pointers.size
 
+    /**
+     * A6: when true, a long-press on a block selects it (if needed) and calls [onBlockContextMenu]
+     * with the node id and the screen-px touch point, so the host can open the contextual chip
+     * row ([BlockContextMenu]) above the block. Off by default, so existing gesture tests and
+     * callers keep the old rule; a multi-selection (2+ selected) still keeps the long-press
+     * add/remove toggle.
+     */
+    var blockContextMenuEnabled: Boolean = false
+    var onBlockContextMenu: ((nodeId: String, x: Float, y: Float) -> Unit)? = null
+
     /** Clears transient pointer and interaction state. */
     fun reset() {
         pointers.clear()
@@ -1879,6 +1889,12 @@ class CanvasGestureMachine {
             } else emptyList()
             val want = if (members.size > 1) members else listOf(hit.id)
             val allSelected = want.all { it in ctx.selectedIds }
+            if (blockContextMenuEnabled && ctx.selectedIds.size <= 1) {
+                val acts = mutableListOf<CanvasGestureAction>()
+                if (want != ctx.selectedIds) acts += CanvasGestureAction.Select(want)
+                onBlockContextMenu?.invoke(hit.id, hold.x, hold.y)
+                return acts
+            }
             return listOf(CanvasGestureAction.ToggleSelection(want, add = !allSelected))
         }
         // Empty canvas: unchanged, the empty quick menu still opens.

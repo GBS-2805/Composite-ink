@@ -1,0 +1,1858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One-finger UI mockups — waves 1–3 — Ink Studio</title>
+<style>
+:root{
+  --page:#070708; --bg:#0B0B0E; --surf:#18171A; --surf2:#211F24; --line:#2F2C34; --line2:#3B3841;
+  --tx:#F2EDE4; --mut:#98929C; --acc:#CBB6EE; --cream:#F1EBDD; --ink:#0B0B0E; --red:#8E3A2C;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(1200px 620px at 50% -12%,#17141F 0%,var(--page) 62%) fixed;color:var(--tx);
+  font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.wrap{max-width:1480px;margin:0 auto;padding:34px 28px 90px}
+.top-head h1{font-size:30px;line-height:1.12;margin:0 0 8px;letter-spacing:-.01em;font-weight:650}
+.top-head p{margin:0 0 6px;color:#C9C3CE;max-width:900px}
+[hidden]{display:none!important}
+.tabs{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;margin:14px 0 6px;background:linear-gradient(#070708f2,#070708e6);border-bottom:1px solid #1A191E;backdrop-filter:blur(6px)}
+.tabs button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line);background:#131217;color:var(--tx);cursor:pointer;font:500 12.5px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;white-space:nowrap}
+.tabs button:hover{border-color:var(--acc);color:var(--acc)}
+.tabs button b{font-weight:650;color:#8F8998}
+.tabs button span{color:#8F8998}
+.tabs button.on{border-color:var(--acc);background:#CBB6EE1A;color:#FFF}
+.tabs button.on b{color:var(--acc)}
+.tabs .tickmark{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:6px;background:var(--acc);color:#15131A;font:700 10px ui-monospace,monospace;font-style:normal}
+.tabs .tickmark[hidden]{display:none}
+.picks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0 14px;padding:10px 14px;border:1px solid #211F26;border-radius:14px;background:#0E0D11;font-size:12.5px}
+.picks .lbl{color:#8F8998;font-weight:600}
+.picks #pcount{color:#BDB7C6;font-size:12px;margin-right:2px}
+.pchip{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:8px;border:1px solid #2A2830;background:none;color:#77717F;cursor:pointer;font:600 11.5px ui-monospace,monospace}
+.pchip:hover{border-color:#4A4652;color:var(--tx)}
+.pchip.on{border-color:var(--acc);color:var(--acc);background:#CBB6EE14}
+.picks .sp{flex:1}
+.pbtn{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line2);background:#141318;color:var(--tx);cursor:pointer;font:600 11.5px ui-sans-serif,system-ui}
+.pbtn:hover{border-color:var(--acc);color:var(--acc)}
+.picktext{display:none;flex:1 1 100%;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:#131217;color:var(--tx);font:12px ui-monospace,monospace}
+.pickbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line2);background:#17161C;color:var(--tx);cursor:pointer;font:600 12px ui-sans-serif,system-ui;white-space:nowrap;flex:none}
+.pickbtn .ic{width:14px;height:14px;stroke-width:2.4;opacity:.45}
+.pickbtn:hover{border-color:var(--acc);color:var(--acc)}
+.pickbtn[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#15131A}
+.pickbtn[aria-pressed="true"] .ic{opacity:1}
+.idx{margin:10px 0 26px;border:1px solid #1F1D24;border-radius:18px;background:#0E0D11;padding:14px 18px 18px}
+.idx h2{font-size:15px;margin:2px 0 4px;font-weight:650}
+.idx .lead{color:#8F8998;font-size:12.5px;margin:0 0 12px;max-width:1000px}
+.idxg{padding:12px 0 4px;border-top:1px solid #1A191E}
+.idxg:first-of-type{border-top:0}
+.idxg h3{display:flex;align-items:baseline;gap:8px;font-size:13.5px;margin:0 0 6px;font-weight:650}
+.idxg h3 a{color:var(--tx);text-decoration:none}
+.idxg h3 a:hover{color:var(--acc)}
+.idxg h3 small{color:#8F8998;font-weight:500;font-size:11.5px}
+.gchip{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:7px;background:var(--acc);color:#15131A;font:700 11px ui-monospace,monospace;margin-right:7px;vertical-align:1px}
+.idxg ul{list-style:none;margin:0;padding:0}
+.idxg li{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:2px;border-radius:10px}
+.idxg li.picked{background:#CBB6EE12}
+.idxg .ilink{display:grid;grid-template-columns:36px minmax(200px,320px) 1fr 44px;gap:12px;align-items:baseline;padding:6px 8px;border-radius:10px;text-decoration:none;color:var(--tx)}
+.idxg .ilink:hover{background:#16151B}
+.idxg .ilink b{color:var(--acc);font:700 12px ui-monospace,monospace}
+.idxg .ipick{width:30px;height:30px;padding:0;gap:0;border-radius:15px}
+.idxg li.picked .ilink .it{color:#FFF}
+.idxg .it{font-weight:600;font-size:13px}
+.idxg .ip{color:#98929C;font-size:12.5px}
+.idxg .pk{font:700 9.5px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#15131A;background:var(--acc);border-radius:6px;padding:4px 6px;font-style:normal;text-align:center}
+.grp,.variant,.idx{scroll-margin-top:calc(var(--jumph,60px) + 14px)}
+.meta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 6px}
+.meta-pill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:16px;background:#121116;border:1px solid #232128;color:#BDB7C6;font-size:12px}
+.meta-pill b{color:#EDE8F1;font-weight:600}
+.toggle{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--line2);background:#141318;color:var(--tx);cursor:pointer;font:600 12.5px ui-sans-serif,system-ui}
+.toggle input{accent-color:#CBB6EE}
+.grp{margin-top:46px}
+.grp>h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;font-size:19px;font-weight:620;margin:0 0 2px;letter-spacing:-.005em}
+.grp>h2 span{font:600 11px ui-monospace,monospace;letter-spacing:.14em;color:var(--acc)}
+.grp>.blurb{margin:0 0 6px;color:#A59FAE;font-size:13px;max-width:860px}
+.variant{display:flex;flex-wrap:wrap;gap:26px;padding:26px 0 6px;border-top:1px solid #1A191E;align-items:flex-start}
+.frames{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.frame{display:flex;flex-direction:column;gap:8px}
+.fcap{font:600 10.5px/1.4 ui-monospace,monospace;letter-spacing:.08em;color:#8F8998;padding-left:14px}
+.note{width:336px;flex:none;background:#111015;border:1px solid #211F26;border-radius:18px;padding:16px 18px 14px}
+.note .nid{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:7px;background:var(--acc);color:#15131A;font:700 11.5px ui-monospace,monospace;letter-spacing:.06em}
+.nhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+.variant.picked .note{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.variant.picked .fcap{color:var(--acc)}
+.note h3{margin:9px 0 10px;font-size:15.5px;line-height:1.3;font-weight:620}
+.note dl{margin:0;display:grid;grid-template-columns:82px 1fr;gap:7px 10px;font-size:12.5px;line-height:1.45}
+.note dt{color:#8F8998;text-transform:uppercase;font:600 9.5px/1.9 ui-monospace,monospace;letter-spacing:.1em}
+.note dd{margin:0;color:#D5D0DA}
+.note dd code{font:12px ui-monospace,monospace;color:#E8E2EE}
+
+/* phone shell */
+.phone{width:428px;height:910px;flex:none;border-radius:56px;background:#040405;padding:8px;
+  box-shadow:0 0 0 1px #28262D,0 40px 70px -34px #000}
+.screen{position:relative;width:412px;height:894px;border-radius:48px;overflow:hidden;background:var(--bg);font-size:14px;color:var(--tx)}
+.dots{position:absolute;inset:0;background-image:radial-gradient(#24222A 1.25px,transparent 1.35px);background-size:24px 24px;opacity:.85}
+.blk-layer{position:absolute;inset:0}
+
+/* top bar (app) */
+.top{position:absolute;left:0;right:0;top:0;height:50px;display:flex;align-items:center;gap:8px;padding:0 14px;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font-weight:640;font-size:14.5px;letter-spacing:-.005em}
+.brand i{width:9px;height:9px;border-radius:50%;background:var(--acc);display:block}
+.tab{padding:7px 11px;border-radius:11px;color:var(--mut);font-size:14px;white-space:nowrap}
+.tab.on{color:var(--tx);background:var(--surf);border:1px solid var(--line);border-radius:12px}
+.spacer{flex:1}
+.toptool{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);color:var(--tx);background:#121116}
+
+/* board blocks */
+.blk{position:absolute;border-radius:18px}
+.blur{width:186px;height:92px;background:var(--surf);border:1px solid var(--line);overflow:hidden}
+.blur b{position:absolute;left:16px;top:18px;display:block;font-size:22px;font-weight:620;color:var(--cream);filter:blur(1.3px);white-space:nowrap}
+.blk em{position:absolute;left:16px;bottom:11px;font:600 9px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--mut);font-style:normal}
+.grain{width:206px;height:150px;background:radial-gradient(120px 90px at 28% 26%,#b8523d,#8a3527 58%,#64231a);overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff12}
+.grain:after{content:"";position:absolute;inset:0;background-image:radial-gradient(#ffffff66 .8px,transparent 1.1px);background-size:5px 5px;mix-blend-mode:overlay;opacity:.75}
+.grain.plain:after{display:none}
+.grain.prev{filter:brightness(1.38) saturate(.82)}
+.grain b{position:absolute;left:16px;top:16px;font-size:21px;font-weight:620;color:#fff;white-space:nowrap}
+.grain em{color:#ffd9cf}
+.sel{outline:2px solid var(--acc);outline-offset:3px}
+.hdl{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 2px #000a}
+.linkline{position:absolute;left:0;top:0;pointer-events:none}
+.linkline path{fill:none;stroke:#CBB6EE;stroke-width:1.8;stroke-dasharray:2 6;opacity:.85}
+.linkline circle{fill:#CBB6EE}
+.tri{position:absolute;left:56px;top:492px}
+.tri path{fill:url(#tg);stroke:#ffffff22;stroke-width:1}
+.tri-tag{position:absolute;left:62px;top:616px;font:600 9px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--mut)}
+
+/* selection bar + footer */
+.selbar{position:absolute;left:16px;right:16px;top:668px;height:56px;border-radius:28px;background:#161518;border:1px solid var(--line);
+  display:flex;align-items:center;gap:10px;padding:0;padding-inline:14px 8px;z-index:6}
+.selbar.rev{flex-direction:row-reverse;padding:0;padding-inline:8px 14px}
+.grip{display:grid;place-items:center;width:24px;height:36px;color:#6E6978}
+.selbar .nm{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn-cream{display:inline-flex;align-items:center;justify-content:center;background:var(--cream);color:var(--ink);font-weight:650;border-radius:22px;padding:10px 19px;font-size:14px;border:0;white-space:nowrap}
+.btn-ghost{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;color:var(--tx);background:#141317}
+.btn-ghost.on{border-color:var(--acc);color:var(--acc);background:#CBB6EE1f}
+.foot{position:absolute;left:18px;right:18px;bottom:15px;display:flex;justify-content:space-between;align-items:center;
+  font:600 9.5px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--mut);z-index:6}
+.foot i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:0.5px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#131215;border-radius:26px 26px 0 0;border-top:1px solid #2E2B33;padding:10px 18px 0;z-index:8;box-shadow:0 -22px 44px #000a;overflow:hidden}
+.grabwrap{position:relative;display:flex;justify-content:center;margin-bottom:12px;height:8px}
+.grab{width:44px;height:5px;border-radius:3px;background:#5A5760}
+.ring{position:absolute;left:50%;top:50%;width:52px;height:26px;border-radius:13px;border:1.5px solid var(--acc);transform:translate(-50%,-50%);box-shadow:0 0 0 7px #cbb6ee26;opacity:.9}
+.sh-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.circ{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;color:var(--tx);background:#17161a;font-size:20px;line-height:1}
+.circ .ic{width:18px;height:18px}
+.sh-title{flex:1;min-width:0}
+.sh-title b{display:block;font-size:23px;line-height:1.1;font-weight:620;letter-spacing:-.01em}
+.sh-title span{font:600 9.5px/1.8 ui-monospace,monospace;letter-spacing:.16em;color:var(--mut)}
+.sh-tabs{display:flex;gap:14px;align-items:center;font-size:15px;color:var(--mut);margin-bottom:12px;white-space:nowrap}
+.sh-tabs .on{background:var(--acc);color:var(--ink);font-weight:650;border-radius:10px;padding:7px 13px;margin-inline-end:2px}
+.sh-seg{display:flex;background:#1c1b1f;border:1px solid var(--line);border-radius:16px;padding:5px;margin-bottom:14px;height:48px}
+.sh-seg span{flex:1;display:grid;place-items:center;border-radius:12px;color:var(--mut);font-size:14px}
+.sh-seg .on{background:var(--cream);color:var(--ink);font-weight:650}
+/* card */
+.card{border:1px solid var(--line);border-radius:18px;background:#151418;padding:14px 16px 16px}
+.card-h{display:flex;justify-content:space-between;align-items:center;font:600 10.5px/1 ui-monospace,monospace;letter-spacing:.16em;color:var(--mut)}
+.card-h .on{color:var(--tx)}
+.ov{display:block;font:600 10px/1 ui-monospace,monospace;letter-spacing:.16em;color:var(--mut);margin-top:14px}
+.row{margin-top:14px}
+.row-h{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:10px;white-space:nowrap}
+.row-h .v{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--mut)}
+.track{position:relative;height:18px;border-radius:9px;background:#26242A;border:1px solid #34323A;margin:6px 0 6px 0;overflow:visible}
+.track .fill{position:absolute;inset-inline-start:0;top:0;bottom:0;border-radius:9px;background:var(--cream)}
+.track .th{position:absolute;top:-6px;width:6px;height:30px;border-radius:4px;background:var(--cream);box-shadow:0 0 0 2px #0008;transform:translateX(-50%)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.chips.wrap3 .chip{min-width:96px}
+.chip{position:relative;height:46px;min-width:64px;padding:0 12px;border-radius:14px;border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13.5px;color:var(--tx);background:#141317;white-space:nowrap}
+.chip .ic{width:16px;height:16px}
+.chip.on{background:var(--cream);color:var(--ink);font-weight:650;border-color:var(--cream)}
+.chip.sm{height:30px;min-width:0;padding:0 10px;border-radius:10px;font-size:12px;background:#222027;border-color:#38353E;color:#DAD5E0}
+.chip.held{border-color:var(--acc);color:var(--acc);background:#CBB6EE1f}
+.tilechip{height:52px;padding:0;padding-inline:8px 13px;gap:8px}
+.tile{width:28px;height:28px;border-radius:8px;flex:none;border:1px solid #ffffff26}
+.strow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:14px;white-space:nowrap}
+.stepper{display:flex;align-items:center;gap:8px}
+.sbtn{width:46px;height:46px;flex:none;border-radius:14px;background:#17161A;border:1px solid #3A3840;display:grid;place-items:center;color:var(--tx)}
+.stepper b{width:70px;text-align:center;font:600 13px ui-monospace,monospace;color:var(--tx)}
+/* overlays */
+.finger{position:absolute;z-index:12;width:38px;height:38px;border-radius:50%;background:#cbb6ee33;border:1.5px solid var(--acc);box-shadow:0 0 0 8px #cbb6ee18,0 0 0 16px #cbb6ee0c;pointer-events:none}
+.finger:after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;background:var(--acc);border-radius:50%;transform:translate(-50%,-50%)}
+.finger.at{left:50%;top:50%;transform:translate(-50%,-50%)}
+.tapx{position:absolute;z-index:12;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--acc);background:#cbb6ee22;box-shadow:0 0 0 9px #cbb6ee14}
+.gone{position:absolute;z-index:12;width:34px;height:34px;border-radius:50%;border:1.5px dashed #CBB6EEAA;background:#cbb6ee14}
+.pill{position:absolute;z-index:13;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;background:var(--acc);color:#15131A;font-weight:650;font-size:12.5px;white-space:nowrap;box-shadow:0 10px 24px -10px #000}
+.pill.dark{background:#1E1C22;color:#EDE9E2;border:1px solid #3A3740;font-weight:560}
+.pill.tiny{height:26px;padding:0 10px;font-size:11px;border-radius:13px}
+.tagp{position:absolute;z-index:13;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;background:#121116e6;border:1px solid #302D36;color:#C9C3D2;font:600 10px/1 ui-monospace,monospace;letter-spacing:.06em;white-space:nowrap}
+.anno{position:absolute;z-index:13;font:600 9.5px/1.3 ui-monospace,monospace;letter-spacing:.08em;color:#CBB6EE;text-transform:uppercase;white-space:nowrap}
+.toast{position:absolute;z-index:9;left:50%;top:56px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;height:48px;padding:0;padding-inline:16px 10px;border-radius:24px;background:#1E1C22;border:1px solid #3A3740;white-space:nowrap;font-size:13.5px;box-shadow:0 16px 30px -14px #000;max-width:396px}
+.toast .undo{background:var(--acc);color:#15131A;height:32px;border-radius:16px;padding:0 13px;font-weight:650;display:inline-flex;align-items:center;font-size:13.5px}
+.scrim{position:absolute;inset:0;background:#000;z-index:7}
+/* hold-drag menu (A) */
+.radial{position:absolute;z-index:7}
+.wedge{fill:#1E1C22;stroke:#3A3740;stroke-width:1.5}
+.wedge.hl{fill:#3A3150;stroke:var(--acc);stroke-width:2}
+.hub{fill:#141317;stroke:#3A3740;stroke-width:1.5}
+.wcentre{fill:none;stroke:#EDE9E2;stroke-width:2;stroke-linecap:round;color:#EDE9E2}
+.wcentre .ic,.wcentre use{width:24px;height:24px}
+.radial .wl text{fill:#B9B4BE;font:600 11px ui-sans-serif,system-ui;letter-spacing:.01em}
+.radial .wl.hl text{fill:#F2EDE4}
+.radial .wl use{fill:none;stroke:#B9B4BE;color:#B9B4BE;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.radial .wl.hl use{stroke:#F2EDE4;color:#F2EDE4}
+.petal{position:absolute;z-index:7;display:flex;align-items:center;justify-content:center;gap:8px;background:#1E1C22;border:1.5px solid #3A3740;border-radius:27px;font-size:13px;white-space:nowrap}
+.petal .ic{width:18px;height:18px}
+.petal.hl{border-color:var(--acc);background:#CBB6EE2e}
+.hubx{position:absolute;z-index:8;width:56px;height:56px;border-radius:50%;background:#141317;border:1px solid #3A3740;display:grid;place-items:center;color:#EDE9E2}
+.menu-list{position:absolute;z-index:7;width:190px;background:#1A181E;border:1px solid #3A3740;border-radius:22px;padding:6px;box-shadow:0 22px 44px -14px #000}
+.mrow{height:48px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:16px;font-size:14px}
+.mrow.hl{background:#CBB6EE2e;box-shadow:inset 3px 0 0 var(--acc)}
+.mrow .ic{width:19px;height:19px;color:#C9C3D2}
+.popchips{position:absolute;z-index:7;display:flex;flex-wrap:wrap;gap:8px;width:318px}
+.pc{position:relative;height:42px;padding:0 12px;border-radius:14px;background:#1A181E;border:1px solid #3A3740;display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.pc .ic{width:17px;height:17px}
+.pc.on{background:var(--cream);color:var(--ink);border-color:var(--cream);font-weight:650}
+.grid8{position:absolute;z-index:7;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:380px}
+.g8{height:62px;border-radius:16px;background:#1A181E;border:1px solid #3A3740;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#CFC9D6}
+.g8 .ic{width:20px;height:20px}
+/* side sliders (B) */
+.vsl{position:absolute;z-index:9;background:#18171B;border:1px solid #3A3740;border-radius:27px;display:flex;flex-direction:column;align-items:center;padding:12px 0 14px;box-shadow:0 18px 32px -16px #000}
+.vsl-t{font:600 8.5px/1.4 ui-monospace,monospace;letter-spacing:.14em;color:var(--mut);text-align:center;margin-bottom:10px}
+.vsl-t b{display:block;color:var(--tx);font-size:12.5px;letter-spacing:0;margin-top:4px}
+.vsl-track{position:relative;flex:1;width:18px;border-radius:9px;background:#26242A;border:1px solid #34323A}
+.vsl-fill{position:absolute;left:0;right:0;bottom:0;border-radius:9px;background:var(--cream)}
+.vsl-th{position:absolute;left:50%;width:34px;height:6px;border-radius:4px;background:var(--cream);transform:translate(-50%,50%);box-shadow:0 0 0 2px #0008}
+.hstrip{position:absolute;z-index:9;left:16px;top:660px;width:380px;height:108px;border-radius:24px;background:#18171B;border:1px solid #3A3740;padding:12px 14px;display:flex;gap:16px;box-shadow:0 18px 34px -16px #000}
+.hs-col{flex:1;min-width:0}
+.quickpeek{display:flex;gap:12px;align-items:flex-start}
+.quickpeek .btn-ghost{margin-top:14px;width:36px;height:36px}
+.ruler{position:absolute;z-index:12;display:flex;gap:0;height:30px;border-radius:10px;background:#121116;border:1px solid #322F38;padding:0 6px;align-items:center}
+.ruler span{width:24px;text-align:center;font:600 9.5px ui-monospace,monospace;color:#8F8998;padding-top:12px;background:linear-gradient(90deg,transparent 11px,#4a4652 11px 12px,transparent 12px) top/24px 8px no-repeat}
+.ruler span.on{color:var(--acc)}
+/* exact values (C) */
+.zone-row{display:flex;gap:8px;margin-top:8px}
+.zone{flex:1;height:44px;border:1.5px dashed #CBB6EE80;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--acc);background:#CBB6EE0d}
+.hintline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:12px;color:#A59FAE}
+.hintpill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:10px;background:#211F26;border:1px solid #35323B;color:#D5D0DA;font-size:12px;white-space:nowrap}
+.hintpill .ic{width:14px;height:14px}
+.frow{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:14px}
+.field{display:inline-flex;align-items:center;gap:2px;height:46px;width:120px;border-radius:14px;border:1.5px solid var(--acc);background:#18171C;padding:0 12px;font:650 17px ui-monospace,monospace;box-shadow:0 0 0 4px #cbb6ee1c}
+.caret{display:inline-block;width:2px;height:22px;background:var(--acc);margin-inline-start:2px}
+.qchips{display:flex;gap:6px;margin-top:12px}
+.qchip{flex:1;height:38px;border-radius:12px;border:1px solid #3A3840;background:#17161A;display:grid;place-items:center;font:600 12.5px ui-monospace,monospace;color:#D5D0DA}
+.qchip.on{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.keypad{position:absolute;left:0;right:0;bottom:0;z-index:10;height:318px;background:#111014;border-top:1px solid #2C2A31;padding:12px 16px 22px;display:flex;flex-direction:column;gap:10px}
+.kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+.kp{display:grid;place-items:center;border-radius:14px;background:#1C1B20;border:1px solid #2E2C34;font:600 19px ui-sans-serif,system-ui;color:var(--tx)}
+.kp .ic{width:22px;height:22px}
+.kp-done{display:flex;gap:8px}
+.kp-done .btn-cream{flex:1;height:50px}
+.rreset{width:40px;height:46px;flex:none;border-radius:14px;border:1px solid var(--acc);background:#CBB6EE1f;color:var(--acc);display:grid;place-items:center}
+.rreset .ic{width:18px;height:18px}
+/* sheet extras (F, I) */
+.peekrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 0}
+.peekrow .ov{margin:0}
+.pv{font:600 11px ui-monospace,monospace;color:#B9B4BE;white-space:nowrap}
+.peekline{font-size:13px;color:#B9B4BE;margin-top:3px}
+.labgrab{position:relative;margin:6px auto 12px;height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:17px;background:#232128;border:1px solid #3A3740;font-size:12.5px;width:max-content}
+.labgrab .ic{width:16px;height:16px;color:#C9C3D2}
+.lg-v{font:600 11.5px ui-monospace,monospace;color:var(--mut)}
+.sumline{font:600 11px/1.4 ui-monospace,monospace;color:#B9B4BE;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sumpills{display:flex;gap:6px;margin-top:9px}
+.stickyhead{position:sticky;top:0;background:#151418;padding-bottom:10px;border-bottom:1px solid #2B2831;box-shadow:0 12px 18px -14px #000}
+.hitframe{position:absolute;z-index:9;border:1.5px dashed #CBB6EE80;border-radius:22px;pointer-events:none}
+.ovsvg{position:absolute;z-index:13;pointer-events:none}
+.dragarrow{position:absolute;z-index:13;color:var(--acc)}
+.dragarrow .ic{width:26px;height:26px}
+.fade{position:absolute;right:0;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,#151418);pointer-events:none;z-index:2}
+.chiprow{position:relative;display:flex;gap:8px;overflow:hidden;margin-top:10px}
+.chiprow .chip{flex:none;min-width:92px;height:48px}
+.chipgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.chipgrid .chip{height:48px;min-width:0;padding:0 6px}
+.chips.wrap2 .chip{height:48px;padding:0 16px}
+.modecap{position:absolute;z-index:9;height:50px;display:flex;align-items:center;gap:4px;padding:0;padding-inline:14px 6px;border-radius:25px;background:#17161A;border:1px solid #34323A;box-shadow:0 14px 26px -14px #000}
+.mc-brand{display:flex;align-items:center;gap:7px;font-weight:650;font-size:14px;margin-inline-end:6px;white-space:nowrap}
+.mc-brand i{width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.mc-tab{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:19px;font-size:13.5px;color:var(--mut);white-space:nowrap}
+.mc-tab .ic{width:16px;height:16px}
+.mc-tab.on{background:var(--cream);color:var(--ink);font-weight:650}
+.dim{opacity:.26}
+/* wave 2 */
+.radial .wl text.sub{font:600 8.5px ui-sans-serif,system-ui;fill:#8F8998}
+.radial .wl.hl text.sub{fill:#D9D3E2}
+.hub.primary{fill:var(--cream);stroke:var(--cream)}
+.wcentre.ink{stroke:#15131A;color:#15131A}
+.radial .clabel{font:700 11px ui-sans-serif,system-ui;fill:#15131A;stroke:none;letter-spacing:.01em}
+.arcbtn{position:absolute;z-index:9;width:64px;height:64px;border-radius:50%;background:#1E1C22;border:1.5px solid #3A3740;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:9.5px;color:#CFC9D6;box-shadow:0 12px 22px -10px #000}
+.arcbtn .ic{width:19px;height:19px}
+.arcbtn.hl{border-color:var(--acc);background:#CBB6EE2e;color:#F2EDE4}
+.wipe-before{position:absolute;z-index:8;background:radial-gradient(120px 90px at 28% 26%,#c95a44,#a04130 58%,#7a2c21);border-radius:18px 0 0 18px;box-shadow:inset -1px 0 0 #ffffff10}
+.wipe-tag{position:absolute;z-index:9;font:600 8.5px/1 ui-monospace,monospace;letter-spacing:.12em;padding:5px 8px;border-radius:8px;background:#0009;color:#fff}
+.wipeline{position:absolute;z-index:13;width:2px;background:var(--acc);box-shadow:0 0 0 4px #cbb6ee22}
+.wipeknob{position:absolute;z-index:14;width:36px;height:36px;border-radius:50%;background:var(--cream);color:var(--ink);display:grid;place-items:center;box-shadow:0 8px 18px -6px #000}
+.wipeknob .ic{width:18px;height:18px}
+.sideRail{position:absolute;z-index:9;width:48px;border-radius:24px;background:#18171B;border:1px solid #3A3740;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;box-shadow:0 18px 32px -16px #000}
+.srb{width:42px;height:46px;flex:none;display:grid;place-items:center;color:#CFC9D6;border-radius:20px}
+.srb.on{background:var(--cream);color:var(--ink);font-weight:650}
+.srb .ic{width:20px;height:20px}
+.pop{position:absolute;z-index:13;background:#1E1C22;border:1px solid #3A3740;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap;box-shadow:0 16px 30px -12px #000}
+.segm{display:flex;gap:4px;background:#121116;border-radius:11px;padding:3px}
+.segm span{padding:5px 10px;border-radius:8px;font-size:11.5px;color:#B9B4BE}
+.segm .on{background:var(--cream);color:var(--ink);font-weight:650}
+.dflt{font:600 9.5px ui-monospace,monospace;letter-spacing:.04em;color:#8F8998;margin-inline-start:8px}
+.rmini{width:32px;height:32px;flex:none;border-radius:10px;border:1px solid var(--acc);background:#CBB6EE1f;color:var(--acc);display:grid;place-items:center}
+.rmini .ic{width:15px;height:15px}
+.vwrap{display:flex;align-items:center;gap:8px}
+.valchip{position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:12px;border:1.5px solid var(--acc);background:#CBB6EE1f;color:#EDE7F5;font:650 12.5px ui-monospace,monospace}
+.segval{display:flex;gap:6px;justify-content:flex-end}
+.svp{width:42px;height:38px;border-radius:12px;border:1px solid #3A3840;background:#17161A;display:grid;place-items:center;font:600 12.5px ui-monospace,monospace;color:#D5D0DA}
+.svp.on{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.marquee{position:absolute;z-index:7;border:2px dashed var(--acc);border-radius:20px}
+.tick{position:absolute;z-index:12;width:24px;height:1.5px;background:#5A5760;border-radius:1px}
+.tick.on{background:var(--acc);box-shadow:0 0 0 3px #cbb6ee33}
+.slimcap{position:absolute;z-index:9;background:#18171B;border:1px solid #3A3740;border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:8px 0 12px;box-shadow:0 18px 32px -16px #000}
+.sccap{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:17px;background:#232128;border:1px solid var(--acc);color:var(--tx);font-size:11.5px;white-space:nowrap}
+.sccap b{font:650 11px ui-monospace,monospace;color:var(--acc)}
+.sccap .ic{width:14px;height:14px;color:#C9C3D2}
+.arcdial{position:absolute;z-index:9}
+/* ---------- wave 3 ---------- */
+.screen.rtl{direction:rtl}
+.screen.rtl .ic.dirx{transform:scaleX(-1)}
+.screen.rtl .tagp,.screen.rtl .anno,.screen.rtl .pill,.screen.rtl .tip{direction:ltr}
+.hintbar{position:absolute;z-index:13;left:12px;right:12px;bottom:34px;min-height:38px;border-radius:19px;background:#1E1C22;border:1px solid #3A3740;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-size:12.5px;color:#E8E3EC;white-space:nowrap;overflow:hidden;box-shadow:0 14px 26px -12px #000}
+.hintbar b{color:#fff;font-weight:650}
+.hintbar .prog{position:absolute;inset-inline-start:0;bottom:0;height:2px;background:var(--acc);opacity:.9}
+.plab{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 11px;border-radius:19px;font-size:12.5px;color:#E6E1EA;white-space:nowrap}
+.plab .ic{width:17px;height:17px}
+.plab.danger{color:#FF9C8C}
+.tip{position:absolute;z-index:13;background:var(--acc);color:#15131A;border-radius:10px;padding:8px 11px;font-size:11.5px;font-weight:650;white-space:nowrap;box-shadow:0 12px 22px -10px #000}
+.tip:after{content:"";position:absolute;left:50%;bottom:-4px;width:9px;height:9px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.coach{position:absolute;z-index:14;max-width:176px;background:#1E1C22;border:1px solid var(--acc);border-radius:14px;padding:9px 11px;font-size:12px;line-height:1.35;color:#EDE8F0;box-shadow:0 14px 26px -12px #000}
+.coach .cnum{position:absolute;left:-10px;top:-10px;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#15131A;font:700 12px ui-sans-serif,system-ui;display:grid;place-items:center}
+.grain.lift{position:absolute;z-index:10;transform:scale(1.03);border-radius:18px;box-shadow:0 28px 44px -14px #000,0 0 0 2px var(--acc)}
+.dropline{position:absolute;z-index:8;height:2px;background:var(--acc);border-radius:2px;box-shadow:0 0 0 4px #cbb6ee22}
+.ghostslot{position:absolute;z-index:7;border:1.5px dashed #CBB6EE80;border-radius:18px;background:#cbb6ee0f}
+.nudge{position:absolute;z-index:9;width:30px;border-radius:15px;background:#1E1C22;border:1px solid #3A3740;display:flex;flex-direction:column;align-items:center}
+.nudge span{width:30px;height:30px;display:grid;place-items:center;color:#CFC9D6}
+.nudge .ic{width:16px;height:16px}
+.nudge span.on{background:var(--cream);color:var(--ink);border-radius:15px}
+.numdot{position:absolute;z-index:9;width:22px;height:22px;border-radius:50%;background:var(--cream);color:var(--ink);font:700 11px ui-sans-serif,system-ui;display:grid;place-items:center}
+.lrow{display:flex;align-items:center;gap:10px;height:52px;border-radius:14px;padding:0 10px;font-size:14px;margin-top:6px;border:1px solid transparent}
+.lrow.on{background:#222027;border-color:var(--line2);box-shadow:0 14px 26px -12px #000}
+.lrow.ghost{border:1px dashed #CBB6EE55;background:transparent;height:40px;margin-top:5px}
+.lrow .lnum{width:22px;height:22px;border-radius:50%;background:#26242a;color:#D5D0DA;font:700 10.5px ui-sans-serif,system-ui;display:grid;place-items:center;flex:none}
+.lrow .lic{width:30px;height:30px;border-radius:9px;background:#26242a;display:grid;place-items:center;flex:none;color:#D5D0DA}
+.lrow .lic .ic{width:16px;height:16px}
+.lrow .lname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .lgrip{color:#6E6978}
+.sfield{display:flex;align-items:center;gap:10px;height:48px;border-radius:16px;border:1px solid var(--line2);background:#141317;padding:0 12px;font-size:14px;margin-top:4px}
+.sfield .sval{flex:1;font-weight:600;white-space:nowrap}
+.sfield .sclear{color:var(--mut)}
+.sfield .ic{width:18px;height:18px;color:var(--mut)}
+.sres{display:flex;align-items:center;gap:12px;min-height:56px;border-radius:14px;padding:8px 10px;margin-top:6px}
+.sres.on{background:#222027}
+.sres .ric{width:34px;height:34px;border-radius:10px;background:#26242a;display:grid;place-items:center;flex:none;color:#D5D0DA}
+.sres .ric .ic{width:18px;height:18px}
+.sres .rname{font-size:14px;line-height:1.3}
+.sres .rpath{font:600 10px/1.6 ui-monospace,monospace;letter-spacing:.04em;color:var(--mut);white-space:nowrap}
+.stategrid{position:absolute;left:16px;right:16px;top:128px;display:grid;grid-template-columns:1fr 1fr;gap:12px;z-index:6}
+.scard{position:relative;height:158px;border-radius:18px;background:#18171A;border:1.5px solid var(--line2);padding:12px}
+.scard b{font-size:15px;display:block;margin-top:40px;white-space:nowrap}
+.scard .sb{position:absolute;left:12px;top:12px;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:8px;font:700 9px/1 ui-monospace,monospace;letter-spacing:.1em;white-space:nowrap}
+.scard .sb .ic{width:13px;height:13px}
+.scard.sel{border:2px solid var(--acc)}
+.scard.sel .sb{background:#CBB6EE2e;color:#CBB6EE}
+.scard.link .sb{background:#CBB6EE1f;color:#CBB6EE;border:1px solid #CBB6EE66}
+.scard.wrap .sb{background:#F1EBDD;color:#15131A}
+.scard.bad{border:2px dashed #E0604F}
+.scard.bad .sb{background:#E0604F26;color:#FF8A79}
+.scard .mini{width:8px;height:8px;border-radius:50%;background:var(--cream);position:absolute}
+.scard p{margin:7px 0 0;font-size:11.5px;color:#98929C;line-height:1.4}
+.statecap{position:absolute;left:18px;right:18px;top:482px;font-size:12px;line-height:1.55;color:#98929C;z-index:6}
+/* light theme */
+.screen.light{--bg:#F2EFE8;--surf:#FFFFFF;--line:#DAD5CA;--line2:#C7C1B5;--tx:#1C1B1F;--mut:#6F6A74;--acc:#6A4CC0;--cream:#232128;--ink:#F7F4EC}
+.screen.light .dots{background-image:radial-gradient(#D8D3C8 1.25px,transparent 1.35px)}
+.screen.light .blur{background:#FFFFFF;border-color:var(--line)}
+.screen.light .tab.on,.screen.light .toptool,.screen.light .selbar,.screen.light .btn-ghost,.screen.light .circ{background:#FFFFFF}
+.screen.light .sheet{background:#FBFAF7;border-top-color:var(--line);box-shadow:0 -22px 44px #0002}
+.screen.light .grab{background:#B5AFA3}
+.screen.light .ring{box-shadow:0 0 0 7px #6a4cc026}
+.screen.light .sh-seg{background:#ECE8DF}
+.screen.light .sh-seg .on,.screen.light .sh-tabs .on{background:var(--cream);color:var(--ink)}
+.screen.light .card,.screen.light .chip,.screen.light .sbtn,.screen.light .g8,.screen.light .pop,.screen.light .vsl,.screen.light .hstrip,.screen.light .sideRail,.screen.light .menu-list,.screen.light .petal,.screen.light .arcbtn{background:#FFFFFF}
+.screen.light .track,.screen.light .vsl-track{background:#E6E2D9;border-color:#D2CDC2}
+.screen.light .track .fill,.screen.light .track .th,.screen.light .vsl-fill,.screen.light .vsl-th{background:var(--cream)}
+.screen.light .chip.on{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.screen.light .chip.held{border-color:var(--acc);color:var(--acc);background:#6a4cc01a}
+.screen.light .rmini{background:#6a4cc01a}
+.screen.light .radial .wedge{fill:#F7F4EE;stroke:#C9C3B7}
+.screen.light .radial .wedge.hl{fill:#E3DAF6;stroke:var(--acc)}
+.screen.light .radial .hub{fill:#FFFFFF;stroke:#C9C3B7}
+.screen.light .radial .hub.primary{fill:var(--cream);stroke:var(--cream)}
+.screen.light .radial .wcentre{stroke:var(--tx);color:var(--tx)}
+.screen.light .radial .wl text{fill:#3A3740}
+.screen.light .radial .wl text.sub{fill:#7A7580}
+.screen.light .radial .wl use{stroke:#3A3740;color:#3A3740}
+.screen.light .radial .wl.hl text{fill:#1C1B1F}
+.screen.light .radial .wl.hl text.sub{fill:#4A4652}
+.screen.light .radial .wl.hl use{stroke:#1C1B1F;color:#1C1B1F}
+.screen.light .linkline path{stroke:var(--acc)}
+.screen.light .linkline circle{fill:var(--acc)}
+.screen.light .pill{background:var(--cream);color:var(--ink)}
+.screen.light .pill.dark{background:#FFFFFF;border-color:var(--line2);color:var(--tx)}
+.screen.light .tagp{background:#FFFFFFE6;border-color:var(--line);color:#4A4652}
+.screen.light .anno{color:var(--acc)}
+.screen.light .hintbar{background:#FFFFFF;border-color:var(--line2);color:var(--tx)}
+.screen.light .hintbar b{color:var(--tx)}
+.screen.light .plab{color:var(--tx)}
+.screen.light .modecap{background:#FFFFFF}
+.screen.light .mc-tab.on{background:var(--cream);color:var(--ink)}
+.screen.light .coach{background:#FFFFFF;color:var(--tx)}
+.screen.light .tip{background:var(--acc);color:#fff}
+.screen.light .lrow.on,.screen.light .sres.on{background:#FFFFFF}
+.screen.light .lrow .lnum,.screen.light .lrow .lic,.screen.light .sres .ric{background:#ECE8DF;color:#4A4652}
+.screen.light .sfield{background:#FFFFFF}
+.screen.light .scard{background:#FFFFFF}
+.screen.light .scard.wrap .sb{background:var(--cream);color:var(--ink)}
+.screen.light .scard.sel .sb,.screen.light .scard.link .sb{color:var(--acc);background:#6a4cc014}
+.screen.light .scard.bad .sb{color:#B3261E;background:#B3261E16}
+.screen.light .scard.bad{border-color:#B3261E}
+.screen.light .scard p,.screen.light .statecap{color:#6F6A74}
+.screen.light .scard .mini{background:var(--cream)}
+.screen.light .grain.lift{box-shadow:0 28px 44px -16px #0005,0 0 0 2px var(--acc)}
+.screen.light .ghostslot{border-color:#6a4cc070;background:#6a4cc00f}
+.screen.light .nudge{background:#FFFFFF}
+.tb{flex:1;min-width:0;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px;font-size:9.5px;line-height:1;color:#CFC9D6;white-space:nowrap}
+.tb .ic{width:19px;height:19px}
+.screen.light .tb{color:var(--tx)}
+.btn-cream{gap:6px}
+.btn-cream .ic{width:16px;height:16px}
+.tip.below:after{bottom:auto;top:-4px}
+.pill.dark{background:#1E1C22;border-color:#3A3740;color:#E8E3EC}
+.pill .ic{width:14px;height:14px}
+.screen.light .g8{color:var(--tx);border-color:var(--line)}
+.statewrap{position:absolute;inset:0;z-index:4;background:var(--bg)}
+.screen.rtl .hintbar{direction:ltr}
+.screen.rtl .mc-brand{margin-inline-end:0;margin-left:6px}
+.screen.rtl .dflt{unicode-bidi:isolate}
+.screen.light .fade{background:linear-gradient(90deg,transparent,#FFFFFF)}
+.screen.rtl .fade{right:auto;left:0;background:linear-gradient(270deg,transparent,#151418)}
+.screen.rtl .scard .sb{left:auto;right:12px}
+.screen.rtl .scard p,.screen.rtl .statecap{direction:ltr;unicode-bidi:isolate;text-align:right}
+.screen.rtl .v,.screen.rtl .vsl-t b,.screen.rtl .strow b,.screen.rtl .rpath,.screen.rtl .pv,.screen.rtl .foot span,.screen.rtl .grab,.screen.rtl .mc-brand{direction:ltr;unicode-bidi:isolate}
+.screen.light .pc:not(.on){background:#FFFFFF;border-color:var(--line2);color:var(--tx)}
+.screen.light .plab.danger{color:#B3261E}
+.screen.light .srb:not(.on){color:#4A4652}
+.screen.light .dflt,.screen.light .hintline,.screen.light .peekline,.screen.light .pv{color:var(--mut)}
+.screen.light .hintpill{background:#ECE8DF;border-color:var(--line);color:#4A4652}
+.screen.rtl .coach .cnum{left:auto;right:-10px}
+/* hit boxes toggle */
+body.showhits .hit{outline:1.5px dashed #7FE3B0;outline-offset:-1px;border-radius:10px}
+@media (max-width:720px){
+  body{overflow-x:clip}
+  .wrap{padding:16px 14px 56px}
+  .top-head h1{font-size:23px}
+  .top-head p{font-size:13px}
+  .meta-row{gap:6px;margin:12px 0 6px}
+  .meta-pill{height:30px;font-size:11.5px;padding:0 10px}
+  .tabs{position:static;flex-wrap:nowrap;overflow-x:auto;padding:8px 0;margin:10px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:none}
+  .picks{padding:10px 12px;gap:6px}
+  .pchip{height:28px}
+  .picktext{font-size:11px}
+  .idx{padding:12px 12px 14px;border-radius:14px;margin:8px 0 20px}
+  .idxg h3{flex-wrap:wrap;gap:2px 8px}
+  .idxg li{grid-template-columns:minmax(0,1fr) 34px}
+  .idxg .ilink{grid-template-columns:30px minmax(0,1fr) auto;gap:3px 10px;padding:8px 4px;align-items:start}
+  .idxg .it{grid-column:2}
+  .idxg .ip{grid-column:2 / 4;font-size:12px}
+  .idxg .pk{grid-column:3;justify-self:end}
+  .grp{margin-top:34px}
+  .grp>h2{font-size:17px;gap:4px 10px}
+  .variant{gap:16px;padding:20px 0 6px}
+  .frames{gap:14px}
+  .frame{max-width:100%}
+  .phone{zoom:var(--pscale,1)}
+  .note{width:100%;flex:1 1 100%}
+  .fcap{padding-left:4px}
+}
+@media print{body{background:#fff}.variant{break-inside:avoid}.toggle{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.6"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+  <symbol id="i-wrap" viewBox="0 0 24 24"><path d="M4 7h11a4 4 0 0 1 4 4v0a4 4 0 0 1-4 4H8"/><path d="M11 12l-3 3 3 3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.8"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chevu" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2.6"/><path d="M7 11h.01M11 11h.01M15 11h.01M19 11h.01M8 15h8" stroke-width="2.2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v5M12 17.5h.01"/></symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFE7D6"/><stop offset="1" stop-color="#CBB6EE"/></linearGradient>
+</defs></svg>
+
+<div class="wrap">
+  <header class="top-head">
+    <h1>One-finger UI mockups — waves 1–3</h1>
+    <p>Static phone frames for the <a href="../../docs/MOCKUP-PLAN.md">mockup plan</a>: wave 1 (core one-finger controls, sheet fixes, canvas-first fixes), wave 2 (more menu, slider, value, preview, toolbar and sheet variants) and wave 3 (toolbar, reorder, hints, search, block states, I6 remember-state, plus light-theme and RTL copies of the picked set in <a href="PICKS.md">PICKS.md</a>). Each frame is 412 × 894 dp, dark theme unless marked light, same board fixture as the closing pass.</p>
+    <div class="meta-row">
+      <span class="meta-pill"><b id="stat-v">45</b> variants</span>
+      <span class="meta-pill"><b id="stat-f">0</b> frames</span>
+      <span class="meta-pill"><b id="stat-g">7</b> groups</span>
+      <span class="meta-pill"><b>412 × 894</b> dp frames</span>
+      <span class="meta-pill">Board: <b>Grain text</b> selected (Paper · Screen · 55%)</span>
+      <label class="toggle"><input type="checkbox" id="hits"> Show 48 dp hit boxes</label>
+    </div>
+    <p style="color:#8F8998;font-size:12.5px">Accent = lavender <code>#CBB6EE</code> (selected / action), cream <code>#F1EBDD</code> (primary pill), from the app's closing-pass screens.
+      The dotted finger and lavender outlines are annotations, not app UI.</p>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
+  <section class="picks" id="picks" aria-label="My picks"></section>
+  <section class="idx pane" id="pane-index" data-pane="index" role="tabpanel" aria-label="Index of variants"></section>
+  <main id="gallery"></main>
+</div>
+<script>
+const DIRICONS = new Set(['back','chev','chevu','reset','wrap']);
+const ic = (n, cls='') => `<svg class="ic ${cls}${DIRICONS.has(n)?' dirx':''}" viewBox="0 0 24 24"><use href="#i-${n}"/></svg>`;
+const pos = (x, y, html, st='') => `<div style="position:absolute;left:${x}px;top:${y}px;${st}">${html}</div>`;
+const finger = (x, y) => `<span class="finger" style="left:${x-19}px;top:${y-19}px"></span>`;
+
+function topbar(){
+  return `<div class="top"><div class="brand"><i></i>Ink Studio</div><span class="tab on">Studio</span><span class="tab">Explore</span><span class="spacer"></span><span class="toptool hit">${ic('sun')}</span></div>`;
+}
+
+function board(o={}){
+  const dy = o.dy || 0, sel = o.sel === undefined ? 'grain' : o.sel;
+  const hdl = sel === 'grain' && !o.held ? [[-8,-8],[199,-8],[-8,142],[199,142]].map(([x,y])=>`<span class="hdl" style="left:${x}px;top:${y}px"></span>`).join('') : '';
+  return `<div class="dots"></div>
+  <div class="blk-layer" style="transform:translateY(${dy}px)">
+    <div class="blk blur ${o.dim?'dim':''}" style="left:18px;top:118px"><b>Blur text</b><em>BLUR · 12 px</em></div>
+    <div class="blk grain ${sel==='grain'&&!o.held?'sel':''} ${o.plain?'plain':''} ${o.prev?'prev':''}" style="left:176px;top:300px"><b>Grain text</b><em>GRAIN · 50%</em>${hdl}</div>
+    <svg class="linkline ${o.dim?'dim':''}" width="412" height="894"><path d="M250 456 C244 494, 176 480, 126 506"/><circle cx="126" cy="506" r="4"/></svg>
+    <svg class="tri ${o.dim?'dim':''}" width="132" height="118" viewBox="0 0 132 118"><path d="M66 10 L124 100 A8 8 0 0 1 117 110 H15 A8 8 0 0 1 8 100 Z"/></svg>
+    <div class="tri-tag ${o.dim?'dim':''}">BOOLEAN</div>
+  </div>`;
+}
+
+function selbar(o={}){
+  const more = o.moreOn
+    ? `<span class="btn-ghost hit on" style="position:relative">${ic('x')}<span class="finger at"></span></span>`
+    : `<span class="btn-ghost hit">${ic('more')}</span>`;
+  if (o.rev) return `<div class="selbar rev"><span class="grip">${ic('grip')}</span><span class="nm" style="text-align:right">Grain text</span><span class="btn-cream hit">Edit</span>${more}</div>`;
+  return `<div class="selbar"><span class="grip">${ic('grip')}</span><span class="nm">Grain text</span><span class="btn-cream hit">Edit</span>${more}</div>`;
+}
+
+function footer(){ return `<div class="foot"><span><i></i>4 NODES · 1 PATH</span><span>NODE</span></div>`; }
+
+function screen(o={}){
+  const extra = o.extra || '';
+  const scrim = o.scrim ? `<div class="scrim" style="opacity:${o.scrim}"></div>` : '';
+  const cls = 'screen' + (o.light ? ' light' : '') + (o.rtl ? ' rtl' : '');
+  return `<div class="${cls}">${o.top===false?'':topbar()}${board(o)}${o.selbar===false?'':selbar(o)}${scrim}${extra}${o.footer===false?'':footer()}</div>`;
+}
+
+function scene(o={}){
+  const extra = (o.scrim ? `<div class="scrim" style="opacity:${o.scrim}"></div>` : '') + (o.extra || '');
+  const cls = 'screen' + (o.light ? ' light' : '') + (o.rtl ? ' rtl' : '');
+  return `<div class="${cls}">${o.top===false?'':topbar()}${board(o)}${o.selbar===false?'':selbar(o)}${extra}${o.footer===false?'':footer()}</div>`;
+}
+
+function sheet(top, content, o={}){
+  const grab = o.grab === false ? '' : `<div class="grabwrap"><span class="grab hit"></span>${o.ring ? '<span class="ring"></span>' : ''}</div>`;
+  return `<div class="sheet" style="top:${top}px">${grab}${content}</div>`;
+}
+
+function shHead(){
+  return `<div class="sh-head"><span class="circ hit">${ic('back')}</span><div class="sh-title"><b>Vector</b><span>BOARD / NODE</span></div><span class="circ hit">${ic('x')}</span></div>
+  <div class="sh-tabs"><span class="on hit">Edit</span><span class="hit">Layers</span><span class="hit">Styles</span><span class="hit">Library</span><span class="hit">Motion</span><span class="hit">More</span></div>
+  <div class="sh-seg hit"><span class="on">Layout</span><span>Style</span><span>Flow</span><span>Motion</span></div>`;
+}
+
+function cardRow(label, val, pct){
+  return `<div class="row"><div class="row-h"><span>${label}</span><span class="v">${val}</span></div><div class="track hit"><div class="fill" style="width:${pct}%"></div><div class="th" style="inset-inline-start:${pct}%"></div></div></div>`;
+}
+
+function stepperRow(label, val){
+  return `<div class="strow"><span>${label}</span><div class="stepper"><span class="sbtn hit">${ic('minus')}</span><b>${val}</b><span class="sbtn hit">${ic('plus')}</span></div></div>`;
+}
+
+function cardHead(on='ON', extra=''){
+  return `<div class="card-h"><span>LAYER EFFECTS</span><span class="on">${on}</span></div>${extra}`;
+}
+
+function texChips(){
+  return `<span class="ov">TEXTURE</span><div class="chips wrap3"><span class="chip">None</span><span class="chip on">Paper</span><span class="chip">Canvas</span><span class="chip">Halftone</span><span class="chip">Speckle</span></div>`;
+}
+function blendChips(){
+  return `<span class="ov">TEXTURE BLEND</span><div class="chips"><span class="chip">Overlay</span><span class="chip">Multiply</span><span class="chip on">Screen</span><span class="chip">Lighten</span></div>`;
+}
+function layerRows(o={}){
+  return cardRow('Blur radius','0 px',0) + cardRow('Grain amount','50%',50) + stepperRow('Grain size','2 px') + texChips() + blendChips() + cardRow('Texture amount','55%',55);
+}
+
+function radial(cx, cy, ro, ri, items, hl, center='x'){
+  const n = items.length, step = 360/n, start = -90 - step/2;
+  const P = (r, a) => { const t = a*Math.PI/180; return [ro + r*Math.cos(t), ro + r*Math.sin(t)]; };
+  let wedges = '', labels = '';
+  items.forEach((it, i) => {
+    const a0 = start + i*step + 2, a1 = start + (i+1)*step - 2;
+    const [x0,y0] = P(ro,a0), [x1,y1] = P(ro,a1), [x2,y2] = P(ri,a1), [x3,y3] = P(ri,a0);
+    wedges += `<path d="M${x0} ${y0} A${ro} ${ro} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${ri} ${ri} 0 0 0 ${x3} ${y3} Z" class="wedge ${i===hl?'hl':''}"/>`;
+    const [lx, ly] = P((ro + ri)/2 + 12, start + (i + 0.5)*step);
+    const sub = it.s ? `<text y="23" text-anchor="middle" class="sub">${it.s}</text>` : '';
+    labels += `<g class="wl ${i===hl?'hl':''}" transform="translate(${lx},${ly})"><use href="#i-${it.i}" x="-11" y="-24" width="22" height="22"/><text y="${it.s?9:11}" text-anchor="middle">${it.l}</text>${sub}</g>`;
+  });
+  const pri = center === 'p:edit';
+  const cen = center === 'x'
+    ? '<path d="M-8 -8L8 8M8 -8L-8 8"/>'
+    : pri
+      ? `<use href="#i-edit" x="-12" y="-22" width="24" height="24"/><text y="16" text-anchor="middle" class="clabel">Edit</text>`
+      : `<use href="#i-${center}" x="-12" y="-12" width="24" height="24"/>`;
+  return `<svg class="radial" style="left:${cx-ro}px;top:${cy-ro}px" width="${ro*2}" height="${ro*2}" viewBox="0 0 ${ro*2} ${ro*2}">${wedges}<circle cx="${ro}" cy="${ro}" r="${ri}" class="hub ${pri?'primary':''}"/><g class="wcentre ${pri?'ink':''}" transform="translate(${ro},${ro})">${cen}</g>${labels}</svg>`;
+}
+
+function petal(x, y, w, h, icon, label, hl, fingerHtml=''){
+  return `<div class="petal ${hl?'hl':''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${ic(icon)}<span>${label}</span>${fingerHtml}</div>`;
+}
+
+function vslider(x, y, w, h, label, val, pct, cls=''){
+  return `<div class="vsl ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="vsl-t"><span>${label}</span><b>${val}</b></div><div class="vsl-track"><div class="vsl-fill" style="height:${pct}%"></div><div class="vsl-th" style="bottom:calc(${pct}% - 3px)"></div></div></div>`;
+}
+
+function row2(label, val, pct){
+  return `<div class="row-h"><span>${label}</span><span class="v">${val}</span></div><div class="track hit"><div class="fill" style="width:${pct}%"></div><div class="th" style="inset-inline-start:${pct}%"></div></div>`;
+}
+
+const M6 = [['edit','Edit'],['copy','Duplicate'],['link','Link'],['wrap','Wrap'],['trash','Delete'],['more','More']];
+const GRAIN = 'Grain text';
+
+const PICKS = new Set(['A6','B9','C4','D4','E6','F6','G3','H3','I1','I2','I3','I4','I5','I6']);
+const MULTI = new Set(['I']);   /* sections that take more than one tick */
+const GROUPS = [
+  {k:'A', name:'Hold-drag menu on the selection', blurb:'Press and hold the selected block, then pick an action with the same finger. One of A1–A6 must be paired with the visible fallback A7.'},
+  {k:'B', name:'Side sliders for the selected block\'s top two values', blurb:'Controls at the thumb edge, over the canvas. Value visible on every slider; drag-away fine control shown in B7.'},
+  {k:'C', name:'Exact values: tap-side step, double-tap reset, typed entry', blurb:'Make every value reachable and recoverable with one finger.'},
+  {k:'D', name:'Press-hold compare and preview', blurb:'Hold to see the other state; release to return. No Undo needed for trying.'},
+  {k:'E', name:'Selection toolbar + side choice', blurb:'A toolbar that appears for the selected block, on the side the user picks.'},
+  {k:'F', name:'Sheet: tap handle, stops, header', blurb:'The sheet must tap as well as drag; the board stays visible; the card header stays pinned.'},
+  {k:'G', name:'Press-hold-drag reorder', blurb:'Change block order with one finger: on the canvas or from a list.'},
+  {k:'H', name:'Hint capsule and teaching', blurb:'Teach each one-finger gesture once, in place, then get out of the way. H1–H3 are one family: pick at most one, plus H4/H5 if wanted.'},
+  {k:'I', name:'Carry-over fixes from the ranked lists', blurb:'Whole-sheet scroll, fixed chip rows, the top mode capsule, plus wave 3: find a control, block states, remembered sheet state. All six can ship together, so this section takes more than one tick. I2 and I3 still need one layout each.'},
+  {k:'L', name:'Light-theme copies of the picked set', blurb:'All 14 picked frames on a light surface: A6, B9, C4, D4, E6, F6, G3, H3 and I1–I6 (I2 and I3 show every layout). 17 frames. Token check: text ≥ 4.5:1 on its own surface, selected = dark fill with light text.'},
+  {k:'R', name:'RTL mirrors of the picked set', blurb:'All 14 picked frames with direction: rtl: chip rows, capsule, value rows, blend grid, sheet rows, reorder list, coach marks, search rows, state cards and the mode capsule mirror; the board fixture keeps fixed canvas coordinates. 17 frames. Directional icons (back, chevrons, reset arrow) mirror with scaleX(-1), and slider fill and thumb use inset-inline-start, so tracks fill from the right edge.'}
+];
+
+const VARIANTS = [];
+/* ---------- frame builders used by the base frames and the L/R copies (see PICKS.md) ---------- */
+const hintbar = (txt, o={}) => `<div class="hintbar" style="${o.st||''}">${txt}${o.prog!==undefined?`<span class="prog" style="width:${o.prog}%"></span>`:''}</div>`;
+const pickA6 = (o={}) => screen({ ...o, extra:
+  `<div class="popchips" style="left:80px;top:150px">` +
+  M6.map(([i,l],k) => `<span class="pc ${k===0?'on':''}">${ic(i)}${l}${k===0?'<span class="finger" style="left:50%;top:50%;margin:6px 0 0 -19px"></span>':''}</span>`).join('') + '</div>' });
+const pickB9 = (o={}) => { const rtl = !!o.rtl, left = !!o.left;
+  return screen({ ...o, selbar:false, extra:
+    (left ? vslider(8,220,54,260,'GRAIN','50%',50) + vslider(68,220,54,260,'BLUR','0 px',0)
+          : vslider(350,220,54,260,'GRAIN','50%',50) + vslider(290,220,54,260,'BLUR','0 px',0)) +
+    `<div class="tagp" style="left:140px;top:58px">${left ? 'LEFT' : 'RIGHT'} HAND</div>` + selbar(left || rtl ? {rev:true} : {}) });
+};
+const pickC4 = (o={}) => screen({ ...o, selbar:false, extra: sheet(372,
+  `<div class="card">${cardHead()}
+    <div class="row"><div class="row-h"><span>Blur radius</span><span class="v">0 px</span></div><div class="track hit"><div class="th" style="inset-inline-start:0%"></div></div></div>
+    <div class="row"><div class="row-h"><span>Grain amount<span class="dflt">default 50</span></span><span class="vwrap"><span class="v">65%</span><span class="rmini hit" style="position:relative">${ic('reset')}<span class="finger at"></span></span></span></div><div class="track hit"><div class="fill" style="width:65%"></div><div class="th" style="inset-inline-start:65%"></div></div></div>
+    <div class="row"><div class="row-h"><span>Grain size<span class="dflt">default 2 px</span></span><span class="vwrap"><span class="v">4 px</span><span class="rmini hit">${ic('reset')}</span></span></div></div>
+    <div class="hintline"><span class="hintpill">${ic('reset')} arrow shows only when a value differs from its default</span></div>
+  </div>`, {ring:false}) });
+const pickD4 = (o={}) => screen({ ...o, selbar:false, extra:
+  sheet(452, `<div class="card"><div class="card-h"><span>TEXTURE BLEND</span><span class="on">SCREEN</span></div>
+    <div class="chips" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <span class="chip tilechip hit"><span class="tile" style="display:block;background:linear-gradient(135deg,#5e241b,#b5503c 55%,#efe7d6)"></span>Overlay</span>
+      <span class="chip tilechip hit"><span class="tile" style="display:block;background:linear-gradient(135deg,#3a1510,#7a3a2a)"></span>Multiply</span>
+      <span class="chip tilechip on hit"><span class="tile" style="display:block;background:linear-gradient(135deg,#b26a58,#f2d9ce)"></span>Screen</span>
+      <span class="chip tilechip hit"><span class="tile" style="display:block;background:linear-gradient(135deg,#d98a74,#fff3e6)"></span>Lighten</span>
+    </div></div>`, {ring:false}) });
+const pickE6 = (o={}) => screen({ ...o, selbar:false, extra:
+  `<div class="pop" style="left:120px;top:240px;height:48px;border-radius:24px;padding:4px 6px;gap:2px">
+    <span class="btn-cream hit" style="height:40px;border-radius:20px;padding:0 12px;font-size:12.5px">${ic('edit')}Edit</span>
+    <span class="plab hit" style="position:relative">${ic('layers')}Blend<span class="finger" style="left:50%;top:26px"></span></span>
+    <span class="plab danger hit">${ic('trash')}Delete</span>
+    <span class="srb hit" style="width:40px;height:40px">${ic('more')}</span>
+  </div>
+  <div class="tagp" style="left:16px;top:58px">SMART 3 · GRAIN BLOCK</div>` });
+const pickF6 = (o={}) => { const stop = o.stop || 'half';
+  if (stop === 'peek') return screen({ selbar:false, ...o, extra:
+    sheet(734, peekRow + `<div class="peekline">Board is fully live</div>`) + '<div class="tagp" style="left:16px;top:58px">SCRIM 0 %</div>' });
+  if (stop === 'full') return scene({ dy:-250, scrim:0.4, selbar:false, ...o, extra:
+    '<span class="tapx" style="left:258px;top:62px"></span>' +
+    sheet(107, shHead() + `<div class="card">${cardHead()}${cardRow('Blur radius','0 px',0)}${cardRow('Grain amount','50%',50)}</div>`) +
+    '<div class="tagp" style="left:16px;top:58px">SCRIM 40 %</div>' });
+  return scene({ scrim:0.2, selbar:false, ...o, extra:
+    '<span class="tapx" style="left:90px;top:144px"></span><div class="tagp" style="left:56px;top:222px">TAP STILL WORKS</div>' +
+    sheet(447, shHead() + `<div class="card">${cardHead()}${cardRow('Blur radius','0 px',0)}</div>`) });
+};
+const pickG1 = (o={}) => screen({ ...o, sel:'none', selbar:false, extra:
+  `<div class="dots" style="inset:auto;left:175px;top:299px;width:208px;height:152px;background-color:var(--bg);opacity:1"></div>
+   <div class="ghostslot" style="left:176px;top:300px;width:206px;height:150px"></div>
+   <div class="dropline" style="left:186px;top:490px;width:218px"></div>
+   <div class="blk grain lift" style="left:196px;top:504px;width:206px;height:150px"><b>Grain text</b><em>GRAIN · 50%</em></div>
+   <svg class="ovsvg" style="left:248px;top:446px" width="40" height="44"><path d="M20 4 V36 M11 27 L20 38 L29 27" stroke="#CBB6EE" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+  finger(322,566) + '<div class="tagp" style="left:16px;top:58px">HOLD → LIFT → DRAG</div>' });
+const pickG3 = (o={}) => { const rtl = !!o.rtl;
+  return screen({ ...o, selbar:false, extra:
+    sheet(432, `<div class="card"><div class="card-h"><span>ORDER</span><span class="on"${rtl?' style="direction:ltr"':''}>3 BLOCKS</span></div>
+      <div class="lrow"><span class="lnum">1</span><span class="lic">${ic('layers')}</span><span class="lname">Blur text</span><span class="lgrip">${ic('grip')}</span></div>
+      <div class="lrow on" style="position:relative;z-index:2"><span class="lnum">2</span><span class="lic">${ic('layers')}</span><span class="lname">Grain text</span><span class="lgrip">${ic('grip')}</span><span class="finger" style="${rtl?'left:8px':'left:auto;right:8px'};top:50%;margin-top:-19px"></span></div>
+      <div class="lrow ghost"></div>
+      <div class="lrow"><span class="lnum">3</span><span class="lic">${ic('grid')}</span><span class="lname">Boolean</span><span class="lgrip">${ic('grip')}</span></div>
+      <div class="hintline">hold the grip · drag the row · rows are 52 dp</div></div>`) +
+    '<div class="tagp" style="left:16px;top:58px">REORDER IN THE SHEET LIST</div>' });
+};
+const pickH1 = (o={}) => screen({ ...o, extra: hintbar('<b>Hold a block</b> for actions · <b>Tap</b> for Edit', {prog:62}) });
+const pickH3 = (o={}) => { const rtl = !!o.rtl;
+  return screen({ ...o, extra:
+    sheet(794, peekRow + `<div class="peekline">Drag the handle for controls</div>`, {ring:false}) +
+    `<div class="coach" style="left:${rtl?56:186}px;top:206px;width:170px"><span class="cnum">1</span>Tap a block to select it</div>
+     <div class="coach" style="left:${rtl?218:22}px;top:730px;width:172px"><span class="cnum">2</span>Drag up for more controls</div>
+     <div class="coach" style="left:${rtl?32:204}px;top:570px;width:186px"><span class="cnum">3</span>Hold a block for actions</div>
+     <span class="btn-cream hit" style="position:absolute;left:${rtl?30:294}px;top:748px;height:34px;padding:0 14px;font-size:12.5px;z-index:14">Next · 1/3</span>
+     <div class="tagp" style="left:16px;top:58px">FIRST RUN · 3 MARKS · TAP OUTSIDE = SKIP</div>` });
+};
+
+/* ---------- A. hold-drag menu ---------- */
+const RAD6 = [{i:'edit',l:'Edit'},{i:'copy',l:'Duplicate'},{i:'link',l:'Link'},{i:'wrap',l:'Wrap'},{i:'trash',l:'Delete'},{i:'more',l:'More'}];
+
+VARIANTS.push({
+  group:'A', id:'A1', title:'6-wedge radial, Ø 220 dp, opens under the finger',
+  path:'Press and hold Grain text → drag to a wedge → lift. Centre = cancel.',
+  fixes:'Repeat actions are buried behind the selection bar and the Edit sheet (open → move → tap).',
+  states:'Board, Grain selected, radial mid-drag with Duplicate highlighted under the finger.',
+  risks:'Wedge labels must stay short; at 58° each, German labels like „Duplizieren“ will not fit without shortening or an icon-only wedge.',
+  phones:[{cap:'A1', html: screen({ extra: radial(206,392,112,54,RAD6,1) + finger(276,356) })}]
+});
+
+VARIANTS.push({
+  group:'A', id:'A2', title:'4-wedge fan (Ø ~190 dp) + ••• hub for the rest',
+  path:'Press and hold → drag in one of four directions → lift. Release on the centre for ••• more.',
+  fixes:'Too many choices inside one small circle. Four targets are bigger and each word fits.',
+  states:'Mid-drag, Duplicate petal highlighted.',
+  risks:'Only 4 actions up front; users must find ••• once. Direction mapping (up = Edit) needs teaching (see H1).',
+  phones:[{cap:'A2', html: screen({ extra:
+    petal(150,286,112,50,'edit','Edit',false) +
+    petal(252,367,130,50,'copy','Duplicate',true,'<span class="finger" style="left:auto;right:20px;top:50%;margin-top:-19px"></span>') +
+    petal(150,448,112,50,'trash','Delete',false) +
+    petal(34,367,120,50,'wrap','Wrap',false) +
+    `<div class="hubx" style="left:178px;top:364px">${ic('more')}</div>` })}]
+});
+
+VARIANTS.push({
+  group:'A', id:'A3', title:'Vertical list capsule that expands under the hold',
+  path:'Hold → slide up/down the list → lift on a row. Hold then slide off the list = cancel.',
+  fixes:'Radial wheel labels are hard to read on a phone; a list shows full words at 48 dp row height.',
+  states:'Mid-drag, Wrap row highlighted; finger on the row.',
+  risks:'Tall panel (288 dp) covers the board; the finger blocks the rows under it unless the list opens beside the block.',
+  phones:[{cap:'A3', html: screen({ extra:
+    `<div class="menu-list" style="left:198px;top:226px">` +
+    M6.map(([i,l],k) => `<div class="mrow ${k===3?'hl':''}" style="position:relative">${ic(i)}<span>${l}</span>${k===3?'<span class="finger" style="left:auto;right:14px;top:50%;margin-top:-19px"></span>':''}</div>`).join('') + '</div>' })}]
+});
+
+VARIANTS.push({
+  group:'A', id:'A6', title:'Contextual chip row that slides up above the block',
+  path:'Hold the block → the chip row appears → slide to a chip → lift.',
+  fixes:'Matches the app\'s existing chip visual; keeps the actions above the block and near the thumb travel.',
+  states:'Six chips in two rows of three; Edit selected under the finger.',
+  risks:'Two rows of chips read as a menu bar; 6 chips need 2 rows at 412 dp and cover the Blur block.',
+  phones:[{cap:'A6', html: pickA6()}]
+});
+
+VARIANTS.push({
+  group:'A', id:'A7', title:'No hidden gesture: ••• expands to an 8-item grid',
+  path:'Tap ••• on the selection bar → tap one of 8 actions.',
+  fixes:'Discoverability fallback for every radial above; two taps but zero learning.',
+  states:'••• active (x icon), grid open above the bar.',
+  risks:'Two taps and a long thumb reach to the top of the grid; must fit above the selection bar.',
+  phones:[{cap:'A7', html: screen({
+    selbar:false, extra:
+    `<div class="grid8" style="left:16px;top:520px">` +
+    [['edit','Edit'],['copy','Duplicate'],['link','Link'],['wrap','Wrap'],['trash','Delete'],['layers','Copy style'],['grid','Style'],['move','Arrange']].map(([i,l]) => `<span class="g8 hit">${ic(i)}<span>${l}</span></span>`).join('') + '</div>' +
+    selbar({moreOn:true})
+  })}]
+});
+/* ---------- B. side sliders ---------- */
+VARIANTS.push({
+  group:'B', id:'B1', title:'Two vertical capsules at the thumb edge, value on top',
+  path:'Drag the thumb up/down. Both values of the selected block sit at the left edge, no sheet.',
+  fixes:'Opening the Edit sheet for one tweak; the board gets hidden by the sheet at Full.',
+  states:'Board with Grain selected; GRAIN 50% and BLUR 0 px sliders at the left edge; finger on the Grain thumb.',
+  risks:'Capsules cover the canvas at the left edge; the 0 px slider shows an empty track with the thumb at the bottom — needs a clear “off” look.',
+  phones:[{cap:'B1', html: screen({ extra:
+    vslider(8,220,54,260,'GRAIN','50%',50) + vslider(68,220,54,260,'BLUR','0 px',0) + finger(44,374) })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B3', title:'One horizontal strip pinned above the selection bar',
+  path:'Drag either thumb left/right. Full width, in the thumb zone.',
+  fixes:'Side-edge sliders are hard to reach one-handed on a 412 dp phone; a bottom strip needs only the thumb.',
+  states:'Strip with Grain amount and Texture sliders, selection bar moved under it.',
+  risks:'Costs 108 dp of canvas height above the bar; two sliders side by side leave ~170 dp of track each — fine control needs a second mechanism (C1/B7).',
+  phones:[{cap:'B3', html: screen({ selbar:false, extra:
+    `<div class="hstrip"><div class="hs-col">${row2('Grain amount','50%',50)}</div><div class="hs-col">${row2('Texture','55%',55)}</div></div>` +
+    selbar().replace('<div class="selbar">','<div class="selbar" style="top:782px">') })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B6', title:'Collapsed sheet (peek 112 dp) with the two quick sliders + More',
+  path:'Drag either thumb in the peek sheet; tap the chevron to open the full sheet.',
+  fixes:'Uses the sheet the user already knows, but only 112 dp tall so the board stays visible.',
+  states:'Peek sheet at the bottom; Grain amount 50% and Texture 55%; arrow to expand.',
+  risks:'Only two values fit; the sheet then competes with the B1 sliders as a second place for the same job — pick one.',
+  phones:[{cap:'B6', html: screen({ extra:
+    sheet(782, `<div class="quickpeek"><div class="hs-col">${row2('Grain amount','50%',50)}</div><div class="hs-col">${row2('Texture','55%',55)}</div><span class="btn-ghost hit">${ic('chevu')}</span></div>`, {ring:false}) })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B7', title:'Edge slider with a Fine latch: drag away and the scale zooms',
+  path:'Grab the thumb → drag sideways away from the edge → the badge says “Fine ×0.1” → drag up/down for 0.1 steps. Double-tap = default.',
+  fixes:'Thumb sliders jump past 50 %; no way to land on 52.4 %.',
+  states:'Grain 52 %, finger pulled away, dashed trace from the thumb, zoomed ruler 50–54, fine badge.',
+  risks:'A two-part gesture needs a hint (H1/H5); the dragged finger can cover the ruler on the right-hand side.',
+  phones:[{cap:'B7', html: screen({ extra:
+    vslider(8,220,64,270,'GRAIN','52%',52) +
+    `<div class="gone" style="left:21px;top:352px"></div>
+     <svg class="ovsvg" style="left:0;top:0" width="412" height="894"><path d="M46 374 C100 382, 140 396, 172 402" stroke="#CBB6EE" stroke-width="1.6" stroke-dasharray="3 5" fill="none" opacity=".8"/></svg>` +
+    `<div class="ruler" style="left:90px;top:456px"><span>50</span><span>51</span><span class="on">52</span><span>53</span><span>54</span></div>
+     <div class="pill tiny" style="left:92px;top:420px">Fine ×0.1</div>
+     <div class="anno" style="left:96px;top:636px">drag away = slower</div>` + finger(186,404) })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B9', title:'Left / right mirror: the whole control set flips for the hand that holds the phone',
+  path:'Setting → Controls side: Left or Right. Sliders and Edit pill swap sides.',
+  fixes:'Right-handed users cannot reach the left edge; left-handed users get Edit on the wrong side of the bar.',
+  states:'B9a left-hand (sliders and Edit on the left), B9b right-hand (sliders and Edit on the right).',
+  risks:'Board blocks stay where they are, so the sliders cover the Grain block in right-hand mode (see B9b). Needs a safe inset at the covered side.',
+  phones:[
+    {cap:'B9a · left hand', html: pickB9({left:true})},
+    {cap:'B9b · right hand', html: pickB9()}
+  ]
+});
+/* ---------- C. exact values ---------- */
+VARIANTS.push({
+  group:'C', id:'C1', title:'Tap beside the thumb to step ±1; double-tap the value to reset',
+  path:'Tap the track right of the thumb = +1 (left = −1). Double-tap “50%” = back to default 50%.',
+  fixes:'Thumb sliders cannot hit exact values like 50 %; no quick way back after a bad drag.',
+  states:'Peek-height card, Grain amount 50%, two dashed tap zones, finger on +1, default hint pill.',
+  risks:'Tap zones and drag share the same track — a short drag must not count as a tap (use 8 dp slop). In a 170 dp column the zones are small.',
+  phones:[{cap:'C1', html: screen({ extra: sheet(418,
+    `<div class="card">${cardHead()}${cardRow('Grain amount','50%',50)}
+      <div class="zone-row"><div class="zone">tap −1</div><div class="zone" style="position:relative">tap +1<span class="finger" style="left:auto;right:22px;top:50%;margin-top:-19px"></span></div></div>
+      <div class="hintline"><span class="hintpill">${ic('reset')} double-tap 50% = default</span></div>
+    </div>`, {ring:false}) })}]
+});
+
+VARIANTS.push({
+  group:'C', id:'C2', title:'Always-visible − / + steppers beside every value',
+  path:'Tap − or + once = one step. Press and hold = repeat. 46 dp buttons, 48 dp row.',
+  fixes:'Users do not know that taps beside a thumb exist; a stepper states the action in the open.',
+  states:'Card rows with steppers for Grain amount, Grain size, Blur radius, Texture amount; finger on +.',
+  risks:'Steppers cost 100 dp of row width and push the slider out of some rows; long labels plus long values (“100 %”) must not collide.',
+  phones:[{cap:'C2', html: screen({ extra: sheet(398,
+    `<div class="card">${cardHead()}
+      <div class="strow"><span>Grain amount</span><div class="stepper"><span class="sbtn hit">${ic('minus')}</span><b>50%</b><span class="sbtn hit" style="position:relative">${ic('plus')}<span class="finger at"></span></span></div></div>
+      ${stepperRow('Grain size','2 px')}${stepperRow('Blur radius','0 px')}${stepperRow('Texture amount','55%')}
+      <div class="hintline"><span class="hintpill">press-hold − / + repeats</span></div>
+    </div>`, {ring:false}) })}]
+});
+
+VARIANTS.push({
+  group:'C', id:'C3', title:'Long-press the value → inline number field with quick chips and keypad',
+  path:'Hold the value (or tap it) → type 5 2 → Done. Quick chips 0/25/50/75/100 skip typing.',
+  fixes:'Values like 50 %, 2 px, 55 % need exact entry; sliders and steppers take several taps to get there.',
+  states:'Field active with caret, quick chips, keypad from the bottom; keyboard covers the lower half of the sheet.',
+  risks:'The keypad covers the sheet rows; the active row must scroll above the keyboard. German decimal comma and % sign need a locale-aware field.',
+  phones:[{cap:'C3', html: screen({ extra:
+    sheet(286,
+    `<div class="card"><div class="card-h"><span>GRAIN AMOUNT</span><span class="on">TYPING…</span></div>
+      <div class="frow"><span>Value</span><div class="field hit">50<span class="caret"></span></div></div>
+      <div class="qchips"><span class="qchip hit">0</span><span class="qchip hit">25</span><span class="qchip on hit">50</span><span class="qchip hit">75</span><span class="qchip hit">100</span></div>
+    </div>`, {ring:false}) +
+    `<div class="keypad"><div class="kp-grid">` +
+    ['1','2','3','4','5','6','7','8','9','±','0',ic('x')].map(k => `<span class="kp hit">${k}</span>`).join('') +
+    `</div><div class="kp-done"><span class="btn-cream hit">Done</span></div></div>` })}]
+});
+
+VARIANTS.push({
+  group:'C', id:'C7', title:'Full combination: steppers + tap zones + reset arrow + press-hold to type',
+  path:'Tap side = ±1; tap − / +; tap ↺ = default; hold value = type. Every row offers the same four routes.',
+  fixes:'One consistent model for all values, so the user learns it once.',
+  states:'Rows: Blur radius changed (12 px) with reset arrow under the finger; Grain amount with tap zones; Grain size (default, no reset arrow).',
+  risks:'Busiest row: label + reset + − value + must fit 348 dp. At large font sizes the reset arrow needs its own line.',
+  phones:[{cap:'C7', html: screen({ extra: sheet(318,
+    `<div class="card">${cardHead()}
+      <div class="strow"><span>Blur radius</span><div class="stepper"><span class="rreset hit" style="position:relative">${ic('reset')}<span class="finger at"></span></span><span class="sbtn hit">${ic('minus')}</span><b>12 px</b><span class="sbtn hit">${ic('plus')}</span></div></div>
+      <div class="row"><div class="row-h"><span>Grain amount</span><span class="v">50%</span></div>
+        <div class="track hit"><div class="fill" style="width:50%"></div><div class="th" style="inset-inline-start:50%"></div></div>
+        <div class="zone-row" style="margin-top:6px"><div class="zone" style="height:32px">tap −1</div><div class="zone" style="height:32px">tap +1</div></div></div>
+      ${stepperRow('Grain size','2 px')}
+      <div class="hintline"><span class="hintpill">${ic('reset')} double-tap = default</span><span class="hintpill">${ic('keyboard')} press-hold = type</span></div>
+    </div>`, {ring:false}) })}]
+});
+
+/* ---------- D. hold to compare / preview ---------- */
+VARIANTS.push({
+  group:'D', id:'D1', title:'Hold the block to see it without effects (“Before”)',
+  path:'Press and hold the Grain block → effects off while held → lift to return.',
+  fixes:'No safe way to compare with and without effects without Undo or hiding the block.',
+  states:'Grain block without grain speckle, “Before · release to restore” pill above, finger on the block.',
+  risks:'Grain disappears while the finger covers half the block; the difference must show outside the finger area (blur, links).',
+  phones:[{cap:'D1', html: screen({ held:true, plain:true, selbar:false, extra:
+    `<div class="pill" style="left:158px;top:250px">Before · release to restore</div>` + finger(279,375) })}]
+});
+
+VARIANTS.push({
+  group:'D', id:'D3', title:'Hold a blend chip to preview it live on the block; release cancels, tap applies',
+  path:'Press and hold “Lighten” → the block previews with Lighten → lift = cancel → tap = apply.',
+  fixes:'Trying a blend mode means changing it, looking, then Undo.',
+  states:'Lighten chip held (outline), Grain block lighter with a PREVIEW tag, toast “Preview · Lighten”.',
+  risks:'The block may be hidden behind the Half sheet while the chip is held — the preview must be visible above the sheet or the sheet must drop to Peek on hold.',
+  phones:[{cap:'D3', html: screen({ prev:true, selbar:false, extra:
+    `<div class="toast"><span>Preview · Lighten</span><span style="color:#98929C;font-size:12px;margin-inline-end:6px">release to cancel</span></div>` +
+    `<div class="tagp" style="left:196px;top:256px">PREVIEWING</div>` +
+    sheet(452, `<div class="card"><span class="ov" style="margin-top:0">TEXTURE BLEND</span>
+      <div class="chips"><span class="chip">Overlay</span><span class="chip">Multiply</span><span class="chip on">Screen</span>
+      <span class="chip held hit" style="position:relative">Lighten<span class="finger at"></span></span></div>
+      <div class="hintline">hold a chip to preview · release cancels · tap applies</div></div>`, {ring:false}) })}]
+});
+
+VARIANTS.push({
+  group:'D', id:'D4', title:'Static live preview tiles inside each blend chip',
+  path:'No hold needed: each chip shows a small sample of the block with that blend; tap to apply.',
+  fixes:'Blend names (Overlay, Screen) mean nothing to many users; a sample shows the result before any tap.',
+  states:'2 × 2 chip grid with 28 dp tiles: Overlay, Multiply, Screen (selected, cream), Lighten.',
+  risks:'Tiles are decorative samples of the real block, so they must be recomputed when the block changes; costs chip height (52 dp) and redraw work.',
+  phones:[{cap:'D4', html: pickD4()}]
+});
+/* ---------- F. sheet: tap handle, stops, header ---------- */
+const peekRow = `<div class="peekrow"><span class="ov">LAYER EFFECTS</span><span class="pv">Paper · Screen · 55%</span></div>`;
+const f5body = cardRow('Blur radius','0 px',0) + cardRow('Grain amount','50%',50) + stepperRow('Grain size','2 px') + texChips() + blendChips() + cardRow('Texture amount','55%',55) + cardRow('Layer opacity','100%',100);
+const f5bodyScrolled = stepperRow('Grain size','2 px') + texChips() + blendChips() + cardRow('Texture amount','55%',55) + cardRow('Layer opacity','100%',100);
+
+VARIANTS.push({
+  group:'F', id:'F1', title:'Three stops; tap the handle to cycle Peek → Half → Full',
+  path:'Tap the handle (48 dp target) = next stop. Drag still works. Tap the scrim = close.',
+  fixes:'A drag-only sheet fails one-finger users and is hard when a chip or slider sits under the handle.',
+  states:'F1a Peek 160 dp, F1b Half, F1c Full 88 %; each with a tap ring on the handle and a stop tag.',
+  risks:'Cycling Peek → Half → Full → Peek can overshoot when the user only wanted Half; keep the handle label (F3) to show the next stop.',
+  phones:[
+    {cap:'F1a · Peek · 160 dp', html: screen({ selbar:false, extra:
+      sheet(734, peekRow + `<div class="peekline">Tap the handle for Half</div>`, {ring:true}) +
+      `<div class="tagp" style="left:16px;top:58px">TAP → HALF</div>` })},
+    {cap:'F1b · Half · tap → Full', html: screen({ selbar:false, extra:
+      sheet(447, shHead() + `<div class="card">${cardHead()}${cardRow('Blur radius','0 px',0)}${cardRow('Grain amount','50%',50)}</div>`, {ring:true}) +
+      `<div class="tagp" style="left:16px;top:58px">TAP → FULL</div>` })},
+    {cap:'F1c · Full 88 % · tap → Peek', html: screen({ selbar:false, extra:
+      sheet(107, shHead() + `<div class="card">${cardHead()}${layerRows()}</div>`, {ring:true}) +
+      `<div class="tagp" style="left:16px;top:58px">TAP → PEEK</div>` })}
+  ]
+});
+
+VARIANTS.push({
+  group:'F', id:'F3', title:'Handle carries a label: “Effects · Texture 55 %”',
+  path:'Tap the labelled handle to open; the label says what the sheet holds while it is closed.',
+  fixes:'A collapsed sheet with only a grey bar does not tell the user what is inside or which value is live.',
+  states:'Peek sheet 130 dp; handle pill with layers icon, “Effects”, value “Texture 55%”, chevron; finger on the handle.',
+  risks:'The label changes when another block is selected — it must truncate cleanly (“Effects · Blur 12 p…”).',
+  phones:[{cap:'F3', html: screen({ selbar:false, extra:
+    sheet(764,
+    `<div class="labgrab hit">${ic('layers')}<span>Effects</span><span class="lg-v">Texture 55%</span>${ic('chevu')}<span class="finger" style="left:auto;right:-16px;top:50%;margin-top:-19px"></span></div>
+     <div class="card-h" style="padding:0 4px"><span>LAYER EFFECTS</span><span class="on">ON</span></div>
+     <div class="sumline" style="padding:0 4px">Paper · Screen · 55%</div>`, {grab:false}) })}]
+});
+
+VARIANTS.push({
+  group:'F', id:'F5', title:'Sticky card header: three versions that stay pinned while rows scroll under it',
+  path:'Scroll the card body; the LAYER EFFECTS header (and summary) stay at the top of the card.',
+  fixes:'The header and the blend chips were cut at the edges when the card scrolled; users lose which effect they edit.',
+  states:'F5a title only; F5b title + selected chips (Paper · Screen · 55%); F5c title + values line. Rows start under the divider and are cut at the bottom.',
+  risks:'Each summary adds 40–50 dp of fixed height; at large font sizes F5b/F5c must drop to F5a automatically.',
+  phones:[
+    {cap:'F5a · title only', html: screen({ selbar:false, extra:
+      sheet(107, shHead() + `<div class="card"><div class="stickyhead">${cardHead()}</div>${f5body}</div>`) })},
+    {cap:'F5b · title + chips', html: screen({ selbar:false, extra:
+      sheet(107, shHead() + `<div class="card"><div class="stickyhead">${cardHead('ON','<div class="sumpills"><span class="chip sm">Paper</span><span class="chip sm">Screen</span><span class="chip sm">55%</span></div>')}</div>${f5bodyScrolled}</div>`) })},
+    {cap:'F5c · title + values', html: screen({ selbar:false, extra:
+      sheet(107, shHead() + `<div class="card"><div class="stickyhead">${cardHead('ON','<div class="sumline">Blur 0 px · Grain 50% · Size 2 px · Texture 55%</div>')}</div>${f5bodyScrolled}</div>`) })}
+  ]
+});
+
+VARIANTS.push({
+  group:'F', id:'F6', title:'Board stays live at every stop: scrim 0 % → 20 % → 40 %',
+  path:'Peek: board fully live. Half: tap a visible block (Blur) to switch selection. Full: the strip above the sheet still takes taps.',
+  fixes:'At Full (92 %) the sheet hides the board and blocks access to the other blocks.',
+  states:'F6a Peek with no scrim; F6b Half with tap ripple on Blur and 20 % scrim; F6c Full 88 % with Grain shifted up under the strip, 40 % scrim.',
+  risks:'Scrim at Full dims the board so much that “live” is hard to see; tapping a dimmed block under a sheet may select by accident.',
+  phones:[
+    {cap:'F6a · Peek · scrim 0 %', html: pickF6({stop:'peek'})},
+    {cap:'F6b · Half · scrim 20 %', html: pickF6()},
+    {cap:'F6c · Full 88 % · scrim 40 %', html: pickF6({stop:'full'})}
+  ]
+});
+const pickI1 = (o={}) => { const rtl = !!o.rtl; return screen({ ...o, selbar:false, extra:
+  sheet(420,
+    `<div class="card"><div class="card-h"><span>LAYER EFFECTS</span><span class="on">ON</span></div>
+      <span class="ov">TEXTURE</span><div class="chips wrap3"><span class="chip">None</span><span class="chip on">Paper</span><span class="chip">Canvas</span><span class="chip">Halftone</span><span class="chip">Speckle</span></div>
+      <span class="ov">TEXTURE BLEND</span><div class="chips"><span class="chip">Overlay</span><span class="chip">Multiply</span><span class="chip on">Screen</span><span class="chip">Lighten</span></div>
+    </div>`, {ring:false}) +
+    '<div class="hitframe" style="left:8px;right:8px;top:428px;bottom:8px"></div>' +
+    `<svg class="ovsvg" style="left:${rtl?24:328}px;top:578px" width="40" height="64"><path d="M20 58 V12 M9 23 L20 10 L31 23" stroke="#CBB6EE" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+    finger(rtl?46:348,660) + '<div class="tagp" style="left:16px;top:58px">DRAG ANYWHERE IN THE BODY</div>' }); };
+const texChip = (t, fingerOn=false) => `<span class="chip ${t==='Paper'?'on':''}">${t==='Paper'?ic('check'):''}${t}${fingerOn&&t==='Paper'?'<span class="finger at"></span>':''}</span>`;
+const pickI2a = (o={}) => screen({ ...o, selbar:false, extra:
+  sheet(236, `<div class="card"><div class="card-h"><span>TEXTURE</span><span class="on">PAPER</span></div>
+    <div class="chiprow">${tex5.map(t => texChip(t, true)).join('')}<span class="fade"></span></div>
+    <div class="hintline">swipe the row for more · 48 dp rows</div></div>`) + '<div class="tagp" style="left:16px;top:58px">SINGLE SCROLL ROW</div>' });
+const pickI2b = (o={}) => screen({ ...o, selbar:false, extra:
+  sheet(236, `<div class="card"><div class="card-h"><span>TEXTURE</span><span class="on">PAPER</span></div>
+    <div class="chips wrap2">${tex5.map(t => texChip(t)).join('')}</div>
+    <div class="hintline">all five visible · 48 dp rows</div></div>`) + '<div class="tagp" style="left:16px;top:58px">WRAP 3 + 2</div>' });
+const pickI2c = (o={}) => screen({ ...o, selbar:false, extra:
+  sheet(236, `<div class="card"><div class="card-h"><span>TEXTURE</span><span class="on">PAPER</span></div>
+    <div class="chipgrid">${tex5.map(t => texChip(t)).join('')}</div>
+    <div class="hintline">fixed columns align across effects · 48 dp rows</div></div>`) + '<div class="tagp" style="left:16px;top:58px">GRID 3 COLUMNS</div>' });
+const pickI3 = (o={}) => { const rtl = !!o.rtl, icA = o.icons ? ic('layers') : '', icB = o.icons ? ic('compass') : '';
+  return screen({ ...o, top:false, extra:
+    `<div class="modecap hit" style="top:8px;${rtl?'right:16px':'left:16px'}"><span class="mc-brand"><i></i>Ink Studio</span><span class="mc-tab on">${icA}Studio</span><span class="mc-tab">${icB}Explore</span></div>` +
+    `<span class="toptool hit" style="position:absolute;left:${rtl?12:360}px;top:11px;z-index:9">${ic('sun')}</span>` }); };
+const pickI4 = (o={}) => screen({ ...o, selbar:false, extra:
+  sheet(120,
+    `<div class="sh-head" style="margin-bottom:10px"><span class="circ hit">${ic('x')}</span><div class="sh-title"><b>Find a control</b><span>SEARCH ALL EFFECTS</span></div><span class="circ hit">${ic('keyboard')}</span></div>
+      <div class="sfield hit">${ic('search')}<span class="sval">grain</span><span class="sclear">${ic('x')}</span></div>
+      <div class="ov" style="margin:14px 4px 0">3 RESULTS</div>
+      <div class="sres on hit" style="position:relative"><span class="ric">${ic('layers')}</span><div style="flex:1;min-width:0"><div class="rname">Grain amount</div><div class="rpath">LAYER EFFECTS › TEXTURE</div></div><span class="finger at"></span></div>
+      <div class="sres hit"><span class="ric">${ic('layers')}</span><div style="flex:1;min-width:0"><div class="rname">Grain size</div><div class="rpath">LAYER EFFECTS › TEXTURE</div></div></div>
+      <div class="sres hit"><span class="ric">${ic('grid')}</span><div style="flex:1;min-width:0"><div class="rname">Grain texture</div><div class="rpath">STYLES › PAPER</div></div></div>`, {ring:true}) +
+    '<div class="tagp" style="left:16px;top:58px">SEARCH ALL EFFECTS</div>' });
+const pickI5 = (o={}) => screen({ ...o, selbar:false, footer:false, extra: stateGrid() + `<div class="tagp" style="left:16px;top:58px">BLOCK STATES · ${o.light ? 'LIGHT' : 'DARK'}</div>` });
+const pickI6 = (o={}) => { const rtl = !!o.rtl;
+  return screen({ ...o, selbar:false, extra:
+    `<div class="pill dark" style="${rtl?'right:44px':'left:44px'};top:232px;font-size:11.5px;padding:7px 12px">${ic('reset')}Restored: Half · Edit tab · scroll 240 dp</div>` +
+    sheet(447, shHead() + `<div class="card">${cardHead()}${cardRow('Grain amount','50%',50)}${stepperRow('Grain size','2 px')}</div>`) +
+    '<div class="tagp" style="left:16px;top:58px">REOPENED WHERE YOU LEFT IT</div>' });
+};
+
+/* ---------- I. carry-over fixes ---------- */
+VARIANTS.push({
+  group:'I', id:'I1', title:'Whole-sheet scroll: drag anywhere in the body, not only at x = 67',
+  path:'Put the finger down on any chip or label row in the sheet body and drag up → the content scrolls. Only a thumb drag on a slider is captured.',
+  fixes:'A drag only scrolled when it started in a narrow strip of the scroller; swipes on chips, headers and sliders did nothing.',
+  states:'Half sheet with the TEXTURE and BLEND chip rows visible; finger on the blend chips, drag arrow, dashed hit area around the body.',
+  risks:'Drag-to-scroll and chip press (hold) live on the same surface: use an 8 dp slop and a short hold delay before an action fires.',
+  phones:[{cap:'I1', html: pickI1()}]
+});
+
+const tex5 = ['None','Paper','Canvas','Halftone','Speckle'];
+VARIANTS.push({
+  group:'I', id:'I2', title:'Fixed 48 dp chip rows: three layouts, selected = filled + check',
+  path:'Tap a chip = apply. Rows are always 48 dp tall, so controls no longer shift per effect and the value label stops at the row edge instead of being cut.',
+  fixes:'Chip rows had content-driven heights and a weak selected state; the texture amount label was being cut at the bottom.',
+  states:'I2a single scroll row (3.4 chips, fade + more), I2b wrap 3 + 2, I2c 3-column grid. Paper selected in cream with check.',
+  risks:'A scroll row hides chips (discoverability), wrap and grid take 2 rows (costs 56 dp). Grid columns at 412 dp are 110 dp wide — “Halftone” fits, longer German words do not.',
+  phones:[
+    {cap:'I2a · single scroll row', html: pickI2a()},
+    {cap:'I2b · wrap 3 + 2', html: pickI2b()},
+    {cap:'I2c · grid 3 columns', html: pickI2c()}
+  ]
+});
+
+VARIANTS.push({
+  group:'I', id:'I3', title:'One 50 pt mode capsule at the top: active area filled in cream',
+  path:'Tap Studio or Explore to switch. One glance shows the current area; the capsule floats over the board.',
+  fixes:'Stacked top rows (brand, tabs, toast, title) eat the top of the screen and do not show which area is active.',
+  states:'I3a label-only capsule, I3b icon + label. Active tab = cream chip; sun toggle separate at the right.',
+  risks:'Takes 50 dp of canvas at the top and overlaps board content that scrolls under it; with a toast below it, the top 150 dp is busy.',
+  phones:[
+    {cap:'I3a · label only', html: pickI3()},
+    {cap:'I3b · icon + label', html: pickI3({icons:true})}
+  ]
+});
+/* ================= WAVE 2 ================= */
+/* ---------- A. hold-drag menu, wave 2 ---------- */
+VARIANTS.push({
+  group:'A', id:'A4', title:'Half-ring arc anchored to the selection bar (5 buttons sweeping up)',
+  path:'Press the selection bar → sweep the thumb along the arc → lift on a button.',
+  fixes:'Radials at mid-screen sit away from the thumb and hide the block; the arc keeps the thumb at the bottom edge.',
+  states:'Five Ø64 buttons on a 150° arc above the bar: Wrap, Edit, Duplicate (highlighted under the finger), Link, Delete; selection bar moved to the bottom.',
+  risks:'The arc needs 170 dp of canvas height above the bar; the top button sits 90 dp above the thumb, so short thumbs still travel. Bottom-anchored arcs collide with the Android home gesture inset.',
+  phones:[{cap:'A4', html: screen({ selbar:false, extra:
+    `<svg class="ovsvg" style="left:0;top:0" width="412" height="894"><path d="M46 772 A170 170 0 0 1 366 772" fill="none" stroke="#CBB6EE" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/></svg>` +
+    `<span class="arcbtn" style="left:14px;top:740px">${ic('wrap')}Wrap</span>` +
+    `<span class="arcbtn" style="left:76px;top:659px">${ic('edit')}Edit</span>` +
+    `<span class="arcbtn hl" style="left:174px;top:628px">${ic('copy')}Duplicate</span>` +
+    `<span class="arcbtn" style="left:272px;top:659px">${ic('link')}Link</span>` +
+    `<span class="arcbtn" style="left:334px;top:740px">${ic('trash')}Delete</span>` +
+    selbar().replace('<div class="selbar">','<div class="selbar" style="top:800px">') +
+    finger(206,660) +
+    `<div class="tagp" style="left:16px;top:58px">PRESS BAR · SWEEP · LIFT</div>` })}]
+});
+
+VARIANTS.push({
+  group:'A', id:'A5', title:'Direction-only menu: hold the block, then flick up / right / left / down',
+  path:'Hold Grain text → flick ↑ Edit, → Copy, ← Wrap, ↓ Delete. No menu is drawn.',
+  fixes:'Every menu costs a look and a second decision; four fixed directions are faster once learned.',
+  states:'Block held with ghost direction pills (↑ Edit, → Copy, ← Wrap, ↓ Delete) and a flick arrow upward from the finger.',
+  risks:'Invisible until learned: needs H1 hints and cannot grow past 4 actions. Also conflicts with drag-to-move if hold is too short (use 350 ms).',
+  phones:[{cap:'A5', html: screen({ selbar:false, extra:
+    `<svg class="ovsvg" style="left:0;top:0" width="412" height="894"><path d="M279 366 C279 330, 279 300, 279 266" stroke="#CBB6EE" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="2 7"/><path d="M267 278 L279 262 L291 278" stroke="#CBB6EE" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+    `<div class="pill dark" style="left:232px;top:222px">↑ Edit</div>` +
+    `<div class="pill dark" style="left:312px;top:358px">→ Copy</div>` +
+    `<div class="pill dark" style="left:22px;top:358px">← Wrap</div>` +
+    `<div class="pill dark" style="left:218px;top:472px">↓ Delete</div>` +
+    finger(279,376) +
+    `<div class="tagp" style="left:16px;top:58px">HOLD → FLICK · NO MENU</div>` })}]
+});
+
+const RAD_SUB = [
+  {i:'edit',l:'Edit',s:'Grain effects'},{i:'copy',l:'Duplicate',s:'×1 copy'},{i:'link',l:'Link',s:'to Blur text'},
+  {i:'wrap',l:'Wrap',s:'as text'},{i:'trash',l:'Delete',s:'1 block'},{i:'more',l:'More',s:'12 actions'}];
+VARIANTS.push({
+  group:'A', id:'A8', title:'Radial with a preview line in each wedge',
+  path:'Press and hold → each wedge says what the action will do on this block → drag to one → lift.',
+  fixes:'“Link”, “Wrap” and “More” do not say what happens to this block; a preview line removes the guess.',
+  states:'Six wedges Ø 236 dp, each with icon, label and a second line (Duplicate ×1 copy, Link to Blur text, Wrap as text, Delete 1 block, More 12 actions).',
+  risks:'Two lines per wedge need a bigger wheel (236 dp, 57 % of the screen width) and short strings; the data must be computed per block.',
+  phones:[{cap:'A8', html: screen({ extra: radial(206,392,118,56,RAD_SUB,1) + finger(314,332) })}]
+});
+
+const RAD_SEC = [{i:'copy',l:'Duplicate'},{i:'link',l:'Link'},{i:'wrap',l:'Wrap'},{i:'trash',l:'Delete'},{i:'grid',l:'Style'},{i:'more',l:'More'}];
+VARIANTS.push({
+  group:'A', id:'A9', title:'Radial with a primary centre: release in the middle to Edit',
+  path:'Hold the block → release at once (centre) = Edit. Or drag to a wedge for a secondary action.',
+  fixes:'The most common action (Edit) is buried in a list of six equals; a centre target makes the default a no-move gesture.',
+  states:'Cream centre button with pencil + “Edit” (Ø 112 dp), six secondary wedges around it, tap ripple on the centre.',
+  risks:'A filled centre looks like the only choice; secondary actions must stay readable. The centre must not fire on a sloppy drag — use a 10 dp centre radius tolerance.',
+  phones:[{cap:'A9', html: screen({ extra: radial(206,392,118,62,RAD_SEC,-1,'p:edit') +
+    `<div class="tagp" style="left:16px;top:58px">RELEASE IN CENTRE = EDIT</div>` })}]
+});
+
+const P1 = [{i:'edit',l:'Edit'},{i:'copy',l:'Duplicate'},{i:'wrap',l:'Wrap'},{i:'trash',l:'Delete'},{i:'more',l:'More ⋯'}];
+const P2 = [{i:'grid',l:'Style'},{i:'layers',l:'Copy style'},{i:'move',l:'Arrange'},{i:'link',l:'Link'},{i:'back',l:'Back'}];
+const dots = (a) => `<svg class="radial" style="left:176px;top:414px" width="60" height="14"><circle cx="24" cy="7" r="3" fill="${a===0?'#CBB6EE':'#4A4652'}"/><circle cx="40" cy="7" r="3" fill="${a===1?'#CBB6EE':'#4A4652'}"/></svg>`;
+VARIANTS.push({
+  group:'A', id:'A10', title:'Two-page radial: 4–5 wedges per page, page dots in the hub',
+  path:'Hold → page 1 shows the four common actions plus More. Drag to More, pause, then page 2 slides in with the rest.',
+  fixes:'A wheel cannot hold 10 actions without tiny text; paging keeps every wedge large.',
+  states:'A10a page 1 (Edit, Duplicate, Wrap, Delete, More ⋯ highlighted) with dot 1 filled; A10b page 2 (Style, Copy style, Arrange, Link, Back) with dot 2 filled.',
+  risks:'Two-step for rare actions, and a timed “pause on More” is hard to discover; a simple tap on More must also work.',
+  phones:[
+    {cap:'A10a · page 1 of 2', html: screen({ extra: radial(206,392,118,56,P1,4) + dots(0) + `<div class="tagp" style="left:16px;top:58px">PAGE 1 · MORE = PAGE 2</div>` })},
+    {cap:'A10b · page 2 of 2', html: screen({ extra: radial(206,392,118,56,P2,4) + dots(1) + `<div class="tagp" style="left:16px;top:58px">PAGE 2 · BACK = PAGE 1</div>` })}
+  ]
+});
+/* ---------- B. side sliders, wave 2 ---------- */
+VARIANTS.push({
+  group:'B', id:'B2', title:'One slim slider + a value chip that switches the target',
+  path:'Drag the single thumb. Tap the value chip at the top to switch Grain → Blur → Texture.',
+  fixes:'Two capsules take 116 dp of the canvas edge and hide blocks; one capsule takes 64 dp and a tap cycle handles the rest.',
+  states:'One 64 dp capsule at the left edge, GRAIN 50% at the top, tap ripple on the value chip, two hint pills: “tap value → next value”, “next: Blur 0 px”.',
+  risks:'Hidden second value: the user must learn that the top chip cycles. The value chip itself is only 34 dp tall — enlarge its hit area to 48 dp.',
+  phones:[{cap:'B2', html: screen({ extra:
+    vslider(8,230,64,250,'GRAIN','50%',50) +
+    '<span class="tapx" style="left:16px;top:242px"></span>' +
+    `<div class="pill dark tiny" style="left:86px;top:236px">${ic('chev')} tap value → next value</div>` +
+    `<div class="pill dark tiny" style="left:86px;top:274px">next: Blur 0 px</div>` })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B4', title:'Sliders anchored to the block\'s own edge, not the screen edge',
+  path:'Drag the two slim capsules that sit on the left side of the selected block.',
+  fixes:'Screen-edge sliders are far from the thing they change and cover unrelated blocks; anchored sliders travel with the selection.',
+  states:'Two 46 × 152 dp capsules attached to the left side of the Grain block: GRAIN 50%, BLUR 0 px; finger on the Grain thumb.',
+  risks:'A block near the screen edge pushes the capsules off-screen; they must flip to the free side, and long value text (“0 px”) is tight at 46 dp.',
+  phones:[{cap:'B4', html: screen({ extra:
+    `<div style="position:absolute;left:74px;top:300px;width:46px;height:152px;z-index:9"><div class="vsl" style="position:absolute;inset:0;width:46px;height:152px;border-radius:23px;padding:8px 0 10px;box-shadow:none"><div class="vsl-t" style="margin-bottom:6px;font-size:7.5px"><span>GRAIN</span><b style="font-size:11px;margin-top:2px">50%</b></div><div class="vsl-track" style="width:14px"><div class="vsl-fill" style="height:50%"></div><div class="vsl-th" style="width:28px;bottom:calc(50% - 3px)"></div></div></div></div>` +
+    `<div style="position:absolute;left:124px;top:300px;width:46px;height:152px;z-index:9"><div class="vsl" style="position:absolute;inset:0;width:46px;height:152px;border-radius:23px;padding:8px 0 10px;box-shadow:none"><div class="vsl-t" style="margin-bottom:6px;font-size:7.5px"><span>BLUR</span><b style="font-size:11px;margin-top:2px">0 px</b></div><div class="vsl-track" style="width:14px"><div class="vsl-th" style="width:28px;bottom:-3px"></div></div></div></div>` +
+    finger(96,378) +
+    `<div class="tagp" style="left:16px;top:58px">ANCHORED TO THE BLOCK</div>` })}]
+});
+
+function arcDial(x, y, pct, label, val){
+  const S = 176, c = 88, R = 66, A0 = 135, SW = 270;
+  const pt = (ang) => { const t = ang*Math.PI/180; return [c + R*Math.cos(t), c + R*Math.sin(t)]; };
+  const [x0, y0] = pt(A0), [x1, y1] = pt(A0 + SW);
+  const ka = A0 + SW*pct, [kx, ky] = pt(ka);
+  const large = (SW*pct) > 180 ? 1 : 0;
+  return `<div class="arcdial" style="left:${x}px;top:${y}px;width:${S}px;height:${S}px">
+    <svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
+      <circle cx="${c}" cy="${c}" r="84" fill="#18171B" stroke="#3A3740" stroke-width="1"/>
+      <path d="M${x0} ${y0} A${R} ${R} 0 1 1 ${x1} ${y1}" fill="none" stroke="#34323A" stroke-width="10" stroke-linecap="round"/>
+      <path d="M${x0} ${y0} A${R} ${R} 0 ${large} 1 ${kx} ${ky}" fill="none" stroke="#F1EBDD" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="${kx}" cy="${ky}" r="15" fill="#F1EBDD" stroke="#0B0B0E" stroke-width="2"/>
+      <text x="${c}" y="${c - 4}" text-anchor="middle" fill="#98929C" style="font:600 8.5px ui-monospace,monospace;letter-spacing:.14em">${label}</text>
+      <text x="${c}" y="${c + 20}" text-anchor="middle" fill="#F2EDE4" style="font:650 21px ui-sans-serif,system-ui;letter-spacing:-.01em">${val}</text>
+    </svg>` + `<span class="finger" style="left:${kx - 19}px;top:${ky - 19}px"></span></div>`;
+}
+
+VARIANTS.push({
+  group:'B', id:'B5', title:'Arc dial: a 270° knob for Grain amount',
+  path:'Drag the knob along the arc from bottom-left over the top to bottom-right. Value in the centre.',
+  fixes:'A linear thumb is only 18 dp wide on a vertical capsule; a ring knob gives a 44 dp handle and room for the number in the middle.',
+  states:'Ø 176 dp dial at the left edge, knob at 50 % (top), centre reads GRAIN 50 %, finger on the knob.',
+  risks:'Arc dials cost more height than a slider and read as a different control family; the second value needs the B2 switch chip or a second dial.',
+  phones:[{cap:'B5', html: screen({ extra: arcDial(8, 310, 0.5, 'GRAIN', '50%') })}]
+});
+
+VARIANTS.push({
+  group:'B', id:'B8', title:'Side slider with snap detents at 0 / 25 / 50 / 75 / 100 %',
+  path:'Drag the thumb; it clicks to 0, 25, 50, 75 or 100 % with a tick and a light buzz. Free positions stay available between detents.',
+  fixes:'Thumb sliders overshoot round values; snapping makes 50 % the default landing point and stops micro-drags.',
+  states:'GRAIN slider at 50 %, external tick labels 100 / 75 / 50 / 25 / 0, the 50 tick and label in accent, “snap · 50 %” badge, finger on the thumb.',
+  risks:'Snap fights users who want 52 %: keep detents magnet-only (4 dp band) and show the badge only while the thumb is near a detent.',
+  phones:[{cap:'B8', html: screen({ extra:
+    vslider(8,220,54,260,'GRAIN','50%',50) +
+    [[100,270],[75,319],[50,368],[25,417],[0,466]].map(([p,y]) => `<span class="tick ${p===50?'on':''}" style="left:66px;top:${y}px"></span><div class="anno" style="left:96px;top:${y-7}px;color:${p===50?'#CBB6EE':'#8F8998'}">${p}</div>`).join('') +
+    `<div class="pill tiny" style="left:124px;top:352px">snap · 50 %</div>` +
+    finger(36,368) })}]
+});
+/* ---------- C. exact values, wave 2 ---------- */
+VARIANTS.push({
+  group:'C', id:'C4', title:'Reset arrow on every row, shown only when the value differs from its default',
+  path:'Tap the lavender arrow beside a changed value = back to default. Unchanged rows show no arrow.',
+  fixes:'Users do not know which values they changed or what the original was; a per-row reset gives a way back without Undo.',
+  states:'Blur radius 0 px (no arrow), Grain amount 65% (arrow + “default 50”, finger on the arrow), Grain size 4 px (arrow + “default 2 px”).',
+  risks:'Shows a reset affordance only after a change — users must first find one; the text “default 50” must not wrap in German (“Standard 50”).',
+  phones:[{cap:'C4', html: pickC4()}]
+});
+
+VARIANTS.push({
+  group:'C', id:'C5', title:'Scrub the value label: drag sideways = change, tap = type',
+  path:'Drag horizontally on “50%” to scrub it up/down; tap the same chip to open the keyboard.',
+  fixes:'Sliders need a big thumb; a value chip is a 36 dp-high handle that scrubs with tiny finger travel and doubles as the type entry.',
+  states:'Grain amount row with the value as an active lavender chip (↔ 50%), finger on it, two hint pills: drag = scrub, tap = type.',
+  risks:'A hidden gesture on a number; scrubbing must use a 1 % per 6 dp rate and a 8 dp tap slop so a tap does not change the value.',
+  phones:[{cap:'C5', html: screen({ selbar:false, extra: sheet(398,
+    `<div class="card">${cardHead()}
+      ${cardRow('Blur radius','0 px',0)}
+      <div class="row"><div class="row-h" style="align-items:center"><span>Grain amount</span><span class="valchip hit" style="position:relative"><span style="font-size:11px;color:#B9B4BE">↔</span>50%<span class="finger" style="left:8px;top:32px"></span></span></div><div class="track hit"><div class="fill" style="width:50%"></div><div class="th" style="inset-inline-start:50%"></div></div></div>
+      ${stepperRow('Grain size','2 px')}
+      <div class="hintline"><span class="hintpill">↔ drag the value = scrub</span><span class="hintpill">${ic('keyboard')} tap the value = type</span></div>
+    </div>`, {ring:false}) })}]
+});
+
+VARIANTS.push({
+  group:'C', id:'C6', title:'Preset value pills instead of a slider (tap to jump)',
+  path:'Tap 25, 50, 75 or 100 % — one tap, exact value, no drag and no keyboard.',
+  fixes:'Percent rows where only a few values are ever useful: dragging to 75 % precisely costs three tries.',
+  states:'Segmented pills for Blur radius (0 / 4 / 8 / 12), Grain amount (25 / 50 / 75 / 100; 50 selected, finger on 75) and Texture amount (25 / 50 / 75 / 100).',
+  risks:'Only works where the presets are good enough; cannot express in-between values, so pair with C3 (type) or keep the slider behind a “…” on the row.',
+  phones:[{cap:'C6', html: screen({ selbar:false, extra: sheet(372,
+    `<div class="card">${cardHead()}
+      <div class="strow"><span>Blur radius</span><div class="segval"><span class="svp on">0</span><span class="svp">4</span><span class="svp">8</span><span class="svp">12</span></div></div>
+      <div class="strow"><span>Grain amount</span><div class="segval"><span class="svp">25</span><span class="svp on">50</span><span class="svp hit" style="position:relative">75<span class="finger at"></span></span><span class="svp">100</span></div></div>
+      <div class="strow"><span>Texture amount</span><div class="segval"><span class="svp">25</span><span class="svp">50</span><span class="svp on">75</span><span class="svp">100</span></div></div>
+      <div class="hintline"><span class="hintpill">tap = jump to that exact value</span></div>
+    </div>`, {ring:false}) })}]
+});
+/* ---------- D. hold to compare / preview, wave 2 ---------- */
+VARIANTS.push({
+  group:'D', id:'D2', title:'Hold, then drag sideways: split wipe with the line under the finger',
+  path:'Hold the block → slide the finger left/right → a split line follows: left = before, right = after. Lift to go back.',
+  fixes:'A full “Before” flash cannot show where the difference is; a split wipe shows both halves at once, like Affinity\'s AI before/after.',
+  states:'Grain block split at 40 %: left plain red with BEFORE tag, right with grain and AFTER tag, lavender line and 36 dp knob, finger on the line.',
+  risks:'The knob sits under the finger while dragging; the wipe must clamp to the block bounds and snap to 50 % when the finger is near the middle.',
+  phones:[{cap:'D2', html: screen({ held:true, selbar:false, extra:
+    `<div class="wipe-before" style="left:176px;top:300px;width:82px;height:150px"></div>
+     <div class="wipe-tag" style="left:188px;top:308px">BEFORE</div>
+     <div class="wipe-tag" style="left:312px;top:416px">AFTER</div>
+     <div class="wipeline" style="left:257px;top:294px;height:162px"></div>
+     <div class="wipeknob" style="left:240px;top:357px">${ic('move')}</div>` +
+    finger(258,404) +
+    `<div class="tagp" style="left:16px;top:58px">HOLD + DRAG = SPLIT</div>` })}]
+});
+
+VARIANTS.push({
+  group:'D', id:'D5', title:'Tap-to-pin Before / After toggle in the selection bar',
+  path:'Tap “Before” in the bar → the block shows its state without effects and stays that way. Tap again to return.',
+  fixes:'A hold needs a finger parked on the block and covers the difference; a pinned toggle frees the finger for scrolling and comparing.',
+  states:'Selection bar with a filled lavender “Before” toggle (finger on it), Grain block plain, “Before pinned” tag above the block.',
+  risks:'The bar is already 380 dp wide: name + Before + Edit + ••• is the limit; with a longer block name the name must shrink first.',
+  phones:[{cap:'D5', html: screen({ plain:true, selbar:false, extra:
+    `<div class="tagp" style="left:196px;top:258px">BEFORE PINNED</div>` +
+    `<div class="selbar"><span class="grip">${ic('grip')}</span><span class="nm">Grain text</span>
+      <span class="pill hit" style="position:relative;height:40px;border-radius:20px;padding:0 11px;font-size:12.5px">${ic('check')}Before<span class="finger" style="left:auto;right:-12px;top:50%;margin-top:-19px"></span></span>
+      <span class="btn-cream hit" style="padding:10px 15px">Edit</span><span class="btn-ghost hit">${ic('more')}</span></div>` +
+    `<div class="tagp" style="left:16px;top:58px">TAP = PIN · TAP AGAIN = OFF</div>` })}]
+});
+
+VARIANTS.push({
+  group:'D', id:'D6', title:'Hold the block = focus mode: other blocks dim, the held block shows its raw node outline',
+  path:'Hold Grain text → Blur text, the link and the triangle fade; Grain shows its bounding box and corner nodes. Lift to return.',
+  fixes:'On a busy board with wrap and link cards, users lose which block they hold and what is attached to it.',
+  states:'Grain block with lavender outline and four corner nodes, Blur / link / triangle at 26 % opacity, finger on the block, two tag pills.',
+  risks:'Dimming can read as “disabled” rather than “not the focus”; keep the held block at full contrast and dim only to 26 %, never to black.',
+  phones:[{cap:'D6', html: screen({ dim:true, selbar:false, extra:
+    `<div class="tagp" style="left:196px;top:258px">RAW NODE OUTLINE</div>` +
+    finger(279,375) +
+    `<div class="tagp" style="left:16px;top:58px">HOLD = FOCUS MODE</div>` })}]
+});
+/* ---------- E. selection toolbar + side choice ---------- */
+VARIANTS.push({
+  group:'E', id:'E1', title:'Floating capsule above the selected block: Edit · Effects · Duplicate · •••',
+  path:'Tap a block → the capsule appears 8 dp above it → tap an action. It never covers the block and hides when the block moves off.',
+  fixes:'Actions sit at the bottom bar or in the Edit sheet, far from the block the user just touched.',
+  states:'Capsule above Grain text: cream Edit pill, Effects (layers), Duplicate, •••; tap ripple on Edit; bottom bar hidden.',
+  risks:'A toolbar above a block near the top of the board collides with the top bar — it must flip below the block. Tap targets at 40 dp are under the 48 dp rule.',
+  phones:[{cap:'E1', html: screen({ selbar:false, extra:
+    `<div class="pop" style="left:170px;top:246px;height:46px;border-radius:23px;padding:4px 6px;gap:4px">
+      <span class="btn-cream hit" style="padding:8px 13px;font-size:12.5px">Edit</span>
+      <span class="srb hit" style="width:40px;height:38px">${ic('layers')}</span>
+      <span class="srb hit" style="width:40px;height:38px">${ic('copy')}</span>
+      <span class="srb hit" style="width:40px;height:38px">${ic('more')}</span>
+    </div>
+    <span class="tapx" style="left:186px;top:260px"></span>` +
+    `<div class="tagp" style="left:16px;top:58px">FLOATS ABOVE THE BLOCK</div>` })}]
+});
+
+VARIANTS.push({
+  group:'E', id:'E3', title:'Slim side rail dock (48 dp) on the right edge with the selected block\'s actions',
+  path:'Tap a block → its five actions appear in a 48 dp rail at the right edge, always in the same place → tap one.',
+  fixes:'Toolbars that jump around or sit at the bottom make the thumb hunt; a fixed edge rail is muscle memory, like Affinity\'s Tools panel.',
+  states:'Right rail at x 352..400 with Edit (active, cream), Duplicate, Link, Wrap, Delete; finger on Edit; bottom bar hidden.',
+  risks:'The rail overlaps the right edge of a block placed near the screen edge (Grain loses 30 dp); right-hand reach is good, left-hand users need the mirror setting (B9).',
+  phones:[{cap:'E3', html: screen({ selbar:false, extra:
+    `<div class="sideRail" style="left:352px;top:236px">
+      <span class="srb on hit">${ic('edit')}</span><span class="srb hit">${ic('copy')}</span><span class="srb hit">${ic('link')}</span><span class="srb hit">${ic('wrap')}</span><span class="srb hit">${ic('trash')}</span>
+    </div>
+    <span class="tapx" style="left:356px;top:252px"></span>` +
+    `<div class="tagp" style="left:16px;top:58px">SIDE RAIL · 48 dp</div>` })}]
+});
+
+VARIANTS.push({
+  group:'E', id:'E4', title:'Context pill left of the block inside the canvas: 9 tool options for this block only',
+  path:'Tap a block → a vertical pill of 9 options appears beside it → tap one. Options change with the block type.',
+  fixes:'Affinity\'s Context toolbar carries the options of the current tool; ours has no surface that changes with the selection except the sheet.',
+  states:'9-button vertical pill at x 118..166, y 212..650 beside Grain text; first tool active; pill overlaps the triangle when the block sits low.',
+  risks:'438 dp tall: it covers neighbours (the triangle here) and is too tall for short boards; it must scroll inside itself or shrink to 6.',
+  phones:[{cap:'E4', html: screen({ extra:
+    `<div class="sideRail" style="left:118px;top:212px">` +
+    ['edit','copy','link','wrap','trash','layers','grid','move','more'].map((n,i) => `<span class="srb ${i===0?'on':''} hit">${ic(n)}</span>`).join('') +
+    `</div>` +
+    `<div class="tagp" style="left:16px;top:58px">9 OPTIONS · SELECTED BLOCK ONLY</div>` })}]
+});
+
+VARIANTS.push({
+  group:'E', id:'E7', title:'Selection bar state family: single, multi-select, linked pair, and the side setting',
+  path:'One bar, different content per selection state; a setting moves the bar and the action side to Left or Right.',
+  fixes:'The bar today only speaks for one block; multi-select and links would need different verbs and a different count, and left-hand users have no way to flip it.',
+  states:'E7a single block (Grain text, Edit, •••); E7b 2 blocks selected with a dashed second outline; E7c linked pair (“Link to Blur text”); E7d side switch popover (Right selected).',
+  risks:'Every state adds copy and edge cases (mixed block types in multi-select); the popover in E7d must also live in the app settings, not only here.',
+  phones:[
+    {cap:'E7a · single block', html: screen({ extra: `<div class="tagp" style="left:16px;top:58px">SINGLE BLOCK</div>` })},
+    {cap:'E7b · multi-select n = 2', html: screen({ selbar:false, extra:
+      `<div class="marquee" style="left:10px;top:110px;width:202px;height:108px"></div>
+       <div class="selbar"><span class="grip">${ic('grip')}</span><span class="nm">2 blocks selected</span><span class="btn-cream hit" style="padding:10px 15px">Edit</span><span class="btn-ghost hit">${ic('more')}</span></div>` +
+      `<div class="tagp" style="left:16px;top:58px">MULTI · n = 2</div>` })},
+    {cap:'E7c · linked pair', html: screen({ selbar:false, extra:
+      `<svg class="ovsvg" style="left:0;top:0" width="412" height="894"><path d="M250 456 C244 494, 176 480, 126 506" fill="none" stroke="#CBB6EE" stroke-width="2.4"/></svg>
+       <div class="selbar"><span class="grip">${ic('link')}</span><span class="nm">Link to Blur text</span><span class="btn-cream hit" style="padding:10px 15px">Edit</span><span class="btn-ghost hit">${ic('more')}</span></div>` +
+      `<div class="tagp" style="left:16px;top:58px">LINKED PAIR</div>` })},
+    {cap:'E7d · side switch setting', html: screen({ extra:
+      `<div class="pop" style="left:146px;top:584px">Action bar side<div class="segm"><span class="on">Right</span><span>Left</span></div></div>` +
+      `<div class="tagp" style="left:16px;top:58px">SETTING · BAR SIDE</div>` })}
+  ]
+});
+/* ---------- F. sheet, wave 2 ---------- */
+VARIANTS.push({
+  group:'F', id:'F2', title:'Two stops only: Peek ⇄ Full; tap the handle toggles, drag the header strip moves the sheet',
+  path:'Tap the handle = jump between Peek and Full. Drag anywhere on the top strip (grabber + first row) = slide freely, release snaps.',
+  fixes:'Three stops need three taps to come back; two stops are predictable and the whole top strip is a drag handle, not a 5 dp bar.',
+  states:'F2a Peek 160 dp with dashed drag strip and tap ring; F2b Full 88 % with the same strip over the sheet header.',
+  risks:'No middle height: at Full the board is almost hidden again; the drag strip must not steal horizontal swipes or the close button.',
+  phones:[
+    {cap:'F2a · Peek · tap = Full', html: screen({ selbar:false, extra:
+      sheet(734, peekRow + `<div class="peekline">Tap the handle = Full · drag the top strip = move</div>`, {ring:true}) +
+      `<div class="hitframe" style="left:8px;right:8px;top:740px;height:52px"></div>` +
+      `<div class="tagp" style="left:16px;top:58px">2 STOPS · PEEK ⇄ FULL</div>` })},
+    {cap:'F2b · Full 88 % · tap = Peek', html: screen({ selbar:false, extra:
+      sheet(107, shHead() + `<div class="card">${cardHead()}${cardRow('Blur radius','0 px',0)}${cardRow('Grain amount','50%',50)}</div>`, {ring:true}) +
+      `<div class="hitframe" style="left:8px;right:8px;top:113px;height:60px"></div>` +
+      `<div class="tagp" style="left:16px;top:58px">DRAG THE HEADER STRIP TO MOVE</div>` })}
+  ]
+});
+
+VARIANTS.push({
+  group:'F', id:'F4', title:'Edge swipe up from the bottom edge opens the sheet (tap still works)',
+  path:'Swipe up from the bottom edge of the screen → the sheet rises to Half. Tap the handle also works.',
+  fixes:'Users expect to pull a sheet up from the bottom edge like a notification shade; a lip at the edge tells them a sheet exists.',
+  states:'F4a board with a 16 dp sheet lip at the bottom edge, finger at the edge and an upward arrow; F4b Half sheet after the swipe.',
+  risks:'The Android home-gesture zone sits at the bottom edge (about 20 dp); the swipe must start above the gesture inset or it will go Home. It also competes with board pan.',
+  phones:[
+    {cap:'F4a · swipe up from the edge', html: screen({ footer:false, extra:
+      `<div style="position:absolute;left:0;right:0;bottom:0;height:18px;background:#131215;border-radius:26px 26px 0 0;border-top:1px solid #2E2B33;z-index:8"></div>
+       <svg class="ovsvg" style="left:176px;top:752px" width="60" height="120"><path d="M30 110 V18" stroke="#CBB6EE" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 7" fill="none"/><path d="M18 32 L30 16 L42 32" stroke="#CBB6EE" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+      finger(206,852) +
+      `<div class="tagp" style="left:16px;top:58px">SWIPE UP FROM THE BOTTOM EDGE</div>` })},
+    {cap:'F4b · Half after the swipe', html: screen({ selbar:false, extra:
+      sheet(447, shHead() + `<div class="card">${cardHead()}${cardRow('Blur radius','0 px',0)}${cardRow('Grain amount','50%',50)}</div>`) +
+      `<div class="tagp" style="left:16px;top:58px">HALF AFTER SWIPE</div>` })}
+  ]
+});
+
+/* ---------- E, wave 3 ---------- */
+VARIANTS.push({
+  group:'E', id:'E2', title:'Bottom thumb bar: five actions at 68 dp in the thumb zone',
+  path:'Tap a block → the bar sits above the footer with Edit (cream) plus Duplicate, Link, Wrap, ••• → tap one.',
+  fixes:'Actions at the top or beside the block need a reach change; a bottom bar stays under the thumb for every block position.',
+  states:'Bottom bar at y 754..822 with icon + label cells, Edit active as a cream pill, finger on Duplicate; selection bar hidden.',
+  risks:'Covers the bottom 70 dp of canvas; cells are ~72 dp wide, so “Duplicate” at 9.5 px is the longest label that fits — longer languages drop the labels (E5b).',
+  phones:[{cap:'E2 · bottom thumb bar', html: screen({ selbar:false, extra:
+    `<div class="pop" style="left:10px;top:754px;width:392px;height:68px;border-radius:26px;padding:6px 8px;gap:2px;justify-content:space-between">
+      <span class="btn-cream hit" style="flex:1;height:54px;border-radius:20px;flex-direction:column;gap:4px;font-size:9.5px;padding:0">${ic('edit')}Edit</span>
+      <span class="tb hit" style="position:relative">${ic('copy')}Duplicate<span class="finger" style="left:50%;top:26px"></span></span>
+      <span class="tb hit">${ic('link')}Link</span>
+      <span class="tb hit">${ic('wrap')}Wrap</span>
+      <span class="tb hit">${ic('more')}More</span>
+    </div>
+    <div class="tagp" style="left:16px;top:58px">BOTTOM THUMB BAR · 68 dp</div>` })}]
+});
+VARIANTS.push({
+  group:'E', id:'E5', title:'Icon + label vs icon only: the same capsule in two densities',
+  path:'Tap a block → tap an icon + label (first) or an icon only (second). Labels cut the ambiguity of icons like Wrap and Layers.',
+  fixes:'Icon-only toolbars need memorising; labelled toolbars are wide. Show which one fits 412 dp with long labels.',
+  states:'E5a labelled capsule above Grain text (Edit cream, Effects, Duplicate, •••); E5b icon-only capsule, 4 targets at 44 dp.',
+  risks:'E5a is ~310 dp wide and will not fit when the block sits near the edge; “Duplicate” in German is 30 % longer and pushes the ••• off-screen. E5b needs H1/H4 teaching.',
+  phones:[
+    {cap:'E5a · icon + label', html: screen({ selbar:false, extra:
+      `<div class="pop" style="left:88px;top:240px;height:48px;border-radius:24px;padding:4px 6px;gap:2px">
+        <span class="btn-cream hit" style="height:40px;border-radius:20px;padding:0 12px;font-size:12.5px">${ic('edit')}Edit</span>
+        <span class="plab hit">${ic('layers')}Effects</span>
+        <span class="plab hit">${ic('copy')}Duplicate</span>
+        <span class="srb hit" style="width:40px;height:40px">${ic('more')}</span>
+      </div><span class="tapx" style="left:142px;top:254px"></span>
+      <div class="tagp" style="left:16px;top:58px">ICON + LABEL · ~310 dp</div>` })},
+    {cap:'E5b · icon only', html: screen({ selbar:false, extra:
+      `<div class="pop" style="left:176px;top:240px;height:48px;border-radius:24px;padding:4px 6px;gap:2px">
+        <span class="srb on hit" style="width:40px;height:40px">${ic('edit')}</span>
+        <span class="srb hit" style="width:40px;height:40px">${ic('layers')}</span>
+        <span class="srb hit" style="width:40px;height:40px">${ic('copy')}</span>
+        <span class="srb hit" style="width:40px;height:40px">${ic('more')}</span>
+      </div><span class="tapx" style="left:196px;top:254px"></span>
+      <div class="tagp" style="left:16px;top:58px">ICON ONLY · ~204 dp</div>` })}
+  ]
+});
+VARIANTS.push({
+  group:'E', id:'E6', title:'Smart 3: only the three most useful actions for that block type',
+  path:'Tap a block → the capsule shows Edit, Blend (opens the blend chips directly) and Delete for a Grain block → the rest is under •••.',
+  fixes:'Five or six fixed actions make every menu the same weight; a grain block mostly gets blended, deleted or opened.',
+  states:'Capsule above Grain text: cream Edit, Blend (layers), Delete (red), •••; finger on Blend; tag SMART 3 · GRAIN BLOCK.',
+  risks:'The “smart” list is a guess and must be learned per block type; a user who wants Wrap must find it under •••, so the ••• grid (A7) must always hold the full list.',
+  phones:[{cap:'E6 · smart 3 for Grain text', html: pickE6()}]
+});
+/* ---------- G. press-hold-drag reorder ---------- */
+VARIANTS.push({
+  group:'G', id:'G1', title:'Press, hold 300 ms, drag the block; others spring aside, drop shows a line',
+  path:'Press and hold a block → it lifts (grows 4 %, shadow) → drag → a drop line shows the new place → lift to drop.',
+  fixes:'Reorder today needs the list or the arrange mode; the canvas gives no direct way to move a block in z-order.',
+  states:'Grain text lifted below the triangle, dashed ghost slot at its old place, lavender drop line above the new place, downward arrow, finger on the lifted block.',
+  risks:'Hold-drag competes with board pan and block move-by-drag: a held drag must never pan. The lifted block covers neighbours while dragging, and edge auto-scroll is needed when the board is taller than the screen.',
+  phones:[{cap:'G1 · hold → lift → drag', html: pickG1() }]
+});
+VARIANTS.push({
+  group:'G', id:'G2', title:'Arrange mode: numbered blocks and a 30 dp up/down nudge beside each',
+  path:'Open Arrange (from ••• or the Layers tab) → tap up or down beside a block → Done.',
+  fixes:'No hidden gesture: visible numbers show the order and visible arrows do the move, for users who cannot hold-drag.',
+  states:'Number badges 1–3 on Blur, Grain, and Boolean; up/down nudge beside each block; finger on Boolean up arrow; Done pill at the top right.',
+  risks:'The screen gets busy (3 + 3 overlays); on dense boards the nudges overlap other blocks. Each tap moves one step, so moving a block five places takes five taps.',
+  phones:[{cap:'G2 · arrange mode', html: screen({ sel:'none', selbar:false, extra:
+    `<div class="numdot" style="left:26px;top:124px">1</div><div class="numdot" style="left:184px;top:306px">2</div><div class="numdot" style="left:64px;top:498px">3</div>
+     <div class="nudge" style="left:212px;top:140px;height:62px"><span>${ic('chevu')}</span><span>${ic('chevd')}</span></div>
+     <div class="nudge" style="left:380px;top:322px;height:62px"><span>${ic('chevu')}</span><span>${ic('chevd')}</span></div>
+     <div class="nudge" style="left:194px;top:526px;height:62px"><span class="on">${ic('chevu')}</span><span>${ic('chevd')}</span></div>
+     <span class="btn-cream hit" style="position:absolute;left:330px;top:54px;height:34px;padding:0 14px;font-size:12.5px;z-index:9">Done</span>
+     <div class="tagp" style="left:16px;top:58px">ARRANGE MODE</div>` + finger(209,542) })}]
+});
+VARIANTS.push({
+  group:'G', id:'G3', title:'Reorder from a compact block list in the sheet: 52 dp rows, grip on the right',
+  path:'Open the Layers tab (or drag the sheet up) → hold the grip of a row → drag the row up or down → drop on the dashed slot.',
+  fixes:'On a crowded board a lifted block hides its neighbours; a list keeps the order readable and every row is a 52 dp target.',
+  states:'Half sheet with ORDER card: 1 Blur text, 2 Grain text (lifted, shadow, finger on grip), dashed drop slot, 3 Boolean; hint line under the rows.',
+  risks:'A second place to reorder if G1 is also shipped; the list shows names only, so two blocks with the same name need a thumbnail or a position tag.',
+  phones:[{cap:'G3 · reorder in the layer list', html: pickG3()}]
+});
+/* ---------- H. hints and teaching ---------- */
+VARIANTS.push({
+  group:'H', id:'H1', title:'Bottom capsule hint, auto-hides after 4 s, returns once per feature',
+  path:'Nothing to do: a 38 dp capsule shows one line at the bottom for 4 s with a thin countdown, then fades. A feature teaches once; it comes back from ••• → Tips.',
+  fixes:'Affinity shows a status-bar tip on first use; our app has no place that says “hold a block”.',
+  states:'Board with Grain selected and its bar; capsule above the footer reads “Hold a block for actions · Tap for Edit”; countdown at 62 %.',
+  risks:'Never blocks a tap (no scrim), but sits where the E2 thumb bar would be and covers the last 38 dp above the footer; text must fit one line at 12.5 px in the longest language.',
+  phones:[{cap:'H1 · hint capsule', html: pickH1() }]
+});
+VARIANTS.push({
+  group:'H', id:'H2', title:'Hint anchored to the control: a tooltip above the slider on first drag',
+  path:'The first time the user grabs a slider thumb, a small lavender tooltip appears under it for 3 s: “Hold and drag sideways = fine steps”.',
+  fixes:'A bottom hint is far from the slider; a tooltip at the thumb shows which gesture belongs to which control.',
+  states:'Half sheet card with the Grain amount row; tooltip under the track, finger on the thumb at 50 %.',
+  risks:'The tooltip covers the next row for 3 s and can collide with the thumb finger; it must not repeat after the gesture has been used once.',
+  phones:[{cap:'H2 · tooltip at the control', html: screen({ selbar:false, extra:
+    sheet(452, `<div class="card"><div class="card-h"><span>LAYER EFFECTS</span><span class="on">ON</span></div>
+      <div class="row"><div class="row-h"><span>Grain amount</span><span class="v">50%</span></div>
+        <div style="position:relative"><div class="track hit"><div class="fill" style="width:50%"></div><div class="th" style="inset-inline-start:50%"></div></div><span class="finger at"></span>
+          <div class="tip below" style="left:30px;top:34px">Hold and drag sideways = fine steps</div></div></div>
+      ${cardRow('Blur radius','0 px',0)}</div>`, {ring:false}) +
+    '<div class="tagp" style="left:16px;top:58px">TOOLTIP AT THE THUMB · 3 s</div>' })}]
+});
+VARIANTS.push({
+  group:'H', id:'H3', title:'First-run coach marks: three numbered bubbles, one per gesture, then never again',
+  path:'On the first run three bubbles appear in order: tap a block, drag the handle, hold for actions. Tap “Next” to step, tap outside to skip.',
+  fixes:'The one-finger model has three gestures the user must know; a single-line hint (H1) teaches one at a time, this teaches all three before first use.',
+  states:'Board with Grain selected, Peek sheet at the bottom; bubble 1 above the block, bubble 2 under the selection bar, bubble 3 beside it; “Next · 1/3” pill.',
+  risks:'Three bubbles on one screen is dense and bubble 3 overlaps the selection bar area; coach marks on first run are skipped by many users, so H1/H4 must still exist as the fallback.',
+  phones:[{cap:'H3 · coach marks 1 of 3', html: pickH3()}]
+});
+VARIANTS.push({
+  group:'H', id:'H4', title:'Permanent help row inside the selection bar: “HOLD: ACTIONS · TAP: EDIT”',
+  path:'No timing: the selection bar is 66 dp tall and carries a small caption under the block name for as long as the block is selected.',
+  fixes:'Hints that hide after 4 s are missed; a permanent caption costs 10 dp of bar height and is always there for the one gesture that is hidden.',
+  states:'Selection bar at 66 dp: grip, Grain text with the caption line below it, cream Edit, ghost •••.',
+  risks:'Always-on text adds visual noise for expert users and takes 10 dp from the bar; it must switch off after the user uses the hold gesture (or via a setting), and it will not fit at 200 % text size.',
+  phones:[{cap:'H4 · caption in the selection bar', html: screen({ selbar:false, extra:
+    `<div class="selbar" style="height:66px;top:660px;border-radius:26px;padding:0 8px 0 14px">
+      <span class="grip">${ic('grip')}</span>
+      <div style="flex:1;min-width:0">
+        <div class="nm" style="text-align:left;flex:none">Grain text</div>
+        <div style="font:600 9.5px ui-monospace,monospace;letter-spacing:.08em;color:#98929C;margin-top:5px;white-space:nowrap">HOLD: ACTIONS · TAP: EDIT</div>
+      </div>
+      <span class="btn-cream hit">Edit</span><span class="btn-ghost hit">${ic('more')}</span>
+    </div>` })}]
+});
+VARIANTS.push({
+  group:'H', id:'H5', title:'Live gesture feedback: the hint capsule changes while the finger is down',
+  path:'Grab the Grain thumb → drag sideways away from the edge → the capsule at the bottom reads “Fine ×0.1 · move to set 52% · lift = release” while the finger is down.',
+  fixes:'A static hint teaches before the gesture; mid-gesture the user needs to know which mode the finger is in now (fine steps, snap, release).',
+  states:'Board with GRAIN 52% capsule, finger pulled away, dashed trace, zoomed ruler 50–54, live hint capsule at the bottom.',
+  risks:'The capsule at the bottom is far from the thumb at the left edge, so the eye must jump; it also duplicates the “Fine ×0.1” pill next to the ruler, so use one or the other.',
+  phones:[{cap:'H5 · live hint while dragging', html: screen({ extra:
+    vslider(8,220,64,270,'GRAIN','52%',52) +
+    '<div class="gone" style="left:21px;top:352px"></div>\n     <svg class="ovsvg" style="left:0;top:0" width="412" height="894"><path d="M46 374 C100 382, 140 396, 172 402" stroke="#CBB6EE" stroke-width="1.6" stroke-dasharray="3 5" fill="none" opacity=".8"/></svg>' +
+    '<div class="ruler" style="left:90px;top:456px"><span>50</span><span>51</span><span class="on">52</span><span>53</span><span>54</span></div>' +
+    finger(186,404) +
+    hintbar('<b>Fine ×0.1</b> · move to set 52% · lift = release', {prog:80}) +
+    '<div class="tagp" style="left:16px;top:58px">CAPSULE CHANGES WHILE THE FINGER IS DOWN</div>' })}]
+});
+/* ---------- I, wave 3 ---------- */
+VARIANTS.push({
+  group:'I', id:'I4', title:'Find a control: search field at the top of the sheet, results with their path',
+  path:'Open the sheet → tap the search icon → type “grain” → tap a result; the sheet jumps to that control with a short highlight.',
+  fixes:'Layer effects, styles and motion all have a “grain” control; the user must scroll three cards and guess which one is the right one.',
+  states:'Sheet at y 120 with title “Find a control”, search field containing “grain”, 3 RESULTS: Grain amount (active, finger), Grain size, Grain texture — each with its path.',
+  risks:'A search index over every control must be maintained for new effects; results that open a row deep in a scrolled card need a scroll-to and highlight, otherwise the user lands lost.',
+  phones:[{cap:'I4 · find a control', html: pickI4()}]
+});
+const stateCard = (cls, badge, icon, name, text) => `<div class="scard ${cls}">${cls==='sel'?'<span class="mini" style="left:7px;top:7px"></span><span class="mini" style="right:7px;top:7px"></span><span class="mini" style="left:7px;bottom:7px"></span><span class="mini" style="right:7px;bottom:7px"></span>':''}<span class="sb">${ic(icon)}${badge}</span><b>${name}</b><p>${text}</p></div>`;
+const stateGrid = () => `<div class="statewrap"><div class="dots"></div><div class="stategrid">` +
+  stateCard('sel','SELECTED','edit','Grain text','Lavender 2 dp outline and 4 corner handles.') +
+  stateCard('link','LINKED','link','Grain text','Lavender badge; the connector shows the target.') +
+  stateCard('wrap','WRAPPED','wrap','Grain text','Cream badge; body text flows inside the frame.') +
+  stateCard('bad','PREFLIGHT','alert','Grain text','Red dashed outline and badge: text overflows by 12 px.') +
+  `</div><div class="statecap">One outline language: lavender = selected, lavender badge = linked, cream badge = wrapped, red dashed = preflight error. Shapes and badges differ, not only colour.</div></div>`;
+VARIANTS.push({
+  group:'I', id:'I5', title:'Block state visuals: selected, linked, wrapped, preflight-broken — dark and light',
+  path:'Read-only: the board shows one of four block states. Each state has its own outline and badge, and reads the same in dark and light theme.',
+  fixes:'Linked and wrapped blocks had no visual state, and errors only showed in a toast; users could not tell a broken block from a normal one.',
+  states:'I5a dark and I5b light: 2 × 2 cards — Selected (lavender outline + handles), Linked (lavender badge), Wrapped (cream badge), Preflight (red dashed + badge).',
+  risks:'Four outlines plus the selection bar is a lot of colour; the red dashed preflight outline must not look like the lavender selected outline to colour-blind users — the alert icon and dashed pattern carry the meaning.',
+  phones:[
+    {cap:'I5a · dark', html: pickI5()},
+    {cap:'I5b · light', html: pickI5({light:true})}
+  ]
+});
+VARIANTS.push({
+  group:'I', id:'I6', title:'Remember sheet state: reopening a block returns to the last stop, tab and scroll',
+  path:'Open Grain text → drag to Half, Edit tab, scroll 240 dp → close → open Grain text again: the sheet comes back at Half on the Edit tab at the same scroll, with a short “Restored” pill.',
+  fixes:'Every reopen started at Peek, the first tab, and the top; users repeat the same three moves for every block.',
+  states:'Half sheet at y 447 with the Edit tab active and the card at rows Grain amount / Grain size; pill above the sheet: “Restored: Half · Edit tab · scroll 240 dp”.',
+  risks:'A remembered scroll can point past the end when the card changed (effect removed) — clamp the scroll and skip the pill when nothing was restored. Remembered state must be per block, not global.',
+  phones:[{cap:'I6 · restored sheet state', html: pickI6()}]
+});
+/* ---------- L. light-theme copies of the picked set (see PICKS.md) ---------- */
+VARIANTS.push({
+  group:'L', id:'L1', title:'Light theme · chip row, Smart 3 capsule and coach marks: A6, E6, H3',
+  path:'Same paths as the dark frames: hold the block for the chip row, tap the block for the Smart 3 capsule, first-run coach marks. Only the tokens change: bone board, white surfaces, dark primary pill, lavender accent #6A4CC0.',
+  fixes:'The app follows the system theme; dark-only mockups hide contrast and state problems on a light surface.',
+  states:'A6 two chip rows above the block, E6 Smart 3 capsule over Grain text, H3 three coach marks with the Next · 1/3 pill and the Peek sheet.',
+  risks:'Token contrast was computed with the WCAG formula: accent #6A4CC0 on white 6.2:1, muted #6F6A74 on white 5.3:1, ink #1C1B1F on white 17.1:1, light text #F7F4EC on the dark pill #232128 14.5:1. Borders and annotation colours were not measured. On a light surface the A6 selected chip becomes the dark fill, and the E6 Delete label switches to #B3261E on white.',
+  phones:[
+    {cap:'A6 · light', html: pickA6({light:true})},
+    {cap:'E6 · light', html: pickE6({light:true})},
+    {cap:'H3 · light', html: pickH3({light:true})}
+  ]
+});
+VARIANTS.push({
+  group:'L', id:'L2', title:'Light theme · side sliders, value rows and blend tiles: B9, C4, D4',
+  path:'Same paths as the dark frames: right-hand sliders with the selection bar, reset arrow on changed rows, live preview tiles in the blend chips.',
+  fixes:'Slider tracks, thumbs, reset arrows, default labels and blend tiles all need light-theme tokens.',
+  states:'B9 right-hand layout (GRAIN 50% and BLUR 0 px at the right edge, Edit pill at the right of the bar), C4 full value card (Blur 0 px, Grain 65 % with reset arrow, Grain size 4 px), D4 2 × 2 blend grid with Screen selected.',
+  risks:'On the light card, the default label and the hint line use the muted token #6F6A74; the 10 px mono section labels stay small. The tiles are samples of the grain block and keep the same colours in both themes.',
+  phones:[
+    {cap:'B9b · light', html: pickB9({light:true})},
+    {cap:'C4 · light', html: pickC4({light:true})},
+    {cap:'D4 · light', html: pickD4({light:true})}
+  ]
+});
+VARIANTS.push({
+  group:'L', id:'L3', title:'Light theme · sheet stops and reorder list: F6b, G3',
+  path:'Same paths as the dark frames: Half sheet with the board still live at 20 % scrim; reorder rows in the sheet list.',
+  fixes:'Sheet chrome, the scrim over a light board, the lifted row and the grip finger must be right in light theme too.',
+  states:'F6b Half sheet with the tap ripple on Blur and 20 % scrim, G3 ORDER card with Grain text lifted and the finger on the grip.',
+  risks:'A 20 % scrim over a light board is subtle; the tap ripple must stay visible. The lifted row needs its border to read on the white sheet; the dashed drop slot stays lavender at 33 % alpha.',
+  phones:[
+    {cap:'F6b · light', html: pickF6({light:true})},
+    {cap:'G3 · light', html: pickG3({light:true})}
+  ]
+});
+/* ---------- R. RTL mirrors of the picked set (see PICKS.md) ---------- */
+VARIANTS.push({
+  group:'R', id:'R1', title:'RTL mirror · chip row, Smart 3 capsule and coach marks: A6, E6, H3',
+  path:'Same paths. Chip rows, capsule items and coach-mark text read right to left; the board keeps its coordinates.',
+  fixes:'Arabic and Hebrew users read rows from the right and expect the primary action at the right end.',
+  states:'A6 chip row (Edit at the right end under the finger), E6 capsule (Edit at the right, Delete and ••• to the left), H3 coach marks mirrored, number badges at the top right, Next pill at the left.',
+  risks:'The app must mark each directional icon as auto-mirrored in the icon set, or draw an RTL variant. The coach bubbles are fixed-position annotations, so mirror their coordinates when the copy or the draft changes.',
+  phones:[
+    {cap:'A6 · RTL', html: pickA6({rtl:true})},
+    {cap:'E6 · RTL', html: pickE6({rtl:true})},
+    {cap:'H3 · RTL', html: pickH3({rtl:true})}
+  ]
+});
+VARIANTS.push({
+  group:'R', id:'R2', title:'RTL mirror · side sliders, value rows and blend tiles: B9, C4, D4',
+  path:'Same paths. Sliders sit at the right edge as in right-hand mode; value rows put the label on the right, the value and reset arrow on the left, and tracks fill from the right edge. Blend chips fill the grid right to left.',
+  fixes:'A reset arrow on the wrong side of the value is missed; tracks that fill from the left read backwards in RTL.',
+  states:'B9 right-hand layout with the bar mirrored (Edit at the right), C4 reset arrows at the left of each changed value with the Grain amount track at 65 % from the right, D4 2 × 2 chips: Overlay and Screen in the right column, Multiply and Lighten in the left.',
+  risks:'B9 at the right edge covers the Grain block (as in B9b), so it needs the same safe inset. The reset glyph mirrors as a glyph; check that the rotation still reads as “reset”. Tile samples keep the block colours; only the chip order and the tile position (right of the label) change.',
+  phones:[
+    {cap:'B9b · RTL', html: pickB9({rtl:true})},
+    {cap:'C4 · RTL', html: pickC4({rtl:true})},
+    {cap:'D4 · RTL', html: pickD4({rtl:true})}
+  ]
+});
+VARIANTS.push({
+  group:'R', id:'R3', title:'RTL mirror · sheet stops and reorder list: F6b, G3',
+  path:'Same paths. Sheet header, tabs, segmented control and card rows flow right to left; the reorder rows put the grip on the left.',
+  fixes:'Sheet chrome is the densest set of rows in the app; the back button, title, tabs and close button must swap ends.',
+  states:'F6b Half sheet (back at the right, close at the left), G3 ORDER card (number at the right, grip and finger at the left).',
+  risks:'Back and close icons mirror; the sheet header gap must stay 12 px. G3 needs the finger moved to the left grip in RTL; do not leave it on the right, or it points at the number.',
+  phones:[
+    {cap:'F6b · RTL', html: pickF6({rtl:true})},
+    {cap:'G3 · RTL', html: pickG3({rtl:true})}
+  ]
+});
+
+VARIANTS.push({
+  group:'L', id:'L4', title:'Light theme · carry-over fixes: I1, I2, I3, I4, I5, I6',
+  path:'Same paths as the dark frames: drag anywhere in the sheet body, tap a chip in a 48 dp row, switch the area with the top capsule, search a control, read the block states, reopen a block where you left it.',
+  fixes:'The I fixes cover the sheet, the chip rows, the top capsule, search and the block states; they must read right in light theme too.',
+  states:'I1 whole-sheet scroll, I2a scroll row / I2b wrap 3 + 2 / I2c grid (three layouts, one to pick), I3a label-only / I3b icon + label (two styles, one to pick), I4 find a control, I5b light state cards, I6 restored pill on the Half sheet.',
+  risks:'I2a fades the row edge to white; I2b and I2c show all five textures. I3b adds two icons to the capsule. I5b keeps the lavender and cream badges; the red preflight badge uses #B3261E on white. The I6 restored pill turns white with a line border; the drag arrows and dashed hit frames stay lavender annotations.',
+  phones:[
+    {cap:'I1 · light', html: pickI1({light:true})},
+    {cap:'I2a · light', html: pickI2a({light:true})},
+    {cap:'I2b · light', html: pickI2b({light:true})},
+    {cap:'I2c · light', html: pickI2c({light:true})},
+    {cap:'I3a · light', html: pickI3({light:true})},
+    {cap:'I3b · light', html: pickI3({light:true, icons:true})},
+    {cap:'I4 · light', html: pickI4({light:true})},
+    {cap:'I5b · light', html: pickI5({light:true})},
+    {cap:'I6 · light', html: pickI6({light:true})}
+  ]
+});
+VARIANTS.push({
+  group:'R', id:'R4', title:'RTL mirror · carry-over fixes: I1, I2, I3, I4, I5, I6',
+  path:'Same paths. The sheet body, chip rows and grid, the top capsule, search results, state cards and the reopened sheet flow right to left; the board keeps its coordinates.',
+  fixes:'These fixes cover the densest rows in the app; each one has to flip its rows, padding and fill in RTL.',
+  states:'I1 scroll frame with the drag arrow and finger at the left, I2a row fades at the left edge, I2b wrap rows, I2c grid filled right to left, I3a / I3b capsule at the right with the sun toggle at the left, I4 search results, I5a dark state cards with badges at the right, I6 restored pill and sheet with back at the right.',
+  risks:'I2a needs the fade on the left edge and I5a needs the state badge at the top right of each card; both use new RTL rules. The I6 pill keeps LTR text with direction: ltr so the line reads in order, and sits at the right. The I1 drag arrow and finger use mirrored x coordinates.',
+  phones:[
+    {cap:'I1 · RTL', html: pickI1({rtl:true})},
+    {cap:'I2a · RTL', html: pickI2a({rtl:true})},
+    {cap:'I2b · RTL', html: pickI2b({rtl:true})},
+    {cap:'I2c · RTL', html: pickI2c({rtl:true})},
+    {cap:'I3a · RTL', html: pickI3({rtl:true})},
+    {cap:'I3b · RTL', html: pickI3({rtl:true, icons:true})},
+    {cap:'I4 · RTL', html: pickI4({rtl:true})},
+    {cap:'I5a · RTL', html: pickI5({rtl:true})},
+    {cap:'I6 · RTL', html: pickI6({rtl:true})}
+  ]
+});
+
+(function render(){
+  const root = document.getElementById('gallery');
+  const tabsEl = document.getElementById('tabs');
+  const picksEl = document.getElementById('picks');
+  const idxEl = document.getElementById('pane-index');
+  const gv = GROUPS.filter(g => VARIANTS.some(v => v.group === g.k));
+  const sortV = (a, b) => a.id.localeCompare(b.id, undefined, {numeric: true});
+  const sortId = (a, b) => a.localeCompare(b, undefined, {numeric: true});
+  const VBYID = {}; VARIANTS.forEach(v => VBYID[v.id] = v);
+  const PKEY = 'ink-onefinger-picked-v2';
+  const picked = {};   /* section key -> array of variant ids */
+  const pickDefault = () => { PICKS.forEach(id => { const v = VBYID[id]; if (!v) return; const cur = picked[v.group] || (picked[v.group] = []); if (MULTI.has(v.group)) { if (!cur.includes(id)) cur.push(id); } else cur.splice(0, cur.length, id); }); };
+  try {
+    const raw = localStorage.getItem(PKEY);
+    if (raw === null) pickDefault();
+    else { const obj = JSON.parse(raw) || {}; Object.keys(obj).forEach(k => { const list = Array.isArray(obj[k]) ? obj[k] : [obj[k]]; list.forEach(id => { const v = VBYID[id]; if (!v || v.group !== k) return; const cur = picked[k] || (picked[k] = []); if (MULTI.has(k) ? !cur.includes(id) : cur.length === 0) cur.push(id); }); }); }
+  } catch (e) { console.warn('Picks could not be loaded from this browser; default picks are used:', e.message); Object.keys(picked).forEach(k => delete picked[k]); pickDefault(); }
+  const save = () => { try { localStorage.setItem(PKEY, JSON.stringify(picked)); } catch (e) { console.warn('Picks are kept for this page load only:', e.message); } };
+
+  tabsEl.innerHTML = `<button type="button" role="tab" data-tab="index" aria-controls="pane-index" aria-selected="true" class="on"><b>Index</b> all variants</button>` +
+    gv.map(g => `<button type="button" role="tab" data-tab="${g.k}" aria-controls="pane-${g.k}" aria-selected="false"><b>${g.k}</b> ${g.name} <span>· ${VARIANTS.filter(v => v.group === g.k).length}</span><i class="tickmark" hidden></i></button>`).join('');
+  picksEl.innerHTML = `<b class="lbl">My picks</b><span id="pcount"></span>` +
+    gv.map(g => `<button type="button" class="pchip" data-tab="${g.k}"></button>`).join('') +
+    `<span class="sp"></span><button type="button" class="pbtn" id="copy-picks">Copy picks</button><button type="button" class="pbtn" id="clear-picks">Clear</button><input class="picktext" id="picktext" readonly aria-label="Picks text">`;
+
+  const setJh = () => document.documentElement.style.setProperty('--jumph', tabsEl.offsetHeight + 'px');
+  setJh(); addEventListener('resize', setJh);
+  const setScale = () => document.documentElement.style.setProperty('--pscale', Math.min(1, (document.documentElement.clientWidth - 28) / 428).toFixed(4));
+  setScale(); addEventListener('resize', setScale);
+  if (window.ResizeObserver) new ResizeObserver(setScale).observe(document.documentElement);
+
+  idxEl.innerHTML = `<h2>Pick by route</h2>
+    <p class="lead">${VARIANTS.length} variants in ${gv.length} sections. Use the tabs to open one section at a time. Tick the option you want in each section (section I takes more than one): the bar above keeps your picks, and “Copy picks” copies them as text you can send back. Rows link to the frames. The “pick” tag marks the default picks in <a href="PICKS.md">PICKS.md</a>.</p>` +
+    gv.map(g => {
+      const list = VARIANTS.filter(v => v.group === g.k).sort(sortV);
+      return `<div class="idxg"><h3><a href="#g-${g.k}"><span class="gchip">${g.k}</span>${g.name}</a><small>${list.length} variants</small></h3><ul>` +
+        list.map(v => `<li data-id="${v.id}"><a class="ilink" href="#${v.id}"><b>${v.id}</b><span class="it">${v.title}</span><span class="ip">${v.path}</span>${PICKS.has(v.id) ? '<em class="pk">pick</em>' : '<i></i>'}</a><button type="button" class="pickbtn ipick" data-tick="${v.id}" aria-pressed="false" aria-label="Tick ${v.id}">${ic('check')}</button></li>`).join('') + `</ul></div>`;
+    }).join('');
+
+  let html = '';
+  gv.forEach(g => {
+    const list = VARIANTS.filter(v => v.group === g.k).sort(sortV);
+    html += `<div class="pane" id="pane-${g.k}" data-pane="${g.k}" role="tabpanel" hidden><section class="grp" id="g-${g.k}"><h2><span>${g.k}</span>${g.name}</h2><p class="blurb">${g.blurb}</p></section>`;
+    list.forEach(v => {
+      html += `<section class="variant" id="${v.id}"><div class="frames">` +
+        v.phones.map(p => `<div class="frame"><div class="phone">${p.html}</div><div class="fcap">${p.cap}</div></div>`).join('') +
+        `</div><aside class="note"><div class="nhead"><span class="nid">${v.id}</span><button type="button" class="pickbtn" data-tick="${v.id}" aria-pressed="false">${ic('check')}<span class="tlabel">Tick this one</span></button></div><h3>${v.title}</h3><dl>
+          <dt>Path</dt><dd>${v.path}</dd>
+          <dt>Fixes</dt><dd>${v.fixes}</dd>
+          <dt>States</dt><dd>${v.states}</dd>
+          <dt>Risks</dt><dd>${v.risks}</dd>
+        </dl></aside></section>`;
+    });
+    html += `</div>`;
+  });
+  root.innerHTML = html;
+  document.getElementById('stat-v').textContent = VARIANTS.length;
+  document.getElementById('stat-f').textContent = VARIANTS.reduce((n, v) => n + v.phones.length, 0);
+  document.getElementById('stat-g').textContent = GROUPS.length;
+  const hits = document.getElementById('hits');
+  hits.addEventListener('change', e => document.body.classList.toggle('showhits', e.target.checked));
+
+  function showTab(key, scroll){
+    tabsEl.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === key; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('.pane').forEach(p => p.hidden = p.dataset.pane !== key);
+    if (scroll) window.scrollTo(0, 0);
+  }
+  function go(target){ if (location.hash === target) routeHash(); else location.hash = target; }
+  function routeHash(){
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (!h || h === 'index') { showTab('index', true); return; }
+    if (h.startsWith('g-') && gv.some(g => g.k === h.slice(2))) { showTab(h.slice(2), true); return; }
+    const v = VBYID[h];
+    if (v) { showTab(v.group, false); requestAnimationFrame(() => document.getElementById(h).scrollIntoView({block: 'start'})); return; }
+    showTab('index', true);
+  }
+  const hasPick = (k, id) => (picked[k] || []).includes(id);
+  function togglePick(id){
+    const v = VBYID[id]; if (!v) return;
+    const cur = picked[v.group] || [];
+    if (cur.includes(id)) cur.splice(cur.indexOf(id), 1);
+    else if (MULTI.has(v.group)) cur.push(id);
+    else cur.splice(0, cur.length, id);
+    if (cur.length) picked[v.group] = cur; else delete picked[v.group];
+    save(); applyPicks();
+  }
+  function applyPicks(){
+    document.querySelectorAll('.variant').forEach(el => el.classList.toggle('picked', hasPick(VBYID[el.id].group, el.id)));
+    document.querySelectorAll('[data-tick]').forEach(b => {
+      const v = VBYID[b.dataset.tick]; const on = hasPick(v.group, v.id);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', (on ? 'Untick ' : 'Tick ') + v.id + ' (section ' + v.group + ')');
+      const lbl = b.querySelector('.tlabel'); if (lbl) lbl.textContent = on ? 'Ticked' : 'Tick this one';
+    });
+    document.querySelectorAll('.idxg li[data-id]').forEach(li => li.classList.toggle('picked', hasPick(VBYID[li.dataset.id].group, li.dataset.id)));
+    const n = Object.keys(picked).length;
+    picksEl.querySelector('#pcount').textContent = n + ' of ' + gv.length + ' sections';
+    picksEl.querySelectorAll('.pchip').forEach(c => {
+      const k = c.dataset.tab, ids = (picked[k] || []).slice().sort(sortId);
+      c.classList.toggle('on', ids.length > 0);
+      c.textContent = k + ' · ' + (ids.length ? ids.join(' ') : '–');
+      c.setAttribute('aria-label', 'Section ' + k + ': ' + (ids.length ? ids.join(', ') + ' picked' : 'no tick yet'));
+    });
+    tabsEl.querySelectorAll('.tickmark').forEach(m => {
+      const k = m.closest('[data-tab]').dataset.tab, ids = picked[k] || [];
+      m.hidden = ids.length === 0;
+      m.textContent = ids.length === 0 ? '' : '✓ ' + (MULTI.has(k) ? ids.length + ' picks' : ids[0]);
+    });
+  }
+  function pickText(){
+    return 'One-finger picks: ' + Object.keys(picked).length + ' of ' + gv.length + ' sections ticked\n' + gv.map(g => g.k + ': ' + ((picked[g.k] || []).slice().sort(sortId).join(', ') || 'none')).join('\n');
+  }
+  let copyTimer = 0;
+  tabsEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    const key = b.dataset.tab;
+    go('#' + (key === 'index' ? 'index' : 'g-' + key));
+  });
+  picksEl.addEventListener('click', async e => {
+    const tab = e.target.closest('.pchip');
+    if (tab) { go('#g-' + tab.dataset.tab); return; }
+    const inp = picksEl.querySelector('#picktext');
+    if (e.target.closest('#clear-picks')) {
+      Object.keys(picked).forEach(k => delete picked[k]);
+      save(); applyPicks();
+      inp.style.display = 'none';
+      picksEl.querySelector('#copy-picks').textContent = 'Copy picks';
+      return;
+    }
+    const btn = e.target.closest('#copy-picks');
+    if (!btn) return;
+    const txt = pickText();
+    let ok = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); ok = true; } } catch (err) { console.warn('Clipboard write failed, showing the text to copy by hand:', err.message); }
+    if (ok) {
+      inp.style.display = 'none';
+      btn.textContent = 'Copied';
+      clearTimeout(copyTimer); copyTimer = setTimeout(() => { btn.textContent = 'Copy picks'; }, 1500);
+    } else {
+      inp.style.display = 'block'; inp.value = txt; inp.focus(); inp.select();
+      btn.textContent = 'Select all, then copy';
+    }
+  });
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-tick]'); if (t) togglePick(t.dataset.tick);
+  });
+  addEventListener('hashchange', routeHash);
+  applyPicks();
+  routeHash();
+})();
+</script>
+</body>
+</html>

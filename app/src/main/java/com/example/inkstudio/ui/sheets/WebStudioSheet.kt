@@ -2,6 +2,7 @@ package com.example.inkstudio.ui.sheets
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,18 +37,16 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -177,6 +176,9 @@ private val SHEET_TOP_TABS = listOf(
     SheetTopTab.EDIT, SheetTopTab.LAYERS, SheetTopTab.STYLES,
     SheetTopTab.LIBRARY, SheetTopTab.MOTION, SheetTopTab.MORE
 )
+
+/** Top tab label for I6's restored pill ("Edit", "Layers", "Styles"...). */
+internal fun sheetTabMemoryLabel(tab: SheetTab): String = topTabFor(tab).label
 
 private fun topTabFor(tab: SheetTab): SheetTopTab = when (tab) {
     SheetTab.INSPECTOR, SheetTab.COLORS -> SheetTopTab.EDIT
@@ -342,7 +344,8 @@ internal fun isHex6(value: String): Boolean =
 fun WebStudioPhoneSheet(
     state: StudioUiState,
     vm: StudioViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editScroll: ScrollState = rememberScrollState()
 ) {
     val requestedTab = state.activeSheet ?: return
     // One sheet stack: legacy tabs land on the live web tab that owns them.
@@ -358,9 +361,21 @@ fun WebStudioPhoneSheet(
     var kitDetail by remember { mutableStateOf<KitsCard?>(null) }
     var timelineOpen by remember { mutableStateOf(false) }
     var selectedEasing by remember { mutableStateOf(EasingType.SPRING) }
+    // I4: find a control view and its "found" banner.
+    var findOpen by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var findBanner by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(findBanner) {
+        if (findBanner != null) {
+            kotlinx.coroutines.delay(2400)
+            findBanner = null
+        }
+    }
     LaunchedEffect(requestedTab) {
         kitDetail = null
         timelineOpen = requestedTab == SheetTab.TIMELINE
+        findOpen = false
+        findQuery = ""
     }
     val selectedNode = if (state.selectedIds.size == 1) {
         state.nodes.firstOrNull { it.id == state.selectedIds[0] }
@@ -474,7 +489,7 @@ fun WebStudioPhoneSheet(
                 }
                 Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
                     Text(
-                        text = meta.title,
+                        text = if (findOpen) "Find a control" else meta.title,
                         fontFamily = Jakarta,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -487,7 +502,7 @@ fun WebStudioPhoneSheet(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = meta.sub,
+                        text = if (findOpen) "SEARCH ALL CONTROLS" else meta.sub,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp,
@@ -530,6 +545,35 @@ fun WebStudioPhoneSheet(
                         }
                     }
                 }
+                // I4: open or close the "Find a control" search view.
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            findOpen = !findOpen
+                            findQuery = ""
+                            findBanner = null
+                        }
+                        .semantics { contentDescription = "Find a control" }
+                        .testTag("sheet_find_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, if (findOpen) accent else pal.line, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (findOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = if (findOpen) accent else pal.muted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -559,6 +603,8 @@ fun WebStudioPhoneSheet(
 
             // One top tab row: Edit, Layers, Styles, Library, Motion, More.
             // The old Design/Assets/Motion/File group row is gone.
+            // I4: the tab row hides while the Find view is open.
+            if (!findOpen) {
             var moreMenu by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier
@@ -643,6 +689,30 @@ fun WebStudioPhoneSheet(
                 }
             }
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            }
+            findBanner?.let { banner ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pal.lav.copy(alpha = 0.14f))
+                        .border(1.dp, pal.lav.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("sheet_find_banner"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Found: $banner",
+                        fontFamily = Jakarta,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pal.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
             // .ns-body: padding 15px 16px 0, margin-bottom 95px.
             Box(
@@ -651,7 +721,24 @@ fun WebStudioPhoneSheet(
                     .fillMaxWidth()
                     .padding(bottom = 80.dp)
             ) {
-                if (kitDetail != null) {
+                CompositionLocalProvider(LocalEditInspectorScroll provides editScroll) {
+                if (findOpen) {
+                    SheetFindView(
+                        entries = sheetControlIndex(state, selectedNode),
+                        pal = pal,
+                        query = findQuery,
+                        onQuery = { findQuery = it },
+                        onPick = { entry ->
+                            findOpen = false
+                            findQuery = ""
+                            vm.openSheet(entry.tab)
+                            val line = "${entry.name} · ${entry.path}"
+                            findBanner = line
+                            vm.announce(line)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (kitDetail != null) {
                     KitsBlockDetailScreen(
                         card = kitDetail!!,
                         dark = state.themeDark,
@@ -767,6 +854,7 @@ fun WebStudioPhoneSheet(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -1028,50 +1116,16 @@ internal fun WebRangeSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val latest by rememberUpdatedState(onValueChange)
-    val range = (max - min).coerceAtLeast(0.001f)
-    Box(
-        modifier = modifier
-            .height(16.dp)
-            .pointerInput(min, max) {
-                fun update(x: Float) {
-                    val f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    latest(min + f * range)
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    update(down.position.x)
-                    down.consume()
-                    drag(down.id) { change ->
-                        update(change.position.x)
-                        change.consume()
-                    }
-                }
-            }
-    ) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-            val cy = size.height / 2f
-            val r = 7.dp.toPx().coerceAtMost(size.height / 2f - 0.5f)
-            val trackH = 4.dp.toPx()
-            val x0 = r
-            val x1 = size.width - r
-            val f = ((value - min) / range).coerceIn(0f, 1f)
-            val cx = x0 + (x1 - x0) * f
-            drawRoundRect(
-                color = pal.line,
-                topLeft = androidx.compose.ui.geometry.Offset(x0, cy - trackH / 2f),
-                size = androidx.compose.ui.geometry.Size(x1 - x0, trackH),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
-            )
-            drawRoundRect(
-                color = Color(0xFFE3B4F5),
-                topLeft = androidx.compose.ui.geometry.Offset(x0, cy - trackH / 2f),
-                size = androidx.compose.ui.geometry.Size((cx - x0).coerceAtLeast(0f), trackH),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
-            )
-            drawCircle(color = Color(0xFFE3B4F5), radius = r, center = androidx.compose.ui.geometry.Offset(cx, cy))
-        }
-    }
+    // Sheet body slider: only a thumb drag is captured; other drags scroll the sheet (I1).
+    SheetSlider(
+        value = value,
+        min = min,
+        max = max,
+        trackColor = pal.line,
+        accent = Color(0xFFE3B4F5),
+        onValueChange = { onValueChange(it) },
+        modifier = modifier.height(16.dp)
+    )
 }
 
 @Composable
