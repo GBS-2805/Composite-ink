@@ -1,6 +1,7 @@
 package com.example.inkstudio
 
 import com.example.inkstudio.data.KitsRepository
+import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.model.BlockDomSnapshot
@@ -16,7 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HtmlBlockRulesTest {
-    private val board = KitsRepository.ARTBOARD_PRESETS.first()
+    // Web parity fixture: a plain 390 x 700 board, the size the web editor drops onto.
+    private val board = Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f, "#0F1115")
 
     @Test fun defaultDropIsWebSizeAndPosition() {
         val zone = HtmlBlockRules.dropZone(board, CanvasViewport(panX = 0f, panY = 0f, zoom = 0.946f), 393f, 852f)

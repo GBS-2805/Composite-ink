@@ -43,7 +43,7 @@ class ArtboardSceneTest {
 
     @Test
     fun addPlacesBoardToTheRightAndKeepsNamesUnique() {
-        val first = KitsRepository.ARTBOARD_PRESETS[0]
+        val first = Artboard("ab-first", "My first board", 0f, 0f, 390f, 700f)
         val ipad = KitsRepository.ARTBOARD_PRESETS.first { it.id == "ab-ipad-pro-11" }
         val added = ArtboardScene.add(listOf(first), ipad, "new-1")
         assertEquals(2, added.size)

@@ -100,6 +100,11 @@ object CanvasViewportMath {
 
     fun clampZoom(zoom: Float): Float = VectorMath.clamp(zoom, MIN_ZOOM, MAX_ZOOM)
 
+    /** Canvas-local top of the device frame band: clears the switcher pill row. */
+    const val DEVICE_BAND_TOP = 134f
+    /** Screen space kept under the frame: the hint chip, the Add/Tools row and the bottom bar. */
+    const val DEVICE_BOTTOM_ROOM = 250f
+
     fun fitBoard(canvasWidth: Float, canvasHeight: Float, artboard: Artboard): CanvasViewport {
         val vw = max(1f, canvasWidth)
         val vh = canvasHeight - 120f
@@ -108,7 +113,29 @@ object CanvasViewportMath {
         val m = frame?.let { DeviceFrames.margins(it) }
         val frameW = artboard.width + (m?.left ?: 0f) + (m?.right ?: 0f)
         val frameH = artboard.height + (m?.top ?: 0f) + (m?.bottom ?: 0f)
-        // The 57dp SiteChrome row sits above the canvas, so the real canvas
+        if (m != null) {
+            // A device mockup fits whole inside one band: below the switcher pill row and
+            // above the hint chip and bottom tools, so the frame never hides behind them.
+            val band = max(1f, canvasHeight - DEVICE_BOTTOM_ROOM - DEVICE_BAND_TOP)
+            val zoom = VectorMath.clamp(
+                min(
+                    (vw - 24f) / max(1f, frameW),
+                    band / max(1f, frameH)
+                ),
+                0.15f,
+                2.2f
+            )
+            // Centre the frame in the band; the 57dp SiteChrome row sits above the canvas.
+            val outerTop = DEVICE_BAND_TOP + (band - zoom * frameH) / 2f
+            val panY = outerTop - (canvasHeight - 57f) / 2f + zoom * (artboard.height / 2f + m.top)
+            return CanvasViewport(
+                panX = -((m.right - m.left) / 2f) * zoom,
+                panY = panY,
+                zoom = zoom,
+                rotation = 0f
+            )
+        }
+        // Plain board: the 57dp SiteChrome row sits above the canvas, so the real canvas
         // height is vh + 120 - 57. Leave 100dp above the frame (74dp header
         // guard + 26dp artboard tag) and 80dp below it: usable height is
         // vh - 117dp, and the fitted frame centre moves down by 10dp.
@@ -123,12 +150,8 @@ object CanvasViewportMath {
             2.2f
         )
         return CanvasViewport(
-            panX = if (m != null) -((m.right - m.left) / 2f) * fitZoom else 0f,
-            // Push phone frames down a little so the rotate knob clears the
-            // ArtboardSwitcherStrip at Fit zoom. Laptops keep the original nudge
-            // so their deck still moves the frame up.
-            panY = (if (m != null) -((m.bottom - m.top) / 2f) * fitZoom else 0f) +
-                if (m != null && m.bottom > m.top) 10f else 41f,
+            panX = 0f,
+            panY = 41f,
             zoom = fitZoom,
             rotation = 0f
         )

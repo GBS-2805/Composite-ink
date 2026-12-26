@@ -4558,9 +4558,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 name = name,
                 width = template.width,
                 height = template.height,
-                backgroundHex = "transparent",
+                backgroundHex = template.backgroundHex,
                 group = template.group,
-                tags = template.tags
+                tags = template.tags,
+                device = template.device,
+                deviceFinish = template.deviceFinish
             )
             val nodes = KitsRepository.createTemplateScene(template, state.tokens, artboard.id)
             val project = ProjectSnapshot(

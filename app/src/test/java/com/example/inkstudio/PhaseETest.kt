@@ -36,9 +36,8 @@ class PhaseETest {
         throw AssertionError("ViewModel did not load in time")
     }
 
-    private fun sh(vm: StudioViewModel) = vm.uiState.value.nodes.first {
-        it.type == NodeType.RECT || it.type == NodeType.BLOB || it.type == NodeType.PATH
-    }
+    // The lilac pebble blob: a plain shape with no corner radius of its own.
+    private fun sh(vm: StudioViewModel) = vm.uiState.value.nodes.first { it.type == NodeType.BLOB }
 
     @Test
     fun offsetPreviewCopyAndReplaceAreOneUndoStepEach() {

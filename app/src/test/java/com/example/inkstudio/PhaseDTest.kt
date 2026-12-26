@@ -48,9 +48,8 @@ class PhaseDTest {
         throw AssertionError("board was not saved in time")
     }
 
-    private fun shape(vm: StudioViewModel) = vm.uiState.value.nodes.first {
-        it.type == NodeType.RECT || it.type == NodeType.BLOB || it.type == NodeType.PATH
-    }
+    // The lilac pebble blob: a plain shape with no corner radius of its own.
+    private fun shape(vm: StudioViewModel) = vm.uiState.value.nodes.first { it.type == NodeType.BLOB }
 
     @Test
     fun cornerEditsRespectLinkAndAreOneUndoStepEach() {
