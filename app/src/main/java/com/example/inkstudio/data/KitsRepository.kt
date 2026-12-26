@@ -6,9 +6,11 @@ import com.example.inkstudio.model.BlendModeType
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.EasingType
 import com.example.inkstudio.model.FillValue
+import com.example.inkstudio.model.GradientStop
 import com.example.inkstudio.model.Keyframe
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.RadialGradientFill
 import com.example.inkstudio.model.SceneNode
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -54,7 +56,7 @@ enum class BoardTemplate(
     STARTER(
         id = "starter",
         title = "First board",
-        subtitle = "390 × 700 heading, card & motion blob",
+        subtitle = "390 × 700 welcome board with orb, card & motion blob",
         width = 390f,
         height = 700f,
         group = "Mobile",
@@ -503,43 +505,35 @@ object KitsRepository {
         }
     }
 
+    /**
+     * Default welcome board: 390 x 700 portrait on the dark paper, composed like a small
+     * poster. Warm gradient orb top right, two-line headline with the second word in amber,
+     * a one-line how-to, then the sample card beside the pulsing lilac pebble and a small
+     * spark. All content stays above world y 540 so the bottom chrome never covers it
+     * on landing. Three layers carry motion keyframes (both headline lines slide in, the pebble
+     * pulses) so Play shows motion straight away.
+     */
     fun createInitialScene(tokens: DesignTokens): List<SceneNode> = listOf(
         SceneNode(
-            id = VectorMath.uid("kicker"), name = "System Kicker", type = NodeType.TEXT,
-            x = 32f, y = 110f, width = 260f, height = 24f, fill = FillValue(tokens.primaryHex),
-            text = "I N K   S T U D I O", fontSize = 12f, fontWeight = 600
-        ),
-        SceneNode(
-            id = VectorMath.uid("heading"), name = "First board", type = NodeType.TEXT,
-            x = 32f, y = 142f, width = 300f, height = 54f, fill = FillValue(tokens.inkHex),
-            text = "First board", fontSize = 42f, fontWeight = 700,
-            keyframes = mapOf(
-                KeyframeProperty.Y to listOf(
-                    Keyframe(VectorMath.uid("kf"), 0L, 156f, EasingType.EXPO_OUT),
-                    Keyframe(VectorMath.uid("kf"), 650L, 142f, EasingType.EXPO_OUT)
+            id = VectorMath.uid("orb"), name = "Amber Orb", type = NodeType.ELLIPSE,
+            x = 248f, y = 36f, width = 136f, height = 136f,
+            fill = FillValue(
+                solidHex = "#F59E0B",
+                radial = RadialGradientFill(
+                    stops = listOf(
+                        GradientStop(0f, "#FDE68A"),
+                        GradientStop(0.48f, "#F59E0B"),
+                        GradientStop(1f, "#C2410C")
+                    ),
+                    cx = 0.36f, cy = 0.3f, radius = 0.78f
                 )
             ),
-            staggerMs = 40L
+            staggerMs = 0L
         ),
         SceneNode(
-            id = VectorMath.uid("subtitle"), name = "Starter Subtitle", type = NodeType.TEXT,
-            x = 32f, y = 204f, width = 316f, height = 42f, fill = FillValue("#A1A1AA"),
-            text = "Tap any layer to edit, or spin the corner wheels to add blocks and tools.",
-            fontSize = 14f, fontWeight = 400, staggerMs = 50L
-        ),
-        SceneNode(
-            id = VectorMath.uid("card"), name = "Weekly report", type = NodeType.CARD,
-            kitId = "kit-card", tokenBound = true,
-            x = 24f, y = 328f, width = 212f, height = 166f, fill = FillValue(tokens.surfaceHex),
-            strokeHex = "#3F3F46", strokeWidth = 1.25f,
-            cornerRadius = tokens.radius, cardTitle = "Weekly report",
-            cardSubtitle = "Your highlights, summarised every Monday morning.",
-            cardAction = "View report ->", staggerMs = 60L
-        ),
-        SceneNode(
-            id = VectorMath.uid("blob"), name = "Lilac Pebble Blob", type = NodeType.BLOB,
-            x = 256f, y = 322f, width = 140f, height = 166f, fill = FillValue("#B8A9C9"),
-            opacity = 0.94f, anchors = VectorMath.generateBlobAnchors(140f, 166f, 6, 2.4f),
+            id = VectorMath.uid("blob"), name = "Lilac Pebble", type = NodeType.BLOB,
+            x = 262f, y = 370f, width = 106f, height = 150f, fill = FillValue("#E2B6F6"),
+            opacity = 0.95f, anchors = VectorMath.generateBlobAnchors(106f, 150f, 6, 2.4f),
             closed = true,
             keyframes = mapOf(
                 KeyframeProperty.SCALE to listOf(
@@ -547,7 +541,56 @@ object KitsRepository {
                     Keyframe(VectorMath.uid("kf"), 1100L, 1.05f, EasingType.SPRING),
                     Keyframe(VectorMath.uid("kf"), 2200L, 0.97f, EasingType.SPRING)
                 )
-            )
+            ),
+            staggerMs = 0L
+        ),
+        SceneNode(
+            id = VectorMath.uid("kicker"), name = "Studio Kicker", type = NodeType.TEXT,
+            x = 30f, y = 54f, width = 210f, height = 20f, fill = FillValue(tokens.primaryHex),
+            text = "INK STUDIO", fontSize = 11.5f, fontWeight = 700, letterSpacingEm = 0.24f
+        ),
+        SceneNode(
+            id = VectorMath.uid("heading"), name = "Headline Ink", type = NodeType.TEXT,
+            x = 30f, y = 106f, width = 260f, height = 66f, fill = FillValue(tokens.inkHex),
+            text = "Make it", fontSize = 54f, fontWeight = 700, lineHeightMultiplier = 1.05f,
+            keyframes = mapOf(
+                KeyframeProperty.Y to listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, 120f, EasingType.EXPO_OUT),
+                    Keyframe(VectorMath.uid("kf"), 650L, 106f, EasingType.EXPO_OUT)
+                )
+            ),
+            staggerMs = 40L
+        ),
+        SceneNode(
+            id = VectorMath.uid("heading_accent"), name = "Headline Amber", type = NodeType.TEXT,
+            x = 30f, y = 164f, width = 220f, height = 66f, fill = FillValue(tokens.primaryHex),
+            text = "move.", fontSize = 54f, fontWeight = 700, lineHeightMultiplier = 1.05f,
+            keyframes = mapOf(
+                KeyframeProperty.Y to listOf(
+                    Keyframe(VectorMath.uid("kf"), 0L, 178f, EasingType.EXPO_OUT),
+                    Keyframe(VectorMath.uid("kf"), 650L, 164f, EasingType.EXPO_OUT)
+                )
+            ),
+            staggerMs = 90L
+        ),
+        SceneNode(
+            id = VectorMath.uid("subtitle"), name = "Starter Subtitle", type = NodeType.TEXT,
+            x = 30f, y = 248f, width = 292f, height = 44f, fill = FillValue("#A1A1AA"),
+            text = "Tap a layer to edit it. Press Play to preview the motion.",
+            fontSize = 13f, fontWeight = 400, lineHeightMultiplier = 1.45f, staggerMs = 50L
+        ),
+        SceneNode(
+            id = VectorMath.uid("card"), name = "Weekly report", type = NodeType.CARD,
+            x = 24f, y = 340f, width = 220f, height = 180f, fill = FillValue(tokens.surfaceHex),
+            strokeHex = "#3F3F46", strokeWidth = 1.25f, cornerRadius = 16f,
+            cardEyebrow = "STARTER CARD", cardTitle = "Weekly report",
+            cardSubtitle = "Your highlights, summarised every Monday morning.",
+            cardAction = "View report ->", staggerMs = 60L
+        ),
+        SceneNode(
+            id = VectorMath.uid("spark"), name = "Amber Spark", type = NodeType.STAR,
+            x = 346f, y = 332f, width = 26f, height = 26f, fill = FillValue(tokens.primaryHex),
+            sides = 5, pointsCount = 5, innerRadius = 0.45f
         )
     )
 
