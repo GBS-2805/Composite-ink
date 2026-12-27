@@ -267,6 +267,7 @@ fun StudioSheetOverlay(
             LaunchedEffect(state.activeSheet, state.selectedIds, animatedPercent, isDragging) {
                 if (!isDragging && state.activeSheet != null) vm.revealSelectionAboveSheet(sheetTopDp)
             }
+            val topBarHeight = (WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + 57.dp)
             Surface(
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = pal.bg,
@@ -274,6 +275,7 @@ fun StudioSheetOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .padding(top = topBarHeight)
                     .fillMaxHeight((animatedPercent / 100f).coerceIn(0.24f, 0.94f))
                     .testTag("sheet_surface")
             ) {
@@ -368,17 +370,7 @@ fun StudioSheetOverlay(
                                         .testTag("sheet_detent_badge")
                                 )
                             }
-                            if (!isDragging) {
-                                SheetMetrics.SNAP_PERCENTS.forEach { stop ->
-                                    val selected = SheetMetrics.snapPercent(targetPercent) == stop
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (selected) 8.dp else 5.dp)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(if (selected) pal.lav else pal.muted.copy(alpha = 0.35f))
-                                    )
-                                }
-                            }
+                            // Detent dots hidden: they sat on top of the handle area.
                         }
                     }
                     Box(

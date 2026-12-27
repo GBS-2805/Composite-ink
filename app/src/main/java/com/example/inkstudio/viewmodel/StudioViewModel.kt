@@ -3701,12 +3701,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         if (nodes.isEmpty()) return
+        // Imported (traced) art is authored for white paper; flip dark inks on the dark board so a
+        // B&W trace is visible instead of black-on-near-black.
+        val placedNodes = if (s.themeDark) nodes.map { com.example.inkstudio.engine.InkOnDark.flipNodeInk(it, true) } else nodes
         pushSnapshot()
         _uiState.update { cur ->
             cur.copy(
-                nodes = cur.nodes + nodes,
+                nodes = cur.nodes + placedNodes,
                 groups = if (grouped) cur.groups + LayerGroup(groupId, asset.name) else cur.groups,
-                selectedIds = nodes.map { it.id },
+                selectedIds = placedNodes.map { it.id },
                 destination = StudioDestination.CANVAS,
                 activeSheet = null,
                 editingTextNodeId = null,

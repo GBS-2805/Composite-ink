@@ -125,7 +125,9 @@ internal fun WebDriveTab(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { activityResult ->
         authBusy = false
         if (activityResult.resultCode == android.app.Activity.RESULT_CANCELED) {
-            vm.driveAuthError("Connection cancelled. Tap Retry.")
+            // Cancelling the account picker is not an error: clear any stale message
+            // and leave the sheet in its normal connect state.
+            vm.driveClearError()
             return@rememberLauncherForActivityResult
         }
         val parsed = runCatching {
@@ -548,6 +550,7 @@ private fun DriveDemoGrid(
             }
             Spacer(Modifier.height(9.dp))
         }
+        if (state.driveError == null) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -570,6 +573,7 @@ private fun DriveDemoGrid(
             } else {
                 Text("Connect Google Drive", color = pal.lavInk, fontSize = buttonSize, fontWeight = FontWeight.SemiBold)
             }
+        }
         }
         Spacer(Modifier.height(4.dp))
         val noteSize = captionSp(10f)
