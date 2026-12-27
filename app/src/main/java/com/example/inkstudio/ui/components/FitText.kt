@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -88,6 +89,88 @@ fun FitText(
             lineHeight = fittedLine,
             maxLines = maxLines,
             softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Text that wraps onto up to [maxLines] lines and shrinks its font size until the
+ * whole text fits the width it is given. Long titles stay readable instead of
+ * being cut with an ellipsis. It only falls back to an ellipsis below [minFontSize].
+ */
+@Composable
+fun FitWrapText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    fontFamily: FontFamily? = null,
+    fontWeight: FontWeight? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    minFontSize: TextUnit = 12.sp,
+    maxLines: Int = 2
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier) {
+        val maxWidthPx = constraints.maxWidth
+        val bounded = constraints.hasBoundedWidth && maxWidthPx > 0
+        val fitted = remember(
+            text, fontSize, maxWidthPx, bounded, maxLines, fontFamily, fontWeight,
+            letterSpacing, density.density, density.fontScale
+        ) {
+            if (fontSize == TextUnit.Unspecified || !bounded) {
+                fontSize
+            } else {
+                val style = TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = fontWeight,
+                    fontSize = fontSize,
+                    letterSpacing = letterSpacing
+                )
+                val floor = minOf(fontSize.value, minFontSize.value)
+                var size = fontSize.value
+                var guard = 0
+                val textConstraints = Constraints(maxWidth = maxWidthPx)
+                while (guard < 12) {
+                    guard++
+                    val layout = measurer.measure(
+                        text = text,
+                        style = style.copy(fontSize = size.sp),
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = true,
+                        maxLines = maxLines,
+                        constraints = textConstraints
+                    )
+                    val cut = layout.lineCount > maxLines ||
+                        (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
+                    if (!cut || size <= floor) break
+                    val next = (size * 0.94f).coerceAtLeast(floor)
+                    if (next >= size) break
+                    size = next
+                }
+                size.sp
+            }
+        }
+        val fittedLine = if (lineHeight != TextUnit.Unspecified && fontSize != TextUnit.Unspecified &&
+            fontSize.value > 0f && fitted.value < fontSize.value
+        ) {
+            (lineHeight.value * fitted.value / fontSize.value).sp
+        } else {
+            lineHeight
+        }
+        Text(
+            text = text,
+            color = color,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight,
+            fontSize = fitted,
+            letterSpacing = letterSpacing,
+            lineHeight = fittedLine,
+            maxLines = maxLines,
+            softWrap = true,
             overflow = TextOverflow.Ellipsis
         )
     }
