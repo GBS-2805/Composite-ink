@@ -43,6 +43,12 @@ data class AppSettings(
     val stayOpenOnDrop: Boolean = false,
     /** Settings > Editing > Haptics. Short tick on pick and step. */
     val hapticsEnabled: Boolean = true,
+    /** Settings > Accessibility > Colour-blind safe palette. */
+    val colorBlindMode: Boolean = false,
+    /** Settings > Accessibility > Reduce motion. */
+    val reduceMotion: Boolean = false,
+    /** Settings > Accessibility > High contrast. */
+    val highContrast: Boolean = false,
     /** Settings > Editing > Snap to guides. */
     val snapToGuides: Boolean = true,
     /** Settings > Snap > Snap to grid and Snap to pixel. */

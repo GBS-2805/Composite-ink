@@ -2445,6 +2445,35 @@ internal fun WebSettingsTab(
             ) { vm.setHapticsEnabled(!haptics) }
         }
 
+        WebLiSec("ACCESSIBILITY", if (state.colorBlindMode || state.reduceMotion || state.highContrast) "ON" else "OFF", pal)
+        Column(
+            modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)
+        ) {
+            SettingsSwitchRow(
+                title = "Colour-blind safe palette",
+                sub = "Use blue and orange instead of red and green",
+                checked = state.colorBlindMode,
+                pal = pal,
+                tag = "settings_color_blind"
+            ) { vm.setColorBlindMode(!state.colorBlindMode) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SettingsSwitchRow(
+                title = "Reduce motion",
+                sub = "Turn off animated transitions",
+                checked = state.reduceMotion,
+                pal = pal,
+                tag = "settings_reduce_motion"
+            ) { vm.setReduceMotion(!state.reduceMotion) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SettingsSwitchRow(
+                title = "High contrast",
+                sub = "Stronger borders and text contrast",
+                checked = state.highContrast,
+                pal = pal,
+                tag = "settings_high_contrast"
+            ) { vm.setHighContrast(!state.highContrast) }
+        }
+
         WebLiSec("SNAP", "RULES", pal)
         Column(
             modifier = webCardModifier(pal, 13, 7).padding(horizontal = 11.dp, vertical = 4.dp)

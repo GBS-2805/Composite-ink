@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -200,6 +202,12 @@ fun InkStudioApp(
     // Haptics follow Settings > Editing > Haptics (shared with rememberGatedHaptic()).
     val rawHaptic = LocalHapticFeedback.current
     val hapticsOn = state.hapticsEnabled
+    val systemReduceMotion = remember(hostContext) {
+        runCatching {
+            android.provider.Settings.Global.getFloat(hostContext.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f) == 0f
+    }
+    val reduceMotion = state.reduceMotion || systemReduceMotion
     val hapticFeedback = remember(rawHaptic, hapticsOn) {
         object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
@@ -391,6 +399,7 @@ fun InkStudioApp(
     val initialBoardLink = hostIntent?.dataString
     var boardLinkHandled by rememberSaveable { mutableStateOf(false) }
     var showArtboardsSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf(false) }
     LaunchedEffect(initialBoardLink, state.activeBoardId) {
         // Wait for the on-device board list before opening a cold-start link.
         if (!boardLinkHandled && !initialBoardLink.isNullOrBlank() && state.activeBoardId.isNotBlank()) {
@@ -412,7 +421,7 @@ fun InkStudioApp(
         BackHandler { openPop = null }
     }
 
-    InkStudioTheme(darkTheme = state.themeDark, wheelPalette = state.wheelPalette) {
+    InkStudioTheme(darkTheme = state.themeDark, wheelPalette = state.wheelPalette, highContrast = state.highContrast, colorBlindMode = state.colorBlindMode) {
       CompositionLocalProvider(
           com.example.inkstudio.ui.components.LocalHapticsEnabled provides state.hapticsEnabled
       ) {
@@ -443,6 +452,23 @@ fun InkStudioApp(
                 .background(MaterialTheme.colorScheme.background)
                 .semantics { testTagsAsResourceId = true }
         ) {
+            if (pendingDelete) {
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = false },
+                    title = { Text("Delete selected layers?") },
+                    text = { Text("This can be undone with Undo.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingDelete = false
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            vm.deleteSelected()
+                        }) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDelete = false }) { Text("Cancel") }
+                    }
+                )
+            }
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     when (state.destination) {
@@ -538,8 +564,8 @@ fun InkStudioApp(
                             if (state.showTimelinePocket && !focusMode) {
                                 TimelinePocketAndHistory(
                                     state = state,
-                                    onUndo = vm::undo,
-                                    onRedo = vm::redo,
+                                    onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
+                                    onRedo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.redo() },
                                     onTogglePlay = vm::togglePlayback,
                                     onScrubTime = vm::setTimelineScrub,
                                     onAddKeyframe = { vm.toggleKeyframeAtCurrentTime() },
@@ -655,8 +681,8 @@ fun InkStudioApp(
                                     canRedo = state.canRedo && !emptyBoard,
                                     themeDark = state.themeDark,
                                     layersEnabled = !emptyBoard,
-                                    onUndo = vm::undo,
-                                    onRedo = vm::redo,
+                                    onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
+                                    onRedo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.redo() },
                                     onZoomOut = zoomOut,
                                     onZoomFit = vm::zoomToFitOrSelection,
                                     onZoomIn = zoomIn,
@@ -687,9 +713,9 @@ fun InkStudioApp(
                                         onFitBlock = liveSelNode?.let { ln -> { vm.fitBlockToBoard(ln.id, fill = liveSelClass == com.example.inkstudio.data.BlockFitClass.LAYOUT) } },
                                         onFillBlock = liveSelNode?.let { ln -> { vm.fitBlockToBoard(ln.id, fill = true) } },
                                         onEdit = { vm.openSheet(SheetTab.INSPECTOR) },
-                                        onDuplicate = vm::duplicateSelected,
-                                        onDelete = vm::deleteSelected,
-                                        onGroup = vm::groupSelected,
+                                        onDuplicate = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.duplicateSelected() },
+                                        onDelete = { pendingDelete = true },
+                                        onGroup = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.groupSelected() },
                                         onUngroup = {
                                             if (selOneGroup) vm.ungroupSelected()
                                             else selectedNodes.firstOrNull()?.let { vm.separateBlock(it.id) }
@@ -732,7 +758,7 @@ fun InkStudioApp(
                                         onDistribute = vm::distributeSelection,
                                         onMatchWidth = { vm.matchSelectionSize(matchWidth = true) },
                                         onMatchHeight = { vm.matchSelectionSize(matchWidth = false) },
-                                        onGroup = vm::groupSelected,
+                                        onGroup = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.groupSelected() },
                                         onOpenSpacing = vm::openSpacingPanel,
                                         onOpenRepeat = vm::openRepeatPanel,
                                         // Phase H3: two-object quick action — only for exactly 2 closed shapes.
@@ -908,7 +934,7 @@ fun InkStudioApp(
                                         openPop = null
                                         vm.openSheet(SheetTab.SHAPES)
                                     },
-                                    onUndo = vm::undo,
+                                    onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
                                     onClose = vm::toggleCompactToolStrip,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -1201,8 +1227,8 @@ fun InkStudioApp(
                     onZoomFit = vm::zoomToFitOrSelection,
                     onZoomOut = zoomOut,
                     onZoomIn = zoomIn,
-                    onUndo = vm::undo,
-                    onRedo = vm::redo,
+                    onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
+                    onRedo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.redo() },
                     onSave = vm::saveNow,
                     onOpenBoard = vm::openBoard,
                     onCreateBoard = vm::createBoard,
@@ -1311,8 +1337,8 @@ fun InkStudioApp(
 
             AnimatedVisibility(
                 visible = showSnackbar,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = if (reduceMotion) EnterTransition.None else fadeIn(),
+                exit = if (reduceMotion) ExitTransition.None else fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
