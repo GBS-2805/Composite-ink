@@ -102,6 +102,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.components.FitText
+import com.example.inkstudio.ui.components.FitWrapText
 import com.example.inkstudio.ui.studio.WebIcons
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -424,12 +425,13 @@ fun WebStudioPhoneSheet(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // .ns-top: 56px, padding 0 16px, gap 10px.
+            // .ns-top: 56px, padding 0 16px, gap 10px. The row grows if a long
+            // title wraps onto a second line.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -475,17 +477,19 @@ fun WebStudioPhoneSheet(
                     }
                 }
                 Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
-                    Text(
+                    // The title wraps to a second line and shrinks a little when it is
+                    // long (for example a kit detail name in the narrow side pane).
+                    FitWrapText(
                         text = if (findOpen) "Find a control" else meta.title,
-                        fontFamily = Jakarta,
+                        color = pal.ink,
                         fontSize = 19.sp,
+                        fontFamily = Jakarta,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 22.sp,
                         letterSpacing = (-0.4).sp,
-                        color = pal.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("sheet_heading")
+                        minFontSize = 12.sp,
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth().testTag("sheet_heading")
                     )
                     Spacer(Modifier.height(3.dp))
                     // Shrink the subtitle to fit the header width (for example in the
