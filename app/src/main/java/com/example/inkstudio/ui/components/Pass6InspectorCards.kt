@@ -823,7 +823,7 @@ private fun StepperMini(
     ) {
         IconButton(
             onClick = { onValue((value - step).coerceAtLeast(min)) },
-            modifier = Modifier.size(40.dp).testTag("${tagPrefix}_minus")
+            modifier = Modifier.size(48.dp).testTag("${tagPrefix}_minus")
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = "Decrease $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }
@@ -836,7 +836,7 @@ private fun StepperMini(
         )
         IconButton(
             onClick = { onValue((value + step).coerceAtMost(max)) },
-            modifier = Modifier.size(40.dp).testTag("${tagPrefix}_plus")
+            modifier = Modifier.size(48.dp).testTag("${tagPrefix}_plus")
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Increase $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }

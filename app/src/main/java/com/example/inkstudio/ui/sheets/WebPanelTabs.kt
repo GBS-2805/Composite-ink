@@ -1853,7 +1853,7 @@ internal fun WebStylesTab(
                                 Text("Apply", fontFamily = Mono, fontSize = 10.5.sp, letterSpacing = 0.336.sp, color = PC.ink)
                             }
                             Box(
-                                modifier = Modifier.size(18.dp).clickable { vm.deleteStyleSet(set.id) },
+                                modifier = Modifier.size(48.dp).clickable { vm.deleteStyleSet(set.id) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("×", fontFamily = Jakarta, fontSize = 14.sp, color = PC.muted)
