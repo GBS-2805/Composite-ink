@@ -305,7 +305,7 @@ internal fun WebShapesTab(
         ) {
             Row(
                 modifier = Modifier
-                    .height(44.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(PC.surface)
                     .border(0.8.dp, PC.lineStrong, RoundedCornerShape(11.dp))
@@ -324,7 +324,7 @@ internal fun WebShapesTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(PC.surface)
                     .border(0.8.dp, PC.line, RoundedCornerShape(11.dp))
@@ -515,7 +515,7 @@ internal fun WebShapesTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .border(0.8.dp, PC.lineStrong, RoundedCornerShape(12.dp))
                 .clickable {
@@ -1369,10 +1369,14 @@ internal fun WebColorsTab(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
-                            Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
-                                .background(hexArgb(hx)).border(0.8.dp, PC.lineStrong, RoundedCornerShape(8.dp))
-                                .clickable { picker = ColorPickTarget(prop.name, prop.label, hx, true) }
-                        )
+                            modifier = Modifier.size(48.dp).clickable { picker = ColorPickTarget(prop.name, prop.label, hx, true) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(hexArgb(hx)).border(0.8.dp, PC.lineStrong, RoundedCornerShape(8.dp))
+                            )
+                        }
                         Text(hx.uppercase(Locale.US), fontFamily = Mono, fontSize = 13.5.sp, color = PC.textMuted)
                     }
                     Text(
@@ -1424,7 +1428,7 @@ private fun ColorRow(
     tag: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(44.dp).testTag("color_row_$tag"),
+        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("color_row_$tag"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1436,7 +1440,7 @@ private fun ColorRow(
             // 44 dp tap target around the 32 dp swatch.
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clickable(onClick = onClick)
                     .testTag(tag),
                 contentAlignment = Alignment.Center
@@ -1485,9 +1489,9 @@ private fun ColorRow(
                 )
             }
             if (overridden) {
-                Box(
+                                        Box(
                     modifier = Modifier
-                        .height(44.dp)
+                        .height(48.dp)
                         .clickable(onClick = onReset)
                         .padding(horizontal = 6.dp)
                         .testTag("${tag}_reset"),
@@ -1544,7 +1548,7 @@ internal fun TokenPaletteSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(48.dp)
                         .clickable { pickerKey = key }
                         .padding(horizontal = 9.dp)
                         .testTag("token_row_$key"),
@@ -1797,9 +1801,7 @@ internal fun WebStylesTab(
                 }
                 Box(
                     modifier = Modifier
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(PC.ink)
+                        .height(48.dp)
                         .clickable {
                             val label = styleName.trim().ifBlank { tokens.name }
                             vm.saveStyleSet(label)
@@ -1809,7 +1811,16 @@ internal fun WebStylesTab(
                         .testTag("style_set_save"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Save style", fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 16.5.sp, fontWeight = FontWeight.Bold, color = PC.bg)
+                    Box(
+                        modifier = Modifier
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(PC.ink)
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Save style", fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 16.5.sp, fontWeight = FontWeight.Bold, color = PC.bg)
+                    }
                 }
             }
             if (state.styleSets.isEmpty()) {
@@ -1843,14 +1854,21 @@ internal fun WebStylesTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
                                 modifier = Modifier
-                                    .height(20.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .border(0.8.dp, PC.lineStrong, RoundedCornerShape(5.dp))
+                                    .height(48.dp)
                                     .clickable { vm.applyStyleSet(set.id) }
                                     .padding(horizontal = 5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Apply", fontFamily = Mono, fontSize = 10.5.sp, letterSpacing = 0.336.sp, color = PC.ink)
+                                Box(
+                                    modifier = Modifier
+                                        .height(20.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .border(0.8.dp, PC.lineStrong, RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Apply", fontFamily = Mono, fontSize = 10.5.sp, letterSpacing = 0.336.sp, color = PC.ink)
+                                }
                             }
                             Box(
                                 modifier = Modifier.size(48.dp).clickable { vm.deleteStyleSet(set.id) },

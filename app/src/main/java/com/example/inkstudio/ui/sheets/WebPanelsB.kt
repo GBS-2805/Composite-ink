@@ -500,7 +500,7 @@ internal fun WebPluginsTab(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(fieldShape)
                             .background(tw.surface)
                             .border(0.8.dp, tw.lineStrong, fieldShape)
@@ -680,7 +680,7 @@ internal fun WebPluginsTab(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable { vm.removeInstalledPlugin(plug.id) }
                                             .testTag("plugin_remove_${plug.id}"),
@@ -694,7 +694,7 @@ internal fun WebPluginsTab(
                                     if (!plug.codeJs.isNullOrBlank() || !plug.rawPayload.isNullOrBlank()) {
                                         Row(
                                             modifier = Modifier
-                                                .heightIn(min = 36.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(tw.accent)
                                                 .clickable {
@@ -717,7 +717,7 @@ internal fun WebPluginsTab(
                                     if (!plug.uiHtml.isNullOrBlank()) {
                                         Row(
                                             modifier = Modifier
-                                                .heightIn(min = 36.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .border(0.8.dp, tw.lineStrong, RoundedCornerShape(8.dp))
                                                 .clickable { uiPreview = plug }
@@ -732,7 +732,7 @@ internal fun WebPluginsTab(
                                     if (!plug.codeJs.isNullOrBlank() || !plug.manifestJson.isNullOrBlank()) {
                                         Row(
                                             modifier = Modifier
-                                                .heightIn(min = 36.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .border(0.8.dp, tw.lineStrong, RoundedCornerShape(8.dp))
                                                 .clickable {

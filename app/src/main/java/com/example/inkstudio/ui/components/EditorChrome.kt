@@ -118,7 +118,7 @@ fun EditorLayersChip(
                 // clear of the 393 dp screen edge, 10 dp above the wheel box top
                 // (642 dp) and 56 dp above the measured blob top edge (~688 dp).
                 .padding(bottom = 220.dp, end = 28.dp)
-                .size(40.dp)
+                .size(48.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -315,7 +315,7 @@ fun SelectionActionBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(onClick = onEdit)
@@ -345,7 +345,7 @@ fun SelectionActionBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .clickable(onClick = secondAction)
                     .clearAndSetSemantics { contentDescription = secondDesc }
@@ -369,7 +369,7 @@ fun SelectionActionBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .clickable(onClick = onDelete)
                     .clearAndSetSemantics { contentDescription = "Delete selection" }
@@ -393,7 +393,7 @@ fun SelectionActionBar(
             Box {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable { moreOpen = !moreOpen }
                         .semantics { contentDescription = "More selection actions" }

@@ -1309,7 +1309,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.card)
                         .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1320,7 +1320,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.card)
                         .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1333,7 +1333,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.ink)
                         .clickable { vm.fitBlockToBoard(node.id, fill = true) }
@@ -1348,7 +1348,7 @@ private fun WebLayerInspector(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.card)
                             .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1359,7 +1359,7 @@ private fun WebLayerInspector(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.ink)
                             .clickable { vm.fitBlockToBoard(node.id, fill = true) }
@@ -2518,7 +2518,7 @@ internal fun WebExportTab(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(rowShape)
                                 .background(if (on) pal.ink.copy(alpha = 0.08f) else Color.Transparent)
                                 .border(1.dp, if (on) pal.ink else Color.Transparent, rowShape)
@@ -2735,7 +2735,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2756,7 +2756,7 @@ internal fun WebExportTab(
                     Box(
                         modifier = Modifier
                             .weight(1.5f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(bgShape)
                             .background(if (pngTransparent) pal.ink else pal.card)
                             .border(1.dp, if (pngTransparent) Color.Transparent else pal.line, bgShape)
@@ -2791,7 +2791,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -3276,7 +3276,7 @@ internal fun WebMotionTab(
                     val loopShape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .clip(loopShape)
                             .background(if (loopOn) cobalt.copy(alpha = 0.16f) else Color.Transparent)
                             .border(1.dp, if (loopOn) cobalt else pal.line, loopShape)
@@ -3298,7 +3298,7 @@ internal fun WebMotionTab(
                     val tcShape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(tcShape)
                             .background(if (state.showOnionSkin) cobalt.copy(alpha = 0.16f) else Color.Transparent)
                             .border(1.dp, if (state.showOnionSkin) cobalt else pal.line, tcShape)
@@ -3310,7 +3310,7 @@ internal fun WebMotionTab(
                     }
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(tcShape)
                             .background(if (state.showMotionPaths) cobalt.copy(alpha = 0.16f) else Color.Transparent)
                             .border(1.dp, if (state.showMotionPaths) cobalt else pal.line, tcShape)
@@ -3323,7 +3323,7 @@ internal fun WebMotionTab(
                     Spacer(Modifier.weight(1f))
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .clip(tcShape)
                             .clickable { onOpenTimeline() }
                             .padding(horizontal = 8.dp)

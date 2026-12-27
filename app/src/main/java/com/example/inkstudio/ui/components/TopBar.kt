@@ -483,11 +483,11 @@ private fun MockupCanvasTopBar(
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(surface.copy(alpha = 0.6f))
-                .border(1.dp, line, CircleShape)
-                .clickable { showBoards = true }
+                                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(surface.copy(alpha = 0.6f))
+                    .border(1.dp, line, CircleShape)
+                    .clickable { showBoards = true }
                 .testTag("top_back_button"),
             contentAlignment = Alignment.Center
         ) {
@@ -542,7 +542,7 @@ private fun MockupCanvasTopBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(surface.copy(alpha = 0.6f))
                     .border(1.dp, line, CircleShape)
@@ -560,7 +560,7 @@ private fun MockupCanvasTopBar(
             Box {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(surface.copy(alpha = 0.6f))
                         .border(1.dp, line, CircleShape)
