@@ -668,7 +668,7 @@ fun WebBoardChromeTopBar(
             themeDark = state.themeDark,
             onWordmarkClick = { onDestinationChange(StudioDestination.CANVAS) },
             onStudioClick = { onDestinationChange(StudioDestination.CANVAS) },
-            onExploreClick = { onDestinationChange(StudioDestination.CATALOGUE) },
+            onExploreClick = { onDestinationChange(StudioDestination.EXPLORE) },
             onThemeToggle = onToggleTheme
         )
         BoardPhoneHeader(

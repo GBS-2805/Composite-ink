@@ -1,0 +1,1 @@
+/workspace/chats/e9ee122671db3b1c011c85e1/ink-native/rust/vtracer_jni/target/aarch64-linux-android/release/libvtracer_jni.so: /workspace/chats/e9ee122671db3b1c011c85e1/ink-native/rust/vtracer_jni/build.rs /workspace/chats/e9ee122671db3b1c011c85e1/ink-native/rust/vtracer_jni/src/lib.rs

@@ -160,7 +160,7 @@ object ExportFiles {
             }
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.clipData = android.content.ClipData.newRawUri("Ink Studio export", uris.first())
-            context.startActivity(Intent.createChooser(intent, title))
+            context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         }.getOrDefault(false)
     }
