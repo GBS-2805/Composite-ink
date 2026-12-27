@@ -97,10 +97,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -2096,46 +2098,72 @@ fun VectorCanvasView(
         }
 
         // TalkBack: the canvas draws layers with no accessibility nodes, so add one
-        // selectable node per visible layer on the active board. Nodes follow the
-        // draw order (bottom first), so the top layer gets touch focus first.
+        // selectable node per visible layer on the active board.
+        //
+        // - The nodes are one traversal group, ordered like the Layers panel (top
+        //   layer first), so linear swipe reads the layers in list order and no other
+        //   canvas control comes between them. The boxes still follow draw order (bottom
+        //   first), so touch focus picks the top layer.
+        // - A layer gets a box of at least MinLayerA11yBoxDp on each side (the 48dp touch
+        //   target), grown from the layer's top-left corner and kept inside the canvas.
+        //   Compose drops a node whose box is fully covered by the touch target of a layer
+        //   above it (Nav Active Pill lies under Nav Home). Boxes grown from the top-left
+        //   are not centred on the layer, so a layer that lies under another layer keeps an
+        //   edge strip that TalkBack can focus.
         if (!focusMode && state.activeSheet == null) {
-            state.nodes.forEach { node ->
+            val layers = state.nodes.filter { node ->
                 val owner = node.artboardId.ifBlank { state.activeArtboardId }
-                if (owner != state.activeArtboardId || !node.visible) return@forEach
-                if (node.width <= 0f || node.height <= 0f) return@forEach
-                val tl = canvasWorldToScreen(
-                    CanvasPoint(node.x, node.y), state.viewport, activeBoard,
-                    canvasWidthDp, canvasHeightDp
-                )
-                val br = canvasWorldToScreen(
-                    CanvasPoint(node.x + node.width, node.y + node.height), state.viewport, activeBoard,
-                    canvasWidthDp, canvasHeightDp
-                )
-                val left = tl.x.coerceAtLeast(0f)
-                val top = tl.y.coerceAtLeast(0f)
-                val right = br.x.coerceAtMost(canvasWidthDp)
-                val bottom = br.y.coerceAtMost(canvasHeightDp)
-                if (right - left < 2f || bottom - top < 2f) return@forEach
-                Box(
-                    modifier = Modifier
-                        .offset(x = left.dp, y = top.dp)
-                        .size((right - left).dp, (bottom - top).dp)
-                        .semantics {
-                            contentDescription = canvasLayerA11yLabel(node)
-                            selected = node.id in state.selectedIds
-                            role = Role.Button
-                            onClick(label = "Select ${node.name}") {
-                                latestOnSelectNodes(listOf(node.id))
-                                true
+                owner == state.activeArtboardId && node.visible && node.width > 0f && node.height > 0f
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .semantics { isTraversalGroup = true }
+                    .testTag("canvas_layers_a11y")
+            ) {
+                layers.forEachIndexed { index, node ->
+                    val tl = canvasWorldToScreen(
+                        CanvasPoint(node.x, node.y), state.viewport, activeBoard,
+                        canvasWidthDp, canvasHeightDp
+                    )
+                    val br = canvasWorldToScreen(
+                        CanvasPoint(node.x + node.width, node.y + node.height), state.viewport, activeBoard,
+                        canvasWidthDp, canvasHeightDp
+                    )
+                    val left = tl.x.coerceAtLeast(0f)
+                    val top = tl.y.coerceAtLeast(0f)
+                    val right = br.x.coerceAtMost(canvasWidthDp)
+                    val bottom = br.y.coerceAtMost(canvasHeightDp)
+                    if (right <= left || bottom <= top) return@forEachIndexed
+                    val boxW = maxOf(right - left, MinLayerA11yBoxDp)
+                    val boxH = maxOf(bottom - top, MinLayerA11yBoxDp)
+                    val boxLeft = left.coerceIn(0f, (canvasWidthDp - boxW).coerceAtLeast(0f))
+                    val boxTop = top.coerceIn(0f, (canvasHeightDp - boxH).coerceAtLeast(0f))
+                    Box(
+                        modifier = Modifier
+                            .offset(x = boxLeft.dp, y = boxTop.dp)
+                            .size(boxW.dp, boxH.dp)
+                            .semantics {
+                                contentDescription = canvasLayerA11yLabel(node)
+                                selected = node.id in state.selectedIds
+                                role = Role.Button
+                                traversalIndex = (layers.size - 1 - index).toFloat()
+                                onClick(label = "Select ${node.name}") {
+                                    latestOnSelectNodes(listOf(node.id))
+                                    true
+                                }
                             }
-                        }
-                        .testTag("canvas_layer_a11y_${node.id}")
-                )
+                            .testTag("canvas_layer_a11y_${node.id}")
+                    )
+                }
             }
         }
 
     }
 }
+
+/** Smallest side of a canvas layer TalkBack box, in dp: the 48dp system touch target. */
+private const val MinLayerA11yBoxDp = 48f
 
 /** Speech label for one canvas layer: its name and kind, for example `Weekly report, CARD layer`. */
 private fun canvasLayerA11yLabel(node: SceneNode): String =

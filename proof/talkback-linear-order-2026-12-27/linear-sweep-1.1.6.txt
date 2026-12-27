@@ -1,0 +1,61 @@
+1: Studio|Double-tap to activate
+2: Explore|Double-tap to activate
+3: Switch to light mode|Double-tap to activate
+4: Back|Double-tap to activate
+5: My first board|Double-tap to activate
+6: Switch to light mode|Double-tap to activate
+7: Export poster|Double-tap to activate
+8: Toggle import mode|Double-tap to activate
+9: Share poster|Double-tap to activate
+10: More studio actions|Double-tap to activate
+11: Switch to artboard My first board, 41 layers|Double-tap to activate
+12: Manage or add boards|Double-tap to activate
+13: Play interactive prototype preview|Double-tap to activate
+14: Not selected, Nav Profile, TEXT layer, Button|Double-tap to Select Nav Profile
+15: Not selected, Nav Boards, TEXT layer, Button|Double-tap to Select Nav Boards
+16: Not selected, Nav Home, TEXT layer, Button|Double-tap to Select Nav Home
+17: Not selected, Nav Active Pill, RECT layer, Button|Double-tap to Select Nav Active Pill
+18: Not selected, Nav Bar, RECT layer, Button|Double-tap to Select Nav Bar
+19: Not selected, Tip Meta, TEXT layer, Button|Double-tap to Select Tip Meta
+20: Not selected, Tip Title, TEXT layer, Button|Double-tap to Select Tip Title
+21: Not selected, Tip Eyebrow, TEXT layer, Button|Double-tap to Select Tip Eyebrow
+22: Not selected, Tip Banner, RECT layer, Button|Double-tap to Select Tip Banner
+23: Not selected, Lilac Pebble, BLOB layer, Button|Double-tap to Select Lilac Pebble
+24: Not selected, Row Two Meta, TEXT layer, Button|Double-tap to Select Row Two Meta
+25: Not selected, Row Two Title, TEXT layer, Button|Double-tap to Select Row Two Title
+26: Not selected, Row Two Icon, RECT layer, Button|Double-tap to Select Row Two Icon
+27: Not selected, Row Two Row, RECT layer, Button|Double-tap to Select Row Two Row
+28: Not selected, Row One Meta, TEXT layer, Button|Double-tap to Select Row One Meta
+29: Not selected, Row One Title, TEXT layer, Button|Double-tap to Select Row One Title
+30: Not selected, Row One Icon, RECT layer, Button|Double-tap to Select Row One Icon
+31: Not selected, Row One Row, RECT layer, Button|Double-tap to Select Row One Row
+32: Not selected, See All, TEXT layer, Button|Double-tap to Select See All
+33: Not selected, Recent Heading, TEXT layer, Button|Double-tap to Select Recent Heading
+34: Not selected, Tasks Delta, TEXT layer, Button|Double-tap to Select Tasks Delta
+35: Not selected, Tasks Value, TEXT layer, Button|Double-tap to Select Tasks Value
+36: Not selected, Tasks Label, TEXT layer, Button|Double-tap to Select Tasks Label
+37: Not selected, Tasks Tile, RECT layer, Button|Double-tap to Select Tasks Tile
+38: Not selected, Focus Delta, TEXT layer, Button|Double-tap to Select Focus Delta
+39: Not selected, Focus Value, TEXT layer, Button|Double-tap to Select Focus Value
+40: Not selected, Focus Label, TEXT layer, Button|Double-tap to Select Focus Label
+41: Not selected, Focus Tile, RECT layer, Button|Double-tap to Select Focus Tile
+42: Not selected, Amber Spark, STAR layer, Button|Double-tap to Select Amber Spark
+43: Not selected, Weekly report, CARD layer, Button|Double-tap to Select Weekly report
+44: Not selected, Avatar Initial, TEXT layer, Button|Double-tap to Select Avatar Initial
+45: Not selected, Amber Avatar, ELLIPSE layer, Button|Double-tap to Select Amber Avatar
+46: Not selected, Greeting, TEXT layer, Button|Double-tap to Select Greeting
+47: Not selected, Date, TEXT layer, Button|Double-tap to Select Date
+48: Not selected, Battery Tip, RECT layer, Button|Double-tap to Select Battery Tip
+49: Not selected, Battery, RECT layer, Button|Double-tap to Select Battery
+50: Not selected, Signal 4, RECT layer, Button|Double-tap to Select Signal 4
+51: Not selected, Signal 3, RECT layer, Button|Double-tap to Select Signal 3
+52: Not selected, Signal 2, RECT layer, Button|Double-tap to Select Signal 2
+53: Not selected, Signal 1, RECT layer, Button|Double-tap to Select Signal 1
+54: Not selected, Status Time, TEXT layer, Button|Double-tap to Select Status Time
+55: Open asset yard|Double-tap to activate
+56: Snap and grid controls|Double-tap to activate
+57: Tap a layer to select
+58: Add, open assets|Double-tap to activate
+59: Page 1 of 1. Open pages sheet|Double-tap to activate
+60: Tools, open tools|Double-tap to activate
+DONE
