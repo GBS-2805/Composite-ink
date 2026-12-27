@@ -2461,15 +2461,21 @@ private fun PillIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .shadow(6.dp, CircleShape)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .size(48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -2477,7 +2483,7 @@ private fun PillIconButton(
 private fun PillTextButton(tag: String, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .height(40.dp)
+            .heightIn(min = 48.dp)
             .shadow(6.dp, RoundedCornerShape(999.dp))
             .clip(RoundedCornerShape(999.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
