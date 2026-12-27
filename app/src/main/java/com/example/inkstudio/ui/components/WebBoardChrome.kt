@@ -83,6 +83,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -432,6 +433,9 @@ fun SiteChromeBar(
                     .background(toolBg)
                     .border(1.dp, line, CircleShape)
                     .clickable(onClick = onThemeToggle)
+                    .clearAndSetSemantics {
+                        contentDescription = if (themeDark) "Switch to light mode" else "Switch to dark mode"
+                    }
                     .testTag("site_theme_button"),
                 contentAlignment = Alignment.Center
             ) {
@@ -440,7 +444,7 @@ fun SiteChromeBar(
                 } else {
                     Icon(
                         Icons.Rounded.DarkMode,
-                        contentDescription = "Switch to dark mode",
+                        contentDescription = null,
                         tint = ink,
                         modifier = Modifier.size(16.dp)
                     )
@@ -872,6 +876,7 @@ fun AssetYardTab(
                 .background(background)
                 .border(1.dp, line, shape)
                 .clickable(onClick = onClick)
+                .clearAndSetSemantics { contentDescription = "Open asset yard" }
                 .testTag("asset_yard_tab"),
             contentAlignment = Alignment.Center
         ) {

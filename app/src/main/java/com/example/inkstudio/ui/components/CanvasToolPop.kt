@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -366,6 +367,7 @@ fun CanvasToolDock(
             ) {
                 DockPill(
                     label = "Add",
+                    description = "Add, open assets",
                     icon = Icons.Rounded.Add,
                     open = open == CanvasPopSide.ADD,
                     hot = false,
@@ -374,6 +376,7 @@ fun CanvasToolDock(
                 )
                 DockPill(
                     label = toolLabel,
+                    description = "$toolLabel, open tools",
                     icon = toolIcon,
                     open = open == CanvasPopSide.TOOLS,
                     hot = hot,
@@ -389,6 +392,7 @@ fun CanvasToolDock(
 @Composable
 private fun DockPill(
     label: String,
+    description: String,
     icon: ImageVector,
     open: Boolean,
     hot: Boolean,
@@ -410,7 +414,7 @@ private fun DockPill(
             .background(bg)
             .border(1.dp, line, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = label }
+            .clearAndSetSemantics { contentDescription = description }
             .testTag(tag)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
