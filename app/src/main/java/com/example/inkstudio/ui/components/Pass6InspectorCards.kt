@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -532,7 +533,7 @@ fun GradientStopEditorCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { editingStopIdx = idx }
                             .semantics { contentDescription = "Pick color for gradient stop ${idx + 1}" }
@@ -575,7 +576,7 @@ fun GradientStopEditorCard(
                                 val next = stops.filterIndexed { i, _ -> i != idx }
                                 applyStops(next, true)
                             },
-                            modifier = Modifier.size(48.dp).testTag("gradient_stop_delete_$idx")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("gradient_stop_delete_$idx")
                         ) {
                             Icon(Icons.Rounded.Remove, contentDescription = "Remove stop", tint = colors.muted, modifier = Modifier.size(16.dp))
                         }
@@ -823,7 +824,7 @@ private fun StepperMini(
     ) {
         IconButton(
             onClick = { onValue((value - step).coerceAtLeast(min)) },
-            modifier = Modifier.size(48.dp).testTag("${tagPrefix}_minus")
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tagPrefix}_minus")
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = "Decrease $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }
@@ -836,7 +837,7 @@ private fun StepperMini(
         )
         IconButton(
             onClick = { onValue((value + step).coerceAtMost(max)) },
-            modifier = Modifier.size(48.dp).testTag("${tagPrefix}_plus")
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tagPrefix}_plus")
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Increase $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }
@@ -891,7 +892,7 @@ fun SavedSymbolsStrip(
                 )
                 IconButton(
                     onClick = { onDelete(comp.id) },
-                    modifier = Modifier.size(48.dp).testTag("symbol_delete_${comp.id}")
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("symbol_delete_${comp.id}")
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = "Remove ${comp.name}", tint = colors.muted, modifier = Modifier.size(14.dp))
                 }

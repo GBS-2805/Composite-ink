@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -148,7 +149,7 @@ fun ColorContrastBar(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clickable { onSelectSwatch(normalized) }
                             .semantics { contentDescription = "Apply recent color $normalized" }
                             .testTag("recent_swatch_${normalized.removePrefix("#")}"),

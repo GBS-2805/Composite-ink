@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -254,7 +255,7 @@ fun HtmlBlockCatalogueTab(
             Box {
                 Row(
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable { brandMenu = true }
                         .testTag("catalogue_source_menu"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -701,7 +702,7 @@ private fun SearchField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
     ) {
         Box(
             modifier = Modifier
@@ -888,7 +889,7 @@ private fun BrandPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
@@ -929,7 +930,7 @@ private fun KitsPill(
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
@@ -963,7 +964,7 @@ private fun SmallPill(label: String, selected: Boolean, pal: KitsPalette, tag: S
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
@@ -996,7 +997,7 @@ private fun ScreenPill(label: String, selected: Boolean, pal: KitsPalette, tag: 
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
@@ -1714,7 +1715,7 @@ private fun FavoriteStarButton(
 ) {
     Box(
         modifier = modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = if (isFavorite) "Remove $name from favorites" else "Save $name to favorites"

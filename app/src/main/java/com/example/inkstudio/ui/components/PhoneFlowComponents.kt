@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -163,7 +164,7 @@ fun ScrubMetricChip(
                 latestOnChange((latestValue - step).coerceIn(min, max))
             },
             enabled = enabled,
-            modifier = Modifier.size(48.dp).testTag("${tag}_minus")
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tag}_minus")
         ) {
             Icon(
                 Icons.Rounded.Remove,
@@ -223,7 +224,7 @@ fun ScrubMetricChip(
                 latestOnChange((latestValue + step).coerceIn(min, max))
             },
             enabled = enabled,
-            modifier = Modifier.size(48.dp).testTag("${tag}_plus")
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tag}_plus")
         ) {
             Icon(
                 Icons.Rounded.Add,

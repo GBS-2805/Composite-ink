@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -142,7 +144,7 @@ fun BenchEditorScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("bench_back"),
@@ -183,7 +185,7 @@ fun BenchEditorScreen(
                 val isFav = selectedBlock.itemId in state.favoriteBlockIds
                 IconButton(
                     onClick = { onToggleFavorite(selectedBlock.itemId) },
-                    modifier = Modifier.size(48.dp).testTag("bench_favorite")
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("bench_favorite")
                 ) {
                     Icon(
                         if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -195,7 +197,7 @@ fun BenchEditorScreen(
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("bench_close"),
@@ -219,7 +221,7 @@ fun BenchEditorScreen(
         }
         // Tab row: Blocks active, the other tabs open their real sheets on the board.
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LazyRow(
@@ -239,7 +241,7 @@ fun BenchEditorScreen(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clickable(enabled = !selected) { onOpenSheet(tab) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -316,7 +318,7 @@ fun BenchEditorScreen(
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             compareAllStages = false
                                             onStageWidthChange(w)
@@ -347,7 +349,7 @@ fun BenchEditorScreen(
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clickable { compareAllStages = !compareAllStages }
                                         .testTag("bench_compare_stages"),
                                     contentAlignment = Alignment.Center
@@ -434,7 +436,7 @@ fun BenchEditorScreen(
                                     onClick = { previewDark = !previewDark },
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
-                                        .size(48.dp)
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("bench_preview_polarity")
                                 ) {
                                     Box(
@@ -556,7 +558,7 @@ fun BenchEditorScreen(
                             )
                             Box(
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(MaterialTheme.colorScheme.background)
                                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
@@ -583,7 +585,7 @@ fun BenchEditorScreen(
                                 items(state.benchBlocks, key = { it.id }) { b ->
                                     val label = b.style.title.ifBlank { state.catalogueItems.find { it.id == b.itemId }?.name ?: "Block" }
                                     Box(
-                                        modifier = Modifier.minimumInteractiveComponentSize().height(48.dp),
+                                        modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         MockupPill(label = label, selected = b.id == block.id, onClick = { onSelectBlock(b.id) }, height = 30.dp, fontSize = 8.sp, mono = false)
@@ -801,7 +803,7 @@ private fun SmallBenchAction(
     description: String,
     onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
         Icon(
             icon,
             contentDescription = description,

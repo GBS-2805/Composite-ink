@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -234,7 +235,7 @@ fun CoachMarksOverlay(
         ) {
             Box(
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = { finish() })
                     .padding(horizontal = 10.dp)
                     .testTag("coach_skip"),
@@ -252,7 +253,7 @@ fun CoachMarksOverlay(
             Box(modifier = Modifier.weight(1f).height(1.dp))
             Box(
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .background(creamBg, RoundedCornerShape(24.dp))
                     .clickable(role = Role.Button, onClick = { advance() })
                     .padding(horizontal = 16.dp)

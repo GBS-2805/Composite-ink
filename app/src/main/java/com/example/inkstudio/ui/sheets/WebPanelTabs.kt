@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -305,7 +306,7 @@ internal fun WebShapesTab(
         ) {
             Row(
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(PC.surface)
                     .border(0.8.dp, PC.lineStrong, RoundedCornerShape(11.dp))
@@ -324,7 +325,7 @@ internal fun WebShapesTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(PC.surface)
                     .border(0.8.dp, PC.line, RoundedCornerShape(11.dp))
@@ -515,7 +516,7 @@ internal fun WebShapesTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .border(0.8.dp, PC.lineStrong, RoundedCornerShape(12.dp))
                 .clickable {
@@ -1369,7 +1370,7 @@ internal fun WebColorsTab(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
-                            modifier = Modifier.size(48.dp).clickable { picker = ColorPickTarget(prop.name, prop.label, hx, true) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { picker = ColorPickTarget(prop.name, prop.label, hx, true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -1428,7 +1429,7 @@ private fun ColorRow(
     tag: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("color_row_$tag"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("color_row_$tag"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1440,7 +1441,7 @@ private fun ColorRow(
             // 44 dp tap target around the 32 dp swatch.
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clickable(onClick = onClick)
                     .testTag(tag),
                 contentAlignment = Alignment.Center
@@ -1491,7 +1492,7 @@ private fun ColorRow(
             if (overridden) {
                                         Box(
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable(onClick = onReset)
                         .padding(horizontal = 6.dp)
                         .testTag("${tag}_reset"),
@@ -1548,7 +1549,7 @@ internal fun TokenPaletteSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable { pickerKey = key }
                         .padding(horizontal = 9.dp)
                         .testTag("token_row_$key"),
@@ -1801,7 +1802,7 @@ internal fun WebStylesTab(
                 }
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable {
                             val label = styleName.trim().ifBlank { tokens.name }
                             vm.saveStyleSet(label)
@@ -1854,7 +1855,7 @@ internal fun WebStylesTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .clickable { vm.applyStyleSet(set.id) }
                                     .padding(horizontal = 5.dp),
                                 contentAlignment = Alignment.Center
@@ -1871,7 +1872,7 @@ internal fun WebStylesTab(
                                 }
                             }
                             Box(
-                                modifier = Modifier.size(48.dp).clickable { vm.deleteStyleSet(set.id) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { vm.deleteStyleSet(set.id) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("×", fontFamily = Jakarta, fontSize = 14.sp, color = PC.muted)

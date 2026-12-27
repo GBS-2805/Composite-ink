@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -158,7 +159,7 @@ fun TimelinePocketAndHistory(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { onOpenInspector() }
                             .padding(horizontal = 12.dp),
@@ -178,7 +179,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDuplicateSelected()
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_duplicate")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_duplicate")
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -187,7 +188,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onBringForwardSelected()
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_forward")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_forward")
                     ) {
                         Icon(Icons.Rounded.ArrowUpward, contentDescription = "Bring forward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -196,7 +197,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSendBackwardSelected()
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_backward")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_backward")
                     ) {
                         Icon(Icons.Rounded.ArrowDownward, contentDescription = "Send backward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -205,7 +206,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleLockSelected()
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_lock")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_lock")
                     ) {
                         Icon(
                             if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
@@ -220,7 +221,7 @@ fun TimelinePocketAndHistory(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (canGroup) onGroupSelected() else onUngroupSelected()
                             },
-                            modifier = Modifier.size(48.dp).testTag("quick_group")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_group")
                         ) {
                             Icon(
                                 Icons.Rounded.GroupWork,
@@ -235,7 +236,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.LEFT)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_left")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_left")
                     ) {
                         Icon(Icons.Rounded.AlignHorizontalLeft, contentDescription = "Align left", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -244,7 +245,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.CENTER_X)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_center_x")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_center_x")
                     ) {
                         Icon(Icons.Rounded.AlignHorizontalCenter, contentDescription = "Align center horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -253,7 +254,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.RIGHT)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_right")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_right")
                     ) {
                         Icon(Icons.Rounded.AlignHorizontalRight, contentDescription = "Align right", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -262,7 +263,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.TOP)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_top")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_top")
                     ) {
                         Icon(Icons.Rounded.AlignVerticalTop, contentDescription = "Align top", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -271,7 +272,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.CENTER_Y)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_center_y")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_center_y")
                     ) {
                         Icon(Icons.Rounded.AlignVerticalCenter, contentDescription = "Align center vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -280,7 +281,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAlignSelected(AlignMode.BOTTOM)
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_align_bottom")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_bottom")
                     ) {
                         Icon(Icons.Rounded.AlignVerticalBottom, contentDescription = "Align bottom", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
@@ -290,7 +291,7 @@ fun TimelinePocketAndHistory(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onDistributeSelected(true)
                             },
-                            modifier = Modifier.size(48.dp).testTag("quick_distribute_h")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_distribute_h")
                         ) {
                             Icon(Icons.Rounded.HorizontalDistribute, contentDescription = "Distribute horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                         }
@@ -299,7 +300,7 @@ fun TimelinePocketAndHistory(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onDistributeSelected(false)
                             },
-                            modifier = Modifier.size(48.dp).testTag("quick_distribute_v")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_distribute_v")
                         ) {
                             Icon(Icons.Rounded.VerticalDistribute, contentDescription = "Distribute vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                         }
@@ -309,7 +310,7 @@ fun TimelinePocketAndHistory(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onDeleteSelected()
                         },
-                        modifier = Modifier.size(48.dp).testTag("quick_delete")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_delete")
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                     }
@@ -352,7 +353,7 @@ fun TimelinePocketAndHistory(
                     ) {
                         IconButton(
                             onClick = onTogglePlay,
-                            modifier = Modifier.size(48.dp).testTag("timeline_play_button")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_play_button")
                         ) {
                             Icon(
                                 if (state.motion.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -364,7 +365,7 @@ fun TimelinePocketAndHistory(
 
                         Column(
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable { onOpenMotionSheet() }
                                 .padding(horizontal = 5.dp),
@@ -387,14 +388,14 @@ fun TimelinePocketAndHistory(
                         IconButton(
                             onClick = onUndo,
                             enabled = state.canUndo,
-                            modifier = Modifier.size(48.dp).testTag("undo_button")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("undo_button")
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", modifier = Modifier.size(18.dp))
                         }
                         IconButton(
                             onClick = onRedo,
                             enabled = state.canRedo,
-                            modifier = Modifier.size(48.dp).testTag("redo_button")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("redo_button")
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", modifier = Modifier.size(18.dp))
                         }
@@ -406,7 +407,7 @@ fun TimelinePocketAndHistory(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onCycleLoopMode()
                             },
-                            modifier = Modifier.size(48.dp).testTag("timeline_loop_mode")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_loop_mode")
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(
@@ -433,7 +434,7 @@ fun TimelinePocketAndHistory(
 
                         IconButton(
                             onClick = onToggleMotionPaths,
-                            modifier = Modifier.size(48.dp).testTag("timeline_motion_paths")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_motion_paths")
                         ) {
                             Icon(
                                 Icons.Rounded.Timeline,
@@ -445,7 +446,7 @@ fun TimelinePocketAndHistory(
 
                         IconButton(
                             onClick = onToggleOnionSkin,
-                            modifier = Modifier.size(48.dp).testTag("timeline_onion_skin")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_onion_skin")
                         ) {
                             Icon(
                                 Icons.Rounded.Layers,
@@ -460,7 +461,7 @@ fun TimelinePocketAndHistory(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onAddKeyframe()
                             },
-                            modifier = Modifier.size(48.dp).testTag("add_keyframe_button")
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("add_keyframe_button")
                         ) {
                             Icon(
                                 Icons.Rounded.Diamond,
@@ -476,7 +477,7 @@ fun TimelinePocketAndHistory(
 
                         Row(
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                                 .clickable { tracksExpanded = !tracksExpanded }
@@ -519,7 +520,7 @@ fun TimelinePocketAndHistory(
                             kfTimes.take(5).forEach { kt ->
                                 Box(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                                         .clickable { onScrubTime(kt) }
@@ -579,7 +580,7 @@ fun TimelinePocketAndHistory(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
                                             .padding(start = 6.dp, end = 2.dp),
@@ -644,7 +645,7 @@ fun TimelinePocketAndHistory(
                                         }
                                         IconButton(
                                             onClick = { onTogglePropertyKeyframe(prop) },
-                                            modifier = Modifier.size(48.dp).testTag("timeline_toggle_${prop.name.lowercase()}")
+                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_toggle_${prop.name.lowercase()}")
                                         ) {
                                             Icon(
                                                 imageVector = if (hasAtNow) Icons.Rounded.Remove else Icons.Rounded.Add,
@@ -742,7 +743,7 @@ private fun TimelineRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .timelineScrubInput(duration, beatSnap, bpm, onScrubTime)
@@ -851,7 +852,7 @@ private fun TrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(rowBg)
             .padding(horizontal = 4.dp),

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -1365,7 +1366,7 @@ fun VectorCanvasView(
                 Box(
                     modifier = Modifier
                         .offset(x = (ptDp.x - 24f).dp, y = (ptDp.y - 24f).dp)
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .pointerInput(gradNode.id, isStart) {
                             var curScreenX = 0f
                             var curScreenY = 0f
@@ -1877,14 +1878,14 @@ fun VectorCanvasView(
                 if (variantChip != null) {
                     Row(
                                                     modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
                             .padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onCycleVariant(-1) }.testTag("variant_prev"),
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape).clickable { onCycleVariant(-1) }.testTag("variant_prev"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("‹", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -1914,7 +1915,7 @@ fun VectorCanvasView(
                             )
                         }
                         Box(
-                            modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onCycleVariant(1) }.testTag("variant_next"),
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape).clickable { onCycleVariant(1) }.testTag("variant_next"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -2072,7 +2073,7 @@ fun VectorCanvasView(
                         onClick = { onCommitPenDraft(false) },
                         enabled = penBar.canOpen,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier.height(48.dp).testTag("pen_open_button")
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("pen_open_button")
                     ) {
                         Text("Open", fontSize = 11.sp, maxLines = 1)
                     }
@@ -2080,7 +2081,7 @@ fun VectorCanvasView(
                         onClick = { onCommitPenDraft(true) },
                         enabled = penBar.canClose,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier.height(48.dp).testTag("pen_close_button")
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("pen_close_button")
                     ) {
                         Text("Close Path", fontSize = 11.sp, maxLines = 1)
                     }
@@ -2089,7 +2090,7 @@ fun VectorCanvasView(
                             if (penBar.doneCommits) onCommitPenDraft(false) else onCancelPenDraft()
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        modifier = Modifier.height(48.dp).testTag("pen_done_button")
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("pen_done_button")
                     ) {
                         Text("Done", fontSize = 11.sp, maxLines = 1)
                     }
@@ -2426,7 +2427,7 @@ private fun TextEditTopBar(tag: String, title: String, doneTag: String, onDone: 
             Button(
                 onClick = onDone,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                modifier = Modifier.height(48.dp).testTag(doneTag)
+                modifier = Modifier.heightIn(min = 48.dp).testTag(doneTag)
             ) {
                 Text("Done", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
@@ -2461,7 +2462,7 @@ private fun PillIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -466,7 +467,7 @@ private fun PhoneIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
             .semantics { contentDescription = description }
@@ -511,7 +512,7 @@ fun BoardPhoneHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onBack)
                 .semantics { contentDescription = "Back" }
@@ -567,7 +568,7 @@ fun BoardPhoneHeader(
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .clickable(onClick = onModeToggle)
                     .semantics { contentDescription = "Toggle import mode" }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -254,7 +255,7 @@ fun TextTypographyCard(
                 IconButton(
                     onClick = { googleFontQuery = "" },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("type_gfont_search_clear")
                 ) {
                     Icon(
@@ -381,7 +382,7 @@ fun TextTypographyCard(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -425,7 +426,7 @@ fun TextTypographyCard(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onUpdateNode(true) { n -> n.copy(textAlign = alignId) }
@@ -571,7 +572,7 @@ private fun TypeChip(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center

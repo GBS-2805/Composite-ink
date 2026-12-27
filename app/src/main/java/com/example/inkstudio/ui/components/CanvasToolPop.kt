@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -624,7 +625,7 @@ fun CompactOneHandToolStrip(
                         onPickTool(tool)
                     },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (active) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
                         .testTag("strip_tool_${tool.name.lowercase()}")
@@ -649,7 +650,7 @@ fun CompactOneHandToolStrip(
                     onOpenShapes()
                 },
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_shapes")
             ) {
                 Icon(
@@ -666,7 +667,7 @@ fun CompactOneHandToolStrip(
                 },
                 enabled = canUndo,
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_undo")
             ) {
                 Icon(
@@ -682,7 +683,7 @@ fun CompactOneHandToolStrip(
                     onClose()
                 },
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_close")
             ) {
                 Icon(

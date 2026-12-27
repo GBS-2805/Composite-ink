@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -176,7 +177,7 @@ fun BoardsCloudRow(
             onClick = onSignOutClick,
             enabled = !cloudState.busy,
             modifier = Modifier
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .testTag("cloud_sign_out_button")
         ) {
             Icon(

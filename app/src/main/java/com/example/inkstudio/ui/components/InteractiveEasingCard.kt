@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -129,7 +131,7 @@ fun InteractiveEasingCard(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable {
                         autoPlay = !autoPlay
@@ -244,7 +246,7 @@ fun InteractiveEasingCard(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable {
                             onSelect(ez)
                             autoPlay = true
