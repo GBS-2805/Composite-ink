@@ -112,7 +112,8 @@ fun StudioSheetOverlay(
             if (restoredFor == id) return@LaunchedEffect
             restoredFor = id
             val rec = SheetMemory.load(memoryContext, id) ?: return@LaunchedEffect
-            if (tab != rec.tab) vm.openSheet(rec.tab)
+            val restoredTab = sheetTabToRestore(tab, rec.tab)
+            if (restoredTab != tab) vm.openSheet(restoredTab)
             vm.setSheetHeightPercent(rec.heightPercent)
             if (rec.scrollPx > 0) {
                 for (i in 0 until 20) {
@@ -125,7 +126,7 @@ fun StudioSheetOverlay(
                 }
             }
             val densityNow = memoryContext.applicationContext.resources.displayMetrics.density
-            restoredPill = sheetRestoredLabel(rec.heightPercent, sheetTabMemoryLabel(rec.tab), rec.scrollPx, densityNow)
+            restoredPill = sheetRestoredLabel(rec.heightPercent, sheetTabMemoryLabel(restoredTab), rec.scrollPx, densityNow)
         }
         // Save when the sheet closes, the selection changes or the node changes.
         DisposableEffect(singleId) {

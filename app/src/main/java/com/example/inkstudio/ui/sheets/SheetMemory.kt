@@ -17,6 +17,14 @@ internal data class SheetMemoryRecord(
     val scrollPx: Int
 )
 
+/**
+ * Tab to show when the sheet opens on [requested] for a layer with [saved] memory.
+ * Only the plain Edit opener (INSPECTOR) takes the saved tab; any other requested
+ * tab is an explicit pick (for example Kits from the Add menu) and wins.
+ */
+internal fun sheetTabToRestore(requested: SheetTab, saved: SheetTab): SheetTab =
+    if (requested == SheetTab.INSPECTOR) saved else requested
+
 internal object SheetMemory {
     private const val PREFS = "ink_sheet_memory"
 
