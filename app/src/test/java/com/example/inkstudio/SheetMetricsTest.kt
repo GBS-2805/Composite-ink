@@ -1,6 +1,8 @@
 package com.example.inkstudio
 
+import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.ui.sheets.SheetMetrics
+import com.example.inkstudio.ui.sheets.sheetTabToRestore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,5 +48,19 @@ class SheetMetricsTest {
         assertEquals(50f, SheetMetrics.openPercent(70f), 0.001f)
         // Never below the minimum.
         assertEquals(24f, SheetMetrics.openPercent(10f), 0.001f)
+    }
+
+    @Test
+    fun explicitTabRequestWinsOverSheetMemory() {
+        // Kits picked from the Add menu stays Kits even when the layer memory says Edit.
+        assertEquals(SheetTab.KITS, sheetTabToRestore(SheetTab.KITS, SheetTab.INSPECTOR))
+        assertEquals(SheetTab.KITS, sheetTabToRestore(SheetTab.KITS, SheetTab.LAYERS))
+        // Other explicit tabs also stay.
+        assertEquals(SheetTab.SHAPES, sheetTabToRestore(SheetTab.SHAPES, SheetTab.LAYERS))
+        assertEquals(SheetTab.MOTION, sheetTabToRestore(SheetTab.MOTION, SheetTab.INSPECTOR))
+        // The plain Edit opener still restores the saved tab.
+        assertEquals(SheetTab.LAYERS, sheetTabToRestore(SheetTab.INSPECTOR, SheetTab.LAYERS))
+        assertEquals(SheetTab.KITS, sheetTabToRestore(SheetTab.INSPECTOR, SheetTab.KITS))
+        assertEquals(SheetTab.INSPECTOR, sheetTabToRestore(SheetTab.INSPECTOR, SheetTab.INSPECTOR))
     }
 }
