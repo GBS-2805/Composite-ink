@@ -216,6 +216,12 @@ data class StudioUiState(
     val smartGuidesEnabled: Boolean = true,
     /** Settings > Editing > Haptics; read by rememberGatedHaptic(). */
     val hapticsEnabled: Boolean = true,
+    /** Settings > Accessibility > Colour-blind safe palette. */
+    val colorBlindMode: Boolean = false,
+    /** Settings > Accessibility > Reduce motion. */
+    val reduceMotion: Boolean = false,
+    /** Settings > Accessibility > High contrast. */
+    val highContrast: Boolean = false,
     /** Floating one-handed right-edge tool strip on canvas. */
     val compactToolStrip: Boolean = false,
     val snapThreshold: Float = 6f,
@@ -467,6 +473,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     liveTokenSyncEnabled = appSettings.liveTokenSyncEnabled,
                     stayOpenOnDrop = appSettings.stayOpenOnDrop,
                     hapticsEnabled = appSettings.hapticsEnabled,
+                    colorBlindMode = appSettings.colorBlindMode,
+                    reduceMotion = appSettings.reduceMotion,
+                    highContrast = appSettings.highContrast,
                     smartGuidesEnabled = appSettings.snapToGuides,
                     snapToGrid = appSettings.snapToGrid,
                     snapToPixel = appSettings.snapToPixel,
@@ -1952,6 +1961,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hapticsEnabled = enabled) }
         persistSettings()
     }
+    fun setColorBlindMode(enabled: Boolean) {
+        _uiState.update { it.copy(colorBlindMode = enabled) }
+        persistSettings()
+    }
+    fun setReduceMotion(enabled: Boolean) {
+        _uiState.update { it.copy(reduceMotion = enabled) }
+        persistSettings()
+    }
+    fun setHighContrast(enabled: Boolean) {
+        _uiState.update { it.copy(highContrast = enabled) }
+        persistSettings()
+    }
     fun setSnapThreshold(v: Float) {
         _uiState.update { it.copy(snapThreshold = v.coerceIn(1f, 32f)) }
         persistSettings()
@@ -2972,6 +2993,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             liveTokenSyncEnabled = s.liveTokenSyncEnabled,
             stayOpenOnDrop = s.stayOpenOnDrop,
             hapticsEnabled = s.hapticsEnabled,
+            colorBlindMode = s.colorBlindMode,
+            reduceMotion = s.reduceMotion,
+            highContrast = s.highContrast,
             snapToGuides = s.smartGuidesEnabled,
             snapToGrid = s.snapToGrid,
             snapToPixel = s.snapToPixel,

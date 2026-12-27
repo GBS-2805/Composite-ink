@@ -28,13 +28,13 @@ object StudioColors {
     val StudioDarkSurface = Color(0xFF18181B)
     val StudioDarkSurface2 = Color(0xFF202024)
     val StudioDarkInk = Color(0xFFF2EEE6)
-    val StudioDarkMuted = Color(0xFF8E8A93)
+    val StudioDarkMuted = Color(0xFFA09CA6)
 
     val StudioLightBg = Color(0xFFEFECE4)
     val StudioLightSurface = Color(0xFFFFFFFF)
     val StudioLightSurface2 = Color(0xFFF6F3EC)
     val StudioLightInk = Color(0xFF121211)
-    val StudioLightMuted = Color(0xFF726E67)
+    val StudioLightMuted = Color(0xFF5A5650)
 
     val PhotoLightPaper = Color(0xFFF3EFE6)
     val PhotoBenchPaper = Color(0xFFF7F5EF)
@@ -168,6 +168,32 @@ private val ThermalLightPalette = BaseLightPalette.copy(
     onPrimaryContainer = StudioColors.AmberTextLight
 )
 
+private val HighContrastDarkPalette = darkColorScheme(
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF1A1A1A),
+    onSurfaceVariant = Color(0xFFFFFFFF),
+    outline = Color(0xFFFFFFFF),
+    error = Color(0xFFFFFF00)
+)
+
+private val HighContrastLightPalette = lightColorScheme(
+    primary = Color(0xFF000000),
+    onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF000000),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF000000),
+    surfaceVariant = Color(0xFFF0F0F0),
+    onSurfaceVariant = Color(0xFF000000),
+    outline = Color(0xFF000000),
+    error = Color(0xFF0000FF)
+)
+
 val InkTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = Jakarta,
@@ -226,14 +252,20 @@ val InkShapes = Shapes(
 fun InkStudioTheme(
     darkTheme: Boolean,
     wheelPalette: WheelPalette = WheelPalette.GOO,
+    highContrast: Boolean = false,
+    colorBlindMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when (wheelPalette) {
+    val colorScheme = if (highContrast) {
+        if (darkTheme) HighContrastDarkPalette else HighContrastLightPalette
+    } else when (wheelPalette) {
         WheelPalette.GOO -> if (darkTheme) PurpleDarkPalette else PurpleLightPalette
         WheelPalette.THERMAL -> if (darkTheme) ThermalDarkPalette else ThermalLightPalette
     }
+    // Colour-blind safe: avoid red/green pairs for error indication.
+    val finalScheme = if (colorBlindMode) colorScheme.copy(error = Color(0xFF2563EB)) else colorScheme
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = finalScheme,
         typography = InkTypography,
         shapes = InkShapes,
         content = content
