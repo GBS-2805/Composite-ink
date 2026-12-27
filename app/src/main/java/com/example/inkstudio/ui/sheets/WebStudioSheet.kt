@@ -488,15 +488,17 @@ fun WebStudioPhoneSheet(
                         modifier = Modifier.testTag("sheet_heading")
                     )
                     Spacer(Modifier.height(3.dp))
-                    Text(
+                    // Shrink the subtitle to fit the header width (for example in the
+                    // narrow tablet side pane) so it reads fully instead of cutting off.
+                    FitText(
                         text = if (findOpen) "SEARCH ALL CONTROLS" else meta.sub,
-                        fontFamily = FontFamily.Monospace,
+                        color = pal.muted,
                         fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
                         lineHeight = 15.sp,
                         letterSpacing = 0.7.sp,
-                        color = pal.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minFontSize = 8.sp,
+                        maxLines = 1
                     )
                 }
                 if (showSeparate) {
