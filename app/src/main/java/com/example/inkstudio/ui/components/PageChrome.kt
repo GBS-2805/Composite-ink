@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -150,7 +151,7 @@ fun PagePillBar(
                         onOpenSheet()
                     }
                     .testTag("page_pill")
-                    .semantics { contentDescription = "Page ${index + 1} of $count. Open pages sheet" }
+                    .clearAndSetSemantics { contentDescription = "Page ${index + 1} of $count. Open pages sheet" }
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

@@ -82,7 +82,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -272,7 +275,7 @@ fun SceneStackSection(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             activeFilter = f
                         }
-                        .semantics { contentDescription = "Filter layers by ${f.label}" }
+                        .clearAndSetSemantics { contentDescription = "Filter layers by ${f.label}" }
                         .testTag("layers_filter_${f.id}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -894,7 +897,23 @@ fun SceneStackSection(
                                             }
                                         )
                                     }
-                                    .semantics { contentDescription = "Reorder ${node.name}" }
+                                    .semantics {
+                                        contentDescription = "Reorder ${node.name}"
+                                        // TalkBack cannot hold and drag the grip, so it gets
+                                        // Move up / Move down actions instead.
+                                        if (canDragReorder) {
+                                            customActions = listOf(
+                                                CustomAccessibilityAction("Move ${node.name} up") {
+                                                    vm.reorderLayer(node.id, moveUp = true)
+                                                    true
+                                                },
+                                                CustomAccessibilityAction("Move ${node.name} down") {
+                                                    vm.reorderLayer(node.id, moveUp = false)
+                                                    true
+                                                }
+                                            )
+                                        }
+                                    }
                                     .testTag("layer_drag_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) {

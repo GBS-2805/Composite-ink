@@ -77,6 +77,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -318,7 +319,7 @@ fun SelectionActionBar(
                     .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(onClick = onEdit)
-                    .semantics { contentDescription = "Edit selection" }
+                    .clearAndSetSemantics { contentDescription = "Edit selection" }
                     .testTag("sel_action_edit")
                     .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -347,7 +348,7 @@ fun SelectionActionBar(
                     .height(44.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .clickable(onClick = secondAction)
-                    .semantics { contentDescription = secondDesc }
+                    .clearAndSetSemantics { contentDescription = secondDesc }
                     .testTag(secondTag)
                     .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -371,7 +372,7 @@ fun SelectionActionBar(
                     .height(44.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .clickable(onClick = onDelete)
-                    .semantics { contentDescription = "Delete selection" }
+                    .clearAndSetSemantics { contentDescription = "Delete selection" }
                     .testTag("sel_action_delete")
                     .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -846,7 +847,7 @@ private fun SelectionActionItem(
             .clip(RoundedCornerShape(18.dp))
             .background(if (edit) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = description }
+            .clearAndSetSemantics { contentDescription = description }
             .testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +97,7 @@ fun ArtboardSwitcherStrip(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelectArtboard(board.id)
                     }
-                    .semantics { contentDescription = "Switch to artboard ${board.name}, $layerCount layers" }
+                    .clearAndSetSemantics { contentDescription = "Switch to artboard ${board.name}, $layerCount layers" }
                     .testTag("artboard_chip_${board.id}"),
                 contentAlignment = Alignment.Center
             ) {

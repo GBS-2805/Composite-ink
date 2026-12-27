@@ -5412,6 +5412,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun reorderLayer(nodeId: String, moveUp: Boolean) {
         moveLayerBy(nodeId, if (moveUp) -1 else 1)
+        val cur = _uiState.value
+        val topFirst = cur.nodes
+            .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
+            .map { it.id }
+            .asReversed()
+        val moved = cur.nodes.firstOrNull { it.id == nodeId }
+        val pos = topFirst.indexOf(nodeId)
+        if (moved != null && pos >= 0) announce("Moved ${moved.name} to ${pos + 1} of ${topFirst.size}")
     }
 
     fun toggleGroupCollapsed(groupId: String) {
