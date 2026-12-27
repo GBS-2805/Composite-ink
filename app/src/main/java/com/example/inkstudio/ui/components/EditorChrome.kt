@@ -119,7 +119,8 @@ fun EditorLayersChip(
                 // clear of the 393 dp screen edge, 10 dp above the wheel box top
                 // (642 dp) and 56 dp above the measured blob top edge (~688 dp).
                 .padding(bottom = 220.dp, end = 28.dp)
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                // Fixed 48dp box: the chip fills it and the parent has a bounded size.
+                .size(48.dp)
         ) {
             Box(
                 modifier = Modifier

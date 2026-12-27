@@ -402,6 +402,38 @@ fun TimelinePocketAndHistory(
 
                         Spacer(Modifier.weight(1f))
 
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .clickable { tracksExpanded = !tracksExpanded }
+                                .padding(horizontal = 10.dp)
+                                .testTag("timeline_expand_tracks"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "Tracks ${animatedNodes.size}",
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                if (tracksExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = if (tracksExpanded) "Collapse tracks" else "Expand tracks",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Second toolbar row: the 48 dp targets do not fit in one row on a phone.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -431,6 +463,8 @@ fun TimelinePocketAndHistory(
                                 )
                             }
                         }
+
+                        Spacer(Modifier.weight(1f))
 
                         IconButton(
                             onClick = onToggleMotionPaths,
@@ -472,31 +506,6 @@ fun TimelinePocketAndHistory(
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier.size(if (hasKeyAtPlayhead) 18.dp else 16.dp)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .clickable { tracksExpanded = !tracksExpanded }
-                                .padding(horizontal = 10.dp)
-                                .testTag("timeline_expand_tracks"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                "Tracks ${animatedNodes.size}",
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Icon(
-                                if (tracksExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = if (tracksExpanded) "Collapse tracks" else "Expand tracks",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -569,7 +578,8 @@ fun TimelinePocketAndHistory(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 220.dp)
+                                    // 220 dp minus the 48 dp second toolbar row keeps the expanded pocket height.
+                                    .heightIn(max = 168.dp)
                                     .verticalScroll(rememberScrollState())
                                     .testTag("timeline_property_lanes"),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -743,7 +753,8 @@ private fun TimelineRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            // Fixed height: the Canvas fills the box and its parent has a bounded height.
+            .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .timelineScrubInput(duration, beatSnap, bpm, onScrubTime)

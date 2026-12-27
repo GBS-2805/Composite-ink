@@ -706,7 +706,7 @@ private fun SearchField(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .clip(shape)
                 .background(pal.card)
                 .border(1.dp, pal.line, shape)
@@ -724,7 +724,8 @@ private fun SearchField(
         }
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .padding(start = 26.dp, end = 38.dp),
             contentAlignment = Alignment.CenterStart
         ) {
