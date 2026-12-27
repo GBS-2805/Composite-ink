@@ -3431,6 +3431,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private fun traceExploreImage(
         bytes: ByteArray,
         settings: com.example.inkstudio.engine.TraceSettings,
+        fullQuality: Boolean = false,
         onProgress: (String, Float) -> Unit = { _, _ -> }
     ): com.example.inkstudio.engine.TraceEngine.Outcome? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -3438,7 +3439,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val srcW = bounds.outWidth
         val srcH = bounds.outHeight
         if (srcW <= 0 || srcH <= 0) return null
-        val (gw, gh) = com.example.inkstudio.engine.TraceEngine.workingGrid(srcW, srcH, settings.highDetail)
+        val (gw, gh) = if (fullQuality) com.example.inkstudio.engine.TraceEngine.workingGrid(srcW, srcH, settings.highDetail) else com.example.inkstudio.engine.TraceEngine.quickWorkingGrid(srcW, srcH)
         var sample = 1
         while (srcW / (sample * 2) >= gw && srcH / (sample * 2) >= gh) sample *= 2
         val opts = BitmapFactory.Options().apply {
@@ -3461,8 +3462,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     /**
      * Trace sheet: fetch the CC0 image by URL, decode it, resample to the working grid and run
      * the engines off the main thread. Progress and the result go into [StudioUiState.explore].
+     * [fullQuality] runs the full (up to 1600 px) trace; otherwise a quick 600 px pass is used.
      */
-    fun runExploreTrace() {
+    fun runExploreTrace(fullQuality: Boolean = false) {
         val s = _uiState.value
         val e = s.explore
         if (e.traceBusy) return
@@ -3526,7 +3528,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val outcome = withContext(Dispatchers.Default) {
-                traceExploreImage(bytes, settings) { label, f ->
+                traceExploreImage(bytes, settings, fullQuality) { label, f ->
                     _uiState.update { it.copy(explore = it.explore.copy(traceProgressLabel = label, traceProgress = f)) }
                 }
             }
@@ -3548,7 +3550,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     explore = it.explore.copy(
                         traceBusy = false, traceProgress = 1f, traceProgressLabel = "Done", traceDoc = doc,
-                        traceEngineLine = line, traceName = source.displayTitle, traceMessage = ""
+                        traceEngineLine = line, traceName = source.displayTitle, traceMessage = "",
+                        traceSettings = if (outcome.threshold in 1..254 && settings.mode != com.example.inkstudio.engine.TraceMode.COLOURS)
+                            it.explore.traceSettings.copy(threshold = outcome.threshold, autoThreshold = false)
+                        else it.explore.traceSettings
                     )
                 )
             }

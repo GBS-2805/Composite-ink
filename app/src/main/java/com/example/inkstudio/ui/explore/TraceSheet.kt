@@ -297,7 +297,7 @@ fun TraceSheet(state: StudioUiState, vm: StudioViewModel) {
                         valueText = s.threshold.toString(),
                         tag = "trace_threshold",
                         enabled = !busy
-                    ) { v -> vm.updateTraceSettings { it.copy(threshold = v.roundToInt().coerceIn(1, 254)) } }
+                    ) { v -> vm.updateTraceSettings { it.copy(threshold = v.roundToInt().coerceIn(1, 254), autoThreshold = false) } }
                     SliderRow(
                         title = "Remove specks",
                         value = s.speckle.toFloat(),
@@ -340,7 +340,7 @@ fun TraceSheet(state: StudioUiState, vm: StudioViewModel) {
                         valueText = s.threshold.toString(),
                         tag = "trace_threshold",
                         enabled = !busy
-                    ) { v -> vm.updateTraceSettings { it.copy(threshold = v.roundToInt().coerceIn(1, 254)) } }
+                    ) { v -> vm.updateTraceSettings { it.copy(threshold = v.roundToInt().coerceIn(1, 254), autoThreshold = false) } }
                     ToggleRow(
                         title = "Invert ink and paper",
                         sub = "White lines out of black",
@@ -575,26 +575,50 @@ fun TraceSheet(state: StudioUiState, vm: StudioViewModel) {
             }
             Spacer(Modifier.height(20.dp))
         }
-        // Bottom action: "Trace image" (mockup e3: full-width orange pill).
-        Box(
+        // Bottom actions: quick trace (small copy) and full quality trace (1600 px).
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 6.dp, bottom = 12.dp)
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (busy) ExploreAccent.copy(alpha = 0.55f) else ExploreAccent)
-                .clickable(enabled = !busy) { vm.runExploreTrace() }
-                .testTag("trace_button"),
-            contentAlignment = Alignment.Center
+                .padding(top = 6.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = if (busy) "Tracing…" else "Trace image",
-                fontFamily = Jakarta,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = ExploreAccentInk
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (busy) ExploreAccent.copy(alpha = 0.55f) else ExploreAccent)
+                    .clickable(enabled = !busy) { vm.runExploreTrace() }
+                    .testTag("trace_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (busy) "Tracing…" else "Trace image",
+                    fontFamily = Jakarta,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ExploreAccentInk
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                    .clickable(enabled = !busy) { vm.runExploreTrace(fullQuality = true) }
+                    .testTag("trace_full_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (busy) "Tracing…" else "Trace full quality",
+                    fontFamily = Jakarta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
