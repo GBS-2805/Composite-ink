@@ -6,7 +6,9 @@ import kotlinx.serialization.json.JsonElement
 enum class StudioDestination {
     CANVAS,
     BENCH,
-    CATALOGUE
+    CATALOGUE,
+    /** New Explore page: CC0 image library, Saved assets and the Trace sheet. */
+    EXPLORE
 }
 
 enum class ToolId(val label: String) {

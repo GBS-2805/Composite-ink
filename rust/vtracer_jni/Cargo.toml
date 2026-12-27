@@ -1,0 +1,22 @@
+[package]
+name = "vtracer_jni"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "JNI bridge that exposes vtracer 1.1.0 to the Ink Studio Android app"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "vtracer_jni"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vtracer = "=1.1.0"
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

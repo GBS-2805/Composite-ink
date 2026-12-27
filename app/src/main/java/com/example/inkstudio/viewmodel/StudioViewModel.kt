@@ -33,6 +33,8 @@ import com.example.inkstudio.data.DriveFetchException
 import com.example.inkstudio.data.DriveFolder
 import com.example.inkstudio.data.DriveItem
 import com.example.inkstudio.data.DriveSamples
+import com.example.inkstudio.data.ExploreFetch
+import com.example.inkstudio.data.ExploreSources
 import com.example.inkstudio.data.Freehand
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.ImageStore
@@ -46,6 +48,9 @@ import com.example.inkstudio.data.MotionSnapshot
 import com.example.inkstudio.data.PageModel
 import com.example.inkstudio.data.ProjectSnapshot
 import com.example.inkstudio.data.ProjectStore
+import com.example.inkstudio.data.SavedAsset
+import com.example.inkstudio.data.SavedAssetRules
+import com.example.inkstudio.data.SavedAssetStore
 import com.example.inkstudio.data.SavedStyleSet
 import com.example.inkstudio.data.StyleSetStore
 import com.example.inkstudio.data.SvgImport
@@ -379,6 +384,10 @@ data class StudioUiState(
     val imageTrace: Map<String, String> = emptyMap(),
     val traceBusy: Boolean = false,
     val traceMessage: String = "",
+    /** Explore page: CC0 library, saved traced assets and the Trace sheet. */
+    val exploreSources: List<com.example.inkstudio.data.ExploreSource> = emptyList(),
+    val savedAssets: List<SavedAsset> = emptyList(),
+    val explore: ExploreUiState = ExploreUiState(),
     val gridRotateCount: Int = 6,
     val gridRotateTotal: Float = 360f,
     val gridRotateAsGuides: Boolean = false,
@@ -3330,6 +3339,378 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private data class TraceOutcome(val result: ImageTrace.Result, val srcW: Int, val srcH: Int)
+
+    // --- Explore: CC0 library, Trace sheet, Saved assets -------------------------------
+
+    private val savedAssetStore: SavedAssetStore by lazy { SavedAssetStore(getApplication()) }
+    private var traceExploreJob: Job? = null
+    private val OFFLINE_MESSAGE: String = "No network. Connect and try again."
+
+    private fun persistSaved(next: List<SavedAsset>) {
+        viewModelScope.launch { withContext(Dispatchers.IO) { savedAssetStore.save(next) } }
+    }
+
+    /** Loads the static CC0 list and the saved assets once. */
+    fun ensureExploreLoaded() {
+        if (_uiState.value.explore.loaded) return
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val loaded = withContext(Dispatchers.IO) { ExploreSources.load(app) to savedAssetStore.load() }
+            _uiState.update { s ->
+                s.copy(
+                    exploreSources = loaded.first,
+                    savedAssets = loaded.second.sortedByDescending { it.createdAt },
+                    explore = s.explore.copy(loaded = true)
+                )
+            }
+        }
+    }
+
+    /** Chip: "All", a type label, or "Saved". Saved assets never show under any other chip. */
+    fun setExploreChip(chip: String) {
+        _uiState.update { s ->
+            val same = s.explore.chip == chip
+            s.copy(explore = s.explore.copy(chip = chip, query = if (same) s.explore.query else "", menuOpen = false))
+        }
+    }
+
+    fun setExploreQuery(q: String) = _uiState.update { it.copy(explore = it.explore.copy(query = q)) }
+
+    fun setExploreMenu(open: Boolean) = _uiState.update { it.copy(explore = it.explore.copy(menuOpen = open)) }
+
+    fun openTraceSheet(sourceId: String) {
+        _uiState.update {
+            it.copy(
+                explore = it.explore.copy(
+                    traceSourceId = sourceId, traceDoc = null, traceMessage = "", traceEngineLine = "",
+                    traceSavedId = null, traceBusy = false, traceProgress = 0f, traceProgressLabel = "",
+                    traceName = "", tracePreviewPath = null, menuOpen = false
+                )
+            )
+        }
+        // Prefetch the image for the sheet preview (the trace fetches again when it runs).
+        val source = _uiState.value.exploreSources.firstOrNull { it.id == sourceId } ?: return
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            if (!ExploreFetch.isOnline(ctx)) return@launch
+            val fetched = withContext(Dispatchers.IO) { ExploreFetch.fetch(source.imageUrl) }
+            if (fetched is ExploreFetch.Result.Ok) {
+                val path = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val file = java.io.File(ctx.cacheDir, "explore_preview_${source.id}.img")
+                        file.writeBytes(fetched.bytes)
+                        file.absolutePath
+                    }.getOrNull()
+                }
+                _uiState.update { s ->
+                    if (s.explore.traceSourceId == sourceId && s.explore.tracePreviewPath == null) {
+                        s.copy(explore = s.explore.copy(tracePreviewPath = path))
+                    } else s
+                }
+            }
+        }
+    }
+
+    fun closeTraceSheet() {
+        traceExploreJob?.cancel()
+        _uiState.update {
+            it.copy(explore = it.explore.copy(traceSourceId = null, traceBusy = false, traceDoc = null, traceMessage = "", traceProgress = 0f))
+        }
+    }
+
+    fun updateTraceSettings(transform: (com.example.inkstudio.engine.TraceSettings) -> com.example.inkstudio.engine.TraceSettings) {
+        _uiState.update { s ->
+            if (s.explore.traceBusy) s else s.copy(
+                explore = s.explore.copy(traceSettings = transform(s.explore.traceSettings), traceMessage = "", traceSavedId = null)
+            )
+        }
+    }
+
+    fun setTraceName(name: String) = _uiState.update { it.copy(explore = it.explore.copy(traceName = name)) }
+
+    private fun traceExploreImage(
+        bytes: ByteArray,
+        settings: com.example.inkstudio.engine.TraceSettings,
+        onProgress: (String, Float) -> Unit = { _, _ -> }
+    ): com.example.inkstudio.engine.TraceEngine.Outcome? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        if (srcW <= 0 || srcH <= 0) return null
+        val (gw, gh) = com.example.inkstudio.engine.TraceEngine.workingGrid(srcW, srcH, settings.highDetail)
+        var sample = 1
+        while (srcW / (sample * 2) >= gw && srcH / (sample * 2) >= gh) sample *= 2
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inSampleSize = sample
+        }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        val dw = bmp.width
+        val dh = bmp.height
+        val raw = IntArray(dw * dh)
+        bmp.getPixels(raw, 0, dw, 0, 0, dw, dh)
+        bmp.recycle()
+        var grid = if (dw == gw && dh == gh) raw else ImageTrace.scaleToGrid(raw, dw, dh, gw, gh)
+        if (settings.smooth && settings.mode == com.example.inkstudio.engine.TraceMode.COLOURS) {
+            grid = ImageTrace.boxBlur3x3(grid, gw, gh)
+        }
+        return com.example.inkstudio.engine.TraceEngine.trace(grid, gw, gh, settings, onProgress)
+    }
+
+    /**
+     * Trace sheet: fetch the CC0 image by URL, decode it, resample to the working grid and run
+     * the engines off the main thread. Progress and the result go into [StudioUiState.explore].
+     */
+    fun runExploreTrace() {
+        val s = _uiState.value
+        val e = s.explore
+        if (e.traceBusy) return
+        val source = s.exploreSources.firstOrNull { it.id == e.traceSourceId } ?: return
+        val settings = e.traceSettings
+        val ctx = getApplication<Application>()
+        _uiState.update {
+            it.copy(
+                explore = it.explore.copy(
+                    traceBusy = true, traceProgress = 0f, traceProgressLabel = "Fetching image",
+                    traceMessage = "", traceDoc = null, traceSavedId = null, traceEngineLine = ""
+                )
+            )
+        }
+        traceExploreJob = viewModelScope.launch {
+            if (!ExploreFetch.isOnline(ctx)) {
+                _uiState.update { it.copy(explore = it.explore.copy(traceBusy = false, traceMessage = OFFLINE_MESSAGE)) }
+                return@launch
+            }
+            val fetched = withContext(Dispatchers.IO) { ExploreFetch.fetch(source.imageUrl) }
+            val bytes = when (fetched) {
+                is ExploreFetch.Result.Ok -> fetched.bytes
+                ExploreFetch.Result.Offline -> {
+                    _uiState.update { it.copy(explore = it.explore.copy(traceBusy = false, traceMessage = OFFLINE_MESSAGE)) }
+                    return@launch
+                }
+                is ExploreFetch.Result.Failed -> {
+                    _uiState.update { it.copy(explore = it.explore.copy(traceBusy = false, traceMessage = "Could not load the image: ${fetched.reason}")) }
+                    return@launch
+                }
+            }
+            // Cache the source image for the sheet preview.
+            val previewPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = java.io.File(ctx.cacheDir, "explore_preview_${source.id}.img")
+                    file.writeBytes(bytes)
+                    file.absolutePath
+                }.getOrNull()
+            }
+            _uiState.update {
+                it.copy(explore = it.explore.copy(tracePreviewPath = previewPath, traceProgressLabel = "Preparing image", traceProgress = 0.04f))
+            }
+            val ticker = launch {
+                while (true) {
+                    val p = com.example.inkstudio.engine.VtracerNative.progress()
+                    // After vtracer reports done (4000) the engine callback drives the bar: parse and DrPTrace fit.
+                    if (p in 1..3999) {
+                        val phase = p / 1000
+                        val frac = (p % 1000) / 1000f
+                        val triple = when (phase) {
+                            1 -> Triple("Tracing colours", 0.08f, 0.62f)
+                            2 -> Triple("Fitting curves", 0.70f, 0.16f)
+                            3 -> Triple("Cleaning up", 0.86f, 0.08f)
+                            else -> Triple("Finishing", 0.94f, 0.06f)
+                        }
+                        _uiState.update {
+                            it.copy(explore = it.explore.copy(traceProgressLabel = triple.first, traceProgress = triple.second + triple.third * frac))
+                        }
+                    }
+                    delay(120)
+                }
+            }
+            val outcome = withContext(Dispatchers.Default) {
+                traceExploreImage(bytes, settings) { label, f ->
+                    _uiState.update { it.copy(explore = it.explore.copy(traceProgressLabel = label, traceProgress = f)) }
+                }
+            }
+            ticker.cancel()
+            if (outcome == null) {
+                _uiState.update { it.copy(explore = it.explore.copy(traceBusy = false, traceProgress = 0f, traceMessage = "Could not decode this image")) }
+                return@launch
+            }
+            if (!outcome.ok || outcome.doc == null) {
+                val msg = outcome.message.ifBlank { com.example.inkstudio.engine.TraceEngine.FAIL_MESSAGE }
+                _uiState.update { it.copy(explore = it.explore.copy(traceBusy = false, traceProgress = 0f, traceMessage = msg)) }
+                return@launch
+            }
+            val doc = outcome.doc
+            val nativePart = if (outcome.nativeMs > 0L) ", vtracer ${outcome.nativeMs} ms" else ""
+            val fitPart = if (outcome.totalPaths > 0) ", fit ${outcome.fitMs} ms (${outcome.refinedPaths}/${outcome.totalPaths} big paths)" else ""
+            val line = "${doc.engine} · ${doc.pointCount} points · ${outcome.elapsedMs} ms$nativePart$fitPart · ${doc.width}×${doc.height} grid"
+            _uiState.update {
+                it.copy(
+                    explore = it.explore.copy(
+                        traceBusy = false, traceProgress = 1f, traceProgressLabel = "Done", traceDoc = doc,
+                        traceEngineLine = line, traceName = source.displayTitle, traceMessage = ""
+                    )
+                )
+            }
+            announce("Traced ${doc.colourCount} colours, ${doc.pointCount} points")
+        }
+    }
+
+    /** Saves the current Trace sheet result to Saved (only the Saved chip shows it). */
+    fun saveTraceResult() {
+        val s = _uiState.value
+        val e = s.explore
+        val doc = e.traceDoc ?: return
+        val source = s.exploreSources.firstOrNull { it.id == e.traceSourceId } ?: return
+        val name = e.traceName.trim().ifBlank { source.displayTitle }
+        val asset = SavedAsset(
+            id = VectorMath.uid("saved"),
+            name = name,
+            sourceId = source.id,
+            sourceTitle = source.title,
+            sourceDate = source.date,
+            collection = source.collection,
+            credit = source.credit,
+            recordUrl = source.recordUrl,
+            imageUrl = source.imageUrl,
+            license = "CC0",
+            licenseProof = source.licenseProof,
+            mode = e.traceSettings.mode.name.replace('_', ' '),
+            pointCount = doc.pointCount,
+            palette = doc.palette,
+            width = doc.width,
+            height = doc.height,
+            layers = doc.layers,
+            engine = doc.engine,
+            createdAt = System.currentTimeMillis()
+        )
+        val next = SavedAssetRules.add(s.savedAssets, asset)
+        _uiState.update {
+            it.copy(savedAssets = next, explore = it.explore.copy(traceSavedId = asset.id, traceMessage = "Saved to Saved · ${asset.colourLabel}"))
+        }
+        persistSaved(next)
+        announce("Saved to Saved")
+    }
+
+    fun openSavedAsset(id: String) {
+        _uiState.update { it.copy(explore = it.explore.copy(detailId = id, detailNameDraft = null, menuOpen = false)) }
+    }
+
+    fun closeSavedAsset() {
+        _uiState.update { it.copy(explore = it.explore.copy(detailId = null, detailNameDraft = null, menuOpen = false)) }
+    }
+
+    fun setSavedNameDraft(name: String?) =
+        _uiState.update { it.copy(explore = it.explore.copy(detailNameDraft = name)) }
+
+    fun renameSavedAsset(id: String, name: String) {
+        val next = SavedAssetRules.rename(_uiState.value.savedAssets, id, name)
+        _uiState.update { it.copy(savedAssets = next, explore = it.explore.copy(detailNameDraft = null)) }
+        persistSaved(next)
+        announce("Renamed to ${name.trim()}")
+    }
+
+    fun deleteSavedAsset(id: String) {
+        val next = SavedAssetRules.remove(_uiState.value.savedAssets, id)
+        _uiState.update {
+            it.copy(
+                savedAssets = next,
+                explore = it.explore.copy(detailId = if (it.explore.detailId == id) null else it.explore.detailId, menuOpen = false)
+            )
+        }
+        persistSaved(next)
+        announce("Deleted from Saved", undoable = false)
+    }
+
+    /** Writes the asset SVG to the export folder and opens the share sheet. */
+    fun exportSavedAssetSvg(id: String) {
+        val asset = SavedAssetRules.find(_uiState.value.savedAssets, id) ?: return
+        val ctx = getApplication<Application>()
+        val svg = com.example.inkstudio.engine.TraceSvg.ofAsset(asset)
+        val file = com.example.inkstudio.data.ExportFiles.write(ctx, "${asset.name}-trace.svg", svg.toByteArray(Charsets.UTF_8))
+        val ok = com.example.inkstudio.data.ExportFiles.share(ctx, listOf(file), "image/svg+xml", "Export SVG")
+        announce(if (ok) "SVG exported" else "Could not share the SVG")
+    }
+
+    fun openMuseumRecord(url: String) {
+        if (url.isBlank()) return
+        val ctx = getApplication<Application>()
+        runCatching {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /**
+     * Places a saved asset on the board again: one PATH node per layer, in a group when there is
+     * more than one layer, at 60% of the board width and centred. Returns to the canvas.
+     */
+    fun placeSavedAssetOnCanvas(id: String) {
+        val s = _uiState.value
+        val asset = SavedAssetRules.find(s.savedAssets, id) ?: return
+        if (asset.layers.isEmpty() || asset.width <= 0 || asset.height <= 0) return
+        val ab = s.artboard
+        val scale = (ab.width * 0.6f) / asset.width.toFloat()
+        val boxW = asset.width * scale
+        val boxH = asset.height * scale
+        val ox = ab.x + (ab.width - boxW) / 2f
+        val oy = ab.y + (ab.height - boxH) / 2f
+        val sx = boxW / asset.width.toFloat()
+        val sy = boxH / asset.height.toFloat()
+        fun map(a: PathAnchor): PathAnchor = a.copy(
+            x = ox + a.x * sx, y = oy + a.y * sy,
+            inX = ox + a.inX * sx, inY = oy + a.inY * sy,
+            outX = ox + a.outX * sx, outY = oy + a.outY * sy
+        )
+        // One node per paint (one per colour, or one ink node for B&W and line art): vtracer
+        // splits one paint into many shapes, they all join the same compound path here, so a B&W
+        // trace lands on the board as one clean vector path with no white box.
+        val groupId = VectorMath.uid("tracedgrp")
+        data class PaintGroup(val fillHex: String?, val strokeWidth: Float, val contours: MutableList<List<com.example.inkstudio.model.PathAnchor>>)
+        val groups = LinkedHashMap<String, PaintGroup>()
+        for (layer in asset.layers) {
+            val key = layer.fillHex?.let { "f:$it" } ?: "s:${layer.strokeWidth}"
+            val g = groups.getOrPut(key) { PaintGroup(layer.fillHex, layer.strokeWidth, ArrayList()) }
+            for (p in layer.paths) if (p.anchors.size >= 2) g.contours.add(p.anchors)
+        }
+        val paints = groups.values.filter { it.contours.isNotEmpty() }
+        val grouped = paints.size > 1
+        val nodes = paints.mapIndexedNotNull { i, g ->
+            val first = g.contours.first()
+            SceneNode(
+                id = VectorMath.uid("trace"),
+                name = if (!grouped) asset.name else "${asset.name} ${i + 1}",
+                type = NodeType.PATH,
+                x = ox,
+                y = oy,
+                width = boxW,
+                height = boxH,
+                fill = FillValue(g.fillHex ?: "transparent"),
+                strokeHex = if (g.fillHex == null) "#000000" else "transparent",
+                strokeWidth = g.strokeWidth * scale,
+                anchors = first.map(::map),
+                extraContours = g.contours.drop(1).map { c -> c.map(::map) }.ifEmpty { null },
+                evenOddFill = g.fillHex != null,
+                closed = g.fillHex != null,
+                artboardId = ab.id,
+                groupId = if (grouped) groupId else null
+            )
+        }
+        if (nodes.isEmpty()) return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes + nodes,
+                groups = if (grouped) cur.groups + LayerGroup(groupId, asset.name) else cur.groups,
+                selectedIds = nodes.map { it.id },
+                destination = StudioDestination.CANVAS,
+                activeSheet = null,
+                editingTextNodeId = null,
+                explore = cur.explore.copy(detailId = null, traceSourceId = null, traceDoc = null, menuOpen = false)
+            )
+        }
+        fitBoard(announce = false)
+        announce("Added ${asset.name} to canvas", undoable = true)
+    }
 
     fun toggleSelectNode(id: String) {
         _uiState.update { s ->

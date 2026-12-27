@@ -1178,6 +1178,14 @@ fun InkStudioApp(
                             )
                         }
 
+                        StudioDestination.EXPLORE -> {
+                            com.example.inkstudio.ui.explore.ExploreScreen(
+                                state = state,
+                                vm = vm,
+                                onBack = { vm.setDestination(StudioDestination.CANVAS) }
+                            )
+                        }
+
                         StudioDestination.CATALOGUE -> {
                             CatalogueScreen(
                                 state = state,
