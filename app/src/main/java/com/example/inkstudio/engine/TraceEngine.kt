@@ -12,11 +12,11 @@ enum class TraceMode(val label: String) {
 data class TraceSettings(
     val mode: TraceMode = TraceMode.COLOURS,
     /** Colours mode: any count 1..=256. */
-    val colors: Int = 12,
+    val colors: Int = 8,
     /** Remove specks: side length in px; area below side^2 is dropped. 0 = off. */
-    val speckle: Int = 4,
-    /** Simplify tolerance in 1/100 px (0.6 px = 60). 0 = off. */
-    val simplifyX100: Int = 60,
+    val speckle: Int = 2,
+    /** Simplify tolerance in 1/100 px (0.8 px = 80). 0 = off. */
+    val simplifyX100: Int = 80,
     val keepCorners: Boolean = true,
     /** 1600 px working grid when true, 1200 px when false. */
     val highDetail: Boolean = true,
@@ -24,6 +24,8 @@ data class TraceSettings(
     val smooth: Boolean = true,
     /** B&W and line art threshold; ink when luminance is below this. */
     val threshold: Int = 128,
+    /** When true, the threshold is chosen from the image (Otsu) instead of [threshold]. */
+    val autoThreshold: Boolean = true,
     /** B&W ink and paper swap (white lines out of black). */
     val invert: Boolean = false,
     /** Corner angle in degrees for the DrPTrace refit. */
@@ -46,6 +48,7 @@ object TraceEngine {
     const val WORK_LONG_SIDE_DETAIL = 1600
     const val FAIL_MESSAGE = "Could not trace this image, try another setting"
     const val EMPTY_MESSAGE = "Nothing to trace at this threshold"
+    const val QUICK_LONG_SIDE = 600
 
     /** Paths with fewer anchors keep the vtracer spline; the refit only pays off on bigger paths. */
     const val REFIT_MIN_ANCHORS = 8
@@ -68,11 +71,60 @@ object TraceEngine {
         /** Time of the DrPTrace corner refit (all cores), and how many paths it refined. */
         val fitMs: Long = 0L,
         val refinedPaths: Int = 0,
-        val totalPaths: Int = 0
+        val totalPaths: Int = 0,
+        /** Effective B&W / line-art threshold used for this run (0 for Colours). */
+        val threshold: Int = 0
     )
 
-    fun workingGrid(srcW: Int, srcH: Int, highDetail: Boolean): Pair<Int, Int> =
-        ImageTrace.workingGrid(srcW, srcH, highDetail)
+    fun workingGrid(srcW: Int, srcH: Int, highDetail: Boolean = false, quick: Boolean = false): Pair<Int, Int> =
+        if (quick) quickWorkingGrid(srcW, srcH) else ImageTrace.workingGrid(srcW, srcH, highDetail)
+
+    fun quickWorkingGrid(srcW: Int, srcH: Int): Pair<Int, Int> =
+        ImageTrace.quickWorkingGrid(srcW, srcH)
+
+    /** Otsu threshold on luminance for B&W / line art (transparent pixels count as paper). */
+    fun autoThreshold(grid: IntArray, w: Int, h: Int): Int = otsuThreshold(grid, w, h)
+
+    fun otsuThreshold(grid: IntArray, w: Int, h: Int): Int {
+        if (w <= 0 || h <= 0 || grid.size < w * h) return 128
+        val hist = IntArray(256)
+        var total = 0
+        for (i in 0 until w * h) {
+            val c = grid[i]
+            val a = (c ushr 24) and 0xFF
+            val lum = if (a < 128) 255 else {
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                (r + g + b) / 3
+            }
+            hist[lum]++
+            total++
+        }
+        if (total == 0) return 128
+        var sum = 0L
+        for (i in 0..255) sum += i.toLong() * hist[i]
+        var sumB = 0L
+        var wB = 0
+        var maxVar = 0.0
+        var threshold = 128
+        for (i in 0..254) {
+            wB += hist[i]
+            if (wB == 0) continue
+            val wF = total - wB
+            if (wF == 0) break
+            sumB += i.toLong() * hist[i]
+            val mB = sumB.toDouble() / wB
+            val mF = (sum - sumB).toDouble() / wF
+            val between = wB.toDouble() * wF.toDouble() * (mB - mF) * (mB - mF)
+            if (between > maxVar) {
+                maxVar = between
+                threshold = i
+            }
+        }
+        if (maxVar <= 0.0) return 128
+        return threshold.coerceIn(1, 254)
+    }
 
     /** Builds the native config from [TraceSettings]; absolute tolerance values are px * 100. */
     fun configArray(s: TraceSettings): IntArray {
@@ -112,9 +164,13 @@ object TraceEngine {
     ): Outcome {
         if (w <= 0 || h <= 0 || grid.size < w * h) return Outcome(false, message = FAIL_MESSAGE)
         val started = System.nanoTime()
+        // Auto threshold for B&W / line art is chosen from the image when requested.
+        val effSettings = if (settings.autoThreshold && settings.mode != TraceMode.COLOURS) {
+            settings.copy(threshold = autoThreshold(grid, w, h))
+        } else settings
         val nativeOk = VtracerNative.available
         if (nativeOk) {
-            val cfg = configArray(settings)
+            val cfg = configArray(effSettings)
             // Progress: vtracer 0..0.80, parse 0.80, DrPTrace fit 0.82..0.98.
             onProgress?.invoke("Tracing shapes", 0.02f)
             val nativeStart = System.nanoTime()
@@ -139,17 +195,18 @@ object TraceEngine {
                     fitMs = (System.nanoTime() - fitStart) / 1_000_000L
                     doc = doc.copy(layers = layers, engine = "vtracer 1.1.0 + DrPTrace")
                 }
-                return finish(doc, started, w, h, settings).copy(
-                    nativeMs = nativeMs, parseMs = parseMs, fitMs = fitMs, refinedPaths = refined, totalPaths = totalPaths
+                return finish(doc, started, w, h, effSettings).copy(
+                    nativeMs = nativeMs, parseMs = parseMs, fitMs = fitMs, refinedPaths = refined, totalPaths = totalPaths,
+                    threshold = effSettings.threshold
                 )
             }
         }
         // Fallback: DrPTrace only. Colours cap at 8 because the bundled k-means quantiser does.
         onProgress?.invoke("DrPTrace fallback", 0.2f)
         val emptyMsg = if (settings.mode == TraceMode.COLOURS) FAIL_MESSAGE else EMPTY_MESSAGE
-        val doc = fallback(grid, w, h, settings) ?: return Outcome(false, message = emptyMsg)
+        val doc = fallback(grid, w, h, effSettings) ?: return Outcome(false, message = emptyMsg)
         val fixed = if (settings.keepCorners) doc.copy(layers = refitAll(doc.layers, settings.cornerDeg), engine = "DrPTrace fallback (corner fit)") else doc
-        return finish(fixed, started, w, h, settings)
+        return finish(fixed, started, w, h, effSettings).copy(threshold = effSettings.threshold)
     }
 
     /**

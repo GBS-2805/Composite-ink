@@ -28,6 +28,7 @@ object ImageTrace {
     const val MAX_POINTS_PER_COLOR = 4000
     const val WORK_LONG_SIDE = 1200
     const val WORK_LONG_SIDE_DETAIL = 1600
+    const val WORK_LONG_SIDE_QUICK = 600
     const val DEFAULT_SEED = 20241224
     val COLOR_MODES = listOf(1, 2, 3, 4, 8)
     const val FAIL_MESSAGE = "Could not trace this image, try fewer colours"
@@ -75,6 +76,17 @@ object ImageTrace {
     fun workingGrid(srcW: Int, srcH: Int, highDetail: Boolean): Pair<Int, Int> {
         if (srcW <= 0 || srcH <= 0) return 1 to 1
         val long = if (highDetail) WORK_LONG_SIDE_DETAIL else WORK_LONG_SIDE
+        return if (srcW >= srcH) {
+            long to max(1, (srcH.toDouble() * long / srcW.toDouble()).roundToInt())
+        } else {
+            max(1, (srcW.toDouble() * long / srcH.toDouble()).roundToInt()) to long
+        }
+    }
+
+    /** Working grid for the quick first pass: 600 px long side. */
+    fun quickWorkingGrid(srcW: Int, srcH: Int): Pair<Int, Int> {
+        if (srcW <= 0 || srcH <= 0) return 1 to 1
+        val long = WORK_LONG_SIDE_QUICK
         return if (srcW >= srcH) {
             long to max(1, (srcH.toDouble() * long / srcW.toDouble()).roundToInt())
         } else {
