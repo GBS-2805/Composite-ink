@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -757,6 +758,7 @@ fun WebStudioPhoneSheet(
                                         modifier = Modifier
                                             .height(48.dp)
                                             .clickable { vm.openSheet(tab) }
+                                            .semantics { selected = on }
                                             .testTag("sheet_subtab_${tab.name.lowercase(Locale.US)}"),
                                         contentAlignment = Alignment.Center
                                     ) {

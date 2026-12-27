@@ -95,7 +95,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -109,6 +113,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.HtmlBlockCatalogue
+import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.AnchorMode
@@ -2090,8 +2095,51 @@ fun VectorCanvasView(
             }
         }
 
+        // TalkBack: the canvas draws layers with no accessibility nodes, so add one
+        // selectable node per visible layer on the active board. Nodes follow the
+        // draw order (bottom first), so the top layer gets touch focus first.
+        if (!focusMode && state.activeSheet == null) {
+            state.nodes.forEach { node ->
+                val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                if (owner != state.activeArtboardId || !node.visible) return@forEach
+                if (node.width <= 0f || node.height <= 0f) return@forEach
+                val tl = canvasWorldToScreen(
+                    CanvasPoint(node.x, node.y), state.viewport, activeBoard,
+                    canvasWidthDp, canvasHeightDp
+                )
+                val br = canvasWorldToScreen(
+                    CanvasPoint(node.x + node.width, node.y + node.height), state.viewport, activeBoard,
+                    canvasWidthDp, canvasHeightDp
+                )
+                val left = tl.x.coerceAtLeast(0f)
+                val top = tl.y.coerceAtLeast(0f)
+                val right = br.x.coerceAtMost(canvasWidthDp)
+                val bottom = br.y.coerceAtMost(canvasHeightDp)
+                if (right - left < 2f || bottom - top < 2f) return@forEach
+                Box(
+                    modifier = Modifier
+                        .offset(x = left.dp, y = top.dp)
+                        .size((right - left).dp, (bottom - top).dp)
+                        .semantics {
+                            contentDescription = canvasLayerA11yLabel(node)
+                            selected = node.id in state.selectedIds
+                            role = Role.Button
+                            onClick(label = "Select ${node.name}") {
+                                latestOnSelectNodes(listOf(node.id))
+                                true
+                            }
+                        }
+                        .testTag("canvas_layer_a11y_${node.id}")
+                )
+            }
+        }
+
     }
 }
+
+/** Speech label for one canvas layer: its name and kind, for example `Weekly report, CARD layer`. */
+private fun canvasLayerA11yLabel(node: SceneNode): String =
+    "${node.name.ifBlank { "Layer" }}, ${LayerTree.typeTag(node)} layer"
 
 /**
  * Web LKLayer ATOMS pill for the single selected live block.
