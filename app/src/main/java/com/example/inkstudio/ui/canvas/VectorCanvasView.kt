@@ -1876,15 +1876,15 @@ fun VectorCanvasView(
             ) {
                 if (variantChip != null) {
                     Row(
-                        modifier = Modifier
-                            .height(40.dp)
+                                                    modifier = Modifier
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
                             .padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onCycleVariant(-1) }.testTag("variant_prev"),
+                            modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onCycleVariant(-1) }.testTag("variant_prev"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("‹", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -1914,7 +1914,7 @@ fun VectorCanvasView(
                             )
                         }
                         Box(
-                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onCycleVariant(1) }.testTag("variant_next"),
+                            modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onCycleVariant(1) }.testTag("variant_next"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -2618,7 +2618,7 @@ private fun UriImageLayer(
             }
             // Phase G6: the source file changed since the image was placed.
             if (linkStatus == com.example.inkstudio.data.AssetLinks.CHANGED) {
-                LinkBadge(text = "CHANGED", color = Color(0xFFF59E0B), description = "Linked file changed")
+                LinkBadge(text = "~ CHANGED", color = Color(0xFFF59E0B), description = "Linked file changed")
             }
         }
     } else if (linkStatus == com.example.inkstudio.data.AssetLinks.MISSING) {
@@ -2631,7 +2631,7 @@ private fun UriImageLayer(
             contentAlignment = Alignment.Center
         ) {
             Text("Missing image", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinkBadge(text = "MISSING LINK", color = Color(0xFFE5484D), description = "Missing linked file")
+            LinkBadge(text = "✕ MISSING LINK", color = Color(0xFFE5484D), description = "Missing linked file")
         }
     } else {
         Box(

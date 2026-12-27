@@ -4785,10 +4785,23 @@ private fun LinksCard(state: StudioUiState, vm: StudioViewModel, pal: WebSheetPa
         }
         links.forEach { link ->
             val expanded = openId == link.nodeId
-            val statusColor = when (link.status) {
-                com.example.inkstudio.data.AssetLinks.OK -> Color(0xFF22C55E)
-                com.example.inkstudio.data.AssetLinks.MISSING -> Color(0xFFE5484D)
-                else -> Color(0xFFF59E0B)
+            val statusColor = if (state.colorBlindMode) {
+                when (link.status) {
+                    com.example.inkstudio.data.AssetLinks.OK -> Color(0xFF2563EB)
+                    com.example.inkstudio.data.AssetLinks.MISSING -> Color(0xFFF59E0B)
+                    else -> Color(0xFF7C3AED)
+                }
+            } else {
+                when (link.status) {
+                    com.example.inkstudio.data.AssetLinks.OK -> Color(0xFF22C55E)
+                    com.example.inkstudio.data.AssetLinks.MISSING -> Color(0xFFE5484D)
+                    else -> Color(0xFFF59E0B)
+                }
+            }
+            val statusGlyph = when (link.status) {
+                com.example.inkstudio.data.AssetLinks.OK -> "✓"
+                com.example.inkstudio.data.AssetLinks.MISSING -> "✕"
+                else -> "~"
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -4817,7 +4830,7 @@ private fun LinksCard(state: StudioUiState, vm: StudioViewModel, pal: WebSheetPa
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = link.status.uppercase(),
+                        text = "$statusGlyph ${link.status.uppercase()}",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
