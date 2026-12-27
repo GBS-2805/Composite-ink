@@ -386,12 +386,7 @@ fun SiteChromeBar(
                         .testTag("site_wordmark"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .background(accent, CircleShape)
-                    )
-                    Spacer(Modifier.width(7.dp))
+                    Spacer(Modifier.width(4.dp))
                     FitText(
                         text = "Ink Studio",
                         fontFamily = Jakarta,
@@ -872,6 +867,7 @@ fun AssetYardTab(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = maxHeight * 0.38f)
+                .padding(end = 12.dp)
                 .size(width = 32.dp, height = 36.dp)
                 .clip(shape)
                 .background(background)

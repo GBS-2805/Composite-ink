@@ -677,8 +677,8 @@ fun InkStudioApp(
 
                             if (thumbChromeVisible && bottomChrome) {
                                 EditorBottomControls(
-                                    canUndo = state.canUndo && !emptyBoard,
-                                    canRedo = state.canRedo && !emptyBoard,
+                                    canUndo = state.canUndo,
+                                    canRedo = state.canRedo,
                                     themeDark = state.themeDark,
                                     layersEnabled = !emptyBoard,
                                     onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
@@ -925,7 +925,7 @@ fun InkStudioApp(
                             if (thumbChromeVisible && bottomChrome && state.compactToolStrip && !state.nudgePadVisible) {
                                 CompactOneHandToolStrip(
                                     activeTool = state.activeTool,
-                                    canUndo = state.canUndo && !emptyBoard,
+                                    canUndo = state.canUndo,
                                     onPickTool = { tool ->
                                         openPop = null
                                         vm.selectTool(tool)

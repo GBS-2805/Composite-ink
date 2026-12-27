@@ -130,7 +130,7 @@ fun SnapGridToolbar(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = 272.dp, end = 24.dp),
+                .padding(bottom = 272.dp, end = 32.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {

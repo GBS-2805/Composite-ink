@@ -1046,11 +1046,12 @@ object CanvasRenderer {
 
             // Visible 12 dp corner handles inside the 48 dp touch targets.
             val cornerRadius = 6f / z
+            val handleOff = 6f / z
             listOf(
-                Offset(0f, 0f),
-                Offset(w, 0f),
-                Offset(w, h),
-                Offset(0f, h)
+                Offset(-handleOff, -handleOff),
+                Offset(w + handleOff, -handleOff),
+                Offset(w + handleOff, h + handleOff),
+                Offset(-handleOff, h + handleOff)
             ).forEach { c ->
                 drawCircle(Color.White, radius = cornerRadius, center = c)
                 drawCircle(accent, radius = cornerRadius, center = c, style = Stroke(2f / z))
