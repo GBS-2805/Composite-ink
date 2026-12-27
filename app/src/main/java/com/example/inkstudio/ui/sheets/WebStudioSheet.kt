@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -427,6 +428,43 @@ fun WebStudioPhoneSheet(
         ) {
             // .ns-top: 56px, padding 0 16px, gap 10px. The row grows if a long
             // title wraps onto a second line.
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            // In the narrow tablet side pane the Separate pill moves to its own line
+            // below the title row, so the title and subtitle keep the full width.
+            val stackSeparate = showSeparate && maxWidth < 380.dp
+            val separatePill: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            vm.clearAtomPick()
+                            vm.exitAtomMode()
+                            selectedNode?.id?.let { vm.separateBlock(it) }
+                        }
+                        .testTag("sheet_separate"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(accent)
+                            .padding(horizontal = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Separate",
+                            fontFamily = Jakarta,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentInk,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -505,38 +543,9 @@ fun WebStudioPhoneSheet(
                         maxLines = 1
                     )
                 }
-                if (showSeparate) {
+                if (showSeparate && !stackSeparate) {
                     Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable {
-                                vm.clearAtomPick()
-                                vm.exitAtomMode()
-                                selectedNode?.id?.let { vm.separateBlock(it) }
-                            }
-                            .testTag("sheet_separate"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(accent)
-                                .padding(horizontal = 11.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Separate",
-                                fontFamily = Jakarta,
-                                fontSize = 13.sp,
-                                lineHeight = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentInk,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    separatePill()
                 }
                 // I4: open or close the "Find a control" search view.
                 Box(
@@ -592,6 +601,16 @@ fun WebStudioPhoneSheet(
                         }
                     }
                 }
+            }
+            if (stackSeparate) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) { separatePill() }
+            }
+            }
             }
 
             // One top tab row: Edit, Layers, Styles, Library, Motion, More.
