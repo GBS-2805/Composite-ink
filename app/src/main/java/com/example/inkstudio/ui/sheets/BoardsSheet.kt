@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -638,7 +639,7 @@ private fun BoardRow(
 
         IconButton(
             onClick = onToggleTheme,
-            modifier = Modifier.size(48.dp).testTag("boards_theme_toggle")
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("boards_theme_toggle")
         ) {
             Box(
                 modifier = Modifier
@@ -659,7 +660,7 @@ private fun BoardRow(
         Box {
             IconButton(
                 onClick = onMenu,
-                modifier = Modifier.size(48.dp).testTag("board_menu_${board.id}")
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("board_menu_${board.id}")
             ) {
                 Icon(
                     Icons.Rounded.MoreVert,

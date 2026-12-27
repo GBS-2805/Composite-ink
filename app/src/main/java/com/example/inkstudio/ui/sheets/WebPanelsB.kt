@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -500,7 +501,7 @@ internal fun WebPluginsTab(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(fieldShape)
                             .background(tw.surface)
                             .border(0.8.dp, tw.lineStrong, fieldShape)
@@ -680,7 +681,7 @@ internal fun WebPluginsTab(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .size(48.dp)
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable { vm.removeInstalledPlugin(plug.id) }
                                             .testTag("plugin_remove_${plug.id}"),
@@ -837,7 +838,7 @@ internal fun WebPluginsTab(
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { uiPreview = null }
                                     .semantics { contentDescription = "Close preview" },
@@ -2629,7 +2630,7 @@ private fun WheelSettingSlider(
             trackColor = pal.line,
             accent = pal.ink,
             thumbRadius = 10.dp,
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(tag)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)
         )
     }
 }

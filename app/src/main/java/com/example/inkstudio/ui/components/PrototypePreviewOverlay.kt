@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -441,7 +442,7 @@ fun PrototypePreviewOverlay(
                 IconButton(
                     onClick = { navigateBack() },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(surface)
                         .border(1.dp, line, CircleShape)
@@ -474,7 +475,7 @@ fun PrototypePreviewOverlay(
                 IconButton(
                     onClick = { restartPrototype() },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(surface)
                         .border(1.dp, line, CircleShape)
@@ -485,7 +486,7 @@ fun PrototypePreviewOverlay(
                 IconButton(
                     onClick = { showHotspots = !showHotspots },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(if (showHotspots) accentSoft else surface)
                         .border(1.dp, if (showHotspots) accent else line, CircleShape)
@@ -741,7 +742,7 @@ fun PrototypePreviewOverlay(
                     IconButton(
                         onClick = { showFlowMap = false },
                         modifier = Modifier
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("prototype_flow_map_close")
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close flow map", tint = ink)
@@ -847,7 +848,7 @@ fun PrototypePreviewOverlay(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(accent)
                             .clickable { restartPrototype() }
@@ -873,7 +874,7 @@ fun PrototypePreviewOverlay(
                     IconButton(
                         onClick = { showFlowMap = false },
                         modifier = Modifier
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
                             .border(1.dp, line, CircleShape)
                             .testTag("prototype_flow_map_footer_close")

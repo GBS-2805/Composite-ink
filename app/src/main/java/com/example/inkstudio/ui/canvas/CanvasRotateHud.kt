@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,7 +71,7 @@ fun CanvasRotateHud(
                 ),
                 modifier = Modifier
                     .width(126.dp)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .semantics { contentDescription = "Rotation angle" }
                     .testTag("rotate_slider")
             )
@@ -94,7 +96,7 @@ private fun RotateDegreeButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .clearAndSetSemantics { contentDescription = description }

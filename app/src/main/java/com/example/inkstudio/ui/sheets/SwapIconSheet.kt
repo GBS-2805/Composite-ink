@@ -96,7 +96,7 @@ fun SwapIconSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(card)
                     .border(1.dp, line, RoundedCornerShape(10.dp))
@@ -125,7 +125,7 @@ fun SwapIconSheet(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { category = cat },
                         contentAlignment = Alignment.Center
                     ) {

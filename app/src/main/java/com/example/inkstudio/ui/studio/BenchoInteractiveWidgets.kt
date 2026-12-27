@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -149,7 +150,7 @@ fun BenchoDragBallBlock(
         Box(
             modifier = Modifier
                 .offset { IntOffset(offX.value.roundToInt(), offY.value.roundToInt()) }
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.65f), accent)))
                 .then(

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -961,7 +962,7 @@ private fun CompactCornerButton(
     val ink = if (themeDark) Color(0xFFF1F1F2) else Color(0xFF141414)
     Row(
         modifier = Modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .widthIn(min = 76.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(bg)

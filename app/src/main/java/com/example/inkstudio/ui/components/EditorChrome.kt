@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -118,7 +119,7 @@ fun EditorLayersChip(
                 // clear of the 393 dp screen edge, 10 dp above the wheel box top
                 // (642 dp) and 56 dp above the measured blob top edge (~688 dp).
                 .padding(bottom = 220.dp, end = 28.dp)
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -393,7 +394,7 @@ fun SelectionActionBar(
             Box {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable { moreOpen = !moreOpen }
                         .semantics { contentDescription = "More selection actions" }
@@ -510,7 +511,7 @@ fun SelectionActionBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable { showFillPicker = true }
                         .semantics { contentDescription = "Quick fill color" }
@@ -534,7 +535,7 @@ fun SelectionActionBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(onClick = onCycleOpacity)
                         .semantics { contentDescription = "Cycle opacity, currently $pct percent" }
@@ -843,7 +844,7 @@ private fun SelectionActionItem(
 ) {
     Column(
         modifier = modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (edit) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(onClick = onClick)
@@ -987,7 +988,7 @@ private fun WheelOrb(
 ) {
     Box(
         modifier = modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .pointerInput(slot.tag, active, onDoubleTap) {
                 if (onDoubleTap != null) {
                     detectTapGestures(onTap = { onClick() }, onDoubleTap = { onDoubleTap() })

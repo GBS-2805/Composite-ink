@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -206,7 +208,7 @@ fun FirstRunTipsOverlay(
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp).testTag("tips_close_button")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("tips_close_button")
                     ) {
                         Icon(
                             Icons.Rounded.Close,
@@ -245,7 +247,7 @@ fun FirstRunTipsOverlay(
                 ) {
                     Box(
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.dp, cs.outline, RoundedCornerShape(12.dp))
                             .clickable(onClick = onDismiss)
@@ -264,7 +266,7 @@ fun FirstRunTipsOverlay(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(cs.primary)
                             .clickable {

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -1095,7 +1096,7 @@ private fun WebVectorInspector(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(pal.ink)
             .clickable { vm.openSheet(SheetTab.MOTION) }
@@ -1309,7 +1310,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.card)
                         .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1320,7 +1321,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.card)
                         .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1333,7 +1334,7 @@ private fun WebLayerInspector(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(pal.ink)
                         .clickable { vm.fitBlockToBoard(node.id, fill = true) }
@@ -1348,7 +1349,7 @@ private fun WebLayerInspector(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.card)
                             .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -1359,7 +1360,7 @@ private fun WebLayerInspector(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(pal.ink)
                             .clickable { vm.fitBlockToBoard(node.id, fill = true) }
@@ -1863,7 +1864,7 @@ private fun WebLayerInspector(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(pal.card)
                 .border(1.dp, pal.line, RoundedCornerShape(12.dp))
@@ -1876,7 +1877,7 @@ private fun WebLayerInspector(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(pal.ink)
                 .clickable { vm.openSheet(SheetTab.MOTION) }
@@ -2518,7 +2519,7 @@ internal fun WebExportTab(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(rowShape)
                                 .background(if (on) pal.ink.copy(alpha = 0.08f) else Color.Transparent)
                                 .border(1.dp, if (on) pal.ink else Color.Transparent, rowShape)
@@ -2583,7 +2584,7 @@ internal fun WebExportTab(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(shape)
                                     .background(if (active) pal.ink else pal.card)
                                     .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2606,7 +2607,7 @@ internal fun WebExportTab(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(shape)
                                     .background(if (active) pal.ink else pal.card)
                                     .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2635,7 +2636,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2673,7 +2674,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2695,7 +2696,7 @@ internal fun WebExportTab(
                     Box(
                         modifier = Modifier
                             .weight(1.2f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(hudShape)
                             .background(if (includePosterHud) pal.ink else pal.card)
                             .border(1.dp, if (includePosterHud) Color.Transparent else pal.line, hudShape)
@@ -2735,7 +2736,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2756,7 +2757,7 @@ internal fun WebExportTab(
                     Box(
                         modifier = Modifier
                             .weight(1.5f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(bgShape)
                             .background(if (pngTransparent) pal.ink else pal.card)
                             .border(1.dp, if (pngTransparent) Color.Transparent else pal.line, bgShape)
@@ -2791,7 +2792,7 @@ internal fun WebExportTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(shape)
                                 .background(if (active) pal.ink else pal.card)
                                 .border(1.dp, if (active) Color.Transparent else pal.line, shape)
@@ -2899,7 +2900,7 @@ internal fun WebExportTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(pal.line.copy(alpha = 0.35f))
                         .clickable { vm.setExportIncludeCropMarks(!cropOn) }
@@ -2917,7 +2918,7 @@ internal fun WebExportTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (encodingMp4) pal.ink.copy(alpha = 0.55f) else pal.ink)
                     .clickable(enabled = !encodingMp4) {
@@ -2983,7 +2984,7 @@ internal fun WebExportTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 7.dp)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(pal.card)
                     .border(1.dp, pal.line, RoundedCornerShape(10.dp))
@@ -3298,7 +3299,7 @@ internal fun WebMotionTab(
                     val tcShape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(tcShape)
                             .background(if (state.showOnionSkin) cobalt.copy(alpha = 0.16f) else Color.Transparent)
                             .border(1.dp, if (state.showOnionSkin) cobalt else pal.line, tcShape)
@@ -3310,7 +3311,7 @@ internal fun WebMotionTab(
                     }
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(tcShape)
                             .background(if (state.showMotionPaths) cobalt.copy(alpha = 0.16f) else Color.Transparent)
                             .border(1.dp, if (state.showMotionPaths) cobalt else pal.line, tcShape)
@@ -3813,7 +3814,7 @@ internal fun WebTimelineTab(
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(mockCobalt(pal))
                         .clickable { vm.togglePlayback() }
@@ -3835,7 +3836,7 @@ internal fun WebTimelineTab(
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (hasKeyAtPlayhead) Color(0x33EF4444) else pal.card)
                         .border(1.dp, if (hasKeyAtPlayhead) Color(0xFFEF4444) else pal.line, RoundedCornerShape(10.dp))
@@ -3906,7 +3907,7 @@ internal fun WebTimelineTab(
                             if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
                             val laneHasNow = track.times.any { abs(it - motion.currentTimeMs) < 35L }
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -3925,7 +3926,7 @@ internal fun WebTimelineTab(
                                         maxLines = 1
                                     )
                                 }
-                                BoxWithConstraints(Modifier.weight(1f).height(48.dp)) {
+                                BoxWithConstraints(Modifier.weight(1f).heightIn(min = 48.dp)) {
                                     val laneW = maxWidth
                                     Canvas(Modifier.fillMaxSize()) {
                                         for (i in 0..3) {
@@ -3940,7 +3941,7 @@ internal fun WebTimelineTab(
                                         Box(
                                             modifier = Modifier
                                                 .offset(x = laneW * (leftPct / 100f) - 24.dp, y = 0.dp)
-                                                .size(48.dp)
+                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                                 .clickable { vm.setTimelineScrub(ms) }
                                                 .semantics { contentDescription = "Seek ${track.label} keyframe at ${String.format(Locale.US, "%.2fs", ms / 1000f)}" }
                                                 .testTag("timeline_kf_${track.label}_${ms}_$i"),
@@ -3958,7 +3959,7 @@ internal fun WebTimelineTab(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             val prop = track.prop
@@ -5105,7 +5106,7 @@ private fun BooleanOpButtons(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(shape)
                     .background(if (on) mockCard2(pal) else pal.card)
                     .border(1.dp, if (on) mockLine2(pal) else pal.line, shape)

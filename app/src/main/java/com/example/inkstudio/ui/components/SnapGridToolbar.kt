@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -170,7 +171,7 @@ fun SnapGridToolbar(
                             )
                             IconButton(
                                 onClick = { expanded = false },
-                                modifier = Modifier.size(48.dp).testTag("snap_grid_close")
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("snap_grid_close")
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
@@ -297,7 +298,7 @@ fun SnapGridToolbar(
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onGridSizeChange(step)
@@ -382,7 +383,7 @@ fun SnapGridToolbar(
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             lastHapticSnap = px
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -549,7 +550,7 @@ fun SnapGridToolbar(
             // Collapsed 48dp trigger button matching EditorLayersChip
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -698,7 +699,7 @@ private fun LayoutGridSection(
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clickable(role = Role.Button) { onSelectLayoutGrid(g.id) }
                             .semantics {
                                 contentDescription = "${g.type.label} grid" + if (g.visible) "" else ", hidden"
@@ -1135,7 +1136,7 @@ private fun QuickToggleChip(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "$label ${if (active) "on" else "off"}" }
             .testTag(testTag),

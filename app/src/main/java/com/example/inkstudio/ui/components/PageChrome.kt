@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -192,7 +193,7 @@ private fun PageArrow(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -293,7 +294,7 @@ fun PageSheet(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -598,7 +599,7 @@ private fun Stepper(
         Text("$label ${Math.round(value)}", fontFamily = Mono, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = muted, maxLines = 1)
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -611,7 +612,7 @@ private fun Stepper(
         }
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null

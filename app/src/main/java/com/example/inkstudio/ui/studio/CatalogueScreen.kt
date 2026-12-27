@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -183,7 +184,7 @@ fun CatalogueScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("catalogue_back"),
@@ -218,7 +219,7 @@ fun CatalogueScreen(
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .clickable(onClick = onBack)
                     .testTag("catalogue_close"),
@@ -276,7 +277,7 @@ fun CatalogueScreen(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable(enabled = !selected) { if (tab == null) onBack() else onOpenSheet(tab) },
                     contentAlignment = Alignment.Center
                 ) {
@@ -319,7 +320,7 @@ fun CatalogueScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 item {
-                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                         MockupPill(
                             label = "Ink Studio",
                             selected = collectionFilter == null && state.catalogueBrandFilter == null,
@@ -333,7 +334,7 @@ fun CatalogueScreen(
                     }
                 }
                 item {
-                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                         MockupPill(
                             label = "Saved ${state.favoriteBlockIds.size}",
                             selected = collectionFilter == "saved",
@@ -347,7 +348,7 @@ fun CatalogueScreen(
                     }
                 }
                 item {
-                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                         MockupPill(
                             label = "Recent ${state.recentBlockIds.size}",
                             selected = collectionFilter == "recent",
@@ -361,7 +362,7 @@ fun CatalogueScreen(
                     }
                 }
                 items(BrandId.entries) { brand ->
-                    Box(modifier = Modifier.minimumInteractiveComponentSize().height(48.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                         MockupPill(
                             label = brand.displayName(),
                             selected = collectionFilter == null && state.catalogueBrandFilter == brand,
@@ -405,7 +406,7 @@ fun CatalogueScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(11.dp))
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(11.dp))
                     .padding(start = 12.dp, end = 4.dp),
@@ -447,7 +448,7 @@ fun CatalogueScreen(
                 if (state.catalogueSearch.isNotEmpty()) {
                     IconButton(
                         onClick = { onSearchChange("") },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
                             Icons.Rounded.Close,
@@ -684,7 +685,7 @@ private fun CatalogueCard(
                 onClick = onToggleFavorite,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("catalogue_fav_${item.id}")
             ) {
                 Box(
@@ -707,7 +708,7 @@ private fun CatalogueCard(
                 onClick = onEdit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("catalogue_bench_${item.id}")
             ) {
                 Box(

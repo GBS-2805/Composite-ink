@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -63,7 +64,7 @@ internal fun SheetChip(item: SheetChipItem, pal: WebSheetPalette, modifier: Modi
     }
     Row(
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .widthIn(min = 56.dp)
             .clip(shape)
             .background(if (on) pal.ink else pal.bg)

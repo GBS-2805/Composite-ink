@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -187,7 +188,7 @@ fun SceneStackSection(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         batchMode = !batchMode
@@ -219,7 +220,7 @@ fun SceneStackSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(surface2Color)
                 .border(1.dp, lineColor, RoundedCornerShape(12.dp))
@@ -251,7 +252,7 @@ fun SceneStackSection(
             if (searchQuery.isNotEmpty()) {
                 IconButton(
                     onClick = { searchQuery = "" },
-                    modifier = Modifier.size(48.dp).testTag("layers_search_clear")
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_search_clear")
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = mutedColor, modifier = Modifier.size(16.dp))
                 }
@@ -270,7 +271,7 @@ fun SceneStackSection(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             activeFilter = f
@@ -365,7 +366,7 @@ fun SceneStackSection(
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clickable {
                             batchIds = if (batchIds.size == filteredNodes.size && filteredNodes.isNotEmpty()) {
                                 emptySet()
@@ -394,7 +395,7 @@ fun SceneStackSection(
                             }
                         },
                         enabled = batchIds.isNotEmpty(),
-                        modifier = Modifier.size(48.dp).testTag("layers_batch_visibility")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_visibility")
                     ) {
                         Icon(
                             if (allSelectedHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
@@ -411,7 +412,7 @@ fun SceneStackSection(
                             }
                         },
                         enabled = batchIds.isNotEmpty(),
-                        modifier = Modifier.size(48.dp).testTag("layers_batch_lock")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_lock")
                     ) {
                         Icon(
                             if (allSelectedLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
@@ -425,7 +426,7 @@ fun SceneStackSection(
                             if (batchIds.isNotEmpty()) confirmBatchDelete = true
                         },
                         enabled = batchIds.isNotEmpty(),
-                        modifier = Modifier.size(48.dp).testTag("layers_batch_delete")
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_delete")
                     ) {
                         Icon(
                             Icons.Rounded.DeleteOutline,
@@ -504,7 +505,7 @@ fun SceneStackSection(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         batchIds = if (allSel) batchIds - memberIds else batchIds + memberIds
                                     },
-                                    modifier = Modifier.size(48.dp).testTag("layer_group_check_${groupRow.id}")
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layer_group_check_${groupRow.id}")
                                 ) {
                                     Icon(
                                         if (allSel) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
@@ -516,7 +517,7 @@ fun SceneStackSection(
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             vm.toggleGroupCollapsed(groupRow.id)
@@ -722,7 +723,7 @@ fun SceneStackSection(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     batchIds = if (node.id in batchIds) batchIds - node.id else batchIds + node.id
                                 },
-                                modifier = Modifier.size(48.dp).testTag("layer_check_${node.id}")
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layer_check_${node.id}")
                             ) {
                                 Icon(
                                     if (node.id in batchIds) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
@@ -831,7 +832,7 @@ fun SceneStackSection(
                             // G3: grip on the right. Hold it, then drag the row up or down.
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .alpha(if (canDragReorder) 1f else 0.25f)
                                     .onGloballyPositioned { dragHandleTop = it.positionInRoot().y }
                                     .pointerInput(node.id, canDragReorder) {
@@ -1017,7 +1018,7 @@ private fun LayerIconAction(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
             .testTag(tag),

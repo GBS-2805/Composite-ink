@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -207,7 +209,7 @@ fun OnCanvasNudgePad(
                         preferredCorner = activeCorner.flipHorizontal()
                     },
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(card)
                         .testTag("nudge_pad_flip")
@@ -217,7 +219,7 @@ fun OnCanvasNudgePad(
                 IconButton(
                     onClick = onClose,
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(card)
                         .testTag("nudge_pad_close")
@@ -253,7 +255,7 @@ fun OnCanvasNudgePad(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(accent.copy(alpha = 0.16f))
                         .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
@@ -316,7 +318,7 @@ fun OnCanvasNudgePad(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(accent)
                         .clickable {
@@ -345,7 +347,7 @@ fun OnCanvasNudgePad(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(card)
                             .border(1.dp, line, RoundedCornerShape(14.dp))
@@ -392,7 +394,7 @@ private fun NudgeArrowButton(
 
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(14.dp))

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -434,7 +435,7 @@ fun WebStudioPhoneSheet(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable {
                             if (kitDetail != null) kitDetail = null
@@ -502,7 +503,7 @@ fun WebStudioPhoneSheet(
                     Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 vm.clearAtomPick()
                                 vm.exitAtomMode()
@@ -534,7 +535,7 @@ fun WebStudioPhoneSheet(
                 // I4: open or close the "Find a control" search view.
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable {
                             findOpen = !findOpen
@@ -562,7 +563,7 @@ fun WebStudioPhoneSheet(
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable { vm.openSheet(null) }
                         .semantics { contentDescription = "Close sheet" }
@@ -756,7 +757,7 @@ fun WebStudioPhoneSheet(
                                     val on = tab == activeTab || (tab == SheetTab.KITS && activeTab == SheetTab.BLOCKS)
                                     Box(
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .clickable { vm.openSheet(tab) }
                                             .semantics { selected = on }
                                             .testTag("sheet_subtab_${tab.name.lowercase(Locale.US)}"),
