@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -870,6 +871,10 @@ fun WebStudioPhoneSheet(
         }
 
         // .ns-foot: absolute left/right 16px bottom 24px, mono 6.2px.
+        // Narrow phones (< 420 dp): tighter mono so both hints fit on one line with a gap.
+        val compactFoot = LocalConfiguration.current.screenWidthDp < 420
+        val footSize = if (compactFoot) 10.sp else 11.sp
+        val footTrack = if (compactFoot) 0.24.sp else 0.62.sp
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -886,17 +891,18 @@ fun WebStudioPhoneSheet(
                 Text(
                     text = meta.footL,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    letterSpacing = 0.62.sp,
+                    fontSize = footSize,
+                    letterSpacing = footTrack,
                     color = pal.muted,
                     maxLines = 1
                 )
             }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = meta.footR,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                letterSpacing = 0.62.sp,
+                fontSize = footSize,
+                letterSpacing = footTrack,
                 color = pal.muted,
                 maxLines = 1
             )
