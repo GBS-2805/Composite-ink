@@ -20,33 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.Circle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CropSquare
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.Gesture
-import androidx.compose.material.icons.rounded.Hexagon
-import androidx.compose.material.icons.rounded.HorizontalRule
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.SmartButton
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +47,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -100,6 +73,7 @@ import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.model.LayerTarget
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -228,7 +202,7 @@ fun SceneStackSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = mutedColor, modifier = Modifier.size(18.dp))
+            DottedIcon(name = "search", modifier = Modifier.size(18.dp), tint = mutedColor)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 BasicTextField(
                     value = searchQuery,
@@ -254,7 +228,7 @@ fun SceneStackSection(
                     onClick = { searchQuery = "" },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_search_clear")
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = mutedColor, modifier = Modifier.size(16.dp))
+                    DottedIcon(name = "close", contentDescription = "Clear search", tint = mutedColor, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -322,7 +296,7 @@ fun SceneStackSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                     ) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, tint = ink2Color, modifier = Modifier.size(16.dp))
+                        DottedIcon(name = "eye", modifier = Modifier.size(18.dp), tint = ink2Color)
                         Text("Show $hiddenCount hidden", fontFamily = Mono, fontSize = 10.sp, color = inkColor, maxLines = 1)
                     }
                 }
@@ -343,7 +317,7 @@ fun SceneStackSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                     ) {
-                        Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                        DottedIcon(name = "unlock", modifier = Modifier.size(18.dp), tint = accentColor)
                         Text("Unlock $lockedCount", fontFamily = Mono, fontSize = 10.sp, color = inkColor, maxLines = 1)
                     }
                 }
@@ -397,8 +371,8 @@ fun SceneStackSection(
                         enabled = batchIds.isNotEmpty(),
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_visibility")
                     ) {
-                        Icon(
-                            if (allSelectedHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                        DottedIcon(
+                            name = if (allSelectedHidden) "eye" else "eye-off",
                             contentDescription = if (allSelectedHidden) "Show selected layers" else "Hide selected layers",
                             tint = if (batchIds.isNotEmpty()) inkColor else mutedColor,
                             modifier = Modifier.size(18.dp)
@@ -414,8 +388,8 @@ fun SceneStackSection(
                         enabled = batchIds.isNotEmpty(),
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_lock")
                     ) {
-                        Icon(
-                            if (allSelectedLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                        DottedIcon(
+                            name = if (allSelectedLocked) "unlock" else "lock",
                             contentDescription = if (allSelectedLocked) "Unlock selected layers" else "Lock selected layers",
                             tint = if (batchIds.isNotEmpty()) inkColor else mutedColor,
                             modifier = Modifier.size(18.dp)
@@ -428,8 +402,8 @@ fun SceneStackSection(
                         enabled = batchIds.isNotEmpty(),
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layers_batch_delete")
                     ) {
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
+                        DottedIcon(
+                            name = "trash",
                             contentDescription = "Delete selected layers",
                             tint = if (batchIds.isNotEmpty()) Color(0xFFDC2626) else mutedColor,
                             modifier = Modifier.size(19.dp)
@@ -507,8 +481,8 @@ fun SceneStackSection(
                                     },
                                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layer_group_check_${groupRow.id}")
                                 ) {
-                                    Icon(
-                                        if (allSel) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                    DottedIcon(
+                                        name = if (allSel) "checkbox" else "checkbox-empty",
                                         contentDescription = if (allSel) "Deselect ${groupRow.name}" else "Select ${groupRow.name}",
                                         tint = if (allSel) accentColor else mutedColor,
                                         modifier = Modifier.size(20.dp)
@@ -528,9 +502,8 @@ fun SceneStackSection(
                                         .testTag("layer_group_toggle_${groupRow.id}"),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = if (row.collapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ExpandMore,
-                                        contentDescription = null,
+                                    DottedIcon(
+                                        name = if (row.collapsed) "chevron" else "chevron-down",
                                         tint = ink2Color,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -548,11 +521,10 @@ fun SceneStackSection(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (row.collapsed) Icons.Rounded.Folder else Icons.Rounded.FolderOpen,
-                                    contentDescription = null,
+                                DottedIcon(
+                                    name = if (row.collapsed) "folder" else "folder-open",
                                     tint = if (allSel || someSel) accentColor else ink2Color,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                             Column(
@@ -621,7 +593,7 @@ fun SceneStackSection(
                                 }
                                 // Phase H3: the group lock applies to the whole group (every child).
                                 LayerIconAction(
-                                    icon = if (allLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    icon = if (allLocked) "lock" else "unlock",
                                     contentDescription = if (allLocked) "Unlock ${groupRow.name}" else "Lock ${groupRow.name}",
                                     tint = if (allLocked) accentColor else ink2Color,
                                     bg = surface2Color,
@@ -633,7 +605,7 @@ fun SceneStackSection(
                                     }
                                 )
                                 LayerIconAction(
-                                    icon = if (allHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    icon = if (allHidden) "eye-off" else "eye",
                                     contentDescription = if (allHidden) "Show ${groupRow.name}" else "Hide ${groupRow.name}",
                                     tint = if (allHidden) mutedColor else ink2Color,
                                     bg = surface2Color,
@@ -725,8 +697,8 @@ fun SceneStackSection(
                                 },
                                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("layer_check_${node.id}")
                             ) {
-                                Icon(
-                                    if (node.id in batchIds) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                DottedIcon(
+                                    name = if (node.id in batchIds) "checkbox" else "checkbox-empty",
                                     contentDescription = if (node.id in batchIds) "Deselect ${node.name}" else "Select ${node.name}",
                                     tint = if (node.id in batchIds) accentColor else mutedColor,
                                     modifier = Modifier.size(20.dp)
@@ -747,11 +719,10 @@ fun SceneStackSection(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = layerTypeIcon(node),
-                                contentDescription = null,
+                            DottedIcon(
+                                name = layerTypeIcon(node),
                                 tint = if (isSel || isDragging) accentColor else ink2Color,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -805,7 +776,7 @@ fun SceneStackSection(
                         }
 
                         LayerIconAction(
-                            icon = if (node.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            icon = if (node.visible) "eye" else "eye-off",
                             contentDescription = if (node.visible) "Hide ${node.name}" else "Show ${node.name}",
                             tint = if (node.visible) ink2Color else mutedColor,
                             bg = surface2Color,
@@ -817,7 +788,7 @@ fun SceneStackSection(
                             }
                         )
                         LayerIconAction(
-                            icon = if (node.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            icon = if (node.locked) "lock" else "unlock",
                             contentDescription = if (node.locked) "Unlock ${node.name}" else "Lock ${node.name}",
                             tint = if (node.locked) accentColor else ink2Color,
                             bg = surface2Color,
@@ -918,9 +889,8 @@ fun SceneStackSection(
                                     .testTag("layer_drag_${node.id}"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    Icons.Rounded.DragIndicator,
-                                    contentDescription = null,
+                                DottedIcon(
+                                    name = "grip",
                                     tint = if (isDragging) accentColor else ink2Color,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -988,27 +958,27 @@ fun SceneStackSection(
 }
 
 /** Type glyph for a layer row (mockup 22): text, block, image or shape. */
-private fun layerTypeIcon(node: SceneNode): ImageVector = when {
-    node.benchoBlock != null || !node.htmlBlockId.isNullOrBlank() -> Icons.Rounded.SmartButton
+private fun layerTypeIcon(node: SceneNode): String = when {
+    node.benchoBlock != null || !node.htmlBlockId.isNullOrBlank() -> "card"
     else -> when (node.type) {
-        com.example.inkstudio.model.NodeType.TEXT -> Icons.Rounded.TextFields
-        com.example.inkstudio.model.NodeType.CARD -> Icons.Rounded.SmartButton
-        com.example.inkstudio.model.NodeType.COMPONENT -> Icons.Rounded.SmartButton
-        com.example.inkstudio.model.NodeType.IMAGE -> Icons.Rounded.Image
-        com.example.inkstudio.model.NodeType.ELLIPSE -> Icons.Rounded.Circle
-        com.example.inkstudio.model.NodeType.STAR -> Icons.Rounded.Star
-        com.example.inkstudio.model.NodeType.LINE -> Icons.Rounded.HorizontalRule
-        com.example.inkstudio.model.NodeType.POLYGON -> Icons.Rounded.Hexagon
-        com.example.inkstudio.model.NodeType.BLOB -> Icons.Rounded.BlurOn
-        com.example.inkstudio.model.NodeType.PATH -> Icons.Rounded.Gesture
-        else -> Icons.Rounded.CropSquare
+        com.example.inkstudio.model.NodeType.TEXT -> "text"
+        com.example.inkstudio.model.NodeType.CARD -> "card"
+        com.example.inkstudio.model.NodeType.COMPONENT -> "card"
+        com.example.inkstudio.model.NodeType.IMAGE -> "image"
+        com.example.inkstudio.model.NodeType.ELLIPSE -> "ellipse"
+        com.example.inkstudio.model.NodeType.STAR -> "star"
+        com.example.inkstudio.model.NodeType.LINE -> "line"
+        com.example.inkstudio.model.NodeType.POLYGON -> "polygon"
+        com.example.inkstudio.model.NodeType.BLOB -> "blob"
+        com.example.inkstudio.model.NodeType.PATH -> "path"
+        else -> "frame"
     }
 }
 
 /** 32 dp eye / lock button drawn inside a 48 dp touch target (mockup 22 + 48 dp rule). */
 @Composable
 private fun LayerIconAction(
-    icon: ImageVector,
+    icon: String,
     contentDescription: String,
     tint: Color,
     bg: Color,
@@ -1032,7 +1002,7 @@ private fun LayerIconAction(
                 .border(1.dp, border, RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = tint)
         }
     }
 }

@@ -46,7 +46,14 @@ Seventeen more cover the sheet bodies, in-sheet dropdowns and the selection bar:
 `align-left`, `align-right`, `align-center-x`, `align-top`, `align-bottom`, `align-center-y`,
 `swap` (Match W) and `swap-v` (Match H).
 
-All 59 icons use the same 9 × 9 grid and appear in the icon overview sheets.
+Twenty-nine more cover Motion Lab's core surfaces: the timeline and motion panel (`play`, `pause`,
+`chevron-down`, `chevron-up`, `minus`, `arrow-up`, `arrow-down`, `lock`, `unlock`, `group`,
+`distribute-h`, `distribute-v`, `repeat`, `diamond` for keyframes), the layers panel (`eye-off`,
+`checkbox`, `checkbox-empty`, `folder`, `folder-open`, `grip` for the drag handle, plus the layer
+type glyphs `card`, `image`, `ellipse`, `line`, `polygon`, `blob`, `path`, `frame`), and the canvas
+long-press menu (`wrap`).
+
+All 88 icons use the same 9 × 9 grid and appear in the icon overview sheets.
 
 ## The look changes
 
@@ -56,7 +63,7 @@ All 59 icons use the same 9 × 9 grid and appear in the icon overview sheets.
   Every icon is round dots only — no strokes, no thin lines, no fills.
 - Same 24 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
   its 44 dp area (the family strip draws the 44 dp target ring around each icon).
-- 59 icons are defined in `icons.py` (dotted family) plus the current line family for the
+- 88 icons are defined in `icons.py` (dotted family) plus the current line family for the
   "before" column. Shapes are either hand dot patterns or a shape mask rasterised onto the grid.
   `gen_kotlin.py` turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
 

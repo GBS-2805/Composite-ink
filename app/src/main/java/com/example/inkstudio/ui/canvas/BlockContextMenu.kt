@@ -17,14 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.WrapText
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import kotlin.math.roundToInt
 
@@ -113,7 +105,7 @@ fun BlockContextMenu(
             modifier = Modifier
                 .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
                 .size(width = with(density) { widthPx.toDp() }, height = with(density) { cardHeightPx.toDp() })
-                .shadow(14.dp, cardShape)
+                .shadow(6.dp, cardShape)
                 .clip(cardShape)
                 .background(cardBg)
                 .border(1.dp, cardLine, cardShape)
@@ -129,7 +121,7 @@ fun BlockContextMenu(
             ) {
                 ContextChip(
                     label = "Edit",
-                    icon = Icons.Rounded.Edit,
+                    icon = "pencil",
                     description = "Edit $nodeName",
                     tag = "ctx_chip_edit",
                     bg = cream,
@@ -140,7 +132,7 @@ fun BlockContextMenu(
                 )
                 ContextChip(
                     label = "Duplicate",
-                    icon = Icons.Rounded.ContentCopy,
+                    icon = "copy",
                     description = "Duplicate $nodeName",
                     tag = "ctx_chip_duplicate",
                     bg = chipBg,
@@ -151,7 +143,7 @@ fun BlockContextMenu(
                 )
                 ContextChip(
                     label = "Link",
-                    icon = Icons.Rounded.Link,
+                    icon = "link",
                     description = "Link $nodeName",
                     tag = "ctx_chip_link",
                     bg = chipBg,
@@ -169,7 +161,7 @@ fun BlockContextMenu(
             ) {
                 ContextChip(
                     label = "Wrap",
-                    icon = Icons.Rounded.WrapText,
+                    icon = "wrap",
                     description = "Wrap $nodeName",
                     tag = "ctx_chip_wrap",
                     bg = chipBg,
@@ -181,7 +173,7 @@ fun BlockContextMenu(
                 )
                 ContextChip(
                     label = "Delete",
-                    icon = Icons.Rounded.DeleteOutline,
+                    icon = "trash",
                     description = "Delete $nodeName",
                     tag = "ctx_chip_delete",
                     bg = chipBg,
@@ -192,7 +184,7 @@ fun BlockContextMenu(
                 )
                 ContextChip(
                     label = "More",
-                    icon = Icons.Rounded.MoreHoriz,
+                    icon = "more",
                     description = "More actions for $nodeName",
                     tag = "ctx_chip_more",
                     bg = chipBg,
@@ -237,7 +229,7 @@ internal fun blockContextMenuPlacement(
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.ContextChip(
     label: String,
-    icon: ImageVector,
+    icon: String,
     description: String,
     tag: String,
     bg: Color,
@@ -259,15 +251,15 @@ private fun androidx.compose.foundation.layout.RowScope.ContextChip(
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .testTag(tag)
             .semantics { contentDescription = description }
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
-                    Text(
+        DottedIcon(name = icon, modifier = Modifier.size(16.dp), tint = fg)
+        Text(
             text = label,
             fontFamily = Jakarta,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = fg,
