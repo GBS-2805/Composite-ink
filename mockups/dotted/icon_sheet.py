@@ -48,6 +48,8 @@ NAV = [
     ("wrap", "Wrap"),
     # main canvas: artboard switcher, grid toolbar, nudge pad
     ("arrow-left", "Left"), ("arrow-right", "Right"), ("straighten", "Guides"),
+    # top bar, explore and trace chrome
+    ("share", "Share"), ("code", "Code"), ("arrow-up-right", "Open"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),

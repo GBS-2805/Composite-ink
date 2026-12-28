@@ -24,9 +24,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,6 +57,7 @@ import com.example.inkstudio.ui.canvas.coachCardPlacement
 import com.example.inkstudio.ui.canvas.coachNextLabel
 import com.example.inkstudio.ui.canvas.coachPillRect
 import com.example.inkstudio.ui.canvas.coachStepLabel
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 
 private data class CoachStep(
@@ -210,8 +208,8 @@ fun FirstRunTipsOverlay(
                         onClick = onDismiss,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("tips_close_button")
                     ) {
-                        Icon(
-                            Icons.Rounded.Close,
+                        DottedIcon(
+                            name = "close",
                             contentDescription = "Dismiss tips",
                             tint = cs.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)

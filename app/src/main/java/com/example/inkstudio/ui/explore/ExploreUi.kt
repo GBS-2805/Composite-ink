@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +47,7 @@ import com.example.inkstudio.data.ExploreFetch
 import com.example.inkstudio.engine.TraceColours
 import com.example.inkstudio.engine.TracedLayer
 import com.example.inkstudio.engine.TracedPath
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.StudioColors
@@ -71,7 +70,7 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 /** 48 dp round outline button used in the Explore headers. */
 @Composable
 fun ExploreRoundButton(
-    icon: ImageVector,
+    icon: String,
     desc: String,
     tag: String,
     onClick: () -> Unit
@@ -91,7 +90,7 @@ fun ExploreRoundButton(
                 .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = desc, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+            DottedIcon(name = icon, contentDescription = desc, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -116,7 +115,7 @@ fun ExploreHeader(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ExploreRoundButton(
-            icon = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
+            icon = "back",
             desc = "Back",
             tag = backTag,
             onClick = onBack

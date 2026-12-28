@@ -34,14 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowOutward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,6 +63,7 @@ import com.example.inkstudio.data.ExploreSources
 import com.example.inkstudio.data.SavedAsset
 import com.example.inkstudio.data.SavedAssetRules
 import com.example.inkstudio.engine.TraceColours
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.Mono
@@ -150,7 +145,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
         ExploreHeader(title = "Explore", meta = meta, backTag = "explore_back", onBack = onBack, testTag = "explore_header") {
             Box {
                 ExploreRoundButton(
-                    icon = Icons.Rounded.MoreHoriz,
+                    icon = "more",
                     desc = "Explore options",
                     tag = "explore_more",
                     onClick = { vm.setExploreMenu(true) }
@@ -185,7 +180,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
                 .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            DottedIcon(name = "search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Box(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 if (query.isEmpty()) {
                     Text(
@@ -208,7 +203,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
                     onClick = { vm.setExploreQuery("") },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("explore_search_clear")
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DottedIcon(name = "close", contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -510,7 +505,7 @@ private fun SavedAssetDetail(state: StudioUiState, vm: StudioViewModel, asset: S
         ) {
             Box {
                 ExploreRoundButton(
-                    icon = Icons.Rounded.MoreHoriz,
+                    icon = "more",
                     desc = "Saved asset options",
                     tag = "saved_detail_more",
                     onClick = { vm.setExploreMenu(true) }
@@ -731,7 +726,7 @@ private fun SavedAssetDetail(state: StudioUiState, vm: StudioViewModel, asset: S
                         color = MaterialTheme.colorScheme.onSurface,
                         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                     )
-                    Icon(Icons.Rounded.ArrowOutward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(13.dp))
+                    DottedIcon(name = "arrow-up-right", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp))
                 }
             }
             // Actions: Add to canvas (accent) + Export SVG (outline).
