@@ -33,9 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +65,7 @@ import com.example.inkstudio.data.SavedAssetRules
 import com.example.inkstudio.engine.TraceColours
 import com.example.inkstudio.engine.TraceMode
 import com.example.inkstudio.engine.TraceSettings
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.Mono
@@ -117,7 +115,7 @@ fun TraceSheet(state: StudioUiState, vm: StudioViewModel) {
             testTag = "trace_header"
         ) {
             ExploreRoundButton(
-                icon = Icons.Rounded.Close,
+                icon = "close",
                 desc = "Close trace",
                 tag = "trace_close",
                 onClick = { if (!busy) vm.closeTraceSheet() }

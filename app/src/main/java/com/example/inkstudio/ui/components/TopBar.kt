@@ -24,27 +24,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -79,6 +63,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.sheets.BoardsSheetContent
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupSheetHandle
 import com.example.inkstudio.ui.theme.Mono
@@ -241,7 +226,7 @@ fun StudioTopBar(
                             onClick = onDeleteSelected,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("top_delete_button")
                         ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete selected", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
+                            DottedIcon(name = "trash", contentDescription = "Delete selected", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
                         }
                     }
 
@@ -256,7 +241,7 @@ fun StudioTopBar(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (compactTopBar) {
-                                Icon(Icons.Rounded.Dashboard, contentDescription = "Artboards", modifier = Modifier.size(18.dp))
+                                DottedIcon(name = "frame", contentDescription = "Artboards", modifier = Modifier.size(18.dp))
                             } else {
                                 Text(
                                     text = state.artboard.name.take(9),
@@ -265,7 +250,7 @@ fun StudioTopBar(
                                     maxLines = 1
                                 )
                             }
-                            Icon(Icons.Rounded.ExpandMore, contentDescription = "Artboards", modifier = Modifier.size(15.dp))
+                            DottedIcon(name = "chevron-down", contentDescription = "Artboards", modifier = Modifier.size(16.dp))
                         }
                     }
 
@@ -273,8 +258,8 @@ fun StudioTopBar(
                         onClick = { onToggleSheet(SheetTab.INSPECTOR) },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("top_inspector_button")
                     ) {
-                        Icon(
-                            Icons.Rounded.Tune,
+                        DottedIcon(
+                            name = "gear",
                             contentDescription = "Inspector",
                             tint = if (state.activeSheet == SheetTab.INSPECTOR) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(19.dp)
@@ -286,8 +271,8 @@ fun StudioTopBar(
                     onClick = onToggleTheme,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("top_theme_button")
                 ) {
-                    Icon(
-                        if (state.themeDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    DottedIcon(
+                        name = if (state.themeDark) "sun" else "moon",
                         contentDescription = "Toggle theme",
                         modifier = Modifier.size(18.dp)
                     )
@@ -299,7 +284,7 @@ fun StudioTopBar(
                             onClick = { showMoreMenu = true },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("top_more_button")
                         ) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "More tools", modifier = Modifier.size(19.dp))
+                            DottedIcon(name = "more", contentDescription = "More tools", modifier = Modifier.size(19.dp))
                         }
                         DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
                             DropdownMenuItem(
@@ -313,43 +298,43 @@ fun StudioTopBar(
                                 onClick = { showMoreMenu = false; onRedo() }
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Dashboard, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "frame", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Boards") },
                                 onClick = { showMoreMenu = false; showBoards = true },
                                 modifier = Modifier.testTag("top_menu_boards")
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "save", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Save project") },
                                 onClick = { showMoreMenu = false; onSave() },
                                 modifier = Modifier.testTag("top_menu_save")
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "download", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Export") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.EXPORT) },
                                 modifier = Modifier.testTag("top_menu_export")
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "share", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Share board") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.SHARE) },
                                 modifier = Modifier.testTag("top_menu_share")
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Code, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "code", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Share code") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) },
                                 modifier = Modifier.testTag("top_menu_share_code")
                             )
                             HorizontalDivider()
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "layers", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Layers (${state.nodes.size})") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.LAYERS) }
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Animation, contentDescription = null) },
+                                leadingIcon = { DottedIcon(name = "motion", modifier = Modifier.size(20.dp)) },
                                 text = { Text("Motion Studio") },
                                 onClick = { showMoreMenu = false; onToggleSheet(SheetTab.MOTION) }
                             )
@@ -551,8 +536,8 @@ private fun MockupCanvasTopBar(
                     .testTag("top_theme_button"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    if (state.themeDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                DottedIcon(
+                    name = if (state.themeDark) "sun" else "moon",
                     contentDescription = "Toggle theme",
                     tint = ink,
                     modifier = Modifier.size(18.dp)
@@ -752,8 +737,8 @@ fun ArtboardsSheetContent(
                         }
                     }
                     if (active) {
-                        Icon(
-                            Icons.Rounded.Check,
+                        DottedIcon(
+                            name = "check",
                             contentDescription = "Active artboard",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -763,8 +748,8 @@ fun ArtboardsSheetContent(
                         onClick = { onDeleteArtboard(board.id) },
                         enabled = state.artboards.size > 1
                     ) {
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
+                        DottedIcon(
+                            name = "trash",
                             contentDescription = "Delete ${board.name}",
                             tint = if (state.artboards.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(18.dp)

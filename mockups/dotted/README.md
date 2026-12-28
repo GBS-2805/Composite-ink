@@ -57,7 +57,10 @@ Three more finish the main canvas: the artboard switcher (`plus`, `play`), the s
 toolbar (`close`, `grid`, `straighten` for guides) and the on-canvas nudge pad (`arrow-left`,
 `arrow-right`, plus the earlier `arrow-up`, `arrow-down`, `swap`, `close`, `focus` and `layers`).
 
-All 91 icons use the same 9 × 9 grid and appear in the icon overview sheets.
+Three more cover the top bar, Explore and Trace chrome: `share` and `code` for the top bar More
+menu, and `arrow-up-right` for the Explore "Museum record" link.
+
+All 94 icons use the same 9 × 9 grid and appear in the icon overview sheets.
 
 ## The look changes
 
@@ -67,7 +70,7 @@ All 91 icons use the same 9 × 9 grid and appear in the icon overview sheets.
   Every icon is round dots only — no strokes, no thin lines, no fills.
 - Same 24 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
   its 44 dp area (the family strip draws the 44 dp target ring around each icon).
-- 91 icons are defined in `icons.py` (dotted family) plus the current line family for the
+- 94 icons are defined in `icons.py` (dotted family) plus the current line family for the
   "before" column. Shapes are either hand dot patterns or a shape mask rasterised onto the grid.
   `gen_kotlin.py` turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
 
