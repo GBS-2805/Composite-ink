@@ -100,6 +100,28 @@ class BlockTouchTest {
     }
 
     @Test
+    fun hiddenMoveGripDoesNotTakeTouchesWhileNudgePadIsOpen() {
+        val n = liveNode()
+        // With the nudge pad open the grip pill is hidden; its spot must not start a grip move.
+        val grip = screen(140f, 38f)
+        assertEquals(
+            LiveBlockChrome.NONE,
+            liveBlockChromeHit(n, grip.first, grip.second, viewport, board, cw, ch, gripEnabled = false)
+        )
+        // The rest of the live block chrome still responds.
+        val band = screen(30f, 160f)
+        assertEquals(
+            LiveBlockChrome.MOVE_BAND,
+            liveBlockChromeHit(n, band.first, band.second, viewport, board, cw, ch, gripEnabled = false)
+        )
+        val corner = screen(40f, 100f)
+        assertEquals(
+            LiveBlockChrome.RESIZE,
+            liveBlockChromeHit(n, corner.first, corner.second, viewport, board, cw, ch, gripEnabled = false)
+        )
+    }
+
+    @Test
     fun defaultDropGeometryIsUnchangedWithoutArtboard() {
         val node = HtmlBlockRules.buildHtmlBlockNode(
             "rec", "Block", "ab", HtmlBlockDropZone(140f, 160f, HtmlBlockBounds(0f, 0f, 400f, 600f)),
