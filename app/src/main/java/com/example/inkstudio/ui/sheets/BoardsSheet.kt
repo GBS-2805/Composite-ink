@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.inkstudio.data.BoardCloud
@@ -251,11 +253,10 @@ fun BoardsSheetContent(
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Add,
-                        contentDescription = null,
+                    DottedIcon(
+                        name = "plus",
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 Column {
@@ -294,9 +295,8 @@ fun BoardsSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = null,
+                    DottedIcon(
+                        name = "download",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
@@ -321,9 +321,8 @@ fun BoardsSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Rounded.FileOpen,
-                        contentDescription = null,
+                    DottedIcon(
+                        name = "upload",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
@@ -350,9 +349,8 @@ fun BoardsSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Rounded.Link,
-                    contentDescription = null,
+                DottedIcon(
+                    name = "link",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
@@ -648,8 +646,8 @@ private fun BoardRow(
                     .border(2.dp, MaterialTheme.colorScheme.tertiary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                DottedIcon(
+                    name = if (dark) "sun" else "moon",
                     contentDescription = if (dark) "Switch to light theme" else "Switch to dark theme",
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(16.dp)
@@ -662,39 +660,47 @@ private fun BoardRow(
                 onClick = onMenu,
                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("board_menu_${board.id}")
             ) {
-                Icon(
-                    Icons.Rounded.MoreVert,
+                DottedIcon(
+                    name = "more",
                     contentDescription = "Board options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = onDismissMenu) {
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = onDismissMenu,
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 2.dp,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
                 DropdownMenuItem(
-                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                    leadingIcon = { DottedIcon(name = "pencil", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Rename", fontSize = 14.sp) },
                     onClick = onRename,
-                    modifier = Modifier.testTag("board_rename")
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("board_rename")
                 )
                 DropdownMenuItem(
-                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                    leadingIcon = { DottedIcon(name = "copy", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Duplicate", fontSize = 14.sp) },
                     onClick = onDuplicate,
-                    modifier = Modifier.testTag("board_duplicate")
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("board_duplicate")
                 )
                 DropdownMenuItem(
-                    leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                    leadingIcon = { DottedIcon(name = "download", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Export JSON", fontSize = 14.sp) },
                     onClick = onExportJson,
-                    modifier = Modifier.testTag("board_export_json")
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("board_export_json")
                 )
                 DropdownMenuItem(
                     leadingIcon = {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        DottedIcon(name = "trash", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     },
                     text = { Text("Delete", color = MaterialTheme.colorScheme.error, fontSize = 14.sp) },
                     onClick = onDelete,
-                    modifier = Modifier.testTag("board_delete")
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("board_delete")
                 )
             }
         }

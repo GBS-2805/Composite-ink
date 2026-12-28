@@ -1,5 +1,6 @@
 package com.example.inkstudio.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -286,7 +287,7 @@ fun SelectionActionBar(
     /** B9: right-hand layout puts the Edit pill at the right end of the Smart 3 bar. */
     editOnRight: Boolean = false,
     smartSecondLabel: String? = null,
-    smartSecondIcon: ImageVector? = null,
+    smartSecondIcon: String? = null,
     onSmartSecond: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -310,7 +311,7 @@ fun SelectionActionBar(
                 .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(surface.copy(alpha = 0.97f))
+                .background(surface)
                 .border(1.dp, line, RoundedCornerShape(26.dp))
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .testTag("selection_action_bar"),
@@ -331,7 +332,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                DottedIcon(name = "pencil", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Edit",
@@ -344,7 +345,7 @@ fun SelectionActionBar(
             }
             // 2. Type-specific second action (Blend / Photo), fallback Copy.
             val secondLabel = smartSecondLabel ?: "Copy"
-            val secondIcon = smartSecondIcon ?: Icons.Rounded.ContentCopy
+            val secondIcon = smartSecondIcon ?: "copy"
             val secondAction = onSmartSecond ?: onDuplicate
             val secondTag = if (onSmartSecond != null) "sel_action_smart" else "sel_action_duplicate"
             val secondDesc = if (onSmartSecond != null) "$secondLabel selection" else "Duplicate selection"
@@ -360,7 +361,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(secondIcon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+                DottedIcon(name = secondIcon, modifier = Modifier.size(16.dp), tint = ink)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = secondLabel,
@@ -384,7 +385,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = error, modifier = Modifier.size(16.dp))
+                DottedIcon(name = "trash", modifier = Modifier.size(16.dp), tint = error)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Delete",
@@ -406,12 +407,16 @@ fun SelectionActionBar(
                         .testTag("sel_action_more"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                    DottedIcon(name = "more", modifier = Modifier.size(18.dp), tint = ink)
                 }
                 DropdownMenu(
                     expanded = moreOpen,
                     onDismissRequest = { moreOpen = false },
                     containerColor = surface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 2.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, line),
                     modifier = Modifier.testTag("selection_more_menu")
                 ) {
                     if (liveBlockFit == "board" && onFitBlock != null) {
@@ -476,7 +481,7 @@ fun SelectionActionBar(
                 // Equal shares: every action stays on screen at any phone width (no cut Delete).
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(surface.copy(alpha = 0.97f))
+                .background(surface)
                 .border(1.dp, line, RoundedCornerShape(26.dp))
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .testTag("selection_action_bar"),
@@ -498,17 +503,17 @@ fun SelectionActionBar(
                 )
             }
             if (liveBlockFit == "board" && onFitBlock != null) {
-                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block to board", "sel_action_fit_board", ink, onFitBlock, modifier = Modifier.weight(1f))
+                SelectionActionItem("Fit", "fit", "Fit block to board", "sel_action_fit_board", ink, onFitBlock, modifier = Modifier.weight(1f))
             }
             if (liveBlockFit == "compact" && onFitBlock != null) {
-                SelectionActionItem("Fit", Icons.Rounded.FitScreen, "Fit block content", "sel_action_fit_content", ink, onFitBlock, modifier = Modifier.weight(1f))
+                SelectionActionItem("Fit", "fit", "Fit block content", "sel_action_fit_content", ink, onFitBlock, modifier = Modifier.weight(1f))
                 if (onFillBlock != null) {
-                    SelectionActionItem("Fill", Icons.Rounded.OpenInFull, "Fill board width", "sel_action_fill_width", ink, onFillBlock, modifier = Modifier.weight(1f))
+                    SelectionActionItem("Fill", "expand", "Fill board width", "sel_action_fill_width", ink, onFillBlock, modifier = Modifier.weight(1f))
                 }
             }
-            SelectionActionItem("Edit", Icons.Rounded.Edit, "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true, modifier = Modifier.weight(1f))
+            SelectionActionItem("Edit", "pencil", "Edit selection", "sel_action_edit", MaterialTheme.colorScheme.onPrimary, onEdit, edit = true, modifier = Modifier.weight(1f))
                 if (onOpenRepeat != null) {
-                    SelectionActionItem("Repeat", Icons.Rounded.GridView, "Step and repeat", "sel_action_repeat", ink, onOpenRepeat, modifier = Modifier.weight(1f))
+                    SelectionActionItem("Repeat", "grid", "Step and repeat", "sel_action_repeat", ink, onOpenRepeat, modifier = Modifier.weight(1f))
                 }
             if (onPickFill != null) {
                 val swatchHex = currentFillHex?.takeIf { it.startsWith("#") } ?: "#6366F1"
@@ -555,7 +560,7 @@ fun SelectionActionBar(
             if (onToggleNudgePad != null) {
                 SelectionActionItem(
                     label = "Nudge",
-                    icon = Icons.Rounded.OpenWith,
+                    icon = "move",
                     description = if (nudgePadActive) "Hide nudge pad" else "Show on-canvas nudge pad",
                     tag = "sel_action_nudge",
                     ink = if (nudgePadActive) MaterialTheme.colorScheme.onPrimary else ink,
@@ -564,14 +569,18 @@ fun SelectionActionBar(
                     modifier = Modifier.weight(1f)
                 )
             }
-            SelectionActionItem("Copy", Icons.Rounded.ContentCopy, "Duplicate selection", "sel_action_duplicate", ink, onDuplicate, modifier = Modifier.weight(1f))
-            SelectionActionItem("Delete", Icons.Rounded.DeleteOutline, "Delete selection", "sel_action_delete", error, onDelete, modifier = Modifier.weight(1f))
+            SelectionActionItem("Copy", "copy", "Duplicate selection", "sel_action_duplicate", ink, onDuplicate, modifier = Modifier.weight(1f))
+            SelectionActionItem("Delete", "trash", "Delete selection", "sel_action_delete", error, onDelete, modifier = Modifier.weight(1f))
             Box(modifier = Modifier.weight(1f)) {
-                SelectionActionItem("More", Icons.Rounded.MoreVert, "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth())
+                SelectionActionItem("More", "more", "More selection actions", "sel_action_more", ink, { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth())
                 DropdownMenu(
                     expanded = moreOpen,
                     onDismissRequest = { moreOpen = false },
                     containerColor = surface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 2.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, line),
                     modifier = Modifier.testTag("selection_more_menu")
                 ) {
                     val itemText: @Composable (String) -> Unit = { label ->
@@ -701,7 +710,7 @@ fun MultiSelectQuickEditBar(
             if (onOpenSpacing != null) {
                 SelectionActionItem(
                     label = "Space",
-                    icon = Icons.Rounded.Straighten,
+                    icon = "space",
                     description = "Even spacing of selected layers",
                     tag = "multi_sel_space",
                     ink = accent,
@@ -714,7 +723,7 @@ fun MultiSelectQuickEditBar(
             if (onOpenRepeat != null) {
                 SelectionActionItem(
                     label = "Repeat",
-                    icon = Icons.Rounded.GridView,
+                    icon = "grid",
                     description = "Step and repeat selected layers",
                     tag = "multi_sel_repeat",
                     ink = accent,
@@ -727,7 +736,7 @@ fun MultiSelectQuickEditBar(
             Box {
                 SelectionActionItem(
                     label = "Align",
-                    icon = Icons.Rounded.AlignHorizontalCenter,
+                    icon = "align-center-x",
                     description = "Align selected layers",
                     tag = "multi_sel_align",
                     ink = ink,
@@ -740,18 +749,22 @@ fun MultiSelectQuickEditBar(
                     expanded = alignMenuOpen,
                     onDismissRequest = { alignMenuOpen = false },
                     containerColor = surface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 2.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, line),
                     modifier = Modifier.testTag("multi_sel_align_menu")
                 ) {
                     listOf(
-                        Triple(com.example.inkstudio.model.AlignMode.LEFT, "Align left", Icons.Rounded.AlignHorizontalLeft),
-                        Triple(com.example.inkstudio.model.AlignMode.CENTER_X, "Center horizontal", Icons.Rounded.AlignHorizontalCenter),
-                        Triple(com.example.inkstudio.model.AlignMode.RIGHT, "Align right", Icons.Rounded.AlignHorizontalRight),
-                        Triple(com.example.inkstudio.model.AlignMode.TOP, "Align top", Icons.Rounded.AlignVerticalTop),
-                        Triple(com.example.inkstudio.model.AlignMode.CENTER_Y, "Center vertical", Icons.Rounded.AlignVerticalCenter),
-                        Triple(com.example.inkstudio.model.AlignMode.BOTTOM, "Align bottom", Icons.Rounded.AlignVerticalBottom)
+                        Triple(com.example.inkstudio.model.AlignMode.LEFT, "Align left", "align-left"),
+                        Triple(com.example.inkstudio.model.AlignMode.CENTER_X, "Center horizontal", "align-center-x"),
+                        Triple(com.example.inkstudio.model.AlignMode.RIGHT, "Align right", "align-right"),
+                        Triple(com.example.inkstudio.model.AlignMode.TOP, "Align top", "align-top"),
+                        Triple(com.example.inkstudio.model.AlignMode.CENTER_Y, "Center vertical", "align-center-y"),
+                        Triple(com.example.inkstudio.model.AlignMode.BOTTOM, "Align bottom", "align-bottom")
                     ).forEach { (mode, label, icon) ->
                         DropdownMenuItem(
-                            leadingIcon = { Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink) },
                             text = { Text(label, fontFamily = Jakarta, fontSize = 12.5.sp, color = ink) },
                             onClick = {
                                 alignMenuOpen = false
@@ -785,7 +798,7 @@ fun MultiSelectQuickEditBar(
             }
             SelectionActionItem(
                 label = "Match W",
-                icon = Icons.Rounded.SwapHoriz,
+                icon = "swap",
                 description = "Match widths",
                 tag = "multi_sel_match_w",
                 ink = ink,
@@ -796,7 +809,7 @@ fun MultiSelectQuickEditBar(
             )
             SelectionActionItem(
                 label = "Match H",
-                icon = Icons.Rounded.Height,
+                icon = "swap-v",
                 description = "Match heights",
                 tag = "multi_sel_match_h",
                 ink = ink,
@@ -809,7 +822,7 @@ fun MultiSelectQuickEditBar(
             if (onUnite != null) {
                 SelectionActionItem(
                     label = "Unite",
-                    icon = Icons.Rounded.Merge,
+                    icon = "link",
                     description = "Unite the 2 selected shapes into one path",
                     tag = "multi_sel_unite",
                     ink = accent,
@@ -822,7 +835,7 @@ fun MultiSelectQuickEditBar(
             if (canGroup) {
                 SelectionActionItem(
                     label = "Group",
-                    icon = Icons.Rounded.Workspaces,
+                    icon = "layers",
                     description = "Group selected layers",
                     tag = "multi_sel_group",
                     ink = accent,
@@ -839,7 +852,7 @@ fun MultiSelectQuickEditBar(
 @Composable
 private fun SelectionActionItem(
     label: String,
-    icon: ImageVector,
+    icon: String,
     description: String,
     tag: String,
     ink: Color,
@@ -858,7 +871,7 @@ private fun SelectionActionItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+        DottedIcon(name = icon, modifier = Modifier.size(16.dp), tint = ink)
         Spacer(Modifier.height(1.dp))
         Text(
             text = label,

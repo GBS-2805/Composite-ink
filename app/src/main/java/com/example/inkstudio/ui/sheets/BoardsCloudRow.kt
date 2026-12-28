@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.R
 import com.example.inkstudio.data.CloudSyncStatus
@@ -78,11 +79,10 @@ fun BoardsCloudRow(
                         color = MaterialTheme.colorScheme.primary
                     )
                 } else {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudQueue,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                    DottedIcon(
+                        name = "cloud",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -110,11 +110,7 @@ fun BoardsCloudRow(
         CloudSyncStatus.OFFLINE -> stringResource(R.string.cloud_status_offline)
         CloudSyncStatus.SIGNED_OUT -> stringResource(R.string.cloud_status_offline)
     }
-    val statusIcon = when (cloudState.status) {
-        CloudSyncStatus.SYNCING -> Icons.Rounded.CloudSync
-        CloudSyncStatus.SYNCED -> Icons.Rounded.CloudDone
-        CloudSyncStatus.OFFLINE, CloudSyncStatus.SIGNED_OUT -> Icons.Rounded.CloudOff
-    }
+    val statusIcon = "cloud"
     val statusTint = when (cloudState.status) {
         CloudSyncStatus.SYNCING, CloudSyncStatus.SYNCED -> MaterialTheme.colorScheme.primary
         CloudSyncStatus.OFFLINE, CloudSyncStatus.SIGNED_OUT -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -137,11 +133,10 @@ fun BoardsCloudRow(
                 .background(statusTint.copy(alpha = 0.14f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = statusIcon,
-                contentDescription = null,
-                tint = statusTint,
-                modifier = Modifier.size(18.dp)
+            DottedIcon(
+                name = statusIcon,
+                modifier = Modifier.size(18.dp),
+                tint = statusTint
             )
         }
         Column(
@@ -180,8 +175,8 @@ fun BoardsCloudRow(
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .testTag("cloud_sign_out_button")
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Logout,
+            DottedIcon(
+                name = "logout",
                 contentDescription = stringResource(R.string.cloud_sign_out_cd),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)

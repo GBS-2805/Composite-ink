@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Motion Lab — dotted icon overview sheet (mockup only).
 
-One sheet per theme: all 37 icons, CURRENT (line) next to DOTTED, at 58 px.
+One sheet per theme: all icons, CURRENT (line) next to DOTTED, at 58 px.
 Writes mockups/dotted/icon-sheet-dark.png and icon-sheet-light.png.
 
 Run:  python3 mockups/dotted/icon_sheet.py
@@ -27,6 +27,12 @@ NAV = [
     ("motion", "Motion"), ("trace", "Trace"), ("eye", "Eye"), ("spark", "Spark"),
     ("chevron", "Chevron"), ("zoom-in", "Zoom in"), ("zoom-out", "Zoom out"),
     ("focus", "Focus"), ("cloud", "Cloud"), ("gear", "Settings"),
+    ("copy", "Copy"), ("trash", "Trash"), ("expand", "Fill"), ("space", "Space"),
+    ("move", "Nudge"), ("star", "Star"), ("link", "Link"), ("logout", "Sign out"),
+    ("refresh", "Reset"), ("align-left", "Align left"), ("align-right", "Align right"),
+    ("align-center-x", "Align center"), ("align-top", "Align top"),
+    ("align-bottom", "Align bottom"), ("align-center-y", "Align middle"),
+    ("swap", "Match width"), ("swap-v", "Match height"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SheetTab
@@ -171,9 +172,8 @@ internal fun SheetFindView(
                 .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Rounded.Search,
-                contentDescription = null,
+            DottedIcon(
+                name = "search",
                 tint = pal.muted,
                 modifier = Modifier.size(18.dp)
             )
@@ -216,9 +216,8 @@ internal fun SheetFindView(
                         .testTag("sheet_find_clear"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = null,
+                    DottedIcon(
+                        name = "close",
                         tint = pal.muted,
                         modifier = Modifier.size(16.dp)
                     )
@@ -289,9 +288,8 @@ internal fun SheetFindView(
                                 .border(1.dp, pal.line, RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Rounded.Tune,
-                                contentDescription = null,
+                            DottedIcon(
+                                name = "gear",
                                 tint = pal.lav,
                                 modifier = Modifier.size(16.dp)
                             )

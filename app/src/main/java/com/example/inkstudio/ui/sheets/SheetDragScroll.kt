@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.theme.Jakarta
 import kotlin.math.abs
@@ -176,9 +177,8 @@ internal fun SheetResetAction(
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Rounded.Refresh,
-                contentDescription = null,
+            DottedIcon(
+                name = "refresh",
                 tint = accent,
                 modifier = Modifier.size(17.dp)
             )

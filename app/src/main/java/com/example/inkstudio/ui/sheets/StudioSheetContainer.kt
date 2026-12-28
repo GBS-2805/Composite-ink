@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.components.rememberGatedHaptic
 import com.example.inkstudio.ui.theme.Jakarta
@@ -151,9 +152,8 @@ private fun SheetRestoredPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Icon(
-            Icons.Rounded.RestartAlt,
-            contentDescription = null,
+        DottedIcon(
+            name = "refresh",
             tint = if (dark) Color(0xFFCBB6EE) else Color(0xFF6A4CC0),
             modifier = Modifier.size(14.dp)
         )
