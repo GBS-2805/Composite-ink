@@ -48,8 +48,8 @@ android {
         applicationId = "com.aistudio.inkstudio.mlabkx"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.1.30"
+        versionCode = 33
+        versionName = "1.1.31"
     }
 
     signingConfigs {
