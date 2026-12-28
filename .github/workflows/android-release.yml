@@ -38,7 +38,9 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Name the APK after the tag
-        run: cp app/build/outputs/apk/debug/app-debug.apk "ink-studio-${GITHUB_REF_NAME}-debug.apk"
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          cp app/build/outputs/apk/debug/app-debug.apk "ink-studio-${VER}-debug.apk"
 
       - name: Attach the debug APK to a GitHub release
         env:
@@ -46,7 +48,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          APK="ink-studio-${TAG}-debug.apk"
+          # Same file name as the earlier manual uploads: ink-studio-<version>-debug.apk
+          APK="ink-studio-${TAG#v}-debug.apk"
           test -s "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
