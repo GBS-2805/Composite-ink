@@ -81,7 +81,7 @@ fun BoardsCloudRow(
                 } else {
                     DottedIcon(
                         name = "cloud",
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -135,7 +135,7 @@ fun BoardsCloudRow(
         ) {
             DottedIcon(
                 name = statusIcon,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
                 tint = statusTint
             )
         }
@@ -179,7 +179,7 @@ fun BoardsCloudRow(
                 name = "logout",
                 contentDescription = stringResource(R.string.cloud_sign_out_cd),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }

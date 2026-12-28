@@ -48,7 +48,7 @@ object DottedIcons {
         "check" to longArrayOf(282853946491136L, 0L),
         "chevron" to longArrayOf(289360678404227072L, 0L),
         "close" to longArrayOf(1226387578426557440L, 130L),
-        "cloud" to longArrayOf(3721183176469512192L, 0L),
+        "cloud" to longArrayOf(3721746677256683520L, 0L),
         "copy" to longArrayOf(2456654943860849664L, 248L),
         "crop" to longArrayOf(4469968049721051136L, 64L),
         "curvature-pen" to longArrayOf(105691094213056L, 0L),

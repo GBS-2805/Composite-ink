@@ -332,7 +332,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "pencil", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                DottedIcon(name = "pencil", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Edit",
@@ -361,7 +361,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = secondIcon, modifier = Modifier.size(16.dp), tint = ink)
+                DottedIcon(name = secondIcon, modifier = Modifier.size(18.dp), tint = ink)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = secondLabel,
@@ -385,7 +385,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "trash", modifier = Modifier.size(16.dp), tint = error)
+                DottedIcon(name = "trash", modifier = Modifier.size(18.dp), tint = error)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Delete",
@@ -407,7 +407,7 @@ fun SelectionActionBar(
                         .testTag("sel_action_more"),
                     contentAlignment = Alignment.Center
                 ) {
-                    DottedIcon(name = "more", modifier = Modifier.size(18.dp), tint = ink)
+                    DottedIcon(name = "more", modifier = Modifier.size(20.dp), tint = ink)
                 }
                 DropdownMenu(
                     expanded = moreOpen,
@@ -871,7 +871,7 @@ private fun SelectionActionItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(16.dp), tint = ink)
+        DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink)
         Spacer(Modifier.height(1.dp))
         Text(
             text = label,
