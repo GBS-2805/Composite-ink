@@ -238,6 +238,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
             size = 8.sp,
             tracking = 1.1.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
             modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp).testTag("explore_count_line")
         )
         if (saved) {
@@ -253,7 +254,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxWidth().weight(1f).testTag("explore_saved_grid"),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -277,7 +278,7 @@ private fun ExploreHome(state: StudioUiState, vm: StudioViewModel, onBack: () ->
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxWidth().weight(1f).testTag("explore_library_grid"),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
