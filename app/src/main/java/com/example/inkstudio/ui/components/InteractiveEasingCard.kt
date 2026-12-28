@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.model.EasingType
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import java.util.Locale
 
@@ -149,8 +150,8 @@ fun InteractiveEasingCard(
                         .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (autoPlay) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    DottedIcon(
+                        name = if (autoPlay) "pause" else "play",
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(16.dp)

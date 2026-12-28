@@ -74,6 +74,7 @@ import com.example.inkstudio.model.BlockShadow
 import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.model.StudioBlock
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupActionButton
 import com.example.inkstudio.ui.theme.MockupCard
@@ -187,8 +188,8 @@ fun BenchEditorScreen(
                     onClick = { onToggleFavorite(selectedBlock.itemId) },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("bench_favorite")
                 ) {
-                    Icon(
-                        if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    DottedIcon(
+                        name = if (isFav) "star" else "star",
                         contentDescription = if (isFav) "Remove from favorites" else "Save to favorites",
                         tint = if (isFav) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
@@ -210,8 +211,8 @@ fun BenchEditorScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Close,
+                    DottedIcon(
+                        name = "close",
                         contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
@@ -279,7 +280,7 @@ fun BenchEditorScreen(
             ) {
                 Text("The bench is empty.", fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 MockupMono(text = "ADD A BLOCK TO EDIT ITS TOKENS", size = 6.2.sp, tracking = 0.8.sp)
-                MockupActionButton(text = "Add block", onClick = { showPickerDialog = true }, icon = Icons.Rounded.Add, height = 36.dp)
+                MockupActionButton(text = "Add block", onClick = { showPickerDialog = true }, icon = "plus", height = 36.dp)
             }
         } else {
             val block = selectedBlock
@@ -447,8 +448,8 @@ fun BenchEditorScreen(
                                             .border(1.dp, Color(0x33141210), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            if (previewDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                        DottedIcon(
+                                            name = if (previewDark) "sun" else "moon",
                                             contentDescription = if (previewDark) "Preview on light paper" else "Preview on dark paper",
                                             tint = if (previewDark) Color(0xFFFDE68A) else Color(0xFF3B3833),
                                             modifier = Modifier.size(14.dp)
@@ -551,7 +552,7 @@ fun BenchEditorScreen(
                             MockupActionButton(
                                 text = "Drop on board",
                                 onClick = { onPromoteToCanvas(block) },
-                                icon = Icons.Rounded.ArrowOutward,
+                                icon = "arrow-up-right",
                                 modifier = Modifier.weight(1f),
                                 height = 48.dp,
                                 testTag = "bench_drop_canvas_${block.id}"
@@ -594,11 +595,11 @@ fun BenchEditorScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SmallBenchAction(Icons.Rounded.ArrowUpward, "Move up") { onMoveBlock(block.id, true) }
-                            SmallBenchAction(Icons.Rounded.ArrowDownward, "Move down") { onMoveBlock(block.id, false) }
-                            SmallBenchAction(Icons.Rounded.ContentCopy, "Duplicate block") { onDuplicateBlock(block.id) }
-                            SmallBenchAction(Icons.Rounded.RestartAlt, "Reset style") { onResetStyle(block.id) }
-                            SmallBenchAction(Icons.Rounded.DeleteOutline, "Remove block") { onRemoveBlock(block.id) }
+                            SmallBenchAction("arrow-up", "Move up") { onMoveBlock(block.id, true) }
+                            SmallBenchAction("arrow-down", "Move down") { onMoveBlock(block.id, false) }
+                            SmallBenchAction("copy", "Duplicate block") { onDuplicateBlock(block.id) }
+                            SmallBenchAction("refresh", "Reset style") { onResetStyle(block.id) }
+                            SmallBenchAction("trash", "Remove block") { onRemoveBlock(block.id) }
                             Spacer(Modifier.weight(1f))
                             MockupPill(
                                 label = "+ Add",
@@ -655,8 +656,8 @@ fun BenchEditorScreen(
                             .padding(horizontal = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Rounded.Search,
+                        DottedIcon(
+                            name = "search",
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -715,8 +716,8 @@ fun BenchEditorScreen(
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
                                 }
-                                Icon(
-                                    Icons.Rounded.Add,
+                                DottedIcon(
+                                    name = "plus",
                                     contentDescription = "Add ${item.name}",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(15.dp)
@@ -799,13 +800,13 @@ private fun PropCard(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun SmallBenchAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: String,
     description: String,
     onClick: () -> Unit
 ) {
     IconButton(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-        Icon(
-            icon,
+        DottedIcon(
+            name = icon,
             contentDescription = description,
             modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant

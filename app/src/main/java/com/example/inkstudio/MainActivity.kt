@@ -137,6 +137,7 @@ import com.example.inkstudio.ui.sheets.StudioSheetOverlay
 import com.example.inkstudio.ui.studio.BenchEditorScreen
 import com.example.inkstudio.ui.studio.BlockPreviewHost
 import com.example.inkstudio.ui.studio.CatalogueScreen
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.InkStudioTheme
 import com.example.inkstudio.ui.theme.WheelChrome
 import com.example.inkstudio.ui.theme.Jakarta
@@ -1318,8 +1319,8 @@ fun InkStudioApp(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Visibility,
+                        DottedIcon(
+                            name = "eye",
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(16.dp)

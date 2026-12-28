@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.engine.TypographyMath
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.sheets.SheetSlider
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.StudioFonts
@@ -221,8 +222,8 @@ fun TextTypographyCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                Icons.Rounded.Search,
+            DottedIcon(
+                name = "search",
                 contentDescription = null,
                 tint = muted,
                 modifier = Modifier.size(18.dp)
@@ -258,8 +259,8 @@ fun TextTypographyCard(
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("type_gfont_search_clear")
                 ) {
-                    Icon(
-                        Icons.Rounded.Close,
+                    DottedIcon(
+                        name = "close",
                         contentDescription = "Clear font search",
                         tint = muted,
                         modifier = Modifier.size(16.dp)
@@ -400,8 +401,8 @@ fun TextTypographyCard(
                         .border(1.dp, if (node.textItalic) accent else outline, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.FormatItalic,
+                    DottedIcon(
+                        name = "text",
                         contentDescription = null,
                         tint = if (node.textItalic) accent else ink,
                         modifier = Modifier.size(18.dp)
@@ -418,9 +419,9 @@ fun TextTypographyCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                Triple("left", "Align left", Icons.AutoMirrored.Rounded.FormatAlignLeft),
-                Triple("center", "Align center", Icons.Rounded.FormatAlignCenter),
-                Triple("right", "Align right", Icons.AutoMirrored.Rounded.FormatAlignRight)
+                Triple("left", "Align left", "align-left"),
+                Triple("center", "Align center", "align-center-x"),
+                Triple("right", "Align right", "align-right")
             ).forEach { (alignId, desc, icon) ->
                 val active = node.textAlign.equals(alignId, ignoreCase = true)
                 Box(
@@ -443,7 +444,7 @@ fun TextTypographyCard(
                             .border(1.dp, if (active) accent else outline, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(icon, contentDescription = null, tint = if (active) accent else ink, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = icon, contentDescription = null, tint = if (active) accent else ink, modifier = Modifier.size(17.dp))
                     }
                 }
             }

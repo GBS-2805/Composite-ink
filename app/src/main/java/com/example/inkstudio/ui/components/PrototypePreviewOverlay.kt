@@ -94,6 +94,7 @@ import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.PrototypeTransition
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.canvas.CanvasRenderer
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -448,8 +449,8 @@ fun PrototypePreviewOverlay(
                         .border(1.dp, line, CircleShape)
                         .testTag("prototype_close_button")
                 ) {
-                    Icon(
-                        Icons.Rounded.Close,
+                    DottedIcon(
+                        name = "close",
                         contentDescription = if (backStack.isNotEmpty()) "Previous artboard" else "Exit preview",
                         tint = ink
                     )
@@ -481,7 +482,7 @@ fun PrototypePreviewOverlay(
                         .border(1.dp, line, CircleShape)
                         .testTag("prototype_restart_button")
                 ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Restart from start board", tint = ink, modifier = Modifier.size(20.dp))
+                    DottedIcon(name = "refresh", contentDescription = "Restart from start board", tint = ink, modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     onClick = { showHotspots = !showHotspots },
@@ -492,8 +493,8 @@ fun PrototypePreviewOverlay(
                         .border(1.dp, if (showHotspots) accent else line, CircleShape)
                         .testTag("prototype_hotspots_toggle")
                 ) {
-                    Icon(
-                        Icons.Rounded.TouchApp,
+                    DottedIcon(
+                        name = "select",
                         contentDescription = if (showHotspots) "Hide interactive hotspots" else "Show interactive hotspots",
                         tint = if (showHotspots) accent else muted,
                         modifier = Modifier.size(20.dp)
@@ -607,8 +608,8 @@ fun PrototypePreviewOverlay(
                         .testTag("prototype_play_toggle"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    DottedIcon(
+                        name = if (isPlaying) "pause" else "play",
                         contentDescription = null,
                         tint = onAccent,
                         modifier = Modifier.size(22.dp)
@@ -679,8 +680,8 @@ fun PrototypePreviewOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        Icons.Rounded.AccountTree,
+                    DottedIcon(
+                        name = "group",
                         contentDescription = null,
                         tint = if (showFlowMap) onAccent else accent,
                         modifier = Modifier.size(15.dp)
@@ -745,7 +746,7 @@ fun PrototypePreviewOverlay(
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("prototype_flow_map_close")
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close flow map", tint = ink)
+                        DottedIcon(name = "close", contentDescription = "Close flow map", tint = ink)
                     }
                 }
                 LazyColumn(
@@ -856,8 +857,8 @@ fun PrototypePreviewOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            Icons.Rounded.PlayArrow,
+                        DottedIcon(
+                            name = "play",
                             contentDescription = null,
                             tint = onAccent,
                             modifier = Modifier.size(18.dp)
@@ -879,7 +880,7 @@ fun PrototypePreviewOverlay(
                             .border(1.dp, line, CircleShape)
                             .testTag("prototype_flow_map_footer_close")
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close flow map", tint = ink, modifier = Modifier.size(20.dp))
+                        DottedIcon(name = "close", contentDescription = "Close flow map", tint = ink, modifier = Modifier.size(20.dp))
                     }
                 }
             }

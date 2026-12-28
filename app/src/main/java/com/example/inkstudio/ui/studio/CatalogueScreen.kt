@@ -74,6 +74,7 @@ import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.model.BrandId
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.model.SheetTab
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.MockupMono
 import com.example.inkstudio.ui.theme.MockupPill
@@ -232,8 +233,8 @@ fun CatalogueScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(99.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Close,
+                    DottedIcon(
+                        name = "close",
                         contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(16.dp)
@@ -412,8 +413,8 @@ fun CatalogueScreen(
                     .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Rounded.Search,
+                DottedIcon(
+                    name = "search",
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
@@ -450,8 +451,8 @@ fun CatalogueScreen(
                         onClick = { onSearchChange("") },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.Close,
+                        DottedIcon(
+                            name = "close",
                             contentDescription = "Clear search",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -695,8 +696,8 @@ private fun CatalogueCard(
                         .background(Color(0x99121214)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    DottedIcon(
+                        name = "star",
                         contentDescription = if (isFavorite) "Remove ${item.name} from favorites" else "Save ${item.name} to favorites",
                         tint = if (isFavorite) Color(0xFFF59E0B) else Color.White,
                         modifier = Modifier.size(14.dp)
@@ -718,8 +719,8 @@ private fun CatalogueCard(
                         .background(Color(0x99121214)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Tune,
+                    DottedIcon(
+                        name = "gear",
                         contentDescription = "Edit ${item.name} in Bench",
                         tint = Color.White,
                         modifier = Modifier.size(13.dp)

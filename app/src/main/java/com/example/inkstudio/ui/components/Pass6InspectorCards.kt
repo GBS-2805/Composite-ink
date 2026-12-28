@@ -72,6 +72,7 @@ import com.example.inkstudio.model.SavedComponent
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.sheets.ColorPickTarget
 import com.example.inkstudio.ui.sheets.SheetColorPickerDialog
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -307,8 +308,8 @@ fun PrototypeLinkCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
-            Icon(
-                Icons.Rounded.Flag,
+            DottedIcon(
+                name = "pin",
                 contentDescription = null,
                 tint = if (isStartBoard) Color(0xFF10B981) else colors.muted,
                 modifier = Modifier.size(16.dp)
@@ -333,7 +334,7 @@ fun PrototypeLinkCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            DottedIcon(name = "play", contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Text(
                 text = "Preview Prototype",
                 fontFamily = Jakarta,
@@ -410,7 +411,7 @@ fun GradientStopEditorCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
-                Icon(Icons.Rounded.Gradient, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+                DottedIcon(name = "gradient", contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
                 Text("Linear gradient", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
             }
             if (onUpdateRadial != null) {
@@ -436,7 +437,7 @@ fun GradientStopEditorCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                 ) {
-                    Icon(Icons.Rounded.Gradient, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+                    DottedIcon(name = "gradient", contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
                     Text("Radial gradient", fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
                 }
             }
@@ -578,7 +579,7 @@ fun GradientStopEditorCard(
                             },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("gradient_stop_delete_$idx")
                         ) {
-                            Icon(Icons.Rounded.Remove, contentDescription = "Remove stop", tint = colors.muted, modifier = Modifier.size(16.dp))
+                            DottedIcon(name = "minus", contentDescription = "Remove stop", tint = colors.muted, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -677,7 +678,7 @@ fun StyleAndRepeatCard(
         ) {
             ShortcutIconButton(
                 label = "Copy",
-                icon = Icons.Rounded.ContentCopy,
+                icon = "copy",
                 enabled = true,
                 colors = colors,
                 tag = "inspector_copy_style",
@@ -686,7 +687,7 @@ fun StyleAndRepeatCard(
             )
             ShortcutIconButton(
                 label = "Paste",
-                icon = Icons.Rounded.ContentPaste,
+                icon = "paste",
                 enabled = hasCopiedStyle,
                 colors = colors,
                 tag = "inspector_paste_style",
@@ -695,7 +696,7 @@ fun StyleAndRepeatCard(
             )
             ShortcutIconButton(
                 label = "Symbol",
-                icon = Icons.Rounded.BookmarkAdd,
+                icon = "bookmark",
                 enabled = true,
                 colors = colors,
                 tag = "inspector_save_symbol",
@@ -767,7 +768,7 @@ fun StyleAndRepeatCard(
 @Composable
 private fun ShortcutIconButton(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: String,
     enabled: Boolean,
     colors: Pass6CardColors,
     tag: String,
@@ -786,8 +787,8 @@ private fun ShortcutIconButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
     ) {
-        Icon(
-            icon,
+        DottedIcon(
+            name = icon,
             contentDescription = label,
             tint = if (enabled) colors.ink else colors.muted.copy(alpha = 0.5f),
             modifier = Modifier.size(15.dp)
@@ -826,7 +827,7 @@ private fun StepperMini(
             onClick = { onValue((value - step).coerceAtLeast(min)) },
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tagPrefix}_minus")
         ) {
-            Icon(Icons.Rounded.Remove, contentDescription = "Decrease $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
+            DottedIcon(name = "minus", contentDescription = "Decrease $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }
         Text(
             text = "$prefix:$value",
@@ -839,7 +840,7 @@ private fun StepperMini(
             onClick = { onValue((value + step).coerceAtMost(max)) },
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tagPrefix}_plus")
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Increase $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
+            DottedIcon(name = "plus", contentDescription = "Increase $prefix", tint = colors.ink, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -894,7 +895,7 @@ fun SavedSymbolsStrip(
                     onClick = { onDelete(comp.id) },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("symbol_delete_${comp.id}")
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Remove ${comp.name}", tint = colors.muted, modifier = Modifier.size(14.dp))
+                    DottedIcon(name = "close", contentDescription = "Remove ${comp.name}", tint = colors.muted, modifier = Modifier.size(14.dp))
                 }
             }
         }
