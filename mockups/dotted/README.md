@@ -9,9 +9,12 @@ Alfredo asked for: icons inside the app, the dropdown menus, and the floating pi
 |---|---|
 | `sheet-dark.png` | Approval sheet, dark theme. 1006 × 5573. Two columns: CURRENT (left) and DOTTED / LIGHTER (right). |
 | `sheet-light.png` | Same sheet, light theme. |
+| `icon-sheet-dark.png` | Icon overview, dark theme. All 37 icons, CURRENT line icon next to DOTTED, at 58 px. 1480 × 1430. |
+| `icon-sheet-light.png` | Same icon overview, light theme. |
 | `rows/01-top-dark.png` … `rows/05-sheet-light.png` | 2× detail crop of each row, one per theme (1844 × 1994). |
 | `icons.py` | The icon source. Both families are drawn in code — no third-party icon set. |
 | `render.py` | Draws the sheets and the row crops: `python3 mockups/dotted/render.py`. |
+| `icon_sheet.py` | Draws the two icon overview sheets: `python3 mockups/dotted/icon_sheet.py`. |
 | `fonts/` | Plus Jakarta Sans and JetBrains Mono (variable, OFL). |
 
 Phone frame: **411 × 913**. Tokens: dark bg `#0A0A0C`, surface `#18181B`, surface2 `#202024`,
@@ -63,6 +66,7 @@ Every tool, label and behaviour stays the same. Nothing is added or removed.
 
 ```
 python3 mockups/dotted/render.py
+python3 mockups/dotted/icon_sheet.py
 ```
 
 Needs Python 3 with Pillow. Writes the two sheets and the ten row crops.
