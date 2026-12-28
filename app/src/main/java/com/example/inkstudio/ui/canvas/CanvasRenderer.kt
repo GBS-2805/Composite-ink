@@ -1393,11 +1393,14 @@ object CanvasRenderer {
             }
         }
         labels.forEach { (text, topLeft, color) ->
+            // Explicit size: a label near or past the canvas edge must not derive negative
+            // layout constraints from (canvas size - topLeft), which crashes the draw pass.
             drawText(
                 textMeasurer = textMeasurer,
                 text = text,
                 topLeft = topLeft,
-                style = labelStyle.copy(color = color)
+                style = labelStyle.copy(color = color),
+                size = textSize(text)
             )
         }
     }

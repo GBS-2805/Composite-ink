@@ -856,7 +856,7 @@ internal fun WebImagesTab(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(74.2.dp)
+                            .height(80.dp)
                             .clip(shape)
                             .background(PC.card)
                             .border(0.8.dp, PC.line, shape)

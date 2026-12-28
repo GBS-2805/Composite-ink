@@ -8,6 +8,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,12 +61,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.NodeType
@@ -270,6 +274,9 @@ fun CanvasToolDock(
     val cs = MaterialTheme.colorScheme
     val hot = CanvasToolPopModel.toolsPillHot(activeTool)
     val toolLabel = CanvasToolPopModel.toolsPillLabel(activeTool)
+    // Short screens: cap the 12-tool list at the space above the dock so it scrolls
+    // instead of being squeezed off screen or covering the top bar.
+    val toolCardMax = (LocalConfiguration.current.screenHeightDp.dp - 360.dp).coerceAtLeast(180.dp)
     val toolIcon = when (activeTool) {
         ToolId.PEN, ToolId.CURVATURE_PEN, ToolId.PENCIL, ToolId.BRUSH, ToolId.LASSO -> Icons.Rounded.Draw
         ToolId.MAGIC_WAND, ToolId.BUCKET -> Icons.Rounded.Tune
@@ -356,6 +363,7 @@ fun CanvasToolDock(
                             icons = TOOL_ICONS,
                             activeId = CanvasToolPopModel.activeToolRow(activeTool),
                             tagPrefix = "pop_tool_",
+                            maxHeight = toolCardMax,
                             onPick = { rowId -> CanvasToolPopModel.toolForRow(rowId)?.let(onPickTool) }
                         )
                     }
@@ -443,18 +451,21 @@ private fun CanvasPopCard(
     activeId: String?,
     tagPrefix: String,
     onPick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxHeight: Dp = Dp.Infinity
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .width(178.dp)
+            .heightIn(max = maxHeight)
             .shadow(16.dp, shape, clip = false)
             .clip(shape)
             .background(cs.surface)
             .border(1.dp, cs.outline, shape)
             .padding(6.dp)
+            .verticalScroll(rememberScrollState())
             .testTag("canvas_tool_pop")
     ) {
         rows.forEach { row ->

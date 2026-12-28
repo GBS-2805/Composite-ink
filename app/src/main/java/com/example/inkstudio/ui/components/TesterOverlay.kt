@@ -117,7 +117,8 @@ fun TesterOverlay(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = 148.dp)
+                // Lift clear of the selection action bar (128 dp + 48 dp + gap) while a selection shows.
+                .padding(bottom = if (state.selectedIds.isEmpty()) 148.dp else 216.dp)
                 .size(width = 44.dp, height = 64.dp)
                 .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
                 .background(Color(0xF018181A))
