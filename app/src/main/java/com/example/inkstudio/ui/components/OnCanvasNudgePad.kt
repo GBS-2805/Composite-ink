@@ -159,7 +159,9 @@ fun OnCanvasNudgePad(
             modifier = Modifier
                 .offset { animatedOffset }
                 .onSizeChanged { padSizePx = it }
-                .widthIn(min = 180.dp)
+                // Cap the width so the card does not span the whole screen: a full-width pad
+                // makes its left and right corners the same, and the flip button does nothing.
+                .widthIn(min = 180.dp, max = 260.dp)
                 .shadow(16.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
                 .background(surface)
