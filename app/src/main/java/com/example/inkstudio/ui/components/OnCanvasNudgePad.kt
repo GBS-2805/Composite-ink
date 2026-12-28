@@ -164,6 +164,15 @@ fun OnCanvasNudgePad(
                 .clip(RoundedCornerShape(22.dp))
                 .background(surface)
                 .border(1.dp, line, RoundedCornerShape(22.dp))
+                // The whole card takes touches: a tap on its empty background must not fall
+                // through to the canvas behind it (that would deselect or pick a layer).
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+                }
                 .padding(8.dp)
                 .testTag("nudge_pad_overlay"),
             horizontalAlignment = Alignment.CenterHorizontally,
