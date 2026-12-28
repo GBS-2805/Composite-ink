@@ -26,39 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.GroupWork
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material.icons.rounded.AlignHorizontalCenter
-import androidx.compose.material.icons.rounded.AlignHorizontalLeft
-import androidx.compose.material.icons.rounded.AlignHorizontalRight
-import androidx.compose.material.icons.rounded.AlignVerticalBottom
-import androidx.compose.material.icons.rounded.AlignVerticalCenter
-import androidx.compose.material.icons.rounded.AlignVerticalTop
-import androidx.compose.material.icons.rounded.HorizontalDistribute
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerticalDistribute
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -79,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +63,7 @@ import com.example.inkstudio.engine.TimelineMath
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
 import kotlin.math.abs
@@ -126,14 +98,19 @@ fun TimelinePocketAndHistory(
     val haptic = rememberGatedHaptic()
     var tracksExpanded by remember { mutableStateOf(false) }
     val animatedNodes = remember(state.nodes) { TimelineMath.animatedNodes(state.nodes) }
+    // On a short screen the pocket can reach the artboard bar at the top. Cap its height below that
+    // bar and above the corner wheels (224 dp), and let the pocket scroll inside the cap.
+    val maxPocketHeight = (LocalConfiguration.current.screenHeightDp.dp - 208.dp - 224.dp).coerceAtLeast(160.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp)
             // Keep the ruler and lanes above the corner wheels; the wheels are drawn on top.
-            .padding(bottom = 224.dp),
+            .padding(bottom = 224.dp)
+            .heightIn(max = maxPocketHeight)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -166,7 +143,7 @@ fun TimelinePocketAndHistory(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Edit selection", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        DottedIcon(name = "pencil", contentDescription = "Edit selection", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                         Text(
                             text = if (state.selectedIds.size == 1) "Edit" else "${state.selectedIds.size} sel",
                             fontSize = 11.sp,
@@ -181,7 +158,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_duplicate")
                     ) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "copy", contentDescription = "Duplicate", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -190,7 +167,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_forward")
                     ) {
-                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Bring forward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "arrow-up", contentDescription = "Bring forward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -199,7 +176,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_backward")
                     ) {
-                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Send backward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "arrow-down", contentDescription = "Send backward", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -208,8 +185,8 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_lock")
                     ) {
-                        Icon(
-                            if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        DottedIcon(
+                            name = if (isLocked) "lock" else "unlock",
                             contentDescription = if (isLocked) "Unlock layer" else "Lock layer",
                             tint = if (isLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(17.dp)
@@ -223,8 +200,8 @@ fun TimelinePocketAndHistory(
                             },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_group")
                         ) {
-                            Icon(
-                                Icons.Rounded.GroupWork,
+                            DottedIcon(
+                                name = "group",
                                 contentDescription = if (canGroup) "Group layers" else "Ungroup layers",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(17.dp)
@@ -238,7 +215,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_left")
                     ) {
-                        Icon(Icons.Rounded.AlignHorizontalLeft, contentDescription = "Align left", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-left", contentDescription = "Align left", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -247,7 +224,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_center_x")
                     ) {
-                        Icon(Icons.Rounded.AlignHorizontalCenter, contentDescription = "Align center horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-center-x", contentDescription = "Align center horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -256,7 +233,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_right")
                     ) {
-                        Icon(Icons.Rounded.AlignHorizontalRight, contentDescription = "Align right", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-right", contentDescription = "Align right", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -265,7 +242,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_top")
                     ) {
-                        Icon(Icons.Rounded.AlignVerticalTop, contentDescription = "Align top", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-top", contentDescription = "Align top", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -274,7 +251,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_center_y")
                     ) {
-                        Icon(Icons.Rounded.AlignVerticalCenter, contentDescription = "Align center vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-center-y", contentDescription = "Align center vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
@@ -283,7 +260,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_align_bottom")
                     ) {
-                        Icon(Icons.Rounded.AlignVerticalBottom, contentDescription = "Align bottom", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                        DottedIcon(name = "align-bottom", contentDescription = "Align bottom", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
                     if (state.selectedIds.size >= 3) {
                         IconButton(
@@ -293,7 +270,7 @@ fun TimelinePocketAndHistory(
                             },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_distribute_h")
                         ) {
-                            Icon(Icons.Rounded.HorizontalDistribute, contentDescription = "Distribute horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                            DottedIcon(name = "distribute-h", contentDescription = "Distribute horizontally", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                         }
                         IconButton(
                             onClick = {
@@ -302,7 +279,7 @@ fun TimelinePocketAndHistory(
                             },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_distribute_v")
                         ) {
-                            Icon(Icons.Rounded.VerticalDistribute, contentDescription = "Distribute vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                            DottedIcon(name = "distribute-v", contentDescription = "Distribute vertically", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                         }
                     }
                     IconButton(
@@ -312,7 +289,7 @@ fun TimelinePocketAndHistory(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("quick_delete")
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        DottedIcon(name = "trash", contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -355,11 +332,11 @@ fun TimelinePocketAndHistory(
                             onClick = onTogglePlay,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_play_button")
                         ) {
-                            Icon(
-                                if (state.motion.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            DottedIcon(
+                                name = if (state.motion.isPlaying) "pause" else "play",
                                 contentDescription = if (state.motion.isPlaying) "Pause" else "Play",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -390,14 +367,24 @@ fun TimelinePocketAndHistory(
                             enabled = state.canUndo,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("undo_button")
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", modifier = Modifier.size(18.dp))
+                            DottedIcon(
+                                name = "undo",
+                                contentDescription = "Undo",
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.canUndo) 1f else 0.38f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         IconButton(
                             onClick = onRedo,
                             enabled = state.canRedo,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("redo_button")
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", modifier = Modifier.size(18.dp))
+                            DottedIcon(
+                                name = "redo",
+                                contentDescription = "Redo",
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.canRedo) 1f else 0.38f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
 
                         Spacer(Modifier.weight(1f))
@@ -419,10 +406,10 @@ fun TimelinePocketAndHistory(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Icon(
-                                if (tracksExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            DottedIcon(
+                                name = if (tracksExpanded) "chevron-up" else "chevron-down",
                                 contentDescription = if (tracksExpanded) "Collapse tracks" else "Expand tracks",
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -442,8 +429,8 @@ fun TimelinePocketAndHistory(
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_loop_mode")
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Rounded.Repeat,
+                                DottedIcon(
+                                    name = "repeat",
                                     contentDescription = "Playback mode: ${state.motion.loopMode.label}",
                                     tint = if (state.motion.loopMode == com.example.inkstudio.model.PlaybackLoopMode.BOOMERANG) {
                                         MaterialTheme.colorScheme.tertiary
@@ -452,7 +439,7 @@ fun TimelinePocketAndHistory(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = state.motion.loopMode.label.take(3).uppercase(),
@@ -470,11 +457,11 @@ fun TimelinePocketAndHistory(
                             onClick = onToggleMotionPaths,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_motion_paths")
                         ) {
-                            Icon(
-                                Icons.Rounded.Timeline,
+                            DottedIcon(
+                                name = "trace",
                                 contentDescription = if (state.showMotionPaths) "Hide motion paths" else "Show motion paths",
                                 tint = if (state.showMotionPaths) Color(0xFFA855F7) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -482,11 +469,11 @@ fun TimelinePocketAndHistory(
                             onClick = onToggleOnionSkin,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_onion_skin")
                         ) {
-                            Icon(
-                                Icons.Rounded.Layers,
+                            DottedIcon(
+                                name = "layers",
                                 contentDescription = if (state.showOnionSkin) "Hide onion skin" else "Show onion skin",
                                 tint = if (state.showOnionSkin) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -497,8 +484,8 @@ fun TimelinePocketAndHistory(
                             },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("add_keyframe_button")
                         ) {
-                            Icon(
-                                Icons.Rounded.Diamond,
+                            DottedIcon(
+                                name = "diamond",
                                 contentDescription = if (hasKeyAtPlayhead) "Remove Keyframe" else "Add Keyframe",
                                 tint = when {
                                     hasKeyAtPlayhead -> MaterialTheme.colorScheme.error
@@ -657,8 +644,8 @@ fun TimelinePocketAndHistory(
                                             onClick = { onTogglePropertyKeyframe(prop) },
                                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("timeline_toggle_${prop.name.lowercase()}")
                                         ) {
-                                            Icon(
-                                                imageVector = if (hasAtNow) Icons.Rounded.Remove else Icons.Rounded.Add,
+                                            DottedIcon(
+                                                name = if (hasAtNow) "minus" else "plus",
                                                 contentDescription = if (hasAtNow) "Remove $label keyframe" else "Add $label keyframe",
                                                 tint = if (hasAtNow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)

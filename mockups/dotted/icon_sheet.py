@@ -33,6 +33,19 @@ NAV = [
     ("align-center-x", "Align center"), ("align-top", "Align top"),
     ("align-bottom", "Align bottom"), ("align-center-y", "Align middle"),
     ("swap", "Match width"), ("swap-v", "Match height"),
+    # timeline and motion panel
+    ("play", "Play"), ("pause", "Pause"), ("chevron-down", "Expand"),
+    ("chevron-up", "Collapse"), ("minus", "Minus"), ("arrow-up", "Forward"),
+    ("arrow-down", "Backward"), ("lock", "Lock"), ("unlock", "Unlock"),
+    ("group", "Group"), ("distribute-h", "Distribute H"), ("distribute-v", "Distribute V"),
+    ("repeat", "Loop"), ("diamond", "Keyframe"),
+    # layers panel
+    ("eye-off", "Hidden"), ("checkbox", "Checked"), ("checkbox-empty", "Unchecked"),
+    ("folder", "Folder"), ("folder-open", "Open folder"), ("grip", "Drag grip"),
+    ("card", "Block"), ("image", "Image"), ("ellipse", "Ellipse"), ("line", "Line"),
+    ("polygon", "Polygon"), ("blob", "Blob"), ("path", "Path"), ("frame", "Frame"),
+    # canvas long-press menu
+    ("wrap", "Wrap"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),
