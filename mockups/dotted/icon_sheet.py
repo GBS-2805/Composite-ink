@@ -25,7 +25,8 @@ NAV = [
     ("layers", "Layers"), ("grid", "Grid"), ("review", "Review"), ("search", "Search"),
     ("close", "Close"), ("check", "Check"), ("save", "Save"), ("save-as", "Save as"),
     ("motion", "Motion"), ("trace", "Trace"), ("eye", "Eye"), ("spark", "Spark"),
-    ("chevron", "Chevron"),
+    ("chevron", "Chevron"), ("zoom-in", "Zoom in"), ("zoom-out", "Zoom out"),
+    ("focus", "Focus"), ("cloud", "Cloud"), ("gear", "Settings"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),
@@ -70,7 +71,7 @@ def draw_icon_sheet(theme):
     # header
     for i in range(3):
         p.cap(M + 4 + i * 7, 58, 2.0, amber)
-    p.text(M + 30, 61.5, "MOTION LAB  ·  DOTTED ICON FAMILY  ·  37 ICONS", "mono", 9.5, 600, A(t, "ink", 0.85), track=0.22)
+    p.text(M + 30, 61.5, f"MOTION LAB  ·  DOTTED ICON FAMILY  ·  {len(ALL)} ICONS", "mono", 9.5, 600, A(t, "ink", 0.85), track=0.22)
     p.text(W - M, 61.5, ("SHEET 01 / 02  ·  DARK" if dark else "SHEET 02 / 02  ·  LIGHT") + "  ·  MOCKUP ONLY",
            "mono", 9.5, 500, muted, anchor="r", track=0.18)
     p.text(M - 2, 118, "One grid. Round dots only.", "jak", 42, 800, ink)

@@ -9,12 +9,13 @@ Alfredo asked for: icons inside the app, the dropdown menus, and the floating pi
 |---|---|
 | `sheet-dark.png` | Approval sheet, dark theme. 1006 × 5573. Two columns: CURRENT (left) and DOTTED / LIGHTER (right). |
 | `sheet-light.png` | Same sheet, light theme. |
-| `icon-sheet-dark.png` | Icon overview, dark theme. All 37 icons, CURRENT line icon next to DOTTED, at 58 px. 1480 × 1430. |
+| `icon-sheet-dark.png` | Icon overview, dark theme. All 42 icons, CURRENT line icon next to DOTTED, at 58 px. 1480 × 1430. |
 | `icon-sheet-light.png` | Same icon overview, light theme. |
 | `rows/01-top-dark.png` … `rows/05-sheet-light.png` | 2× detail crop of each row, one per theme (1844 × 1994). |
 | `icons.py` | The icon source. Both families are drawn in code — no third-party icon set. |
 | `render.py` | Draws the sheets and the row crops: `python3 mockups/dotted/render.py`. |
 | `icon_sheet.py` | Draws the two icon overview sheets: `python3 mockups/dotted/icon_sheet.py`. |
+| `gen_kotlin.py` | Writes the app source `ui/theme/DottedIcons.kt` from `icons.py` (dot bitmasks + `DottedIcon` / `DottedIconButton`). |
 | `fonts/` | Plus Jakarta Sans and JetBrains Mono (variable, OFL). |
 
 Phone frame: **411 × 913**. Tokens: dark bg `#0A0A0C`, surface `#18181B`, surface2 `#202024`,
@@ -37,6 +38,10 @@ The same icons also appear in the "one family" strip across the top of each shee
 back, more, theme, export, share, add, tools, pin, undo, redo, fit, layers, grid, review,
 search, close, check, save, save as, motion, trace, eye + the 12 tools.
 
+Five more dotted icons cover menu rows that the sheets do not draw open: `zoom-in`, `zoom-out`,
+`focus` (Focus mode), `cloud` (sign in) and `gear` (Wheel settings). They use the same 9 × 9 grid
+and appear in the icon overview sheets (42 icons in all).
+
 ## The look changes
 
 **Dotted icon brand**
@@ -45,8 +50,9 @@ search, close, check, save, save as, motion, trace, eye + the 12 tools.
   Every icon is round dots only — no strokes, no thin lines, no fills.
 - Same 24 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
   its 44 dp area (the family strip draws the 44 dp target ring around each icon).
-- 35 icons are defined in `icons.py` (dotted family) plus the current line family for the
+- 42 icons are defined in `icons.py` (dotted family) plus the current line family for the
   "before" column. Shapes are either hand dot patterns or a shape mask rasterised onto the grid.
+  `gen_kotlin.py` turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
 
 **Lighter containers**
 
