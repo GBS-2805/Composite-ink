@@ -597,6 +597,7 @@ fun VectorCanvasView(
                             blockFit = cachedBlockFit,
                             isEditingText = s.editingTextNodeId != null,
                             isPlaying = s.motion.isPlaying,
+                            nudgePadVisible = s.nudgePadVisible,
                             penDraftAnchors = s.penDraftAnchors,
                             lassoMode = s.lassoMode,
                             atomModeNodeId = s.atomModeNodeId,
@@ -697,7 +698,8 @@ fun VectorCanvasView(
                                 // so the canvas never starts pinch, pan or marquee.
                                 fun liveFractionFor(node: SceneNode): Pair<Float, Float>? {
                                     val chrome = liveBlockChromeHit(
-                                        node, x, y, st.viewport, st.artboard, layoutW, layoutH
+                                        node, x, y, st.viewport, st.artboard, layoutW, layoutH,
+                                        gripEnabled = !st.nudgePadVisible
                                     )
                                     if (chrome == LiveBlockChrome.RESIZE || chrome == LiveBlockChrome.ROTATE ||
                                         chrome == LiveBlockChrome.MOVE_GRIP || chrome == LiveBlockChrome.MOVE_BAND
@@ -1290,10 +1292,13 @@ fun VectorCanvasView(
         // Move grip overlay: a 72 x 26 dp pill centred above the rotate knob
         // (-74..-48 dp), leaving the knob at -24 dp free. Touches are handled
         // by the gesture machine (liveBlockChromeHit MOVE_GRIP); this Box only draws.
+        // The pill sits in a Popup, so it would draw over the on-canvas nudge pad and
+        // cover its step chip. Hide it while the pad is open.
         run {
             val gripNode = selectedNodes.singleOrNull()?.takeIf {
                 !it.htmlBlockId.isNullOrBlank() && it.visible && !it.locked &&
-                    state.atomModeNodeId == null && state.activeSheet == null && !focusMode
+                    state.atomModeNodeId == null && state.activeSheet == null && !focusMode &&
+                    !state.nudgePadVisible
             }
             if (gripNode != null) {
                 val grip = moveGripPlacement(

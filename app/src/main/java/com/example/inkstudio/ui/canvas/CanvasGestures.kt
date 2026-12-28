@@ -603,6 +603,8 @@ data class CanvasGestureContext(
     val blockFit: Map<String, com.example.inkstudio.data.BlockFitClass> = emptyMap(),
     val isEditingText: Boolean = false,
     val isPlaying: Boolean = false,
+    /** The on-canvas nudge pad hides the live block move grip; see [liveBlockChromeHit]. */
+    val nudgePadVisible: Boolean = false,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
     /** Phase H1: lasso mode, "freehand" or "polygon". */
     val lassoMode: String = "freehand",
@@ -911,7 +913,8 @@ class CanvasGestureMachine {
             ctx.activeTool == ToolId.SELECT && !ctx.isPlaying
         ) {
             liveBlockChromeHit(
-                singleSel, p.x, p.y, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
+                singleSel, p.x, p.y, ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight,
+                gripEnabled = !ctx.nudgePadVisible
             )
         } else {
             LiveBlockChrome.NONE
@@ -2375,7 +2378,9 @@ fun liveBlockChromeHit(
     artboard: Artboard,
     canvasWidth: Float,
     canvasHeight: Float,
-    topGuardDp: Float = CANVAS_TOP_GUARD_DP
+    topGuardDp: Float = CANVAS_TOP_GUARD_DP,
+    /** False while the nudge pad covers the grip pill: the grip is hidden, so it must not take touches. */
+    gripEnabled: Boolean = true
 ): LiveBlockChrome {
     val zoom = if (abs(viewport.zoom) < 1e-4f) 1f else viewport.zoom
     val wp = canvasScreenToWorld(CanvasPoint(screenX, screenY), viewport, artboard, canvasWidth, canvasHeight)
@@ -2395,16 +2400,18 @@ fun liveBlockChromeHit(
     if (hypot(lp.x - w / 2f, lp.y - knobLocalY) <= hitR) return LiveBlockChrome.ROTATE
     // Move grip mirrors moveGripPlacement: above the knob when clear of the top guard,
     // or flipped below the block at Fit zoom so it stays visible and draggable.
-    val grip = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
-    if (grip.flippedBelow) {
-        if (screenX >= grip.left && screenX <= grip.left + grip.width &&
-            screenY >= grip.top - 2f && screenY <= grip.top + grip.height + 2f
-        ) return LiveBlockChrome.MOVE_GRIP
-    } else {
-        if (lp.x >= w / 2f - (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
-            lp.x <= w / 2f + (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
-            lp.y >= -76f / zoom && lp.y <= -48f / zoom
-        ) return LiveBlockChrome.MOVE_GRIP
+    if (gripEnabled) {
+        val grip = moveGripPlacement(node, viewport, artboard, canvasWidth, canvasHeight, topGuardDp)
+        if (grip.flippedBelow) {
+            if (screenX >= grip.left && screenX <= grip.left + grip.width &&
+                screenY >= grip.top - 2f && screenY <= grip.top + grip.height + 2f
+            ) return LiveBlockChrome.MOVE_GRIP
+        } else {
+            if (lp.x >= w / 2f - (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
+                lp.x <= w / 2f + (MOVE_GRIP_WIDTH_DP / 2f) / zoom &&
+                lp.y >= -76f / zoom && lp.y <= -48f / zoom
+            ) return LiveBlockChrome.MOVE_GRIP
+        }
     }
     val band = 20f / zoom
     val inBody = lp.x >= 0f && lp.x <= w && lp.y >= 0f && lp.y <= h
