@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.viewmodel.StudioUiState
 
@@ -89,7 +91,7 @@ fun BlockSourcePanelOverlay(
                         )
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("source_close")) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close source", tint = MaterialTheme.colorScheme.onSurface)
+                        DottedIcon(name = "close", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface, contentDescription = "Close source")
                     }
                 }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))

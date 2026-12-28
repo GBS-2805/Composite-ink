@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.ui.theme.Jakarta
 
@@ -77,7 +78,7 @@ internal fun SheetChip(item: SheetChipItem, pal: WebSheetPalette, modifier: Modi
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (on) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = pal.bg, modifier = Modifier.size(14.dp))
+            DottedIcon(name = "check", modifier = Modifier.size(14.dp), tint = pal.bg)
         }
         item.preview?.invoke()
         Text(

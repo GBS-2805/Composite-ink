@@ -745,7 +745,7 @@ fun InkStudioApp(
                                         singleSelection = selectedNodes.size == 1,
                                         editOnRight = controlsSide == com.example.inkstudio.ui.components.ControlsSide.RIGHT,
                                         smartSecondLabel = if (selectedNodes.singleOrNull()?.type == com.example.inkstudio.model.NodeType.IMAGE) "Photo" else "Blend",
-                                        smartSecondIcon = if (selectedNodes.singleOrNull()?.type == com.example.inkstudio.model.NodeType.IMAGE) Icons.Rounded.Image else Icons.Rounded.Layers,
+                                        smartSecondIcon = if (selectedNodes.singleOrNull()?.type == com.example.inkstudio.model.NodeType.IMAGE) "trace" else "layers",
                                         onSmartSecond = { vm.openSheet(SheetTab.INSPECTOR) },
                                         modifier = Modifier.fillMaxSize()
                                     )

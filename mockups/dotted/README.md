@@ -39,8 +39,14 @@ back, more, theme, export, share, add, tools, pin, undo, redo, fit, layers, grid
 search, close, check, save, save as, motion, trace, eye + the 12 tools.
 
 Five more dotted icons cover menu rows that the sheets do not draw open: `zoom-in`, `zoom-out`,
-`focus` (Focus mode), `cloud` (sign in) and `gear` (Wheel settings). They use the same 9 × 9 grid
-and appear in the icon overview sheets (42 icons in all).
+`focus` (Focus mode), `cloud` (sign in) and `gear` (Wheel settings).
+
+Seventeen more cover the sheet bodies, in-sheet dropdowns and the selection bar: `copy`, `trash`,
+`expand` (Fill), `space`, `move` (Nudge), `star`, `link`, `logout`, `refresh` (Reset),
+`align-left`, `align-right`, `align-center-x`, `align-top`, `align-bottom`, `align-center-y`,
+`swap` (Match W) and `swap-v` (Match H).
+
+All 59 icons use the same 9 × 9 grid and appear in the icon overview sheets.
 
 ## The look changes
 
@@ -50,7 +56,7 @@ and appear in the icon overview sheets (42 icons in all).
   Every icon is round dots only — no strokes, no thin lines, no fills.
 - Same 24 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
   its 44 dp area (the family strip draws the 44 dp target ring around each icon).
-- 42 icons are defined in `icons.py` (dotted family) plus the current line family for the
+- 59 icons are defined in `icons.py` (dotted family) plus the current line family for the
   "before" column. Shapes are either hand dot patterns or a shape mask rasterised onto the grid.
   `gen_kotlin.py` turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
 

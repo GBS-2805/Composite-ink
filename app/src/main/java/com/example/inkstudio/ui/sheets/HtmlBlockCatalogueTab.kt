@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.CatalogueRepository
 import com.example.inkstudio.data.KitsCard
@@ -1733,9 +1734,8 @@ private fun FavoriteStarButton(
                 .border(0.8.dp, Color(0x44FFFFFF), androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = null,
+            DottedIcon(
+                name = "star",
                 tint = if (isFavorite) Color(0xFFF59E0B) else Color(0xFFF4F4F5),
                 modifier = Modifier.size(14.dp)
             )
