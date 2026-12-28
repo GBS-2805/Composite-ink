@@ -22,15 +22,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FilterCenterFocus
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -59,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import kotlinx.coroutines.delay
@@ -69,7 +60,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -214,7 +204,7 @@ fun OnCanvasNudgePad(
                         .background(card)
                         .testTag("nudge_pad_flip")
                 ) {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Move nudge pad side", tint = ink, modifier = Modifier.size(18.dp))
+                    DottedIcon(name = "swap", contentDescription = "Move nudge pad side", tint = ink, modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                     onClick = onClose,
@@ -224,13 +214,13 @@ fun OnCanvasNudgePad(
                         .background(card)
                         .testTag("nudge_pad_close")
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close nudge pad", tint = ink, modifier = Modifier.size(18.dp))
+                    DottedIcon(name = "close", contentDescription = "Close nudge pad", tint = ink, modifier = Modifier.size(18.dp))
                 }
             }
 
             // Up button
             NudgeArrowButton(
-                icon = Icons.Rounded.KeyboardArrowUp,
+                icon = "arrow-up",
                 description = "Nudge up ${stepPx.roundToInt()} pixels",
                 tag = "nudge_up",
                 bg = card,
@@ -245,7 +235,7 @@ fun OnCanvasNudgePad(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NudgeArrowButton(
-                    icon = Icons.Rounded.KeyboardArrowLeft,
+                    icon = "arrow-left",
                     description = "Nudge left ${stepPx.roundToInt()} pixels",
                     tag = "nudge_left",
                     bg = card,
@@ -288,7 +278,7 @@ fun OnCanvasNudgePad(
                     }
                 }
                 NudgeArrowButton(
-                    icon = Icons.Rounded.KeyboardArrowRight,
+                    icon = "arrow-right",
                     description = "Nudge right ${stepPx.roundToInt()} pixels",
                     tag = "nudge_right",
                     bg = card,
@@ -300,7 +290,7 @@ fun OnCanvasNudgePad(
 
             // Down button
             NudgeArrowButton(
-                icon = Icons.Rounded.KeyboardArrowDown,
+                icon = "arrow-down",
                 description = "Nudge down ${stepPx.roundToInt()} pixels",
                 tag = "nudge_down",
                 bg = card,
@@ -331,7 +321,7 @@ fun OnCanvasNudgePad(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.FilterCenterFocus, contentDescription = null, tint = onAccent, modifier = Modifier.size(16.dp))
+                    DottedIcon(name = "focus", tint = onAccent, modifier = Modifier.size(18.dp))
                     Text(
                         text = "Center",
                         fontFamily = Jakarta,
@@ -361,7 +351,7 @@ fun OnCanvasNudgePad(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Layers, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+                        DottedIcon(name = "layers", tint = ink, modifier = Modifier.size(18.dp))
                         Text(
                             text = "Layers",
                             fontFamily = Jakarta,
@@ -380,7 +370,7 @@ fun OnCanvasNudgePad(
 
 @Composable
 private fun NudgeArrowButton(
-    icon: ImageVector,
+    icon: String,
     description: String,
     tag: String,
     bg: Color,
@@ -420,6 +410,6 @@ private fun NudgeArrowButton(
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        DottedIcon(name = icon, tint = tint, modifier = Modifier.size(22.dp))
     }
 }

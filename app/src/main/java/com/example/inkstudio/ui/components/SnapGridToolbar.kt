@@ -28,11 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -66,6 +61,7 @@ import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.LayoutGrid
 import com.example.inkstudio.model.LayoutGridType
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -173,11 +169,11 @@ fun SnapGridToolbar(
                                 onClick = { expanded = false },
                                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("snap_grid_close")
                             ) {
-                                Icon(
-                                    Icons.Rounded.Close,
+                                DottedIcon(
+                                    name = "close",
                                     contentDescription = "Collapse snap and grid toolbar",
                                     tint = mutedInk,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -573,9 +569,8 @@ fun SnapGridToolbar(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            if (smartGuidesEnabled) Icons.Rounded.Straighten else Icons.Rounded.GridOn,
-                            contentDescription = null,
+                        DottedIcon(
+                            name = if (smartGuidesEnabled) "straighten" else "grid",
                             tint = if (expanded) accentColor else chipInk,
                             modifier = Modifier.size(20.dp)
                         )

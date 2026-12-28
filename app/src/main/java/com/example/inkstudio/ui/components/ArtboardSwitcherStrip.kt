@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -40,6 +36,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.canvas.ARTBOARD_SWITCHER_CHIP_HEIGHT_DP
 import com.example.inkstudio.ui.canvas.ARTBOARD_SWITCHER_VERTICAL_PADDING_DP
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 
@@ -164,7 +161,7 @@ fun ArtboardSwitcherStrip(
                     .border(1.dp, pillLine, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+                DottedIcon(name = "plus", tint = ink, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -195,11 +192,10 @@ fun ArtboardSwitcherStrip(
                         .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.PlayArrow,
-                        contentDescription = null,
+                    DottedIcon(
+                        name = "play",
                         tint = Color(0xFF141417),
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

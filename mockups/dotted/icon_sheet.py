@@ -46,6 +46,8 @@ NAV = [
     ("polygon", "Polygon"), ("blob", "Blob"), ("path", "Path"), ("frame", "Frame"),
     # canvas long-press menu
     ("wrap", "Wrap"),
+    # main canvas: artboard switcher, grid toolbar, nudge pad
+    ("arrow-left", "Left"), ("arrow-right", "Right"), ("straighten", "Guides"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),
