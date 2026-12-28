@@ -68,6 +68,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.sheets.ColorPickTarget
 import com.example.inkstudio.ui.sheets.SheetColorPickerDialog
 import com.example.inkstudio.ui.sheets.SheetSlider
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import com.example.inkstudio.ui.theme.parseHexColor
@@ -166,8 +167,8 @@ fun ScrubMetricChip(
             enabled = enabled,
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tag}_minus")
         ) {
-            Icon(
-                Icons.Rounded.Remove,
+            DottedIcon(
+                name = "minus",
                 contentDescription = "Decrease $label",
                 tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.4f),
                 modifier = Modifier.size(15.dp)
@@ -226,8 +227,8 @@ fun ScrubMetricChip(
             enabled = enabled,
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("${tag}_plus")
         ) {
-            Icon(
-                Icons.Rounded.Add,
+            DottedIcon(
+                name = "plus",
                 contentDescription = "Increase $label",
                 tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.4f),
                 modifier = Modifier.size(15.dp)
@@ -246,13 +247,13 @@ val InspectorAlignOrder: List<AlignMode> = listOf(
     AlignMode.BOTTOM
 )
 
-private val InspectorAlignIcon: Map<AlignMode, ImageVector> = mapOf(
-    AlignMode.LEFT to Icons.Rounded.AlignHorizontalLeft,
-    AlignMode.CENTER_X to Icons.Rounded.AlignHorizontalCenter,
-    AlignMode.RIGHT to Icons.Rounded.AlignHorizontalRight,
-    AlignMode.TOP to Icons.Rounded.AlignVerticalTop,
-    AlignMode.CENTER_Y to Icons.Rounded.AlignVerticalCenter,
-    AlignMode.BOTTOM to Icons.Rounded.AlignVerticalBottom
+private val InspectorAlignIcon: Map<AlignMode, String> = mapOf(
+    AlignMode.LEFT to "align-left",
+    AlignMode.CENTER_X to "align-center-x",
+    AlignMode.RIGHT to "align-right",
+    AlignMode.TOP to "align-top",
+    AlignMode.CENTER_Y to "align-center-y",
+    AlignMode.BOTTOM to "align-bottom"
 )
 
 private val InspectorAlignDescription: Map<AlignMode, String> = mapOf(
@@ -307,8 +308,8 @@ fun AlignCard(
                     .heightIn(min = 48.dp)
                     .testTag("${tagPrefix}_${mode.name.lowercase()}")
             ) {
-                Icon(
-                    InspectorAlignIcon.getValue(mode),
+                DottedIcon(
+                    name = InspectorAlignIcon.getValue(mode),
                     contentDescription = InspectorAlignDescription.getValue(mode),
                     tint = colors.ink,
                     modifier = Modifier.size(18.dp)
@@ -371,8 +372,8 @@ fun QuickItemsStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(
-                    Icons.Rounded.PushPin,
+                DottedIcon(
+                    name = "pin",
                     contentDescription = null,
                     tint = if (stayOpen) Color(0xFF141417) else colors.muted,
                     modifier = Modifier.size(14.dp)
@@ -396,10 +397,10 @@ fun QuickItemsStrip(
         ) {
             QuickItemKind.entries.forEach { kind ->
                 val icon = when (kind) {
-                    QuickItemKind.CARD -> Icons.Rounded.ViewAgenda
-                    QuickItemKind.BUTTON -> Icons.Rounded.SmartButton
-                    QuickItemKind.HEADING -> Icons.Rounded.Title
-                    else -> Icons.Rounded.Style
+                    QuickItemKind.CARD -> "card"
+                    QuickItemKind.BUTTON -> "card"
+                    QuickItemKind.HEADING -> "text"
+                    else -> "gear"
                 }
                 Row(
                     modifier = Modifier
@@ -416,7 +417,7 @@ fun QuickItemsStrip(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(15.dp))
+                    DottedIcon(name = icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(15.dp))
                     Text(
                         text = kind.label,
                         fontFamily = Jakarta,
@@ -513,7 +514,7 @@ fun MultiSelectBatchCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy style", tint = colors.ink, modifier = Modifier.size(14.dp))
+                DottedIcon(name = "copy", contentDescription = "Copy style", tint = colors.ink, modifier = Modifier.size(14.dp))
                 Text("Copy", fontFamily = Jakarta, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
             }
             Row(
@@ -528,8 +529,8 @@ fun MultiSelectBatchCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
-                Icon(
-                    Icons.Rounded.ContentPaste,
+                DottedIcon(
+                    name = "paste",
                     contentDescription = "Paste style",
                     tint = if (hasCopiedStyle) colors.ink else colors.muted.copy(alpha = 0.5f),
                     modifier = Modifier.size(14.dp)

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.inkstudio.ui.theme.DottedIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -243,7 +244,7 @@ fun MockupActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: String? = null,
     height: Dp = 46.dp,
     enabled: Boolean = true,
     testTag: String? = null,
@@ -267,8 +268,8 @@ fun MockupActionButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
-                Icon(
-                    icon,
+                DottedIcon(
+                    name = icon,
                     contentDescription = null,
                     tint = if (outlined) MaterialTheme.colorScheme.onSurface else onCobalt,
                     modifier = Modifier.padding(end = 5.dp).height(13.dp)

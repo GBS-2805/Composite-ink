@@ -64,25 +64,26 @@ import com.example.inkstudio.model.BlockStyle
 import com.example.inkstudio.model.CatalogueItem
 import com.example.inkstudio.data.BlockFamily
 import com.example.inkstudio.data.blockFamilyFor
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.parseHexColor
 
 @Composable
-fun blockIconVector(style: BlockStyle): ImageVector {
+fun blockIconVector(style: BlockStyle): ImageVector? {
     val context = LocalContext.current
     return remember(style.iconId, style.icon) {
-        WebIcons.vector(context, style.iconId) ?: materialBlockIcon(style.icon)
+        WebIcons.vector(context, style.iconId)
     }
 }
 
-private fun materialBlockIcon(name: BlockIconName): ImageVector = when (name) {
-    BlockIconName.SPARKLES -> Icons.Rounded.AutoAwesome
-    BlockIconName.ZAP -> Icons.Rounded.Bolt
-    BlockIconName.LAYERS -> Icons.Rounded.Layers
-    BlockIconName.ARROW -> Icons.AutoMirrored.Rounded.ArrowForward
-    BlockIconName.PLAY -> Icons.Rounded.PlayArrow
-    BlockIconName.HEART -> Icons.Rounded.Favorite
-    BlockIconName.STAR -> Icons.Rounded.Star
-    BlockIconName.POINTER -> Icons.Rounded.Mouse
+fun blockIconDottedName(name: BlockIconName): String = when (name) {
+    BlockIconName.SPARKLES -> "spark"
+    BlockIconName.ZAP -> "bolt"
+    BlockIconName.LAYERS -> "layers"
+    BlockIconName.ARROW -> "arrow-right"
+    BlockIconName.PLAY -> "play"
+    BlockIconName.HEART -> "heart"
+    BlockIconName.STAR -> "star"
+    BlockIconName.POINTER -> "direct-select"
 }
 
 fun blockFontFamily(font: BlockFont): FontFamily = when (font) {
@@ -210,7 +211,9 @@ private fun SpringButtonBlock(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (style.showIcon) {
-                Icon(blockIconVector(style), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                val webIcon = blockIconVector(style)
+                if (webIcon != null) Icon(webIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                else DottedIcon(name = blockIconDottedName(style.icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
             }
             Text(
                 text = style.title.ifBlank { "Action" },
@@ -305,7 +308,9 @@ private fun AnimatedTextBlock(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (style.showIcon) {
-                Icon(blockIconVector(style), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                val webIcon = blockIconVector(style)
+                if (webIcon != null) Icon(webIcon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                else DottedIcon(name = blockIconDottedName(style.icon), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
             }
             Text(
                 text = style.title.ifBlank { "Kinetic Display" },
@@ -416,7 +421,9 @@ private fun StructuredSurfaceBlock(
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(blockIconVector(style), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    val webIcon = blockIconVector(style)
+                    if (webIcon != null) Icon(webIcon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    else DottedIcon(name = blockIconDottedName(style.icon), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -463,8 +470,14 @@ private fun BlockIconBadge(style: BlockStyle, tint: Color, size: Int = 28) {
             .background(tint.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            blockIconVector(style),
+        val webIcon = blockIconVector(style)
+        if (webIcon != null) Icon(
+            webIcon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size((size * 0.58f).dp)
+        ) else DottedIcon(
+            name = blockIconDottedName(style.icon),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size((size * 0.58f).dp)
@@ -618,7 +631,7 @@ private fun NavigationBlock(
                                 .padding(6.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(Icons.Rounded.Layers, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                            DottedIcon(name = "layers", contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                             Text("0${idx + 1}", color = ink, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -632,10 +645,10 @@ private fun NavigationBlock(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf(
-                        Icons.Rounded.AutoAwesome to "Home",
-                        Icons.Rounded.Layers to "Layers",
-                        Icons.Rounded.Favorite to "Like",
-                        Icons.Rounded.Star to "Saved"
+                        "spark" to "Home",
+                        "layers" to "Layers",
+                        "heart" to "Like",
+                        "star" to "Saved"
                     ).forEachIndexed { idx, (icon, label) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
@@ -645,7 +658,7 @@ private fun NavigationBlock(
                                     .background(if (idx == 0) accent else ink.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(icon, contentDescription = label, tint = if (idx == 0) Color.White else ink, modifier = Modifier.size(15.dp))
+                                DottedIcon(name = icon, contentDescription = label, tint = if (idx == 0) Color.White else ink, modifier = Modifier.size(15.dp))
                             }
                             Text(label, color = ink.copy(alpha = 0.62f), fontSize = 8.sp)
                         }
@@ -800,7 +813,7 @@ private fun FormBlock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(Icons.Rounded.Layers, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                                        DottedIcon(name = "layers", contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                 Text("Drop a file or browse", color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text("PNG · PDF · SVG · 20 MB", color = ink.copy(alpha = 0.5f), fontSize = 8.sp, fontFamily = FontFamily.Monospace)
             }
@@ -1007,7 +1020,7 @@ private fun MediaBlock(
                     Box(
                         modifier = Modifier.size(34.dp).clip(CircleShape).background(accent),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                    ) { DottedIcon(name = "play", contentDescription = "Play", tint = Color.White, modifier = Modifier.size(18.dp)) }
                 } else {
                     Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                         BlockIconBadge(style, Color.White, 22)

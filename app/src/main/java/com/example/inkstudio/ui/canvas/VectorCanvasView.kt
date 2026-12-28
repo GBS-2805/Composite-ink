@@ -129,6 +129,7 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.BlockAtomsState
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.EditableBlockRenderer
@@ -1931,10 +1932,10 @@ fun VectorCanvasView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PillIconButton("selection_edit", "Edit selection", Icons.Rounded.Edit, MaterialTheme.colorScheme.onSurface) {
+                    PillIconButton("selection_edit", "Edit selection", "pencil", MaterialTheme.colorScheme.onSurface) {
                         onOpenEditSheet()
                     }
-                    PillIconButton("selection_duplicate", "Duplicate selection", Icons.Rounded.ContentCopy, MaterialTheme.colorScheme.onSurface) {
+                    PillIconButton("selection_duplicate", "Duplicate selection", "copy", MaterialTheme.colorScheme.onSurface) {
                         onDuplicateSelected()
                     }
                     if (canGroup) {
@@ -1946,7 +1947,7 @@ fun VectorCanvasView(
                             else selectedNodes.firstOrNull()?.let { onSeparateBlock(it.id) }
                         }
                     }
-                    PillIconButton("selection_delete", "Delete selection", Icons.Rounded.DeleteOutline, MaterialTheme.colorScheme.error) {
+                    PillIconButton("selection_delete", "Delete selection", "trash", MaterialTheme.colorScheme.error) {
                         onDeleteSelected()
                     }
                 }
@@ -1986,8 +1987,8 @@ fun VectorCanvasView(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Rounded.SwapHoriz,
+                DottedIcon(
+                    name = "swap",
                     contentDescription = null,
                     tint = WheelChrome.SwapIconStroke,
                     modifier = Modifier.size(14.dp)
@@ -2461,7 +2462,7 @@ private fun interactiveLiveNode(state: StudioUiState, boardResting: Boolean = tr
 private fun PillIconButton(
     tag: String,
     description: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: String,
     tint: Color,
     onClick: () -> Unit
 ) {
@@ -2480,7 +2481,7 @@ private fun PillIconButton(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+            DottedIcon(name = icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
         }
     }
 }

@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkstudio.model.BlockStyle
+import com.example.inkstudio.ui.theme.DottedIcon
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -259,8 +260,8 @@ fun BenchoLikeAndSliderBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            DottedIcon(
+                name = "heart",
                 contentDescription = "Like",
                 tint = accent,
                 modifier = Modifier.size(18.dp).scale(pop)
@@ -293,7 +294,7 @@ fun BenchoSignatureBlock(
                 onClick = { strokes.clear(); current.clear() },
                 modifier = Modifier.size(28.dp)
             ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Clear signature", tint = ink.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
+                DottedIcon(name = "refresh", contentDescription = "Clear signature", tint = ink.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
             }
         }
         Box(

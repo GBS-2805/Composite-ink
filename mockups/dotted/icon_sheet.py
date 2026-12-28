@@ -50,6 +50,8 @@ NAV = [
     ("arrow-left", "Left"), ("arrow-right", "Right"), ("straighten", "Guides"),
     # top bar, explore and trace chrome
     ("share", "Share"), ("code", "Code"), ("arrow-up-right", "Open"),
+    ("heart", "Heart"), ("bolt", "Bolt"), ("gradient", "Gradient"),
+    ("bookmark", "Bookmark"), ("paste", "Paste"),
 ]
 TOOLS = [
     ("select", "Select"), ("direct-select", "Direct Select"), ("pen", "Pen"),
