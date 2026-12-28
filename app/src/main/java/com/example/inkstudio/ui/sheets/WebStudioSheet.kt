@@ -106,6 +106,7 @@ import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.components.FitText
 import com.example.inkstudio.ui.components.FitWrapText
 import com.example.inkstudio.ui.studio.WebIcons
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.viewmodel.StudioUiState
 import com.example.inkstudio.viewmodel.StudioViewModel
@@ -494,25 +495,11 @@ fun WebStudioPhoneSheet(
                             .border(1.dp, pal.line, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        androidx.compose.foundation.Canvas(modifier = Modifier.size(18.dp)) {
-                            val stroke = (2.15f * 18f / 24f).dp.toPx()
-                            val w = size.width
-                            val h = size.height
-                            val path = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(w * 0.62f, h * 0.20f)
-                                lineTo(w * 0.33f, h * 0.50f)
-                                lineTo(w * 0.62f, h * 0.80f)
-                            }
-                            drawPath(
-                                path,
-                                color = pal.ink,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = stroke,
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                    join = androidx.compose.ui.graphics.StrokeJoin.Round
-                                )
-                            )
-                        }
+                        DottedIcon(
+                            name = "back",
+                            modifier = Modifier.size(18.dp),
+                            tint = pal.ink
+                        )
                     }
                 }
                 Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
@@ -569,11 +556,10 @@ fun WebStudioPhoneSheet(
                             .border(1.dp, if (findOpen) accent else pal.line, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (findOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = if (findOpen) accent else pal.muted,
-                            modifier = Modifier.size(16.dp)
+                        DottedIcon(
+                            name = if (findOpen) "close" else "search",
+                            modifier = Modifier.size(16.dp),
+                            tint = if (findOpen) accent else pal.muted
                         )
                     }
                 }
@@ -593,13 +579,11 @@ fun WebStudioPhoneSheet(
                             .border(1.dp, pal.line, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-                            val stroke = (2f * 14f / 24f).dp.toPx()
-                            val a = size.width * 0.25f
-                            val b = size.width * 0.75f
-                            drawLine(pal.muted, androidx.compose.ui.geometry.Offset(a, a), androidx.compose.ui.geometry.Offset(b, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                            drawLine(pal.muted, androidx.compose.ui.geometry.Offset(b, a), androidx.compose.ui.geometry.Offset(a, b), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                        }
+                        DottedIcon(
+                            name = "close",
+                            modifier = Modifier.size(16.dp),
+                            tint = pal.muted
+                        )
                     }
                 }
             }

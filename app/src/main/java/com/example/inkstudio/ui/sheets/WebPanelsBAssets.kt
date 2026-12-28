@@ -2055,6 +2055,11 @@ internal fun WebExportTab(
     val scopedFormats = setOf("pdf", "svg", "png", "zip", "ai", "psd")
     val multiBoard = state.artboards.size > 1
     val scopeAll = xpFormat in scopedFormats && exportAllBoards && multiBoard
+    // Dotted / lighter: the export CTA follows the wheel accent (lavender, or amber for thermal).
+    val exportAccent = if (state.wheelPalette == com.example.inkstudio.data.WheelPalette.THERMAL) {
+        if (state.themeDark) Color(0xFFF59E0B) else Color(0xFFB45309)
+    } else pal.lav
+    val exportAccentInk = if (state.wheelPalette == com.example.inkstudio.data.WheelPalette.THERMAL) Color(0xFF18181B) else pal.lavInk
 
     fun exportMp4() {
         if (encodingMp4) return
@@ -2920,7 +2925,7 @@ internal fun WebExportTab(
                     .padding(top = 14.dp)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (encodingMp4) pal.ink.copy(alpha = 0.55f) else pal.ink)
+                    .background(if (encodingMp4) exportAccent.copy(alpha = 0.55f) else exportAccent)
                     .clickable(enabled = !encodingMp4) {
                         when (xpFormat) {
                             "poster" -> sharePoster("Export poster")
@@ -2957,7 +2962,7 @@ internal fun WebExportTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                WebGlyph("download", 14.dp, pal.bg, stroke = 2f)
+                WebGlyph("download", 14.dp, exportAccentInk, stroke = 2f)
                 Text(
                     text = when {
                         encodingMp4 -> "Encoding $encodingLabel…"
@@ -2977,7 +2982,7 @@ internal fun WebExportTab(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.09).sp,
-                    color = pal.bg
+                    color = exportAccentInk
                 )
             }
             Row(

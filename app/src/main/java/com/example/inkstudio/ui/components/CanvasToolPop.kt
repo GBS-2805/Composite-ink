@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -75,6 +76,7 @@ import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 
@@ -234,21 +236,28 @@ fun canvasBottomState(layerCount: Int, selectedCount: Int): CanvasBottomState = 
 
 /* ------------------------------------------------------- composables */
 
-private val ADD_ICONS: Map<String, ImageVector> = mapOf(
-    CanvasToolPopModel.ASSET_SHAPES to Icons.Rounded.GridView,
-    CanvasToolPopModel.ASSET_KITS to Icons.Rounded.Widgets,
-    CanvasToolPopModel.ASSET_IMAGES to Icons.Rounded.Image,
-    CanvasToolPopModel.ASSET_ICONS to Icons.Rounded.AutoAwesome,
-    CanvasToolPopModel.ASSET_PLUGINS to Icons.Rounded.SmartButton
+// Dotted icon name for each row (mockups/dotted, one 9 x 9 dot grid).
+private val ADD_ICONS: Map<String, String> = mapOf(
+    CanvasToolPopModel.ASSET_SHAPES to "grid",
+    CanvasToolPopModel.ASSET_KITS to "layers",
+    CanvasToolPopModel.ASSET_IMAGES to "trace",
+    CanvasToolPopModel.ASSET_ICONS to "spark",
+    CanvasToolPopModel.ASSET_PLUGINS to "nav"
 )
 
-private val TOOL_ICONS: Map<String, ImageVector> = mapOf(
-    CanvasToolPopModel.ROW_SELECT to Icons.Rounded.NearMe,
-    CanvasToolPopModel.ROW_DIRECT_SELECT to Icons.Rounded.TouchApp,
-    CanvasToolPopModel.ROW_PEN to Icons.Rounded.Edit,
-    CanvasToolPopModel.ROW_CURVATURE_PEN to Icons.Rounded.Draw,
-    CanvasToolPopModel.ROW_TEXT to Icons.Rounded.Title,
-    CanvasToolPopModel.ROW_PICKER to Icons.Rounded.Tune
+private val TOOL_ICONS: Map<String, String> = mapOf(
+    CanvasToolPopModel.ROW_SELECT to "select",
+    CanvasToolPopModel.ROW_DIRECT_SELECT to "direct-select",
+    CanvasToolPopModel.ROW_PEN to "pen",
+    CanvasToolPopModel.ROW_CURVATURE_PEN to "curvature-pen",
+    CanvasToolPopModel.ROW_TEXT to "text",
+    CanvasToolPopModel.ROW_PICKER to "picker",
+    CanvasToolPopModel.ROW_LASSO to "lasso",
+    CanvasToolPopModel.ROW_PENCIL to "pencil",
+    CanvasToolPopModel.ROW_BRUSH to "brush",
+    CanvasToolPopModel.ROW_WAND to "magic-wand",
+    CanvasToolPopModel.ROW_BUCKET to "bucket",
+    CanvasToolPopModel.ROW_CROP to "crop"
 )
 
 /**
@@ -278,9 +287,14 @@ fun CanvasToolDock(
     // instead of being squeezed off screen or covering the top bar.
     val toolCardMax = (LocalConfiguration.current.screenHeightDp.dp - 360.dp).coerceAtLeast(180.dp)
     val toolIcon = when (activeTool) {
-        ToolId.PEN, ToolId.CURVATURE_PEN, ToolId.PENCIL, ToolId.BRUSH, ToolId.LASSO -> Icons.Rounded.Draw
-        ToolId.MAGIC_WAND, ToolId.BUCKET -> Icons.Rounded.Tune
-        else -> Icons.Rounded.NearMe
+        ToolId.PEN, ToolId.CURVATURE_PEN, ToolId.PENCIL, ToolId.BRUSH, ToolId.LASSO -> "pen"
+        ToolId.MAGIC_WAND, ToolId.BUCKET -> "magic-wand"
+        ToolId.SELECT -> "select"
+        ToolId.DIRECT_SELECT -> "direct-select"
+        ToolId.EYEDROPPER -> "picker"
+        ToolId.TEXT -> "text"
+        ToolId.CROP -> "crop"
+        else -> "nav"
     }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -328,11 +342,10 @@ fun CanvasToolDock(
                         if (onToggleCompactStrip != null) {
                             Row(
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .shadow(8.dp, RoundedCornerShape(999.dp))
+                                    .heightIn(min = 44.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (compactStripPinned) cs.primary.copy(alpha = 0.16f) else cs.surface)
-                                    .border(1.dp, if (compactStripPinned) cs.primary else cs.outline, RoundedCornerShape(999.dp))
+                                    .border(1.dp, if (compactStripPinned) cs.primary.copy(alpha = 0.6f) else cs.outline, RoundedCornerShape(999.dp))
                                     .clickable(onClick = onToggleCompactStrip)
                                     .padding(horizontal = 14.dp)
                                     .semantics {
@@ -340,13 +353,12 @@ fun CanvasToolDock(
                                     }
                                     .testTag("pop_toggle_tool_strip"),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Icon(
-                                    Icons.Rounded.PushPin,
-                                    contentDescription = null,
-                                    tint = if (compactStripPinned) cs.primary else cs.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                DottedIcon(
+                                    name = "pin",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (compactStripPinned) cs.primary else cs.onSurfaceVariant
                                 )
                                 Text(
                                     text = if (compactStripPinned) "Tool strip on" else "Pin tool strip",
@@ -377,7 +389,7 @@ fun CanvasToolDock(
                 DockPill(
                     label = "Add",
                     description = "Add, open assets",
-                    icon = Icons.Rounded.Add,
+                    icon = "plus",
                     open = open == CanvasPopSide.ADD,
                     hot = false,
                     tag = "canvas_add_pill",
@@ -398,11 +410,12 @@ fun CanvasToolDock(
     }
 }
 
+/** Floating pill, dotted / lighter: flat surface, hairline, no shadow, dotted icon. */
 @Composable
 private fun DockPill(
     label: String,
     description: String,
-    icon: ImageVector,
+    icon: String,
     open: Boolean,
     hot: Boolean,
     tag: String,
@@ -413,8 +426,8 @@ private fun DockPill(
     val accent = cs.primary
     val lit = hot || open
     val ink = if (lit) accent else cs.onSurface
-    val bg = if (lit) accent.copy(alpha = 0.14f) else cs.surface.copy(alpha = 0.92f)
-    val line = if (lit) accent.copy(alpha = 0.6f) else cs.outline
+    val bg = if (lit) accent.copy(alpha = 0.16f) else cs.surface
+    val line = if (lit) accent.copy(alpha = 0.55f) else cs.outline
     Row(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -429,7 +442,7 @@ private fun DockPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink)
         Text(
             text = label,
             fontFamily = Jakarta,
@@ -439,15 +452,20 @@ private fun DockPill(
             maxLines = 1
         )
         if (open) {
-            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+            DottedIcon(
+                name = "chevron",
+                modifier = Modifier.size(15.dp).rotate(-90f),
+                tint = accent
+            )
         }
     }
 }
 
+/** Tools / Add card, dotted / lighter: flat surface, hairline, compact rows, light shadow. */
 @Composable
 private fun CanvasPopCard(
     rows: List<CanvasPopItem>,
-    icons: Map<String, ImageVector>,
+    icons: Map<String, String>,
     activeId: String?,
     tagPrefix: String,
     onPick: (String) -> Unit,
@@ -455,12 +473,12 @@ private fun CanvasPopCard(
     maxHeight: Dp = Dp.Infinity
 ) {
     val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .width(178.dp)
             .heightIn(max = maxHeight)
-            .shadow(16.dp, shape, clip = false)
+            .shadow(2.dp, shape, clip = false)
             .clip(shape)
             .background(cs.surface)
             .border(1.dp, cs.outline, shape)
@@ -473,42 +491,36 @@ private fun CanvasPopCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (on) cs.primary.copy(alpha = 0.14f) else Color.Transparent)
-                    .border(
-                        1.dp,
-                        if (on) cs.primary.copy(alpha = 0.55f) else Color.Transparent,
-                        RoundedCornerShape(11.dp)
-                    )
                     .clickable { onPick(row.id) }
                     .semantics { contentDescription = row.label }
                     .testTag(tagPrefix + row.id)
                     .padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Icon(
-                    imageVector = icons[row.id] ?: Icons.Rounded.Widgets,
-                    contentDescription = null,
-                    tint = if (on) cs.primary else cs.onSurface.copy(alpha = 0.7f),
-                    modifier = Modifier.size(16.dp)
+                DottedIcon(
+                    name = icons[row.id] ?: "grid",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (on) cs.primary else cs.onSurface.copy(alpha = 0.72f)
                 )
                 Text(
                     text = row.label,
                     fontFamily = Jakarta,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.onSurface,
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
                 if (on) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Current tool",
+                    DottedIcon(
+                        name = "check",
+                        modifier = Modifier.size(16.dp),
                         tint = cs.primary,
-                        modifier = Modifier.size(15.dp)
+                        contentDescription = "Current tool"
                     )
                 }
             }
@@ -524,14 +536,14 @@ fun NoSelectionHint(modifier: Modifier = Modifier) {
         modifier = modifier
             .height(32.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(cs.surface.copy(alpha = 0.9f))
+            .background(cs.surface)
             .border(1.dp, cs.outline, RoundedCornerShape(999.dp))
             .testTag("canvas_no_selection_hint")
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = cs.primary, modifier = Modifier.size(13.dp))
+        DottedIcon(name = "select", modifier = Modifier.size(13.dp), tint = cs.primary)
         Text(
             text = "Tap a layer to select",
             fontFamily = Mono,
@@ -571,7 +583,7 @@ fun BlankBoardPlaceholder(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, tint = cs.primary, modifier = Modifier.size(22.dp))
+            DottedIcon(name = "plus", modifier = Modifier.size(22.dp), tint = cs.primary)
             Text(
                 text = "Nothing here yet",
                 fontFamily = Jakarta,
@@ -608,18 +620,17 @@ fun CompactOneHandToolStrip(
     val cs = MaterialTheme.colorScheme
     val haptic = rememberGatedHaptic()
     val tools = listOf(
-        Triple(ToolId.SELECT, "Select tool", Icons.Rounded.NearMe),
-        Triple(ToolId.DIRECT_SELECT, "Direct select tool", Icons.Rounded.TouchApp),
-        Triple(ToolId.PEN, "Pen tool", Icons.Rounded.Edit),
-        Triple(ToolId.TEXT, "Text tool", Icons.Rounded.Title),
-        Triple(ToolId.EYEDROPPER, "Color picker tool", Icons.Rounded.Tune)
+        Triple(ToolId.SELECT, "Select tool", "select"),
+        Triple(ToolId.DIRECT_SELECT, "Direct select tool", "direct-select"),
+        Triple(ToolId.PEN, "Pen tool", "pen"),
+        Triple(ToolId.TEXT, "Text tool", "text"),
+        Triple(ToolId.EYEDROPPER, "Color picker tool", "picker")
     )
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp)
-                .shadow(12.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .background(cs.surface)
                 .border(1.dp, cs.outline, RoundedCornerShape(24.dp))
@@ -641,11 +652,11 @@ fun CompactOneHandToolStrip(
                         .background(if (active) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
                         .testTag("strip_tool_${tool.name.lowercase()}")
                 ) {
-                    Icon(
-                        icon,
-                        contentDescription = desc,
+                    DottedIcon(
+                        name = icon,
+                        modifier = Modifier.size(20.dp),
                         tint = if (active) cs.primary else cs.onSurface,
-                        modifier = Modifier.size(20.dp)
+                        contentDescription = desc
                     )
                 }
             }
@@ -664,11 +675,11 @@ fun CompactOneHandToolStrip(
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_shapes")
             ) {
-                Icon(
-                    Icons.Rounded.GridView,
-                    contentDescription = "Open shapes",
+                DottedIcon(
+                    name = "grid",
+                    modifier = Modifier.size(20.dp),
                     tint = cs.onSurface,
-                    modifier = Modifier.size(20.dp)
+                    contentDescription = "Open shapes"
                 )
             }
             IconButton(
@@ -681,11 +692,11 @@ fun CompactOneHandToolStrip(
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_undo")
             ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = "Undo",
+                DottedIcon(
+                    name = "undo",
+                    modifier = Modifier.size(20.dp),
                     tint = if (canUndo) cs.onSurface else cs.onSurface.copy(alpha = 0.35f),
-                    modifier = Modifier.size(20.dp)
+                    contentDescription = "Undo"
                 )
             }
             IconButton(
@@ -697,11 +708,11 @@ fun CompactOneHandToolStrip(
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("strip_close")
             ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "Hide tool strip",
+                DottedIcon(
+                    name = "close",
+                    modifier = Modifier.size(17.dp),
                     tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp)
+                    contentDescription = "Hide tool strip"
                 )
             }
         }

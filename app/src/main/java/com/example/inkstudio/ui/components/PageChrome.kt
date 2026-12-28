@@ -88,8 +88,9 @@ fun PagePillBar(
     modifier: Modifier = Modifier
 ) {
     if (count <= 0) return
-    val pillBg = if (themeDark) Color(0xF218181C) else Color(0xF7FFFFFF)
-    val pillLine = if (themeDark) Color(0x33F2EEE6) else Color(0x2B121211)
+    // Dotted / lighter: flat opaque surface and a hairline, no glass.
+    val pillBg = if (themeDark) Color(0xFF18181B) else Color(0xFFFFFFFF)
+    val pillLine = if (themeDark) Color(0x24F2EEE6) else Color(0x24121211)
     val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)
     val muted = if (themeDark) Color(0xFFA1A1AA) else Color(0xFF5A5651)
     val haptic = rememberGatedHaptic()

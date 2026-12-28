@@ -92,6 +92,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.inkstudio.R
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 import kotlin.math.roundToInt
@@ -108,8 +109,9 @@ fun EditorLayersChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chipBg = if (themeDark) Color(0xCC18181C) else Color(0xCCFFFFFF)
-    val chipLine = if (themeDark) Color(0x22F2EEE6) else Color(0x1F121211)
+    // Dotted / lighter: flat opaque surface and a hairline, no glass.
+    val chipBg = if (themeDark) Color(0xFF18181B) else Color(0xFFFFFFFF)
+    val chipLine = if (themeDark) Color(0x24F2EEE6) else Color(0x24121211)
     val chipInk = if (themeDark) Color(0xFFF2EEE6) else Color(0xFF121211)
     Box(modifier = modifier.fillMaxSize()) {
         Box(
@@ -132,11 +134,11 @@ fun EditorLayersChip(
                     .testTag("layers_chip"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Rounded.Layers,
-                    contentDescription = "Layers",
+                DottedIcon(
+                    name = "layers",
+                    modifier = Modifier.size(20.dp),
                     tint = chipInk,
-                    modifier = Modifier.size(20.dp)
+                    contentDescription = "Layers"
                 )
             }
             Box(
@@ -178,8 +180,9 @@ fun EditorBottomControls(
     gridActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val surface = if (themeDark) Color(0xF217181B) else Color(0xF2FFFFFF)
-    val line = if (themeDark) Color(0x1AFFFFFF) else Color(0x14000000)
+    // Dotted / lighter dock: flat opaque surface and a hairline, no glass.
+    val surface = if (themeDark) Color(0xFF18181B) else Color(0xFFFFFFFF)
+    val line = if (themeDark) Color(0x24F2EEE6) else Color(0x24121211)
     val ink = if (themeDark) Color(0xFFF1F1F2) else Color(0xFF141414)
     Box(modifier = modifier.fillMaxSize()) {
         Row(
@@ -197,12 +200,12 @@ fun EditorBottomControls(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ThumbBarItem("Undo", Icons.AutoMirrored.Rounded.Undo, "undo_button", "thumb_undo_word", 30, ink, themeDark, canUndo, onUndo, Modifier.weight(1f))
-            ThumbBarItem("Redo", Icons.AutoMirrored.Rounded.Redo, "redo_button", "thumb_redo_word", 30, ink, themeDark, canRedo, onRedo, Modifier.weight(1f))
-            ThumbBarItem("Fit", Icons.Rounded.CenterFocusStrong, "zoom_fit_button", "thumb_fit_word", 18, ink, themeDark, true, onZoomFit, Modifier.weight(1f))
-            ThumbBarItem("Layers", Icons.Rounded.Layers, "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, layersEnabled, onOpenLayers, Modifier.weight(1f))
-            ThumbBarItem("Grid", Icons.Rounded.GridView, "thumb_grid_button", "thumb_grid_word", 30, ink, themeDark, true, onOpenGrid, Modifier.weight(1f), active = gridActive)
-            ThumbBarItem("Frame", Icons.Rounded.Smartphone, "thumb_frame_button", "thumb_frame_word", 34, ink, themeDark, true, onOpenFrame, Modifier.weight(1f))
+            ThumbBarItem("Undo", "undo", "undo_button", "thumb_undo_word", 30, ink, themeDark, canUndo, onUndo, Modifier.weight(1f))
+            ThumbBarItem("Redo", "redo", "redo_button", "thumb_redo_word", 30, ink, themeDark, canRedo, onRedo, Modifier.weight(1f))
+            ThumbBarItem("Fit", "fit", "zoom_fit_button", "thumb_fit_word", 18, ink, themeDark, true, onZoomFit, Modifier.weight(1f))
+            ThumbBarItem("Layers", "layers", "thumb_layers_button", "thumb_layers_word", 36, ink, themeDark, layersEnabled, onOpenLayers, Modifier.weight(1f))
+            ThumbBarItem("Grid", "grid", "thumb_grid_button", "thumb_grid_word", 30, ink, themeDark, true, onOpenGrid, Modifier.weight(1f), active = gridActive)
+            ThumbBarItem("Frame", "review", "thumb_frame_button", "thumb_frame_word", 34, ink, themeDark, true, onOpenFrame, Modifier.weight(1f))
         }
     }
 }
@@ -210,7 +213,7 @@ fun EditorBottomControls(
 @Composable
 private fun ThumbBarItem(
     label: String,
-    icon: ImageVector,
+    icon: String,
     tag: String,
     wordTag: String,
     wordWidth: Int,
@@ -221,11 +224,12 @@ private fun ThumbBarItem(
     modifier: Modifier = Modifier,
     active: Boolean = false
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (active) ink.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (active) accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag)
@@ -234,7 +238,7 @@ private fun ThumbBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+        DottedIcon(name = icon, modifier = Modifier.size(17.dp), tint = if (active) accent else ink)
         Spacer(Modifier.height(2.dp))
         ToolWordCanvas(
             word = label,
