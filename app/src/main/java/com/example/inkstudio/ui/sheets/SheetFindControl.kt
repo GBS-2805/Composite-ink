@@ -175,7 +175,7 @@ internal fun SheetFindView(
             DottedIcon(
                 name = "search",
                 tint = pal.muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(8.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -219,7 +219,7 @@ internal fun SheetFindView(
                     DottedIcon(
                         name = "close",
                         tint = pal.muted,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             } else {
@@ -291,7 +291,7 @@ internal fun SheetFindView(
                             DottedIcon(
                                 name = "gear",
                                 tint = pal.lav,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {

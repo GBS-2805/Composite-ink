@@ -78,7 +78,7 @@ internal fun SheetChip(item: SheetChipItem, pal: WebSheetPalette, modifier: Modi
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (on) {
-            DottedIcon(name = "check", modifier = Modifier.size(14.dp), tint = pal.bg)
+            DottedIcon(name = "check", modifier = Modifier.size(16.dp), tint = pal.bg)
         }
         item.preview?.invoke()
         Text(

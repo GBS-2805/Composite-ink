@@ -237,14 +237,17 @@ fun HtmlBlockCatalogueTab(
         )
         return
     }
-    Column(modifier = modifier.fillMaxSize()) {
-        // One source menu replaces the full row of seven brand pills.
-        var brandMenu by remember { mutableStateOf(false) }
-        val brandLabel = when (source) {
-            "saved" -> "Saved ${savedCards.size}"
-            "recent" -> "Recent ${recentCards.size}"
-            else -> KIT_BRANDS.firstOrNull { it.first == source }?.second ?: "Ink Studio"
-        }
+    // One source menu replaces the full row of seven brand pills. The brand row,
+    // quick items and search field scroll away inside the grid, so the cards get
+    // the rest of the sheet body on short screens (the body is ~175 dp at 360 x 640).
+    var brandMenu by remember { mutableStateOf(false) }
+    val brandLabel = when (source) {
+        "saved" -> "Saved ${savedCards.size}"
+        "recent" -> "Recent ${recentCards.size}"
+        else -> KIT_BRANDS.firstOrNull { it.first == source }?.second ?: "Ink Studio"
+    }
+    val topContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -343,7 +346,10 @@ fun HtmlBlockCatalogueTab(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             tag = "kits_search"
         )
-
+        }
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         when (source) {
             "saved" -> CollectionSection(
                 cards = visibleCards,
@@ -352,6 +358,7 @@ fun HtmlBlockCatalogueTab(
                 emptyMessage = if (query.isNotBlank()) KITS_NO_MATCH else "Tap the star on any block to save it here for quick access.",
                 tagPrefix = "saved",
                 favoriteIds = favoriteSet,
+                top = topContent,
                 onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = { card ->
@@ -366,6 +373,7 @@ fun HtmlBlockCatalogueTab(
                 emptyMessage = if (query.isNotBlank()) KITS_NO_MATCH else "Blocks you open or drop onto a board appear here.",
                 tagPrefix = "recent",
                 favoriteIds = favoriteSet,
+                top = topContent,
                 onToggleFavorite = onToggleFavorite,
                 pal = pal,
                 onCard = { card ->
@@ -376,6 +384,7 @@ fun HtmlBlockCatalogueTab(
             "motionlab" -> MotionLabSection(
                 all = visibleCards,
                 total = motionLab.size,
+                top = topContent,
                 query = query,
                 pal = pal,
                 favoriteIds = favoriteSet,
@@ -387,6 +396,7 @@ fun HtmlBlockCatalogueTab(
             "bencho" -> ShelfSection(
                 cards = visibleCards,
                 headline = "Block Kit // bencho",
+                top = topContent,
                 site = "bencho.dev",
                 tagline = "260 bencho · 30 sounds · MIT · props are the knobs",
                 initialShelf = "inputs",
@@ -400,6 +410,7 @@ fun HtmlBlockCatalogueTab(
             "reactbits" -> ShelfSection(
                 cards = visibleCards,
                 headline = "Block Kit // reactbits",
+                top = topContent,
                 site = "reactbits.dev",
                 tagline = "16 reactbits · MIT · Commons Clause · props are the knobs",
                 initialShelf = "textfx",
@@ -414,6 +425,7 @@ fun HtmlBlockCatalogueTab(
                 cards = visibleCards,
                 families = BS_FAMS,
                 headline = "Block Kit // blocks.so",
+                top = topContent,
                 site = "blocks.so",
                 tagline = "81 blocks · MIT · full sections, live on the board, atoms editable",
                 query = query,
@@ -427,6 +439,7 @@ fun HtmlBlockCatalogueTab(
                 cards = visibleCards,
                 families = BU_FAMS,
                 headline = "Block Kit // beUI",
+                top = topContent,
                 site = "beui.dev",
                 tagline = "136 components · MIT · animated React, live on the board, atoms editable",
                 query = query,
@@ -436,6 +449,7 @@ fun HtmlBlockCatalogueTab(
                 pal = pal,
                 onCard = openCard
             )
+        }
         }
     }
 }
@@ -450,11 +464,13 @@ private fun CollectionSection(
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     pal: KitsPalette,
-    onCard: (KitsCard) -> Unit
+    onCard: (KitsCard) -> Unit,
+    top: (@Composable () -> Unit)? = null
 ) {
     if (cards.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(top = 15.dp)) {
-            SectionHead(headline, site, pal)
+        Column(Modifier.fillMaxSize()) {
+            if (top != null) top()
+            Column(Modifier.fillMaxWidth().padding(top = 15.dp)) { SectionHead(headline, site, pal) }
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(28.dp),
                 contentAlignment = Alignment.Center
@@ -470,6 +486,7 @@ private fun CollectionSection(
         }
     } else {
         CatalogueGrid(tag = "${tagPrefix}_grid") {
+            if (top != null) header { top() }
             header { SectionHead(headline, site, pal) }
             items(cards, key = { it.id }) { card ->
                 KitsCardView(
@@ -507,6 +524,7 @@ private fun MotionLabSection(
     pal: KitsPalette,
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
+    top: (@Composable () -> Unit)? = null,
     onDrop: (KitsCard) -> Unit
 ) {
     var brand by remember { mutableStateOf("all") }
@@ -525,6 +543,7 @@ private fun MotionLabSection(
     }
 
     CatalogueGrid(tag = "motionlab_grid", topPadding = 14.5.dp, gap = 9.dp) {
+        if (top != null) header { top() }
         header { SectionHead("Block Kit // motion lab", "${visible.size} / $total", pal) }
         header {
             PillRow(tag = "motionlab_family_row", gap = 5.dp) {
@@ -564,7 +583,8 @@ private fun ShelfSection(
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     pal: KitsPalette,
-    onCard: (KitsCard) -> Unit
+    onCard: (KitsCard) -> Unit,
+    top: (@Composable () -> Unit)? = null
 ) {
     var shelf by remember { mutableStateOf(initialShelf) }
     var screen by remember { mutableStateOf("all") }
@@ -578,6 +598,7 @@ private fun ShelfSection(
         }
     }
     CatalogueGrid(tag = "${tagPrefix}_grid") {
+        if (top != null) header { top() }
         header { SectionHead(headline, site, pal) }
         header {
             PillRow(tag = "${tagPrefix}_purpose_row") {
@@ -622,7 +643,8 @@ private fun FamilySection(
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     pal: KitsPalette,
-    onCard: (KitsCard) -> Unit
+    onCard: (KitsCard) -> Unit,
+    top: (@Composable () -> Unit)? = null
 ) {
     var family by remember { mutableStateOf("all") }
     val pills = remember(cards, families) {
@@ -635,6 +657,7 @@ private fun FamilySection(
         if (family == "all") cards else cards.filter { it.category == family }
     }
     CatalogueGrid(tag = "${tagPrefix}_grid") {
+        if (top != null) header { top() }
         header { SectionHead(headline, site, pal) }
         header {
             PillRow(tag = "${tagPrefix}_family_row") {
@@ -1737,7 +1760,7 @@ private fun FavoriteStarButton(
             DottedIcon(
                 name = "star",
                 tint = if (isFavorite) Color(0xFFF59E0B) else Color(0xFFF4F4F5),
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }

@@ -298,7 +298,7 @@ fun BoardsSheetContent(
                     DottedIcon(
                         name = "download",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "Save JSON",
@@ -324,7 +324,7 @@ fun BoardsSheetContent(
                     DottedIcon(
                         name = "upload",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "Open JSON",
@@ -650,7 +650,7 @@ private fun BoardRow(
                     name = if (dark) "sun" else "moon",
                     contentDescription = if (dark) "Switch to light theme" else "Switch to dark theme",
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -664,7 +664,7 @@ private fun BoardRow(
                     name = "more",
                     contentDescription = "Board options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             DropdownMenu(
@@ -677,26 +677,26 @@ private fun BoardRow(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 DropdownMenuItem(
-                    leadingIcon = { DottedIcon(name = "pencil", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
+                    leadingIcon = { DottedIcon(name = "pencil", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Rename", fontSize = 14.sp) },
                     onClick = onRename,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("board_rename")
                 )
                 DropdownMenuItem(
-                    leadingIcon = { DottedIcon(name = "copy", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
+                    leadingIcon = { DottedIcon(name = "copy", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Duplicate", fontSize = 14.sp) },
                     onClick = onDuplicate,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("board_duplicate")
                 )
                 DropdownMenuItem(
-                    leadingIcon = { DottedIcon(name = "download", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
+                    leadingIcon = { DottedIcon(name = "download", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) },
                     text = { Text("Export JSON", fontSize = 14.sp) },
                     onClick = onExportJson,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("board_export_json")
                 )
                 DropdownMenuItem(
                     leadingIcon = {
-                        DottedIcon(name = "trash", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        DottedIcon(name = "trash", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     },
                     text = { Text("Delete", color = MaterialTheme.colorScheme.error, fontSize = 14.sp) },
                     onClick = onDelete,

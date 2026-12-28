@@ -155,7 +155,7 @@ private fun SheetRestoredPill(
         DottedIcon(
             name = "refresh",
             tint = if (dark) Color(0xFFCBB6EE) else Color(0xFF6A4CC0),
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(16.dp)
         )
         Text(
             text = pillText,
