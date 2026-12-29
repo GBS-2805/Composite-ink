@@ -200,7 +200,7 @@ class MasterG5Test {
                 includeBackground = true,
                 activeArtboardId = "p1",
                 startFirst = false,
-                fontProvider = { family -> FontFiles.trueTypeFont(app, family) },
+                fontProvider = { family, weight -> FontFiles.trueTypeFont(app, family, weight) },
                 artboards = boards,
                 pageNumbers = boards.mapIndexed { i, b -> b.id to i + 1 }.toMap()
             )

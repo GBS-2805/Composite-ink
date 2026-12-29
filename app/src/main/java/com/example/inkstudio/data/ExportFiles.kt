@@ -429,7 +429,7 @@ object ExportFiles {
                     timeMs = timeMs,
                     activeArtboardId = activeArtboardId,
                     startFirst = true,
-                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) }
+                    fontProvider = { family, weight -> FontFiles.trueTypeFont(context, family, weight) }
                 ),
                 onProgress = onProgress
             )
@@ -551,7 +551,7 @@ object ExportFiles {
                     timeMs = timeMs,
                     activeArtboardId = activeArtboardId,
                     startFirst = startFirst,
-                    fontProvider = { family -> FontFiles.trueTypeFont(context, family) },
+                    fontProvider = { family, weight -> FontFiles.trueTypeFont(context, family, weight) },
                     artboards = docs,
                     pageNumbers = docs.mapIndexed { i, b -> b.id to i + 1 }.toMap(),
                     bleeds = bleeds,
