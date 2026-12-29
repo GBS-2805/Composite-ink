@@ -1,5 +1,6 @@
 package com.example.inkstudio.engine
 
+import androidx.compose.ui.geometry.Offset
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
@@ -30,9 +31,6 @@ object StrokeOutline {
     }
 
     private data class Pt(val x: Float, val y: Float)
-
-    private const val MITER_LIMIT = 4f
-    private const val ARC_STEP = PI / 10.0
 
     fun outline(
         node: SceneNode,
@@ -294,89 +292,13 @@ object StrokeOutline {
     /** Left offset vector of a direction (y-down canvas): rotate the direction by -90 degrees. */
     private fun offsetVec(d: Pt, hw: Float): Pt = Pt(d.y * hw, -d.x * hw)
 
-    private fun joinPoints(vertex: Pt, d1: Pt, d2: Pt, hw: Float, join: String, out: ArrayList<Pt>) {
-        val n1 = offsetVec(d1, hw)
-        val n2 = offsetVec(d2, hw)
-        val p1 = Pt(vertex.x + n1.x, vertex.y + n1.y)
-        val p2 = Pt(vertex.x + n2.x, vertex.y + n2.y)
-        val cross = d1.x * d2.y - d1.y * d2.x
-        val dot = d1.x * d2.x + d1.y * d2.y
-        if (abs(cross) < 1e-4f && dot > 0f) {
-            addPoint(out, p1)
-            return
-        }
-        when (join) {
-            "bevel" -> {
-                addPoint(out, p1)
-                addPoint(out, p2)
-            }
-            "miter" -> {
-                val denom = d1.x * d2.y - d1.y * d2.x
-                if (abs(denom) < 1e-5f) {
-                    addPoint(out, p1)
-                    addPoint(out, p2)
-                } else {
-                    val t = ((p2.x - p1.x) * d2.y - (p2.y - p1.y) * d2.x) / denom
-                    val mx = p1.x + d1.x * t
-                    val my = p1.y + d1.y * t
-                    val ratio = hypot(mx - vertex.x, my - vertex.y) / abs(hw).coerceAtLeast(1e-5f)
-                    if (ratio > MITER_LIMIT) {
-                        // Past the miter limit the join falls back to a bevel.
-                        addPoint(out, p1)
-                        addPoint(out, p2)
-                    } else {
-                        // A miter join turns at the intersection point alone.
-                        addPoint(out, Pt(mx, my))
-                    }
-                }
-            }
-            else -> {
-                // Round join: arc around the vertex from n1 to n2 on radius hw.
-                val a1 = atan2(n1.y, n1.x)
-                val sweep = atan2(cross, dot)
-                val steps = max(2, ceil(abs(sweep) / ARC_STEP).toInt())
-                addPoint(out, p1)
-                for (k in 1 until steps) {
-                    val a = a1 + sweep * (k.toFloat() / steps)
-                    addPoint(out, Pt(vertex.x + (cos(a) * hw).toFloat(), vertex.y + (sin(a) * hw).toFloat()))
-                }
-                addPoint(out, p2)
-            }
-        }
-    }
-
     /** Open path side offset (left of travel). */
-    private fun offsetOpen(pts: List<Pt>, hw: Float, join: String): List<Pt> {
-        val p = clean(pts)
-        val out = ArrayList<Pt>()
-        if (p.size < 2) return out
-        val dirs = (0 until p.size - 1).map { dirOf(p[it], p[it + 1]) }
-        val firstOff = offsetVec(dirs[0], hw)
-        addPoint(out, Pt(p[0].x + firstOff.x, p[0].y + firstOff.y))
-        for (i in 1 until p.size - 1) {
-            joinPoints(p[i], dirs[i - 1], dirs[i], hw, join, out)
-        }
-        val lastOff = offsetVec(dirs.last(), hw)
-        addPoint(out, Pt(p.last().x + lastOff.x, p.last().y + lastOff.y))
-        return out
-    }
+    private fun offsetOpen(pts: List<Pt>, hw: Float, join: String): List<Pt> =
+        ContourGeometry.offsetOpen(pts.map { Offset(it.x, it.y) }, hw, join).map { Pt(it.x, it.y) }
 
     /** Closed path offset ring at distance [hw] (positive or negative). */
-    private fun offsetClosed(raw: List<Pt>, hw: Float, join: String): List<Pt> {
-        val p = clean(raw)
-        val n = p.size
-        val out = ArrayList<Pt>()
-        if (n < 3) return out
-        for (i in 0 until n) {
-            val prev = p[(i - 1 + n) % n]
-            val curr = p[i]
-            val next = p[(i + 1) % n]
-            val d1 = dirOf(prev, curr)
-            val d2 = dirOf(curr, next)
-            joinPoints(curr, d1, d2, hw, join, out)
-        }
-        return out
-    }
+    private fun offsetClosed(raw: List<Pt>, hw: Float, join: String): List<Pt> =
+        ContourGeometry.offsetClosed(raw.map { Offset(it.x, it.y) }, hw, join).map { Pt(it.x, it.y) }
 
     /** Outline of an open polyline: left side, end cap, right side back, start cap. */
     private fun outlineOpen(raw: List<Pt>, hw: Float, join: String, cap: String): List<Pt> {
