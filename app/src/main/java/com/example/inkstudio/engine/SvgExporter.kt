@@ -848,11 +848,8 @@ object SvgExporter {
         BlockFont.SANS -> "Sans, sans-serif"
     }
 
-    private fun fontWeight(value: Int): Int = when {
-        value >= 700 -> 700
-        value >= 600 -> 600
-        else -> 400
-    }
+    /** Keeps the real CSS weight (100..900) so every type-scale step stays exact. */
+    private fun fontWeight(value: Int): Int = value.coerceIn(100, 900)
 
     private fun safeId(value: String): String = value.replace(Regex("[^A-Za-z0-9_-]"), "-")
 

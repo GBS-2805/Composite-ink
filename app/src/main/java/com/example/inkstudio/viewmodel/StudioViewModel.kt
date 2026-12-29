@@ -6580,7 +6580,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Select a text layer to outline")
             return
         }
-        val font = com.example.inkstudio.engine.FontFiles.trueTypeFont(getApplication(), node.fontFamily) ?: run {
+        val font = com.example.inkstudio.engine.FontFiles.trueTypeFont(getApplication(), node.fontFamily, node.fontWeight) ?: run {
             announce("The font file for ${node.fontFamily} could not be read")
             return
         }
@@ -6612,7 +6612,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             anchors = shifted.first(),
             anchorsModified = true,
             extraContours = shifted.drop(1).ifEmpty { null },
-            evenOddFill = shifted.size > 1,
+            // TrueType contours use winding direction for holes, not even-odd. Overlapping
+            // contours (b, 4, R, ...) must stay solid, and hole contours stay empty.
+            evenOddFill = false,
             closed = true,
             text = null,
             clip = null
