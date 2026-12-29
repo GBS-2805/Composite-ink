@@ -9,12 +9,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.inkstudio.R
 import com.example.inkstudio.data.WheelPalette
 
 /**
@@ -91,14 +88,10 @@ object WheelChrome {
 val PhotoBenchPaper = StudioColors.PhotoBenchPaper
 val PhotoLightPaper = StudioColors.PhotoLightPaper
 
-// Same single-face fonts the web app bundles (/fonts/*.ttf, weight 400). Web
-// declares one 400 face and lets the browser thicken bold runs, so listing the
-// file under the bold weights here would stop Compose from synthesising them.
-// With one Normal face, FontSynthesis.Weight fakes bold at 600+ with the 400
-// advances, matching the web's faux-bold widths and stroke.
-val Jakarta = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
+// Full variable brand fonts: every weight is a real weight (StudioFonts).
+val Jakarta = StudioFonts.PlusJakartaSans
 
-val Mono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
+val Mono = StudioFonts.JetBrainsMono
 
 private val BaseDarkPalette = darkColorScheme(
     secondary = StudioColors.MockupOrange,

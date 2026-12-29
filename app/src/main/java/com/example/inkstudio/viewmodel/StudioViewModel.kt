@@ -4581,6 +4581,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Added $name icon")
     }
 
+    /** Drops one dotted brand icon on the active board as an editable vector layer. */
+    fun insertDottedIcon(name: String) {
+        val state = _uiState.value
+        val ab = state.artboard
+        val size = 96f
+        val node = com.example.inkstudio.ui.theme.DottedVectors.node(
+            name = name,
+            x = ab.x + ab.width / 2f - size / 2f,
+            y = ab.y + ab.height / 2f - size / 2f,
+            size = size,
+            colorHex = state.activeColorHex,
+            id = VectorMath.uid("icon")
+        ) ?: return
+        addNode(node)
+        openSheet(null)
+        announce("Added $name icon")
+    }
+
     /**
      * Web StudioSheet shapes tab dropShapeAtCenter: original size (112 x 112,
      * line 160 x 4), board centre, active colour, 8 px radius on rectangle and

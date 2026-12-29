@@ -57,6 +57,7 @@ class MasterG5Test {
         )
 
     private fun readyVm(): StudioViewModel {
+        StarterFixture.pin(app)
         val vm = StudioViewModel(app)
         val deadline = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < deadline) {

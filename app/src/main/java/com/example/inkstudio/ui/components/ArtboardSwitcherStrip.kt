@@ -3,11 +3,11 @@ package com.example.inkstudio.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +44,6 @@ import com.example.inkstudio.ui.theme.Mono
  * Compact floating horizontal artboard switcher anchored below the canvas top bar.
  * Lets users jump between artboards in one tap and see each board's layer count.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArtboardSwitcherStrip(
     artboards: List<Artboard>,
@@ -64,12 +63,13 @@ fun ArtboardSwitcherStrip(
     val ink = if (themeDark) Color(0xFFF4F4F5) else Color(0xFF121211)
     val muted = if (themeDark) Color(0xFFA1A1AA) else Color(0xFF5A5651)
 
-    // Chips wrap onto the next line instead of being cut at the right edge (same
-    // pattern as the Library sub-tabs): each pill caps its width and the name shrinks
-    // to fit, so the name and its layer count always stay whole.
-    FlowRow(
+    // One row that scrolls sideways. Each pill caps its width and the name shrinks to
+    // fit, so the name and its layer count always stay whole. A wrapping row covered
+    // the canvas when a file has many boards (the default UI file has 14).
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(
                 start = 12.dp,
                 top = ARTBOARD_SWITCHER_VERTICAL_PADDING_DP.dp,
@@ -78,8 +78,7 @@ fun ArtboardSwitcherStrip(
             )
             .testTag("artboard_switcher_strip"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically
     ) {
         artboards.forEach { board ->
             val active = board.id == activeArtboardId

@@ -150,7 +150,7 @@ private fun ModeCapsuleTab(
         ) {
             DottedIcon(
                 name = icon,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(20.dp),
                 tint = if (active) activeInk else muted
             )
             Spacer(Modifier.width(6.dp))
@@ -211,7 +211,7 @@ fun SiteChromeBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                DottedIcon(name = "spark", modifier = Modifier.size(17.dp), tint = mark)
+                DottedIcon(name = "spark", modifier = Modifier.size(20.dp), tint = mark)
                 FitText(
                     text = "Ink Studio",
                     fontFamily = Jakarta,
@@ -253,7 +253,7 @@ fun SiteChromeBar(
                 tag = "site_theme_button",
                 size = 40.dp,
                 circle = 34.dp,
-                iconSize = 17.dp,
+                iconSize = 20.dp,
                 tint = ink,
                 border = line
             )
@@ -494,7 +494,7 @@ fun WebBoardChromeTopBar(
                             leadingIcon = {
                                 DottedIcon(
                                     name = icon,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(20.dp),
                                     tint = if (enabled) muted else muted.copy(alpha = 0.4f)
                                 )
                             },
@@ -660,7 +660,7 @@ fun AssetYardTab(
                 .testTag("asset_yard_tab"),
             contentAlignment = Alignment.Center
         ) {
-            DottedIcon(name = "eye", modifier = Modifier.size(16.dp), tint = ink)
+            DottedIcon(name = "eye", modifier = Modifier.size(20.dp), tint = ink)
         }
     }
 }

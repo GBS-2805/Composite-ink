@@ -60,19 +60,24 @@ toolbar (`close`, `grid`, `straighten` for guides) and the on-canvas nudge pad (
 Three more cover the top bar, Explore and Trace chrome: `share` and `code` for the top bar More
 menu, and `arrow-up-right` for the Explore "Museum record" link.
 
-All 94 icons use the same 9 × 9 grid and appear in the icon overview sheets.
+All 99 icons use the same 11 × 11 grid and appear in the icon overview sheets.
 
 ## The look changes
 
-**Dotted icon brand**
+**Dotted icon brand (Pulse Dot Icons standard, v1.0.0)**
 
-- One 9 × 9 dot grid in a 24-unit box: pitch 2.4, origin 2.4, round dot radius 0.95.
-  Every icon is round dots only — no strokes, no thin lines, no fills.
-- Same 24 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
+- One 11 × 11 dot lattice in a 48-unit box: pitch 4, origin 4, one uniform round dot
+  radius of 1.62 (diameter 3.24, clear gap 0.76). Every icon is round dots only — no
+  strokes, no thin lines, no fills.
+- The lattice, dot size, safe area (2 units), 9–11 cell minimum span, exact mirror for
+  symmetric shapes and the 1-cell chamfer on box containers follow the Pulse Dot Icons
+  style skill by intobrand (11×11 lattice; used as the reference standard, not copied).
+- Same 48 px box, same meaning, and the same 44 dp tap target as today. Every icon button keeps
   its 44 dp area (the family strip draws the 44 dp target ring around each icon).
-- 94 icons are defined in `icons.py` (dotted family) plus the current line family for the
+- 99 icons are defined in `icons.py` (dotted family) plus the current line family for the
   "before" column. Shapes are either hand dot patterns or a shape mask rasterised onto the grid.
-  `gen_kotlin.py` turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
+  Old 9 × 9 patterns and shape masks are resampled onto the 11 × 11 lattice. `gen_kotlin.py`
+  turns the same patterns into the app's `ui/theme/DottedIcons.kt`.
 
 **Lighter containers**
 

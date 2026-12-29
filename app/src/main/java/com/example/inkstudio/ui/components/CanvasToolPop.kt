@@ -338,7 +338,7 @@ fun CanvasToolDock(
                             ) {
                                 DottedIcon(
                                     name = "pin",
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                     tint = if (compactStripPinned) cs.primary else cs.onSurfaceVariant
                                 )
                                 Text(
@@ -423,7 +423,7 @@ private fun DockPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink)
+        DottedIcon(name = icon, modifier = Modifier.size(21.dp), tint = ink)
         Text(
             text = label,
             fontFamily = Jakarta,
@@ -435,7 +435,7 @@ private fun DockPill(
         if (open) {
             DottedIcon(
                 name = "chevron",
-                modifier = Modifier.size(15.dp).rotate(-90f),
+                modifier = Modifier.size(17.dp).rotate(-90f),
                 tint = accent
             )
         }
@@ -484,7 +484,7 @@ private fun CanvasPopCard(
             ) {
                 DottedIcon(
                     name = icons[row.id] ?: "grid",
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = if (on) cs.primary else cs.onSurface.copy(alpha = 0.72f)
                 )
                 Text(
@@ -499,7 +499,7 @@ private fun CanvasPopCard(
                 if (on) {
                     DottedIcon(
                         name = "check",
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = cs.primary,
                         contentDescription = "Current tool"
                     )
