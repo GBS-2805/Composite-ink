@@ -30,6 +30,7 @@ class PageG1Test {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
     private fun readyVm(): StudioViewModel {
+        StarterFixture.pin(app)
         val vm = StudioViewModel(app)
         val deadline = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < deadline) {
