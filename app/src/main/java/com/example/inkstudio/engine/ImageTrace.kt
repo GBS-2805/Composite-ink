@@ -5,7 +5,6 @@ import com.example.inkstudio.model.PathAnchor
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -503,56 +502,9 @@ object ImageTrace {
     /** Douglas-Peucker on a closed loop. Corners stay, collinear points go; at least 3 points come back. */
     fun simplifyClosed(points: List<Point>, epsilon: Float = 1.0f): List<Point> {
         val src = if (points.size > 1 && points.first() == points.last()) points.dropLast(1) else points
-        val n = src.size
-        if (n <= 3) return src
-        if (epsilon <= 0f) return src
-        // Split the loop at an extreme point and its farthest point.
-        var start = 0
-        for (i in 1 until n) {
-            if (src[i].x + src[i].y < src[start].x + src[start].y) start = i
-        }
-        var end = start
-        var far = -1f
-        for (i in 0 until n) {
-            val d = (src[i].x - src[start].x) * (src[i].x - src[start].x) +
-                (src[i].y - src[start].y) * (src[i].y - src[start].y)
-            if (d > far) { far = d; end = i }
-        }
-        if (end == start) return src
-        val keep = BooleanArray(n)
-        keep[start] = true
-        keep[end] = true
-        fun dist(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
-            val dx = bx - ax
-            val dy = by - ay
-            val len = hypot(dx, dy)
-            if (len < 1e-6f) return hypot(px - ax, py - ay)
-            return abs(dy * px - dx * py + bx * ay - by * ax) / len
-        }
-        fun segment(i0: Int, i1: Int) {
-            // Walk from i0 to i1 (inclusive, modulo n) and keep the farthest point from the chord.
-            val steps = ((i1 - i0) % n + n) % n
-            if (steps <= 1) return
-            val a = src[i0]
-            val b = src[i1]
-            var bestIdx = -1
-            var bestD = 0f
-            for (s in 1 until steps) {
-                val idx = (i0 + s) % n
-                val d = dist(src[idx].x, src[idx].y, a.x, a.y, b.x, b.y)
-                if (d > bestD) { bestD = d; bestIdx = idx }
-            }
-            if (bestIdx >= 0 && bestD > epsilon) {
-                keep[bestIdx] = true
-                segment(i0, bestIdx)
-                segment(bestIdx, i1)
-            }
-        }
-        segment(start, end)
-        segment(end, start)
-        val out = ArrayList<Point>(n)
-        for (i in 0 until n) if (keep[i]) out.add(src[i])
-        return if (out.size >= 3) out else src
+        if (src.size <= 3 || epsilon <= 0f) return src
+        return ContourGeometry.simplifyClosedLoop(src.map { Offset(it.x, it.y) }, epsilon)
+            .map { Point(it.x, it.y) }
     }
 
     /**
