@@ -37,11 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1991,7 +1986,7 @@ fun VectorCanvasView(
                     name = "swap",
                     contentDescription = null,
                     tint = WheelChrome.SwapIconStroke,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text("swap icon", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -2481,7 +2476,7 @@ private fun PillIconButton(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
             contentAlignment = Alignment.Center
         ) {
-            DottedIcon(name = icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+            DottedIcon(name = icon, contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
         }
     }
 }

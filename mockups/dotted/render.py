@@ -643,7 +643,7 @@ def draw_sheet_header(p, t, subtitle):
     p.text(SHEET_W - M, 72.5, subtitle, "mono", 9.5, 500, muted, anchor="r", track=0.18)
     # title
     p.text(M - 2, 140, "Dotted family. Lighter surfaces.", "jak", 46, 800, ink)
-    lede = ("Same tools, same labels, same 44 dp tap targets. Every icon is round dots on one 9 × 9 grid. "
+    lede = ("Same tools, same labels, same 44 dp tap targets. Every icon is round dots on the 11 × 11 Pulse lattice in a 48-unit box (radius 1.62). "
             "Menus, pills and the sheet header drop the glass and the heavy shadow for a flat surface and a hairline border.")
     # wrap lede at ~640 dp
     words = lede.split()
@@ -671,7 +671,7 @@ def draw_sheet_header(p, t, subtitle):
         p.text(x0 + 14 + hw + 10, yy, sub, "jak", 10.5, 500, muted)
     # family strip
     p.rect(M, 230, SHEET_W - 2 * M, 1, fill=A(t, "ink", t["lineA"]))
-    p.text(M, 252, "ONE FAMILY  —  9 × 9 DOT GRID  ·  24 px BOX  ·  44 dp TARGET  ·  ROUND DOTS ONLY", "mono", 8.6, 600, A(t, "ink", 0.8), track=0.16)
+    p.text(M, 252, "ONE FAMILY  —  11 × 11 PULSE LATTICE  ·  48 px BOX  ·  r 1.62  ·  44 dp TARGET  ·  ROUND DOTS ONLY", "mono", 8.6, 600, A(t, "ink", 0.8), track=0.16)
     cells = FAMILY_NAV + FAMILY_TOOLS
     per_row = 17
     cellw = (SHEET_W - 2 * M) / per_row

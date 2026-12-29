@@ -111,6 +111,7 @@ class DriveAssetsTest {
 
     @Before
     fun setUp() {
+        StarterFixture.pin(app)
         savedApiBase = DriveAssets.apiBase
         val json = "application/json"
         server = TinyServer { path, query, auth ->

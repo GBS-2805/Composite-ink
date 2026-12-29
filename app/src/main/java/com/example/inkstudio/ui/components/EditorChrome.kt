@@ -137,7 +137,7 @@ fun EditorLayersChip(
             ) {
                 DottedIcon(
                     name = "layers",
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                     tint = chipInk,
                     contentDescription = "Layers"
                 )
@@ -234,12 +234,12 @@ private fun ThumbBarItem(
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag)
-            .alpha(if (enabled) 1f else 0.35f)
-            .padding(vertical = 4.dp),
+            .alpha(if (enabled) 1f else 0.5f)
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(17.dp), tint = if (active) accent else ink)
+        DottedIcon(name = icon, modifier = Modifier.size(22.dp), tint = if (active) accent else ink)
         Spacer(Modifier.height(2.dp))
         ToolWordCanvas(
             word = label,
@@ -332,7 +332,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "pencil", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                DottedIcon(name = "pencil", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Edit",
@@ -361,7 +361,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = secondIcon, modifier = Modifier.size(18.dp), tint = ink)
+                DottedIcon(name = secondIcon, modifier = Modifier.size(20.dp), tint = ink)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = secondLabel,
@@ -385,7 +385,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "trash", modifier = Modifier.size(18.dp), tint = error)
+                DottedIcon(name = "trash", modifier = Modifier.size(20.dp), tint = error)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Delete",
@@ -407,7 +407,7 @@ fun SelectionActionBar(
                         .testTag("sel_action_more"),
                     contentAlignment = Alignment.Center
                 ) {
-                    DottedIcon(name = "more", modifier = Modifier.size(20.dp), tint = ink)
+                    DottedIcon(name = "more", modifier = Modifier.size(22.dp), tint = ink)
                 }
                 DropdownMenu(
                     expanded = moreOpen,
@@ -764,7 +764,7 @@ fun MultiSelectQuickEditBar(
                         Triple(com.example.inkstudio.model.AlignMode.BOTTOM, "Align bottom", "align-bottom")
                     ).forEach { (mode, label, icon) ->
                         DropdownMenuItem(
-                            leadingIcon = { DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink) },
+                            leadingIcon = { DottedIcon(name = icon, modifier = Modifier.size(20.dp), tint = ink) },
                             text = { Text(label, fontFamily = Jakarta, fontSize = 12.5.sp, color = ink) },
                             onClick = {
                                 alignMenuOpen = false
@@ -871,7 +871,7 @@ private fun SelectionActionItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink)
+        DottedIcon(name = icon, modifier = Modifier.size(20.dp), tint = ink)
         Spacer(Modifier.height(1.dp))
         Text(
             text = label,

@@ -68,11 +68,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// The bundled Jakarta/Mono files are static Regular (weight 400). Web browsers
-// fake-bold them for 600/700; a single-weight family lets Compose do the same
-// synthesis on canvas text instead of matching a fake Bold entry to Regular.
-private val CanvasJakarta = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
-private val CanvasMono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
+// Full variable brand fonts: Canvas text asks for the real weight (100..900).
+private val CanvasJakarta = com.example.inkstudio.ui.theme.StudioFonts.PlusJakartaSans
+private val CanvasMono = com.example.inkstudio.ui.theme.StudioFonts.JetBrainsMono
 
 object CanvasRenderer {
 
@@ -654,7 +652,7 @@ object CanvasRenderer {
                     )
                     val txtColor = parseHexColor(displayHex, solidColor)
                     val fam = com.example.inkstudio.ui.theme.StudioFonts.resolve(node.fontFamily)
-                    val fw = if (node.fontWeight >= 700) FontWeight.Bold else if (node.fontWeight >= 600) FontWeight.SemiBold else if (node.fontWeight >= 500) FontWeight.Medium else FontWeight.Normal
+                    val fw = FontWeight(node.fontWeight.coerceIn(100, 900))
                     val fs = node.fontSize.coerceIn(10f, 96f)
                     val storyFlow = node.storyId?.let { storyFlows[it] }
                     if (node.storyId != null) {
@@ -1554,16 +1552,12 @@ object CanvasRenderer {
                 size = Size(pillW, pillH),
                 cornerRadius = CornerRadius(3f / z, 3f / z)
             )
+            // Draw the label from the layout measured above. Calling drawText(text = ...)
+            // here re-measures with an implicit width of (canvas - topLeft.x), which is
+            // negative when the pill sits at the left/top edge and crashes the draw pass.
             drawText(
-                textMeasurer = textMeasurer,
-                text = m.label,
-                topLeft = Offset(pillLeft + padX, pillTop + padY),
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = worldSp(8.5f, fontScale),
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
+                textLayoutResult = measured,
+                topLeft = Offset(pillLeft + padX, pillTop + padY)
             )
         }
     }

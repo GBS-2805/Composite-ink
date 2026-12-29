@@ -121,7 +121,25 @@ object BoardStore {
                 return LoadedBoard(cleanIndex, file)
             }
         }
+        // Debug builds only: with no saved data at all, a clean install starts on the
+        // app's own UI pages. A saved legacy project.json still migrates as before.
+        if (isDebuggable(context) && ProjectStore.load(context) == null) {
+            DefaultUiPages.load(context)?.let { return seed(context, it) }
+        }
         return migrate(context, fallback)
+    }
+
+    private fun isDebuggable(context: Context): Boolean =
+        (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    /** Saves the default debug file as the first board and returns it as the loaded board. */
+    private fun seed(context: Context, template: BoardFile): LoadedBoard {
+        val id = "b" + UUID.randomUUID().toString().replace("-", "").take(16)
+        val file = template.copy(id = id, savedAt = System.currentTimeMillis())
+        writeBoardFile(context, file)
+        val index = BoardIndex(boards = listOf(metaOf(file)), activeId = id)
+        writeIndex(context, index)
+        return LoadedBoard(index, file)
     }
 
     private fun migrate(context: Context, fallback: ProjectSnapshot): LoadedBoard {

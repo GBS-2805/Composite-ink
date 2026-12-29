@@ -1116,6 +1116,64 @@ internal fun WebIconsTab(
             .verticalScroll(rememberScrollState())
             .testTag("web_icons_tab")
     ) {
+        // Dotted brand set: all 99 marks, the same family the app UI uses.
+        Text(
+            text = "DOTTED BRAND · 99 MARKS",
+            fontFamily = Mono,
+            fontSize = 11.sp,
+            lineHeight = 16.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.122.sp,
+            color = PC.ink.copy(alpha = 0.82f)
+        )
+        Spacer(Modifier.height(7.dp))
+        val dottedNames = remember { com.example.inkstudio.ui.theme.DottedIcons.names.toList() }
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("dotted_icons_section"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            dottedNames.chunked(4).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { name ->
+                        val shape = RoundedCornerShape(11.dp)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(60.dp)
+                                .clip(shape)
+                                .background(PC.card)
+                                .border(0.8.dp, PC.line, shape)
+                                .clickable { vm.insertDottedIcon(name) }
+                                .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 6.dp)
+                                .testTag("dotted_icon_card_$name"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                        ) {
+                            com.example.inkstudio.ui.theme.DottedIcon(
+                                name = name,
+                                modifier = Modifier.size(28.dp),
+                                tint = PC.ink,
+                                contentDescription = name
+                            )
+                            Text(
+                                text = name,
+                                fontFamily = Jakarta,
+                                fontSize = 11.5.sp,
+                                lineHeight = 13.3.sp,
+                                color = PC.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         Text(
             text = "Monoline marks on a 24 grid. Tap one to drop it at the board center as a real vector path, then pull its vertices in direct select.",
             fontFamily = Jakarta,
