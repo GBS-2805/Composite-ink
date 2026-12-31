@@ -346,6 +346,8 @@ data class SceneNode(
     val blendMode: BlendModeType = BlendModeType.NORMAL,
     val visible: Boolean = true,
     val locked: Boolean = false,
+    /** Layer colour tag used by named states and rule-based queries. */
+    val colorTag: String = "",
     val cornerRadius: Float = 0f,
     /** Phase D: per-corner radii in px, order top-left, top-right, bottom-right, bottom-left. Null = all four use [cornerRadius]. */
     val cornerRadii: List<Float>? = null,
@@ -676,7 +678,8 @@ data class EditorSnapshot(
     val pages: List<Page> = emptyList(),
     val stories: List<TextStory> = emptyList(),
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
-    val characterStyles: List<CharacterStyle> = emptyList()
+    val characterStyles: List<CharacterStyle> = emptyList(),
+    val layerStates: List<LayerState> = emptyList()
 )
 
 /**
@@ -707,6 +710,27 @@ data class ParagraphStyle(
     val spaceBefore: Float = 0f,
     val spaceAfter: Float = 0f
 )
+
+/** A named visibility and effect combination for layers. */
+@Serializable
+data class LayerState(
+    val id: String,
+    val name: String,
+    val visibility: Map<String, Boolean> = emptyMap(),
+    val effects: Map<String, LayerFx?> = emptyMap()
+)
+
+/** A layer query: match by name, type, lock state or colour tag. */
+@Serializable
+data class LayerQuery(
+    val nameContains: String? = null,
+    val nameRegex: String? = null,
+    val types: Set<NodeType> = emptySet(),
+    val locked: Boolean? = null,
+    val tagColor: String? = null
+)
+
+enum class LayerQueryScope { DOCUMENT, SELECTION, ARTBOARD }
 
 /** Phase G3: a named character style: font, weight, size, tracking, case and colour. */
 @Serializable
