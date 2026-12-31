@@ -1,7 +1,17 @@
 package com.example.inkstudio
 
+import com.example.inkstudio.engine.FlatKeyframeProperty
 import com.example.inkstudio.engine.FramePropertyGroup
+import com.example.inkstudio.engine.Interpolator
+import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.PreparedKey
+import com.example.inkstudio.engine.PreparedTrack
 import com.example.inkstudio.engine.writeIfModified
+import com.example.inkstudio.model.EasingType
+import com.example.inkstudio.model.Keyframe
+import com.example.inkstudio.model.KeyframeProperty
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.SceneNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,5 +99,74 @@ class FramePropertiesTest {
         assertEquals(4f, y.evaluate(1) { computes++; 4f }, 0f)
         assertEquals(2, computes)
         assertFalse(y.modified)
+    }
+
+    @Test
+    fun lottieScalarPropertySamplesOncePerFrameAndReportsMoves() {
+        val track = PreparedTrack(
+            listOf(
+                PreparedKey(0L, 0f, EasingType.EXPO_OUT, Interpolator { it }),
+                PreparedKey(1000L, 100f, EasingType.EXPO_OUT, Interpolator { it })
+            )
+        )
+        val property = FlatKeyframeProperty(track)
+        val raw500 = FlatKeyframeProperty(track).sample(500L)
+        val raw900 = FlatKeyframeProperty(track).sample(900L)
+        assertEquals(raw500, property.sample(500L, frameId = 7), 0.0001f)
+        assertTrue(property.modified)
+        assertEquals(1, property.sampleCount)
+
+        // Second consumer in the same frame at the same time gets the stored sample.
+        assertEquals(raw500, property.sample(500L, frameId = 7), 0.0001f)
+        assertEquals(1, property.sampleCount)
+        assertFalse(property.modified)
+
+        // New frame with the same value recomputes but is not modified.
+        assertEquals(raw500, property.sample(500L, frameId = 8), 0.0001f)
+        assertFalse(property.modified)
+        assertEquals(2, property.sampleCount)
+
+        // New frame at a later time sets the flag when the value moves.
+        assertEquals(raw900, property.sample(900L, frameId = 9), 0.0001f)
+        assertTrue(property.modified)
+        assertEquals(3, property.sampleCount)
+    }
+
+    @Test
+    fun motionEngineFrameGuardReusesEvaluationAndReportsModified() {
+        MotionEngine.clearFrameEvaluationCache()
+        val node = SceneNode(
+            id = "guarded-node",
+            name = "Guarded",
+            type = NodeType.RECT,
+            x = 0f, y = 0f, width = 10f, height = 10f,
+            keyframes = mapOf(
+                KeyframeProperty.Y to listOf(
+                    Keyframe("a", 0L, 0f),
+                    Keyframe("b", 1000L, 100f)
+                )
+            )
+        )
+        val raw200 = MotionEngine.evaluateNodeAtTime(node, 200L, 0)
+        val raw500 = MotionEngine.evaluateNodeAtTime(node, 500L, 0)
+        assertTrue(raw200.y != raw500.y)
+        val first = MotionEngine.evaluateNodeFrame(node, 200L, 0, frameId = 42)
+        assertEquals(raw200, first.transform)
+        assertTrue(first.modified)
+
+        // Same frame, different time: the shared guarded evaluation is reused.
+        val sameFrame = MotionEngine.evaluateNodeFrame(node, 900L, 0, frameId = 42)
+        assertEquals(first.transform, sameFrame.transform)
+        assertFalse(sameFrame.modified)
+
+        // New frame with the same value is recomputed but not modified.
+        val sameValue = MotionEngine.evaluateNodeFrame(node, 200L, 0, frameId = 43)
+        assertFalse(sameValue.modified)
+        assertEquals(raw200, sameValue.transform)
+
+        // New frame with a moved value sets modified.
+        val moved = MotionEngine.evaluateNodeFrame(node, 500L, 0, frameId = 44)
+        assertEquals(raw500, moved.transform)
+        assertTrue(moved.modified)
     }
 }

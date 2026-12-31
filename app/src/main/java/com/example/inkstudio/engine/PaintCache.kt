@@ -99,7 +99,13 @@ data class NodePaintInput(
     val imageKey: Any? = null,
     val clipKey: Any? = null,
     val childKey: Any? = null,
-    val cameraEpoch: Int = 0
+    val cameraEpoch: Int = 0,
+    /** Frame-guarded property flag: false means the evaluated transform did not move. */
+    val evalModified: Boolean = true,
+    /** Scene nonce, regenerated on each scene update. */
+    val sceneNonce: Int = 0,
+    /** Element nonce, folded in for an element changed in place. */
+    val elementNonce: Int = 0
 )
 
 /** Changed parts of a node between two frames. */
@@ -107,18 +113,23 @@ object NodePaintFlags {
     fun diff(prev: NodePaintInput?, cur: NodePaintInput): Int {
         if (prev == null) return PaintUpdateFlag.ALL
         var flags = 0
+        if (prev.sceneNonce != cur.sceneNonce || prev.elementNonce != cur.elementNonce) {
+            flags = flags or PaintUpdateFlag.ALL
+        }
         val a = prev.node
         val b = cur.node
         val ea = prev.eval
         val eb = cur.eval
 
         if (prev.cameraEpoch != cur.cameraEpoch ||
-            ea.x != eb.x || ea.y != eb.y ||
-            ea.rotation != eb.rotation ||
-            ea.scaleX != eb.scaleX || ea.scaleY != eb.scaleY
+            (cur.evalModified && (
+                ea.x != eb.x || ea.y != eb.y ||
+                    ea.rotation != eb.rotation ||
+                    ea.scaleX != eb.scaleX || ea.scaleY != eb.scaleY
+                ))
         ) flags = flags or PaintUpdateFlag.TRANSFORM
-        if (ea.opacity != eb.opacity) flags = flags or PaintUpdateFlag.COLOR
-        if (ea.anchors != eb.anchors) flags = flags or PaintUpdateFlag.PATH
+        if (cur.evalModified && ea.opacity != eb.opacity) flags = flags or PaintUpdateFlag.COLOR
+        if (cur.evalModified && ea.anchors != eb.anchors) flags = flags or PaintUpdateFlag.PATH
 
         val sizeChanged = a.width != b.width || a.height != b.height
         if (sizeChanged) flags = flags or PaintUpdateFlag.PATH or PaintUpdateFlag.COLOR
