@@ -2,6 +2,7 @@ package com.example.inkstudio.data
 
 import android.content.Context
 import com.example.inkstudio.engine.KeyframeChannels
+import com.example.inkstudio.engine.LottieTrackCache
 import com.example.inkstudio.model.Artboard
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -76,6 +77,10 @@ object BoardStore {
     fun decodeBoard(raw: String): BoardFile? =
         runCatching { json.decodeFromString(BoardFile.serializer(), raw) }.getOrNull()
             ?.let { migrate(it) }
+            ?.also { file ->
+                // Precompute keyframe interpolation data and flat arrays once, when parsed.
+                file.project.nodes.forEach { LottieTrackCache.prepareNode(it) }
+            }
 
     /** Brings older board files up to the current document version. */
     fun migrate(file: BoardFile): BoardFile {
