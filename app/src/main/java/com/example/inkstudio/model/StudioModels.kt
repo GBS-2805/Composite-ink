@@ -1,6 +1,7 @@
 package com.example.inkstudio.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 
 enum class StudioDestination {
@@ -470,7 +471,9 @@ data class SceneNode(
     /** Trigger that fires this prototype link (tap, swipe left/right, or auto-delay timer). */
     val linkTrigger: PrototypeTrigger = PrototypeTrigger.TAP,
     /** Delay in milliseconds before firing when linkTrigger is AUTO_DELAY. */
-    val linkDelayMs: Long = 1200L
+    val linkDelayMs: Long = 1200L,
+    /** Unknown fields kept from a newer project file for this object; written back on save. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )
 
 /** One WCAG contrast readout from the Tester overlay (web TesterOverlay readContrastPairs). */
