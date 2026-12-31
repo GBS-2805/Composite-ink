@@ -1,0 +1,215 @@
+package com.example.inkstudio.engine
+
+import com.example.inkstudio.model.Keyframe
+import com.example.inkstudio.model.SceneNode
+import java.util.IdentityHashMap
+import kotlin.math.abs
+
+/*
+ * Adapted from ThorVG, src/modules/lottie/tvgLottieProperty.h
+ * (LottieGenericProperty::operator(), loop, nearest, prepare) and
+ * src/modules/lottie/tvgLottieProperty.cpp (bsearch, nearest, loop).
+ *
+ * Copyright (c) 2023 - 2026 ThorVG project. All rights reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
+
+/** Loop ranges as ThorVG's LottieProperty::Loop. */
+enum class LottieLoopMode {
+    IN_CYCLE,
+    IN_PING_PONG,
+    OUT_CYCLE,
+    OUT_PING_PONG
+}
+
+/**
+ * Flat-array sampling helpers. Times and values sit in one flat array with a
+ * stride of two ([time, value] pairs), so the binary search walks one array.
+ */
+object LottiePropertyMath {
+    const val STRIDE = 2
+    const val TIME_OFFSET = 0
+    const val VALUE_OFFSET = 1
+    const val EPSILON = 1.0e-6f
+
+    fun equal(a: Float, b: Float): Boolean = abs(a - b) <= EPSILON
+
+    /** Last key whose time is at or before [frameNo], clamped to 0..count-1. */
+    fun bsearch(frames: FloatArray, count: Int, frameNo: Float): Int {
+        var low = 0
+        var high = count - 1
+        while (low <= high) {
+            val mid = low + (high - low) / 2
+            if (frameNo < frames[STRIDE * mid + TIME_OFFSET]) high = mid - 1 else low = mid + 1
+        }
+        if (high < low) low = high
+        if (low < 0) low = 0
+        return low
+    }
+
+    /** Key nearest to [frameNo]; ties go to the later key, as ThorVG does. */
+    fun nearest(frames: FloatArray, count: Int, frameNo: Float): Int {
+        val key = bsearch(frames, count, frameNo)
+        if (key == count - 1) return key
+        val a = abs(frames[STRIDE * key + TIME_OFFSET] - frameNo)
+        val b = abs(frames[STRIDE * (key + 1) + TIME_OFFSET] - frameNo)
+        return if (a < b) key else key + 1
+    }
+
+    /** Time of key [index], or the first/last time when out of range. */
+    fun frameNo(frames: FloatArray, count: Int, index: Int): Float {
+        val i = index.coerceIn(0, count - 1)
+        return frames[STRIDE * i + TIME_OFFSET]
+    }
+
+    /**
+     * Port of LottieProperty::loop. [firstNo] is the first key time and [inNo] /
+     * [outNo] bound the in/out range; [inOut] is the matching endpoint.
+     */
+    fun loop(
+        frameNo: Float,
+        mode: LottieLoopMode,
+        inOut: Float,
+        firstNo: Float,
+        inNo: Float,
+        outNo: Float
+    ): Float {
+        val frame = frameNo - firstNo
+        return when (mode) {
+            LottieLoopMode.IN_CYCLE -> {
+                val range = inOut - firstNo
+                if (range == 0f) frameNo else (frame % range) + inNo
+            }
+            LottieLoopMode.IN_PING_PONG -> {
+                val range = inOut - inNo
+                if (range == 0f) frameNo else {
+                    val forward = ((frame / range).toInt() % 2) == 0
+                    val rem = frame % range
+                    (if (forward) rem else range - rem) + inNo
+                }
+            }
+            LottieLoopMode.OUT_CYCLE -> {
+                val range = outNo - firstNo
+                if (range == 0f) frameNo else (frame % range) + firstNo
+            }
+            LottieLoopMode.OUT_PING_PONG -> {
+                val range = outNo - firstNo
+                if (range == 0f) frameNo else {
+                    val forward = ((frame / range).toInt() % 2) == 0
+                    val rem = frame % range
+                    (if (forward) rem else range - rem) + firstNo
+                }
+            }
+        }
+    }
+
+    /** Cycles a frame value through [start]..[end]. */
+    fun cycle(frame: Float, start: Float, end: Float): Float =
+        loop(frame, LottieLoopMode.OUT_CYCLE, end, start, end, end)
+
+    /** Ping-pongs a frame value through [start]..[end]. */
+    fun pingPong(frame: Float, start: Float, end: Float): Float =
+        loop(frame, LottieLoopMode.OUT_PING_PONG, end, start, end, end)
+}
+
+/**
+ * A keyframed scalar property stored as one flat array of [time, value] pairs.
+ * Sampling clamps at both ends, returns the exact key value at a key time, and
+ * otherwise interpolates the bracketing pair with one scalar parameter mapped
+ * through the end key's interpolator.
+ */
+class FlatKeyframeProperty(private val track: PreparedTrack) {
+    val count: Int = track.keys.size
+    /** Flat key data: key i is [frames[2*i] time, frames[2*i + 1] value]. */
+    val frames: FloatArray = FloatArray(count * LottiePropertyMath.STRIDE).also { array ->
+        track.keys.forEachIndexed { i, key ->
+            array[i * LottiePropertyMath.STRIDE + LottiePropertyMath.TIME_OFFSET] = key.timeMs.toFloat()
+            array[i * LottiePropertyMath.STRIDE + LottiePropertyMath.VALUE_OFFSET] = key.value
+        }
+    }
+
+    fun timeAt(index: Int): Float = LottiePropertyMath.frameNo(frames, count, index)
+    fun valueAt(index: Int): Float = frames[index * LottiePropertyMath.STRIDE + LottiePropertyMath.VALUE_OFFSET]
+
+    fun nearestIndex(frameNo: Float): Int = LottiePropertyMath.nearest(frames, count, frameNo)
+
+    /** Samples at [frameNo] (milliseconds as a float, matching the key times). */
+    fun sample(frameNo: Float): Float {
+        require(count > 0) { "FlatKeyframeProperty needs at least one key" }
+        if (count == 1 || frameNo <= timeAt(0)) return valueAt(0)
+        if (frameNo >= timeAt(count - 1)) return valueAt(count - 1)
+        var key = LottiePropertyMath.bsearch(frames, count, frameNo)
+        if (key >= count - 1) return valueAt(count - 1)
+        if (LottiePropertyMath.equal(timeAt(key), frameNo)) {
+            // Equal times: keep the first key at that time, as the old scan did.
+            while (key > 0 && LottiePropertyMath.equal(timeAt(key - 1), frameNo)) key--
+            return valueAt(key)
+        }
+        val t0 = timeAt(key)
+        val t1 = timeAt(key + 1)
+        val rawT = if (t1 == t0) 0f else (frameNo - t0) / (t1 - t0)
+        val eased = track.keys[key + 1].interpolator.map(rawT)
+        return VectorMath.lerp(valueAt(key), valueAt(key + 1), eased)
+    }
+
+    fun sample(timeMs: Long): Float = sample(timeMs.toFloat())
+}
+
+/**
+ * Prepared keyframe tracks kept by list identity, so each track's easing objects
+ * and flat arrays are built once (at parse time for loaded board files).
+ */
+object LottieTrackCache {
+    private const val MAX_TRACKS = 512
+    private val lock = Any()
+    private val tracks = IdentityHashMap<List<Keyframe>, PreparedTrack>()
+    private val scalars = IdentityHashMap<List<Keyframe>, FlatKeyframeProperty>()
+
+    /** Number of tracks prepared since the last [clear]. */
+    var prepareCount: Int = 0
+        private set
+
+    fun prepared(track: List<Keyframe>): PreparedTrack = synchronized(lock) {
+        tracks[track]?.let { return it }
+        if (tracks.size >= MAX_TRACKS) {
+            tracks.clear()
+            scalars.clear()
+        }
+        prepareCount++
+        PreparedTrack.prepare(track).also { tracks[track] = it }
+    }
+
+    fun scalar(track: List<Keyframe>): FlatKeyframeProperty = synchronized(lock) {
+        scalars[track] ?: FlatKeyframeProperty(prepared(track)).also { scalars[track] = it }
+    }
+
+    /** Warms the prepared tracks of one node, called when a board file is parsed. */
+    fun prepareNode(node: SceneNode) {
+        node.keyframes.values.forEach { prepared(it) }
+    }
+
+    fun clear() {
+        synchronized(lock) {
+            tracks.clear()
+            scalars.clear()
+            prepareCount = 0
+        }
+    }
+}
