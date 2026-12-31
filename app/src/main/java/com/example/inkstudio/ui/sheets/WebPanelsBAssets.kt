@@ -419,12 +419,31 @@ internal fun WebInspectorTabB(
             if (selectedNode.type == NodeType.TEXT) {
                 Row(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                     MockBtn(
-                        label = "Outline text",
+                        label = if (com.example.inkstudio.data.TextFrames.isArtisticText(selectedNode)) "Convert to frame text" else "Outline text",
                         style = MockBtnStyle.INK,
                         pal = pal,
-                        onClick = { vm.outlineSelectedText() },
+                        onClick = {
+                            if (com.example.inkstudio.data.TextFrames.isArtisticText(selectedNode)) {
+                                vm.convertSelectedArtisticTextToFrame()
+                            } else {
+                                vm.outlineSelectedText()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         tag = "outline_text_button"
+                    )
+                }
+            } else if (com.example.inkstudio.data.TextFrames.canBecomeFrame(selectedNode) &&
+                selectedNode.type != NodeType.IMAGE && selectedNode.type != NodeType.COMPONENT
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    MockBtn(
+                        label = "Convert to text frame",
+                        style = MockBtnStyle.INK,
+                        pal = pal,
+                        onClick = { vm.convertSelectedShapeToTextFrame() },
+                        modifier = Modifier.fillMaxWidth(),
+                        tag = "convert_text_frame_button"
                     )
                 }
             }
