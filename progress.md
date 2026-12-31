@@ -70,3 +70,73 @@ Applied jobs from this range: 37, 41, 50, 63, 65 (five jobs).
 Post-audit fixes for this batch:
 - Job 63: on-device check found Android bytecode verifier rejected the oversized SceneStackSection after the inline layer-states UI was added. The UI now lives in LayerStatesSection.kt; Layers sheet opens without crash. Query UI has Document/Artboard/Selection scope chips and does not run on an empty query.
 - Job 65: updating a base paragraph or character style now re-renders every text node whose style chain uses it. Override diffs resolve the parent chain and keep untouched inherited fields inherited.
+
+## Batch: jobs 66 to 105 (next five applicable jobs)
+
+### Hand checks from the previous batch (build 6d87e98)
+
+Screenshots are in `proof/handchecks-65/`.
+
+- Query scope chips: Layers sheet with search "Roboto" shows the Document / Selection / Artboard scope chips and the smart query actions. Screenshot `03-query-scope-chips.png` (a notification banner covers the top edge; chips and list are visible).
+- Style editing: long-press on a paragraph style row opens the editor with Based on ID, Next style ID, Save style and Cancel. Screenshot `05-style-edit.png`.
+- Anchor conversion and delete: Direct Select on a path shows Sharp, Smooth, Smart, Delete anchor 1 and Fit curve delete. Screenshot `13-anchor-ops.png`.
+- Playback bounce and segments: Motion tab with Bounce selected shows "Playback: Bounce". Screenshot `14-playback-bounce.png`. Segments have no UI controls (engine and API only, `PlaybackAdvanceTest`).
+- Viewport animation: before and fit end states differ in scale and position (`16-viewport-before.png`, `18-viewport-fit.png`). A mid-frame screenshot was missed, so the animation interpolation itself rests on `ViewportAnimationTest`, not on an emulator frame.
+
+### Jobs 66 to 105
+
+- Job 66: skipped. One-entry memo keyed by input hash. Nearest real caches are `TextFlowCache` and `RenderCacheManager`; they already key results by input signatures, so a smaller one-entry memo adds no value.
+- Job 67: skipped. No node-graph executor or graph object to diff. Nearest real place is the per-frame `MotionEngine` / `RenderDirtyTracker` path; it is not an executor graph, so no honest smaller version fits.
+- Job 68: skipped. No nested timeline items with start times; the timeline is flat milliseconds. Nearest real place is `PlaybackAdvance` / `TextStory`; no nested time model exists.
+- Job 69: done. Send only boards whose saved version changed since the last send, plus a forced full board resync every 20 s. Wired into `BoardCloud` upload and pull; test in `BoardCloudTest`. This is the board-level version of the per-element sync because cloud sync stores whole board files.
+- Job 70: skipped. No compiled IR node graph. Nearest real place is `RenderCacheManager` / `LottieTrackCache`; no IR nodes exist to intern.
+- Job 71: skipped. No viewport tile renderer. Nearest real place is `RenderCacheManager` and dirty-region redraw; a tile cache would need a tiled renderer that the app does not have.
+- Job 72: skipped. No per-element cloud merge; nearest real place is `BoardCloudMerge` (whole-board LWW by `savedAt`). A board-level version/nonce tie-break would be a smaller honest version, but it would not be per-element LWW, so it is left as a follow-up.
+- Job 73: skipped. No task chain with priority values. Nearest real place is sequential export and coroutine IO in `ExportFiles`; it has no queued task objects.
+- Job 74: skipped. No node graph to content-address. Nearest real place is `RenderCacheManager` hash keys; no graph nodes exist.
+- Job 75: skipped. No offset speed curve. Nearest real place is keyframe easing in `MotionEngine`; it has no offset curve to differentiate.
+- Job 76: skipped. No old type-name aliases in stored files or migration code. Nearest real place is `BoardStore.migrate`; an alias registry would fit only if historical names existed, and none are present.
+- Job 77: skipped. No EDL or channel-code model. Nearest real place is the timeline track list; it has no channel codes to map.
+- Job 78: skipped. No metadata patch providers or locks. Nearest real place is `SceneNode.locked` and style/token stores; they are not patchable metadata records.
+- Job 79: skipped. No reading library or book catalog. Nearest real place is Explore / catalogue; it has no KOReader, Kobo or Tachiyomi data.
+- Job 80: skipped. No state-machine instance or pool list rows. Nearest real place is saved `LayerState` values; they are static visibility/effect presets, not restartable state machines.
+- Job 81: skipped. No state-machine actions or listeners in a graph. Nearest real place is prototype link triggers; they are not state-machine actions.
+- Job 82: skipped. No state-machine transition flags. Nearest real place is `PrototypeTransition`; it is a single style enum, not flag bits.
+- Job 83: skipped. No state-machine layers to settle or freeze. Nearest real place is `LayerState` / locked layers; no state-machine runtime exists.
+- Job 84: skipped. No book library to restore. Nearest real place is `AssetLinks` relink for missing images; a smaller size+checksum search for moved image files could fit, but not for books.
+- Job 85: skipped. No reading server or read lists. Nearest real place is Explore saved assets; they are not sorted map or CBL reading lists.
+- Job 86: skipped. No page API server. Nearest real place is `ExploreFetch` / Drive image loading; an HTTP cache would be a different client feature, not page API caching.
+- Job 87: skipped. No book covers to mosaic. Nearest real place is board thumbnails; no cover composition exists.
+- Job 88: skipped. No gaussian splat renderer or CPU splat sort. Nearest real place is canvas path drawing; no splats exist.
+- Job 89: done. Unknown fields on each saved object are kept across project and board decode and encode. Wired into `ProjectStore` and `BoardStore`; test in `ProjectObjectFieldsTest` (plus `UnknownFieldsTest`).
+- Job 90: skipped. Nearest real place is the persisted model serializers in `ProjectStore` / `BoardStore` and `BoardStore.VERSION`. A smaller honest version (a generated schema/version map with a drift test) would fit, but it is developer metadata with no runtime user path, so it is left as a follow-up.
+- Job 91: skipped. No 3D light or cascaded shadow map. Nearest real place is `shadowBlur` and layer FX; they are 2D effects.
+- Job 92: skipped. No list item model with side attributes. Nearest real place is `SceneNode`; typed per-item attributes would duplicate the object fields added for job 89.
+- Job 93: skipped. No node-graph framework or function-signature UI metadata generator. Nearest real place is block catalogue metadata in `WebBlocks`; it is static, not generated from signatures.
+- Job 94: done. Imported SVG objects keep their raw tag and attributes in `SceneNode.sourceProps`, saved with the project. Wired into `FigmaBridge.importSvgString`; test in `FigmaBridgeSvgImportTest`.
+- Job 95: skipped. No EDL comments or EDL model. Nearest real place is timeline/motion data; it has no comment channel.
+- Job 96: done. One-pass media linking after read/import with explicit policies (link all, skip existing links, skip blank name). Wired into image placement and document import in `StudioViewModel`; test in `LinksG6Test`.
+- Job 97: skipped. No EDL transitions tied to incoming clip starts. Nearest real place is prototype transitions; they are not clip transitions.
+- Job 98: skipped. No EDL writer. Nearest real place is the export bundle; it does not write EDL files.
+- Job 99: skipped. No splat decimation or moment matching. Nearest real place is image trace / vector simplify; not splats.
+- Job 100: skipped. No clip transitions to expand into pre/transition/post triples. Nearest real place is keyframe interpolation; it has no clip transition object.
+- Job 101: done. Zip export puts placed images in one flat `media/` folder with unique base names, no overwrite, and explicit missing-media policy. Wired into `ExportFiles.zipFiles`; test in `FlatMediaFolderTest`.
+- Job 102: skipped. No EDL timecode parser or writer. Nearest real place is timeline milliseconds; no reject/repair mode exists.
+- Job 103: skipped. No scene hierarchy matrix flags. Nearest real place is direct transform computation in the canvas renderer; there is no cached matrix pass to update.
+- Job 104: skipped. No gaussian splat sort keys. Nearest real place is canvas draw ordering; it uses layer order, not splat depth keys.
+- Job 105: skipped. No precomp layers. Nearest real place is `RenderCacheManager` sharing; there is no precomp layer list.
+
+Applied jobs from this range: 69, 89, 94, 96, 101 (five jobs).
+
+Commits:
+- Job 69: `472db80`
+- Job 89: `5c219e8`
+- Job 94: `a61850a`
+- Job 96: `38f2f9b`
+- Job 101: `bd02fb0`
+
+Post-audit fixes for this batch:
+- Job 69: delta planning now uses the post-merge board set, so remote-winning boards record the saved version; a background resync loop calls pull every 20 s while signed in.
+- Job 89: per-object extra-field merge and extract live in shared `UnknownJson` helpers; malformed node entries return null instead of throwing in `BoardStore.decodeBoard`.
+- Job 101: zip media entries now include only exported boards (plus master images); flat media names no longer reserve root bundle names; wiring test in `ExportMediaZipTest`.
+- Scope notes: job 89 covers `SceneNode` objects (top-level project/board fields were already covered by job 22); job 94 covers SVG imports (other importers do not expose source XML properties).
