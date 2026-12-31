@@ -84,6 +84,9 @@ object BoardStore {
     private val projectKnownKeys: Set<String> by lazy {
         com.example.inkstudio.data.ProjectSnapshot.serializer().descriptor.elementNames.toSet()
     }
+    private val nodeKnownKeys: Set<String> by lazy {
+        com.example.inkstudio.model.SceneNode.serializer().descriptor.elementNames.toSet()
+    }
 
     fun encodeIndex(index: BoardIndex): String =
         json.encodeToString(BoardIndex.serializer(), index)
@@ -101,10 +104,11 @@ object BoardStore {
         val mergedRoot = buildJsonObject {
             for ((key, value) in root) {
                 if (key == "project" && project != null) {
+                    val projectWithNodes = projectWithNodeExtras(project, pruned.project.nodes)
                     val mergedProject = buildJsonObject {
-                        for ((pk, pv) in project) put(pk, pv)
+                        for ((pk, pv) in projectWithNodes) put(pk, pv)
                         for ((pk, pv) in pruned.project.extraFields) {
-                            if (pk !in projectKnownKeys && pk !in project) put(pk, pv)
+                            if (pk !in projectKnownKeys && pk !in projectWithNodes) put(pk, pv)
                         }
                     }
                     put(key, mergedProject)
@@ -119,6 +123,21 @@ object BoardStore {
         return mergedRoot.toString()
     }
 
+    private fun projectWithNodeExtras(
+        project: JsonObject,
+        nodes: List<com.example.inkstudio.model.SceneNode>
+    ): JsonObject {
+        if (nodes.none { it.extraFields.isNotEmpty() }) return project
+        val array = project["nodes"] as? kotlinx.serialization.json.JsonArray ?: return project
+        val merged = kotlinx.serialization.json.JsonArray(array.mapIndexed { index, element ->
+            val extra = nodes.getOrNull(index)?.extraFields.orEmpty()
+            if (extra.isEmpty()) return@mapIndexed element
+            val nodeObj = element.jsonObject
+            JsonObject(nodeObj + extra.filterKeys { it !in nodeObj && it !in nodeKnownKeys })
+        })
+        return JsonObject(project + ("nodes" to merged))
+    }
+
     fun decodeBoard(raw: String): BoardFile? {
         if (raw.startsWith("${TypedSceneStream.MAGIC} ")) return TypedSceneStream.decode(raw)
         return decodeBoardJson(raw)
@@ -129,11 +148,18 @@ object BoardStore {
         val extras = obj.filterKeys { it !in boardKnownKeys }
         val projectObj = obj["project"] as? JsonObject
         val projectExtras = projectObj?.filterKeys { it !in projectKnownKeys }.orEmpty()
+        val nodeExtras = (projectObj?.get("nodes") as? kotlinx.serialization.json.JsonArray)?.map { element ->
+            element.jsonObject.filterKeys { it !in nodeKnownKeys }
+        }.orEmpty()
         val decoded = runCatching { json.decodeFromJsonElement(BoardFile.serializer(), obj) }.getOrNull()
             ?: return null
+        val nodes = decoded.project.nodes.mapIndexed { index, node ->
+            val extra = nodeExtras.getOrNull(index).orEmpty()
+            if (extra.isEmpty()) node else node.copy(extraFields = extra)
+        }
         val file = decoded.copy(
             extraFields = extras,
-            project = decoded.project.copy(extraFields = projectExtras)
+            project = decoded.project.copy(nodes = nodes, extraFields = projectExtras)
         )
         return migrate(file).also { migrated ->
             // Precompute keyframe interpolation data and flat arrays once, when parsed.
