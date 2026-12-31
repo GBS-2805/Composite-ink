@@ -14,7 +14,9 @@ import com.example.inkstudio.model.TextStory
 import com.example.inkstudio.model.ParagraphStyle
 import com.example.inkstudio.model.CharacterStyle
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.Transient
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.JsonElement
 import java.io.File
 
 /** The persistent half of the timeline. Playback is never restored as running. */
@@ -77,24 +79,27 @@ data class ProjectSnapshot(
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
     /** Render output blocks: main export and preview, stored with the scene. */
-    val outputs: SceneOutputs = SceneOutputs()
+    val outputs: SceneOutputs = SceneOutputs(),
+    /** Unknown project fields kept from a newer file; written back on save. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )
 
 object ProjectStore {
     private const val FILE_NAME = "project.json"
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
+    private val knownKeys: Set<String> by lazy {
+        ProjectSnapshot.serializer().descriptor.elementNames.toSet()
     }
     private val saveLock = Any()
     private var saveSession: SceneSaveSession? = null
     private var nonNodeKey: Any? = null
 
     fun encode(snapshot: ProjectSnapshot): String =
-        json.encodeToString(ProjectSnapshot.serializer(), snapshot)
+        UnknownJson.encode(ProjectSnapshot.serializer(), snapshot, snapshot.extraFields, knownKeys)
 
     fun decode(raw: String): ProjectSnapshot? =
-        runCatching { json.decodeFromString(ProjectSnapshot.serializer(), raw) }.getOrNull()
+        UnknownJson.decode(ProjectSnapshot.serializer(), raw, knownKeys)?.let { (value, extras) ->
+            value.copy(extraFields = extras)
+        }
 
     fun save(context: Context, snapshot: ProjectSnapshot) {
         val file = File(context.filesDir, FILE_NAME)

@@ -6,7 +6,14 @@ import com.example.inkstudio.engine.KeyframeChannels
 import com.example.inkstudio.engine.LottieTrackCache
 import com.example.inkstudio.model.Artboard
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -37,7 +44,9 @@ data class BoardFile(
     val id: String,
     val name: String,
     val savedAt: Long = 0L,
-    val project: ProjectSnapshot
+    val project: ProjectSnapshot,
+    /** Unknown top-level fields kept from a newer file; written back on save. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )
 
 data class LoadedBoard(val index: BoardIndex, val file: BoardFile)
@@ -69,6 +78,12 @@ object BoardStore {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+    private val boardKnownKeys: Set<String> by lazy {
+        BoardFile.serializer().descriptor.elementNames.toSet()
+    }
+    private val projectKnownKeys: Set<String> by lazy {
+        com.example.inkstudio.data.ProjectSnapshot.serializer().descriptor.elementNames.toSet()
+    }
 
     fun encodeIndex(index: BoardIndex): String =
         json.encodeToString(BoardIndex.serializer(), index)
@@ -81,7 +96,27 @@ object BoardStore {
         val pruned = file.copy(
             project = file.project.copy(nodes = file.project.nodes.map { KeyframeChannels.pruneNode(it) })
         )
-        return json.encodeToString(BoardFile.serializer(), pruned)
+        val root = json.encodeToJsonElement(BoardFile.serializer(), pruned).jsonObject
+        val project = root["project"]?.jsonObject
+        val mergedRoot = buildJsonObject {
+            for ((key, value) in root) {
+                if (key == "project" && project != null) {
+                    val mergedProject = buildJsonObject {
+                        for ((pk, pv) in project) put(pk, pv)
+                        for ((pk, pv) in pruned.project.extraFields) {
+                            if (pk !in projectKnownKeys && pk !in project) put(pk, pv)
+                        }
+                    }
+                    put(key, mergedProject)
+                } else {
+                    put(key, value)
+                }
+            }
+            for ((key, value) in pruned.extraFields) {
+                if (key !in boardKnownKeys && key !in root) put(key, value)
+            }
+        }
+        return mergedRoot.toString()
     }
 
     fun decodeBoard(raw: String): BoardFile? {
@@ -89,13 +124,22 @@ object BoardStore {
         return decodeBoardJson(raw)
     }
 
-    internal fun decodeBoardJson(raw: String): BoardFile? =
-        runCatching { json.decodeFromString(BoardFile.serializer(), raw) }.getOrNull()
-            ?.let { migrate(it) }
-            ?.also { file ->
-                // Precompute keyframe interpolation data and flat arrays once, when parsed.
-                file.project.nodes.forEach { LottieTrackCache.prepareNode(it) }
-            }
+    internal fun decodeBoardJson(raw: String): BoardFile? {
+        val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return null
+        val extras = obj.filterKeys { it !in boardKnownKeys }
+        val projectObj = obj["project"] as? JsonObject
+        val projectExtras = projectObj?.filterKeys { it !in projectKnownKeys }.orEmpty()
+        val decoded = runCatching { json.decodeFromJsonElement(BoardFile.serializer(), obj) }.getOrNull()
+            ?: return null
+        val file = decoded.copy(
+            extraFields = extras,
+            project = decoded.project.copy(extraFields = projectExtras)
+        )
+        return migrate(file).also { migrated ->
+            // Precompute keyframe interpolation data and flat arrays once, when parsed.
+            migrated.project.nodes.forEach { LottieTrackCache.prepareNode(it) }
+        }
+    }
 
     /** Brings older board files up to the current document version. */
     fun migrate(file: BoardFile): BoardFile {
