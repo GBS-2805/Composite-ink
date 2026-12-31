@@ -84,7 +84,12 @@ object BoardStore {
         return json.encodeToString(BoardFile.serializer(), pruned)
     }
 
-    fun decodeBoard(raw: String): BoardFile? =
+    fun decodeBoard(raw: String): BoardFile? {
+        if (raw.startsWith("${TypedSceneStream.MAGIC} ")) return TypedSceneStream.decode(raw)
+        return decodeBoardJson(raw)
+    }
+
+    internal fun decodeBoardJson(raw: String): BoardFile? =
         runCatching { json.decodeFromString(BoardFile.serializer(), raw) }.getOrNull()
             ?.let { migrate(it) }
             ?.also { file ->
@@ -231,7 +236,14 @@ object BoardStore {
     private fun writeBoardFile(context: Context, file: BoardFile): Boolean {
         if (!safeId(file.id)) return false
         val dir = File(context.filesDir, DIR)
-        return writeAtomically(File(dir, "${file.id}.json"), encodeBoard(file))
+        val target = File(dir, "${file.id}.json")
+        val stream = TypedSceneStream.encode(file)
+        if (stream.isEmpty()) return false
+        // Keep the previous complete file as a backup before the typed stream replaces it.
+        if (target.exists()) {
+            runCatching { target.copyTo(File(dir, "${file.id}.json.bak"), overwrite = true) }
+        }
+        return writeAtomically(target, stream)
     }
 
     /**
