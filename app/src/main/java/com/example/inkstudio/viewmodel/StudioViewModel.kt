@@ -5710,9 +5710,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             // Phase G6: the placed image keeps its source id, checksum and modified time.
             val linkedNode = withContext(Dispatchers.IO) {
-                com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
-                    com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
-                }
+                com.example.inkstudio.data.AssetLinks.linkAll(
+                    listOf(node),
+                    { n -> com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri) }
+                ).single()
             }
             addNode(linkedNode)
             openSheet(null)
@@ -5854,11 +5855,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             // Phase G6: imported image files keep their source id, checksum and modified time.
             val importContext = getApplication<Application>()
             var importNodes = withContext(Dispatchers.IO) {
-                artwork.nodes.map { n ->
-                    com.example.inkstudio.data.AssetLinks.withSource(n) { node ->
-                        com.example.inkstudio.data.AssetLinks.probeUri(importContext, node.imageUri)
-                    }
-                }
+                com.example.inkstudio.data.AssetLinks.linkAll(
+                    artwork.nodes,
+                    probe = { node -> com.example.inkstudio.data.AssetLinks.probeUri(importContext, node.imageUri) }
+                )
             }
             var importGroups = artwork.groups
             boardIds.forEach { boardId ->
@@ -7986,9 +7986,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             imageFit = "fit"
         )
         // Phase G6: the placed image keeps its source id, checksum and modified time.
-        val linkedNode = com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
-            com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
-        }
+        val linkedNode = com.example.inkstudio.data.AssetLinks.linkAll(
+            listOf(node),
+            { n -> com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri) }
+        ).single()
         addNode(linkedNode)
         announce("Added $name to canvas")
         persistState(_uiState.value)

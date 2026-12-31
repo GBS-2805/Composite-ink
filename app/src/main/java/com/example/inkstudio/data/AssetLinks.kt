@@ -91,6 +91,33 @@ object AssetLinks {
     fun embedded(node: SceneNode): SceneNode =
         node.copy(assetSourceId = null, assetChecksum = null, assetModifiedMs = 0L)
 
+    /** How a one-pass link run treats each node. */
+    enum class MediaLinkPolicy {
+        /** Offer every node to the linker. */
+        LINK_ALL,
+        /** Keep links that already have a source id; link only unlinked images. */
+        SKIP_EXISTING,
+        /** Skip nodes with a blank name, like a blank media name in a linker policy. */
+        SKIP_BLANK_NAME
+    }
+
+    /**
+     * Links all media nodes in one pass after a read or import. The caller supplies the
+     * policy and probe; the result has the same node order, with linked nodes replaced.
+     */
+    fun linkAll(
+        nodes: List<SceneNode>,
+        probe: (SceneNode) -> SourceState?,
+        policy: MediaLinkPolicy = MediaLinkPolicy.LINK_ALL
+    ): List<SceneNode> = nodes.map { node ->
+        val skip = when (policy) {
+            MediaLinkPolicy.LINK_ALL -> false
+            MediaLinkPolicy.SKIP_EXISTING -> !node.assetSourceId.isNullOrBlank()
+            MediaLinkPolicy.SKIP_BLANK_NAME -> node.name.isBlank()
+        }
+        if (skip) node else withSource(node, probe)
+    }
+
     /** Marks an image node as a link to its own image file, when that file can be read. */
     fun withSource(node: SceneNode, probe: (SceneNode) -> SourceState?): SceneNode {
         if (node.type != NodeType.IMAGE || node.imageUri.isNullOrBlank()) return node
