@@ -83,6 +83,44 @@ class LinksG6Test {
     }
 
     @Test
+    fun linkAllRunsInOnePassAndHonorsSkipPolicies() {
+        val f1 = tempFile("pass-one.png", ByteArray(8) { 1 })
+        val f2 = tempFile("pass-two.png", ByteArray(8) { 2 })
+        val uri1 = Uri.fromFile(f1).toString()
+        val uri2 = Uri.fromFile(f2).toString()
+        val named = imageNode("a", uri1, "p1")
+        val blank = imageNode("b", uri2, "p1").copy(name = " ")
+        val existing = imageNode("c", uri2, "p1", sourceId = "old-source")
+        val rect = SceneNode(id = "r", name = "Rect", type = NodeType.RECT, x = 0f, y = 0f, width = 10f, height = 10f)
+        var probes = 0
+        val countedProbe: (SceneNode) -> AssetLinks.SourceState? = { n -> probes++; probe(n) }
+
+        val all = AssetLinks.linkAll(listOf(named, blank, existing, rect), countedProbe, AssetLinks.MediaLinkPolicy.LINK_ALL)
+        assertEquals(listOf("a", "b", "c", "r"), all.map { it.id })
+        assertEquals("linked nodes and unlinked images are probed; the existing link is not", 2, probes)
+        assertEquals(uri1, all[0].assetSourceId)
+        assertEquals(uri2, all[1].assetSourceId)
+        assertEquals("an existing link keeps its source", "old-source", all[2].assetSourceId)
+        assertFalse(AssetLinks.isLink(all[3]))
+
+        val skipExisting = AssetLinks.linkAll(
+            listOf(imageNode("x", uri1, "p1"), existing),
+            ::probe,
+            AssetLinks.MediaLinkPolicy.SKIP_EXISTING
+        )
+        assertEquals(uri1, skipExisting[0].assetSourceId)
+        assertEquals("old-source", skipExisting[1].assetSourceId)
+
+        val skipBlank = AssetLinks.linkAll(
+            listOf(named, blank),
+            ::probe,
+            AssetLinks.MediaLinkPolicy.SKIP_BLANK_NAME
+        )
+        assertEquals(uri1, skipBlank[0].assetSourceId)
+        assertNull("a blank name skips linking", skipBlank[1].assetSourceId)
+    }
+
+    @Test
     fun relinkPointsTheNodeAtTheNewFileAndItsStatusBecomesOk() {
         val old = tempFile("old.png", ByteArray(16) { 3 })
         val placed = AssetLinks.withSource(imageNode("img4", Uri.fromFile(old).toString(), "p1"), ::probe)
