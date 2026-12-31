@@ -18,11 +18,7 @@ import com.example.inkstudio.model.GroupStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.elementNames
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 /** The persistent half of the timeline. Playback is never restored as running. */
@@ -108,11 +104,11 @@ object ProjectStore {
 
     fun encode(snapshot: ProjectSnapshot): String {
         val raw = UnknownJson.encode(ProjectSnapshot.serializer(), snapshot, snapshot.extraFields, knownKeys)
-        return mergeNodeExtras(raw, snapshot.nodes)
+        return UnknownJson.mergeExtrasByIndex(raw, "nodes", nodeKnownKeys, snapshot.nodes.map { it.extraFields })
     }
 
     fun decode(raw: String): ProjectSnapshot? {
-        val nodeExtras = nodeExtrasFrom(raw)
+        val nodeExtras = UnknownJson.extrasByIndex(raw, "nodes", nodeKnownKeys)
         return UnknownJson.decode(ProjectSnapshot.serializer(), raw, knownKeys)?.let { (value, extras) ->
             val nodes = value.nodes.mapIndexed { index, node ->
                 val extra = nodeExtras.getOrNull(index).orEmpty()
@@ -121,31 +117,6 @@ object ProjectStore {
             value.copy(nodes = nodes, extraFields = extras)
         }
     }
-
-    /** Writes unknown per-object fields back into each object in the nodes array. */
-    private fun mergeNodeExtras(raw: String, nodes: List<SceneNode>): String {
-        if (nodes.none { it.extraFields.isNotEmpty() }) return raw
-        return runCatching {
-            val root = Json.parseToJsonElement(raw).jsonObject
-            val array = root["nodes"] as? JsonArray ?: return raw
-            val merged = JsonArray(array.mapIndexed { index, element ->
-                val extra = nodes.getOrNull(index)?.extraFields.orEmpty()
-                if (extra.isEmpty()) return@mapIndexed element
-                val obj = element.jsonObject
-                JsonObject(obj + extra.filterKeys { it !in obj && it !in nodeKnownKeys })
-            })
-            JsonObject(root + ("nodes" to merged)).toString()
-        }.getOrDefault(raw)
-    }
-
-    /** Unknown fields of each object in the nodes array, in node order. */
-    private fun nodeExtrasFrom(raw: String): List<Map<String, JsonElement>> = runCatching {
-        val root = Json.parseToJsonElement(raw).jsonObject
-        val array = root["nodes"] as? JsonArray ?: return emptyList()
-        array.map { element ->
-            element.jsonObject.filterKeys { it !in nodeKnownKeys }
-        }
-    }.getOrDefault(emptyList())
 
     fun save(context: Context, snapshot: ProjectSnapshot) {
         val file = File(context.filesDir, FILE_NAME)
