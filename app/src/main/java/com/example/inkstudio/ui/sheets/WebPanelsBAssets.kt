@@ -1956,6 +1956,87 @@ private fun InspectorStatusRow(
     }
 }
 
+private data class OutputFieldSpec(
+    val label: String,
+    val value: Int,
+    val tag: String,
+    val onValue: (Int) -> Unit
+)
+
+@Composable
+private fun OutputIntRow(pal: WebSheetPalette, fields: List<OutputFieldSpec>) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        fields.forEach { spec ->
+            OutputIntField(
+                label = spec.label,
+                value = spec.value,
+                pal = pal,
+                tag = spec.tag,
+                modifier = Modifier.weight(1f),
+                onValue = spec.onValue
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutputIntField(
+    label: String,
+    value: Int,
+    pal: WebSheetPalette,
+    tag: String,
+    modifier: Modifier = Modifier,
+    onValue: (Int) -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    val shape = RoundedCornerShape(10.dp)
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            letterSpacing = 0.6.sp,
+            color = pal.muted
+        )
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(shape)
+                .background(pal.bg)
+                .border(1.dp, pal.line, shape)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { raw ->
+                    text = raw.filter { it.isDigit() }.take(4)
+                    text.toIntOrNull()?.let(onValue)
+                },
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.ink,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                ),
+                cursorBrush = SolidColor(pal.lav),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().testTag(tag)
+            )
+        }
+    }
+}
+
 @Composable
 private fun InlineNumberField(
     value: String,
@@ -2048,7 +2129,9 @@ internal fun WebExportTab(
     var mp4Progress by remember { mutableStateOf(0f) }
     var encodingLabel by remember { mutableStateOf("MP4") }
     var mp4Resolution by remember { mutableStateOf(com.example.inkstudio.engine.SceneVideoExporter.ExportResolution.HD_720) }
-    var mp4Fps by remember { mutableStateOf(24) }
+    val mainPlan = com.example.inkstudio.engine.OutputPlan
+        .forExport(state.outputs, state.motion.durationMs)
+    val mp4Fps = mainPlan.fps
     var exportLoopMode by remember { mutableStateOf(state.motion.loopMode) }
     val poster = rememberPosterBitmap(state)
     val artboard = state.artboard
@@ -2071,10 +2154,10 @@ internal fun WebExportTab(
                 context = context,
                 artboard = artboard,
                 nodes = state.nodes,
-                durationMs = state.motion.durationMs,
+                sceneDurationMs = state.motion.durationMs,
                 fontResolver = fontResolver,
                 resolution = mp4Resolution,
-                fps = mp4Fps,
+                outputs = state.outputs,
                 loopMode = exportLoopMode,
                 onProgress = { p -> mp4Progress = p }
             )
@@ -2092,17 +2175,18 @@ internal fun WebExportTab(
     fun exportGif() {
         if (encodingMp4) return
         encodingMp4 = true
-        encodingLabel = "GIF (12 FPS · ${exportLoopMode.label})"
+        val gifFps = com.example.inkstudio.engine.OutputPlan.forExport(state.outputs, state.motion.durationMs, legacyDefaultFps = 12).fps
+        encodingLabel = "GIF (${gifFps} FPS · ${exportLoopMode.label})"
         mp4Progress = 0f
         scope.launch {
             val result = ExportFiles.gifFile(
                 context = context,
                 artboard = artboard,
                 nodes = state.nodes,
-                durationMs = state.motion.durationMs,
+                sceneDurationMs = state.motion.durationMs,
                 loopMode = exportLoopMode,
                 fontResolver = fontResolver,
-                fps = 12,
+                outputs = state.outputs,
                 onProgress = { p -> mp4Progress = p }
             )
             encodingMp4 = false
@@ -2127,7 +2211,9 @@ internal fun WebExportTab(
                     timeMs = state.motion.currentTimeMs,
                     fontResolver = fontResolver,
                     aspect = posterAspect,
-                    includeHud = includePosterHud
+                    includeHud = includePosterHud,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }.getOrNull()
             if (file != null) {
@@ -2149,7 +2235,9 @@ internal fun WebExportTab(
                         nodes = state.nodes,
                         activeArtboardId = state.activeArtboardId,
                         includeBackground = true,
-                        timeMs = state.motion.currentTimeMs
+                        timeMs = state.motion.currentTimeMs,
+                        outputs = state.outputs,
+                        sceneDurationMs = state.motion.durationMs
                     )
                 }.getOrNull()
                 if (all != null) {
@@ -2167,7 +2255,9 @@ internal fun WebExportTab(
                     nodes = state.nodes,
                     includeBackground = true,
                     timeMs = state.motion.currentTimeMs,
-                    allArtboards = state.artboards
+                    allArtboards = state.artboards,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -2192,7 +2282,9 @@ internal fun WebExportTab(
                         scale = pngScale,
                         includeBackground = !pngTransparent,
                         timeMs = state.motion.currentTimeMs,
-                        fontResolver = fontResolver
+                        fontResolver = fontResolver,
+                        outputs = state.outputs,
+                        sceneDurationMs = state.motion.durationMs
                     )
                 }.getOrNull()
                 if (file != null) {
@@ -2211,7 +2303,9 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -2244,7 +2338,9 @@ internal fun WebExportTab(
                 allArtboards = state.artboards,
                 bleeds = state.pages.associate { it.id to it.bleed },
                 cropMarks = state.exportIncludeCropMarks,
-                onProgress = { p -> mp4Progress = p }
+                onProgress = { p -> mp4Progress = p },
+                outputs = state.outputs,
+                sceneDurationMs = state.motion.durationMs
             )
             encodingMp4 = false
             mp4Progress = 0f
@@ -2272,7 +2368,9 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }
             encodingMp4 = false
@@ -2302,7 +2400,9 @@ internal fun WebExportTab(
                 themeDark = state.themeDark,
                 timeMs = state.motion.currentTimeMs,
                 fontResolver = fontResolver,
-                onProgress = { p -> mp4Progress = p }
+                onProgress = { p -> mp4Progress = p },
+                outputs = state.outputs,
+                sceneDurationMs = state.motion.durationMs
             )
             encodingMp4 = false
             mp4Progress = 0f
@@ -2331,7 +2431,9 @@ internal fun WebExportTab(
                     scale = pngScale,
                     includeBackground = !pngTransparent,
                     timeMs = state.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }
             encodingMp4 = false
@@ -2569,6 +2671,66 @@ internal fun WebExportTab(
                 }
             }
             Spacer(Modifier.height(11.dp))
+            WebSecRow("OUTPUT RANGES", "SAVED WITH THE SCENE", pal, top = 0.dp)
+            Text(
+                text = "Main sets exports. Preview sets live playback and the poster.",
+                fontFamily = Jakarta,
+                fontSize = 12.sp,
+                color = pal.muted,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+            )
+            Text(
+                text = "MAIN · START, END, FPS",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.5.sp,
+                letterSpacing = 0.7.sp,
+                color = pal.muted
+            )
+            OutputIntRow(
+                pal = pal,
+                fields = listOf(
+                    OutputFieldSpec("START", state.outputs.main.rangeStart, "output_main_start") { raw ->
+                        vm.updateSceneOutputs { it.copy(main = it.main.copy(rangeStart = raw)) }
+                    },
+                    OutputFieldSpec("END", state.outputs.main.rangeEnd, "output_main_end") { raw ->
+                        vm.updateSceneOutputs { it.copy(main = it.main.copy(rangeEnd = raw)) }
+                    },
+                    OutputFieldSpec("FPS", Math.round(state.outputs.main.fps).toInt(), "output_main_fps") { raw ->
+                        vm.updateSceneOutputs { it.copy(main = it.main.copy(fps = raw.toDouble())) }
+                    }
+                )
+            )
+            Text(
+                text = "PREVIEW · START, END, SHRINK",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.5.sp,
+                letterSpacing = 0.7.sp,
+                color = pal.muted,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            OutputIntRow(
+                pal = pal,
+                fields = listOf(
+                    OutputFieldSpec("START", state.outputs.preview.rangeStart, "output_preview_start") { raw ->
+                        vm.updateSceneOutputs { it.copy(preview = it.preview.copy(rangeStart = raw)) }
+                    },
+                    OutputFieldSpec("END", state.outputs.preview.rangeEnd, "output_preview_end") { raw ->
+                        vm.updateSceneOutputs { it.copy(preview = it.preview.copy(rangeEnd = raw)) }
+                    },
+                    OutputFieldSpec("SHRINK", state.outputs.preview.shrink, "output_preview_shrink") { raw ->
+                        vm.updateSceneOutputs { it.copy(preview = it.preview.copy(shrink = raw)) }
+                    }
+                )
+            )
+            val sceneFrames = Math.round(state.motion.durationMs / 1000.0 * mainPlan.fps).toInt()
+            Text(
+                text = "Frame numbers. Scene: $sceneFrames frames at ${mainPlan.fps} FPS. End 0 means the scene end.",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                color = pal.muted,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+            Spacer(Modifier.height(11.dp))
             if (xpFormat == "mp4" || xpFormat == "gif") {
                 Text(
                     text = if (xpFormat == "mp4") "VIDEO RESOLUTION, FPS & LOOP" else "ANIMATED GIF LOOP MODE",
@@ -2616,7 +2778,9 @@ internal fun WebExportTab(
                                     .clip(shape)
                                     .background(if (active) pal.ink else pal.card)
                                     .border(1.dp, if (active) Color.Transparent else pal.line, shape)
-                                    .clickable { mp4Fps = fpsOpt }
+                                    .clickable {
+                                        vm.updateSceneOutputs { it.copy(main = it.main.copy(fps = fpsOpt.toDouble())) }
+                                    }
                                     .testTag("export_fps_$fpsOpt"),
                                 contentAlignment = Alignment.Center
                             ) {

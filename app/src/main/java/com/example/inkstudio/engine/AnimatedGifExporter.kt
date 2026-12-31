@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextMeasurer
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SceneOutputs
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
@@ -23,6 +24,14 @@ object AnimatedGifExporter {
     private const val MIN_DELAY_CS = 2 // 20ms minimum per GIF viewer conventions
 
     data class GifSpec(val width: Int, val height: Int, val fps: Int, val totalFrames: Int, val delayCs: Int)
+
+    data class GifRenderPlan(
+        val spec: GifSpec,
+        val startMs: Long,
+        val spanMs: Long,
+        val step: Int = 1,
+        val legacyDefaults: Boolean = true
+    )
 
     data class ArgbFrame(val width: Int, val height: Int, val pixels: IntArray)
 
@@ -50,6 +59,53 @@ object AnimatedGifExporter {
         return GifSpec(width = w, height = h, fps = safeFps, totalFrames = totalFrames, delayCs = delayCs)
     }
 
+    /** Resolves the saved `main` output block into GIF frame count and start offset. */
+    fun plan(
+        artboard: Artboard,
+        outputs: SceneOutputs,
+        sceneDurationMs: Long,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+        maxDim: Int = DEFAULT_MAX_DIM,
+        legacyDefaultFps: Int = DEFAULT_FPS
+    ): GifRenderPlan {
+        val outputPlan = OutputPlan.forExport(outputs, sceneDurationMs, legacyDefaultFps)
+        val rawW = artboard.width.coerceAtLeast(1f)
+        val rawH = artboard.height.coerceAtLeast(1f)
+        val shrinkScale = if (outputPlan.legacyDefaults) 1f else 1f / outputPlan.shrink.coerceAtLeast(1)
+        val scale = min(1f, maxDim.toFloat() / max(rawW, rawH)) * shrinkScale
+        val w = (rawW * scale).roundToInt().coerceAtLeast(64)
+        val h = (rawH * scale).roundToInt().coerceAtLeast(64)
+        val safeFps = outputPlan.fps.coerceIn(6, 24)
+        val clampedDuration = outputPlan.spanMs.coerceIn(400L, 10_000L)
+        val baseFrames = if (outputPlan.legacyDefaults) {
+            ((clampedDuration / 1000f) * safeFps).roundToInt().coerceAtLeast(4)
+        } else {
+            outputPlan.frameCount.coerceAtLeast(1)
+        }
+        val totalFrames = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 2) {
+            baseFrames * 2 - 2
+        } else {
+            baseFrames
+        }
+        val delayCs = (100f / safeFps).roundToInt().coerceAtLeast(MIN_DELAY_CS)
+        return GifRenderPlan(
+            GifSpec(w, h, safeFps, totalFrames, delayCs),
+            outputPlan.startMs,
+            clampedDuration,
+            outputPlan.step,
+            outputPlan.legacyDefaults
+        )
+    }
+
+    fun computeSpec(
+        artboard: Artboard,
+        outputs: SceneOutputs,
+        sceneDurationMs: Long,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+        maxDim: Int = DEFAULT_MAX_DIM,
+        legacyDefaultFps: Int = DEFAULT_FPS
+    ): GifSpec = plan(artboard, outputs, sceneDurationMs, loopMode, maxDim, legacyDefaultFps).spec
+
     fun fileName(artboard: Artboard): String {
         val slug = artboard.name.lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
@@ -62,20 +118,22 @@ object AnimatedGifExporter {
         outputFile: File,
         artboard: Artboard,
         nodes: List<SceneNode>,
-        durationMs: Long,
+        sceneDurationMs: Long,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
         htmlPreviews: Map<String, Bitmap> = emptyMap(),
-        fps: Int = DEFAULT_FPS,
+        outputs: SceneOutputs = SceneOutputs(),
         maxDim: Int = DEFAULT_MAX_DIM,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = runCatching {
         if (outputFile.exists()) outputFile.delete()
         outputFile.parentFile?.mkdirs()
 
-        val spec = computeSpec(artboard, durationMs, loopMode, fps, maxDim)
-        val clampedDuration = durationMs.coerceIn(400L, 10_000L)
+        val renderPlan = plan(artboard, outputs, sceneDurationMs, loopMode, maxDim)
+        val spec = renderPlan.spec
+        val clampedDuration = renderPlan.spanMs
+        val startMs = renderPlan.startMs
         val frames = ArrayList<ArgbFrame>(spec.totalFrames)
         val baseFrames = if (loopMode == PlaybackLoopMode.BOOMERANG && spec.totalFrames > 2) {
             (spec.totalFrames + 2) / 2
@@ -84,17 +142,27 @@ object AnimatedGifExporter {
         }
 
         for (i in 0 until spec.totalFrames) {
-            val rawFrameMs = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
+            val sampleIndex = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
                 val period = max(1, baseFrames - 1)
                 val cycle = period * 2
                 val idxInCycle = i % cycle
-                val mapped = if (idxInCycle <= period) idxInCycle else cycle - idxInCycle
-                ((mapped.toFloat() / period.toFloat()) * clampedDuration).roundToInt().toLong()
-            } else if (spec.totalFrames <= 1) {
-                0L
+                if (idxInCycle <= period) idxInCycle else cycle - idxInCycle
             } else {
-                ((i.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
+                i
             }
+            val baseTimeMs = if (renderPlan.legacyDefaults) {
+                if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
+                    val period = max(1, baseFrames - 1)
+                    ((sampleIndex.toFloat() / period.toFloat()) * clampedDuration).roundToInt().toLong()
+                } else if (spec.totalFrames <= 1) {
+                    0L
+                } else {
+                    ((i.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
+                }
+            } else {
+                (sampleIndex.toLong() * renderPlan.step * 1000.0 / spec.fps).roundToInt().toLong()
+            }
+            val rawFrameMs = startMs + baseTimeMs
 
             val bmp = ScenePngExporter.renderFrameBitmap(
                 artboard = artboard,

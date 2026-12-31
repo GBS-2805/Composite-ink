@@ -783,15 +783,17 @@ internal fun rememberPosterBitmap(
 ): ImageBitmap? {
     val context = LocalContext.current
     val fontResolver = LocalFontFamilyResolver.current
-    val bitmap by produceState<ImageBitmap?>(null, state.artboard, state.nodes, state.themeDark) {
+    val bitmap by produceState<ImageBitmap?>(null, state.artboard, state.nodes, state.themeDark, state.outputs, state.motion.durationMs) {
         value = runCatching {
-            val file = ExportFiles.posterFile(
+            // Preview output block: defaults keep the old 3000 ms poster preview.
+            val file = ExportFiles.previewPosterFile(
                 context = context,
                 artboard = state.artboard,
                 nodes = state.nodes,
                 themeDark = state.themeDark,
-                timeMs = 3000L,
-                fontResolver = fontResolver
+                fontResolver = fontResolver,
+                outputs = state.outputs,
+                sceneDurationMs = state.motion.durationMs
             )
             val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching null
             bmp.asImageBitmap()

@@ -1445,7 +1445,9 @@ internal fun WebShareTab(
                     nodes = state.nodes,
                     themeDark = state.themeDark,
                     timeMs = state.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = state.outputs,
+                    sceneDurationMs = state.motion.durationMs
                 )
             }.getOrNull()
             if (file != null) {
