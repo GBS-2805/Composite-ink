@@ -85,20 +85,9 @@ object MotionEngine {
 
     private fun sampleTrack(track: List<Keyframe>?, timeMs: Long, fallback: Float): Float {
         if (track.isNullOrEmpty()) return fallback
-        val sorted = track.sortedBy { it.timeMs }
-        if (timeMs <= sorted.first().timeMs) return sorted.first().value
-        if (timeMs >= sorted.last().timeMs) return sorted.last().value
-        for (i in 0 until sorted.size - 1) {
-            val k0 = sorted[i]
-            val k1 = sorted[i + 1]
-            if (timeMs in k0.timeMs..k1.timeMs) {
-                val span = max(1L, k1.timeMs - k0.timeMs).toFloat()
-                val rawT = (timeMs - k0.timeMs) / span
-                val eased = evalEasing(k1.easing, rawT)
-                return VectorMath.lerp(k0.value, k1.value, eased)
-            }
-        }
-        return fallback
+        // Flat-array binary search with clamp at both ends; the track's easing
+        // objects are built once and cached by list identity.
+        return LottieTrackCache.scalar(track).sample(timeMs)
     }
 
     fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int = 0): EvaluatedTransform {
@@ -113,28 +102,23 @@ object MotionEngine {
         var anchors = node.anchors
         val morphTrack = tracks[KeyframeProperty.MORPH]
         if (!morphTrack.isNullOrEmpty() && morphTrack.size >= 2) {
-            val sorted = morphTrack.sortedBy { it.timeMs }
-            val baseAnchors = sorted.first().morphAnchors ?: VectorMath.nodeToAnchors(node).first
+            val prepared = LottieTrackCache.prepared(morphTrack)
+            val keys = prepared.keys
+            val baseAnchors = keys.first().morphAnchors ?: VectorMath.nodeToAnchors(node).first
             anchors = when {
-                staggeredTime <= sorted.first().timeMs -> baseAnchors
-                staggeredTime >= sorted.last().timeMs -> sorted.last().morphAnchors ?: baseAnchors
+                staggeredTime <= keys.first().timeMs -> baseAnchors
+                staggeredTime >= keys.last().timeMs -> keys.last().morphAnchors ?: baseAnchors
                 else -> {
-                    var res = baseAnchors
-                    for (i in 0 until sorted.size - 1) {
-                        val k0 = sorted[i]
-                        val k1 = sorted[i + 1]
-                        if (staggeredTime in k0.timeMs..k1.timeMs) {
-                            val rawT = (staggeredTime - k0.timeMs) / max(1L, k1.timeMs - k0.timeMs).toFloat()
-                            val eased = evalEasing(k1.easing, rawT)
-                            res = interpolateAnchors(
-                                k0.morphAnchors ?: baseAnchors,
-                                k1.morphAnchors ?: baseAnchors,
-                                eased
-                            )
-                            break
-                        }
-                    }
-                    res
+                    val index = prepared.indexAt(staggeredTime.toFloat())
+                    val k0 = keys[index]
+                    val k1 = keys[index + 1]
+                    val rawT = (staggeredTime - k0.timeMs) / max(1L, k1.timeMs - k0.timeMs).toFloat()
+                    val eased = k1.interpolator.map(rawT)
+                    interpolateAnchors(
+                        k0.morphAnchors ?: baseAnchors,
+                        k1.morphAnchors ?: baseAnchors,
+                        eased
+                    )
                 }
             }
         }
