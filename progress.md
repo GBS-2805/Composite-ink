@@ -66,3 +66,7 @@ Batch applied jobs: 14, 20, 21, 22, 23 (five jobs).
 - Job 65: done. Based-on paragraph and character styles, group styles, Next Style and sequence apply, keep/drop override choice, and clear local formatting. Wired into styles sheet and project file.
 
 Applied jobs from this range: 37, 41, 50, 63, 65 (five jobs).
+
+Post-audit fixes for this batch:
+- Job 63: on-device check found Android bytecode verifier rejected the oversized SceneStackSection after the inline layer-states UI was added. The UI now lives in LayerStatesSection.kt; Layers sheet opens without crash. Query UI has Document/Artboard/Selection scope chips and does not run on an empty query.
+- Job 65: updating a base paragraph or character style now re-renders every text node whose style chain uses it. Override diffs resolve the parent chain and keep untouched inherited fields inherited.
