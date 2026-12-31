@@ -1,6 +1,7 @@
 package com.example.inkstudio.data
 
 import android.content.Context
+import com.example.inkstudio.engine.CommitResult
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
@@ -85,6 +86,9 @@ object ProjectStore {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+    private val saveLock = Any()
+    private var saveSession: SceneSaveSession? = null
+    private var nonNodeKey: Any? = null
 
     fun encode(snapshot: ProjectSnapshot): String =
         json.encodeToString(ProjectSnapshot.serializer(), snapshot)
@@ -94,8 +98,35 @@ object ProjectStore {
 
     fun save(context: Context, snapshot: ProjectSnapshot) {
         val file = File(context.filesDir, FILE_NAME)
-        BoardStore.writeAtomically(file, encode(snapshot))
+        if (BoardStore.writeAtomically(file, encode(snapshot))) stageProjectSave(snapshot)
     }
+
+    /** Stages saved node changes as deltas; non-node changes use the whole-document fallback. */
+    fun stageProjectSave(snapshot: ProjectSnapshot, wholeDocument: Boolean = false): CommitResult =
+        synchronized(saveLock) {
+            val session = saveSession ?: SceneSaveSession().also { saveSession = it }
+            val key = listOf(
+                snapshot.artboards,
+                snapshot.activeArtboardId,
+                snapshot.tokens,
+                snapshot.groups,
+                snapshot.motion,
+                snapshot.pages,
+                snapshot.stories,
+                snapshot.paragraphStyles,
+                snapshot.characterStyles,
+                snapshot.outputs
+            )
+            val forceWhole = wholeDocument || nonNodeKey == null || nonNodeKey != key
+            nonNodeKey = key
+            session.stage(snapshot.nodes, forceWhole)
+        }
+
+    fun endProjectInteraction(): Int = synchronized(saveLock) {
+        saveSession?.endInteraction() ?: 0
+    }
+
+    fun projectSaveSession(): SceneSaveSession? = synchronized(saveLock) { saveSession }
 
     fun load(context: Context): ProjectSnapshot? {
         val file = File(context.filesDir, FILE_NAME)
