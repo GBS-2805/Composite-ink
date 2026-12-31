@@ -79,6 +79,9 @@ object BoardCloud {
     private val uploadMutex = Mutex()
     private val pullMutex = Mutex()
     private val tombstoneLock = Any()
+    private val deltaLock = Any()
+    private val lastSentVersions = mutableMapOf<String, Long>()
+    private var lastFullResyncMs = 0L
 
     private val _uiState = MutableStateFlow(CloudUiState())
     val uiState: StateFlow<CloudUiState> = _uiState.asStateFlow()
@@ -218,6 +221,10 @@ object BoardCloud {
                 }
             }
         } finally {
+            synchronized(deltaLock) {
+                lastSentVersions.clear()
+                lastFullResyncMs = 0L
+            }
             _uiState.update {
                 it.copy(
                     account = BoardCloudMerge.clearAccountForSignOut(),
@@ -239,7 +246,8 @@ object BoardCloud {
             if (!ensureFirebase(appContext)) return@launch
             val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return@launch
             if (!BoardCloudMerge.isSafeId(file.id)) return@launch
-            uploadSerialized(appContext, uid, file)
+            val uploaded = uploadSerialized(appContext, uid, file)
+            if (uploaded) synchronized(deltaLock) { BoardCloudDelta.recordSent(lastSentVersions, file.id, file.savedAt) }
         }
     }
 
@@ -251,6 +259,7 @@ object BoardCloud {
         val appContext = context.applicationContext
         ioScope.launch {
             addTombstone(appContext, id)
+            synchronized(deltaLock) { lastSentVersions.remove(id) }
             if (!ensureFirebase(appContext)) return@launch
             val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return@launch
             if (!BoardCloudMerge.isSafeId(id)) return@launch
@@ -342,10 +351,30 @@ object BoardCloud {
                     _uiState.update { it.copy(revision = it.revision + 1) }
                 }
 
+                val now = System.currentTimeMillis()
+                val plan = synchronized(deltaLock) {
+                    BoardCloudDelta.plan(
+                        files = localBoards.map { it.key to it.value.savedAt },
+                        lastSent = lastSentVersions.toMap(),
+                        nowMs = now,
+                        lastFullResyncMs = lastFullResyncMs
+                    )
+                }
+                val candidates = if (plan.fullResync) {
+                    localBoards.values.toList()
+                } else {
+                    result.toUpload.filter { it.id in plan.ids }
+                }
                 var uploadSucceeded = true
-                result.toUpload.forEach { localFile ->
+                candidates.forEach { localFile ->
                     val ok = uploadSerialized(appContext, user.uid, localFile, updateStatus = false)
                     if (!ok) uploadSucceeded = false
+                }
+                if (uploadSucceeded || candidates.isEmpty()) {
+                    synchronized(deltaLock) {
+                        candidates.forEach { BoardCloudDelta.recordSent(lastSentVersions, it.id, it.savedAt) }
+                        if (plan.fullResync) lastFullResyncMs = now
+                    }
                 }
 
                 _uiState.update {
