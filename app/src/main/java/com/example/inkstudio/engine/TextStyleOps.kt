@@ -39,8 +39,8 @@ object TextStyleOps {
         return resolve(style)
     }
 
-    fun paragraphOverrides(base: ParagraphStyle, child: ParagraphStyle): Set<String> {
-        val b = resolveParagraph(base, listOf(base))
+    fun paragraphOverrides(base: ParagraphStyle, child: ParagraphStyle, all: List<ParagraphStyle> = listOf(base)): Set<String> {
+        val b = resolveParagraph(base, all)
         val out = LinkedHashSet<String>()
         if (child.fontFamily != b.fontFamily) out += "fontFamily"
         if (child.fontWeight != b.fontWeight) out += "fontWeight"
@@ -73,14 +73,68 @@ object TextStyleOps {
         return resolve(style)
     }
 
-    fun characterOverrides(base: CharacterStyle, child: CharacterStyle): Set<String> {
+    fun characterOverrides(base: CharacterStyle, child: CharacterStyle, all: List<CharacterStyle> = listOf(base)): Set<String> {
+        val b = resolveCharacter(base, all)
         val out = LinkedHashSet<String>()
-        if (child.fontFamily != base.fontFamily) out += "fontFamily"
-        if (child.fontWeight != base.fontWeight) out += "fontWeight"
-        if (child.fontSize != base.fontSize) out += "fontSize"
-        if (child.letterSpacingEm != base.letterSpacingEm) out += "letterSpacingEm"
-        if (child.textTransform != base.textTransform) out += "textTransform"
-        if (child.colorHex != base.colorHex) out += "colorHex"
+        if (child.fontFamily != b.fontFamily) out += "fontFamily"
+        if (child.fontWeight != b.fontWeight) out += "fontWeight"
+        if (child.fontSize != b.fontSize) out += "fontSize"
+        if (child.letterSpacingEm != b.letterSpacingEm) out += "letterSpacingEm"
+        if (child.textTransform != b.textTransform) out += "textTransform"
+        if (child.colorHex != b.colorHex) out += "colorHex"
+        return out
+    }
+
+    fun paragraphFields(s: ParagraphStyle): Map<String, Any?> = linkedMapOf(
+        "fontFamily" to s.fontFamily, "fontWeight" to s.fontWeight, "fontSize" to s.fontSize,
+        "lineHeight" to s.lineHeight, "letterSpacingEm" to s.letterSpacingEm,
+        "align" to s.align, "colorHex" to s.colorHex,
+        "spaceBefore" to s.spaceBefore, "spaceAfter" to s.spaceAfter
+    )
+
+    fun characterFields(s: CharacterStyle): Map<String, Any?> = linkedMapOf(
+        "fontFamily" to s.fontFamily, "fontWeight" to s.fontWeight, "fontSize" to s.fontSize,
+        "letterSpacingEm" to s.letterSpacingEm, "textTransform" to s.textTransform,
+        "colorHex" to s.colorHex
+    )
+
+    /**
+     * Computes overrides for an edited style. A field the user did not change
+     * keeps its inherited or overridden state; a changed field becomes an
+     * override only when it differs from the resolved base.
+     */
+    fun mergeOverrides(
+        oldOverrides: Set<String>,
+        oldFields: Map<String, Any?>,
+        newFields: Map<String, Any?>,
+        baseFields: Map<String, Any?>
+    ): Set<String> {
+        val out = LinkedHashSet<String>()
+        for (field in newFields.keys) {
+            val newValue = newFields[field]
+            val changed = newValue != oldFields[field]
+            if (changed || field in oldOverrides) {
+                if (newValue != baseFields[field]) out += field
+            }
+        }
+        return out
+    }
+
+    fun paragraphChain(styleId: String?, all: List<ParagraphStyle>): Set<String> {
+        val out = LinkedHashSet<String>()
+        var cur = styleId
+        while (cur != null && out.add(cur)) {
+            cur = all.firstOrNull { it.id == cur }?.basedOnId
+        }
+        return out
+    }
+
+    fun characterChain(styleId: String?, all: List<CharacterStyle>): Set<String> {
+        val out = LinkedHashSet<String>()
+        var cur = styleId
+        while (cur != null && out.add(cur)) {
+            cur = all.firstOrNull { it.id == cur }?.basedOnId
+        }
         return out
     }
 
