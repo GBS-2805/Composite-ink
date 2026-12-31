@@ -87,6 +87,22 @@ class LayerStatesTest {
     }
 
     @Test
+    fun viewModelQueryUsesSelectionScopeAndLeavesOtherLayersAlone() {
+        val vm = readyVm()
+        val boardId = vm.uiState.value.activeArtboardId
+        vm.addNode(node("qs-a", "Hero Alpha", NodeType.TEXT, artboard = boardId))
+        vm.addNode(node("qs-b", "Footer Beta", NodeType.RECT, artboard = boardId))
+        vm.addNode(node("qs-c", "Aside Gamma", NodeType.RECT, artboard = boardId))
+        vm.selectNodes(listOf("qs-a", "qs-b"))
+        val matched = vm.applyLayerQuery(LayerQuery(nameContains = "Hero"), LayerQueryScope.SELECTION)
+        assertEquals(1, matched)
+        val byId = vm.uiState.value.nodes.associateBy { it.id }
+        assertTrue(byId["qs-a"]!!.visible)
+        assertTrue(!byId["qs-b"]!!.visible)
+        assertTrue("layer outside selection scope stays visible", byId["qs-c"]!!.visible)
+    }
+
+    @Test
     fun viewModelSavesAppliesQueryAndPersistsStates() {
         val vm = readyVm()
         val boardId = vm.uiState.value.activeArtboardId
