@@ -91,4 +91,31 @@ class CanvasPaintRenderTest {
         val fresh = ScenePngExporter.render(board, changed, 1, true, 0L, measurer, emptyMap())
         assertTrue("after-change frame equals a fresh render", afterChange.bytes.contentEquals(fresh.bytes))
     }
+
+    @Test
+    fun closedShapeDrawnWhenFillTurnsOnAfterBothStylesWereOff() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val measurer = TextMeasurer(createFontFamilyResolver(app), Density(1f), LayoutDirection.Ltr, cacheSize = 0)
+        val board = Artboard(id = "b", name = "B", x = 0f, y = 0f, width = 120f, height = 120f, backgroundHex = "#FFFFFF")
+        val hidden = SceneNode(
+            id = "closed",
+            name = "Closed",
+            type = NodeType.PATH,
+            x = 20f, y = 20f, width = 60f, height = 60f,
+            fill = FillValue("transparent"),
+            strokeHex = "transparent",
+            strokeWidth = 0f,
+            closed = true
+        )
+        val nodes = listOf(hidden)
+        CanvasRenderer.clearPaintCache()
+        val invisible = ScenePngExporter.render(board, nodes, 1, true, 0L, measurer, emptyMap())
+
+        val shown = hidden.copy(fill = FillValue("#EB631B"))
+        val after = ScenePngExporter.render(board, listOf(shown), 1, true, 0L, measurer, emptyMap())
+        assertTrue("turning the fill on changes the picture", !after.bytes.contentEquals(invisible.bytes))
+        CanvasRenderer.clearPaintCache()
+        val fresh = ScenePngExporter.render(board, listOf(shown), 1, true, 0L, measurer, emptyMap())
+        assertTrue("after-fill frame equals a fresh render", after.bytes.contentEquals(fresh.bytes))
+    }
 }
