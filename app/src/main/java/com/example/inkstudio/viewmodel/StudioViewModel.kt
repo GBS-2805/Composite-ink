@@ -7001,25 +7001,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 if (!preview.legacyDefaults) {
                     // The live preview plays the saved `preview` range at its frame rate.
-                    var elapsedMs = (initial.currentTimeMs - preview.startMs)
-                        .coerceIn(0L, preview.spanMs)
+                    val clock = com.example.inkstudio.engine.PlaybackClock(
+                        preview.startMs,
+                        preview.startMs + preview.spanMs,
+                        initial.loopMode
+                    )
+                    clock.seek(initial.currentTimeMs)
                     var lastTick = System.currentTimeMillis()
                     while (_uiState.value.motion.isPlaying) {
                         val m = _uiState.value.motion
                         delay(preview.frameDelayMs)
                         val now = System.currentTimeMillis()
-                        elapsedMs += now - lastTick
+                        val delta = now - lastTick
                         lastTick = now
-                        val sample = preview.timeAt(elapsedMs, m.loopMode)
+                        clock.loopMode = m.loopMode
+                        val event = clock.advance(delta)
                         _uiState.update { s ->
-                            s.copy(motion = s.motion.copy(currentTimeMs = sample.timeMs, isPlaying = !sample.stop))
+                            s.copy(motion = s.motion.copy(currentTimeMs = event.timeMs, isPlaying = !event.done))
                         }
-                        if (sample.stop) break
+                        if (event.done) break
                     }
                     return@launch
                 }
                 val durStart = initial.durationMs.coerceAtLeast(100L)
-                var elapsedMs = initial.currentTimeMs.coerceIn(0L, durStart)
+                val clock = com.example.inkstudio.engine.PlaybackClock(0L, durStart, initial.loopMode)
+                clock.seek(initial.currentTimeMs)
                 var lastTick = System.currentTimeMillis()
                 while (_uiState.value.motion.isPlaying) {
                     val m = _uiState.value.motion
@@ -7028,14 +7034,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     val now = System.currentTimeMillis()
                     val delta = now - lastTick
                     lastTick = now
-                    val dur = m.durationMs.coerceAtLeast(100L)
-                    elapsedMs += delta
-                    val mapped = MotionEngine.sampleMotionTime(elapsedMs, dur, m.loopMode)
-                    val stop = m.loopMode == PlaybackLoopMode.ONCE && elapsedMs >= dur
+                    clock.loopMode = m.loopMode
+                    val event = clock.advance(delta)
                     _uiState.update { s ->
-                        s.copy(motion = s.motion.copy(currentTimeMs = mapped, isPlaying = !stop))
+                        s.copy(motion = s.motion.copy(currentTimeMs = event.timeMs, isPlaying = !event.done))
                     }
-                    if (stop) break
+                    if (event.done) break
                 }
             }
         }

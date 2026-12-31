@@ -185,9 +185,8 @@ data class PreviewPlayback(
         val frameMs = 1000.0 / fps.coerceAtLeast(1)
         val frame = ((elapsedMs / frameMs).toInt() / step.coerceAtLeast(1)) * step.coerceAtLeast(1)
         val quantizedElapsed = (frame * frameMs).roundToLong()
-        val mapped = MotionEngine.sampleMotionTime(quantizedElapsed, span, loopMode)
-        val stop = loopMode == PlaybackLoopMode.ONCE && elapsedMs >= span
-        return PreviewTime(startMs + mapped, stop)
+        val event = PlaybackClock(0L, span, loopMode).advance(quantizedElapsed)
+        return PreviewTime(startMs + event.timeMs, event.done)
     }
 }
 

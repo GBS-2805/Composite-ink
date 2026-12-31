@@ -310,15 +310,7 @@ object MotionEngine {
     fun sampleMotionTime(rawMs: Long, durationMs: Long, loopMode: PlaybackLoopMode): Long {
         val dur = max(1L, durationMs)
         val clampedRaw = max(0L, rawMs)
-        return when (loopMode) {
-            PlaybackLoopMode.ONCE -> clampedRaw.coerceAtMost(dur)
-            PlaybackLoopMode.LOOP -> clampedRaw % dur
-            PlaybackLoopMode.BOOMERANG -> {
-                val period = dur * 2L
-                val m = clampedRaw % period
-                if (m <= dur) m else period - m
-            }
-        }
+        return PlaybackClock(0L, dur, loopMode).advance(clampedRaw).timeMs
     }
 
     /** Samples the center (x, y) trajectory of [node] across [durationMs] for motion path overlays. */
