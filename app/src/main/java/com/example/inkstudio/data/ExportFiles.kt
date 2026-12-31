@@ -371,23 +371,7 @@ object ExportFiles {
         val entries = withContext(Dispatchers.IO) {
             val output = (pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
                 svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }).toMutableList()
-            // Job 101: placed images go into one flat media folder with unique names.
-            val sources = nodes.filter { it.type == NodeType.IMAGE && !it.imageUri.isNullOrBlank() }.map { node ->
-                val uri = node.imageUri
-                FlatMediaFolder.Source(
-                    id = node.assetSourceId ?: uri ?: node.id,
-                    fileName = AssetLinks.fileName(node),
-                    bytes = readMediaBytes(context, uri)
-                )
-            }
-            val media = FlatMediaFolder.collect(
-                sources = sources,
-                policy = FlatMediaFolder.MissingPolicy.SKIP_MISSING,
-                reservedNames = output.map { it.name }.toSet()
-            )
-            media.entries.forEach { entry ->
-                output.add(ExportArchive.Entry("media/${entry.fileName}", entry.bytes))
-            }
+            output.addAll(mediaZipEntries(context, artboards, nodes))
             output
         }
         val zipName = if (artboards.size == 1) {
@@ -398,6 +382,32 @@ object ExportFiles {
         return withContext(Dispatchers.IO) {
             writeZip(context, entries, zipName)
         }
+    }
+
+    /** Job 101: placed images of the exported boards in one flat media folder with unique names. */
+    internal fun mediaZipEntries(
+        context: Context,
+        artboards: List<Artboard>,
+        nodes: List<SceneNode>
+    ): List<ExportArchive.Entry> {
+        val exportedBoardIds = artboards.map { it.id }.toSet()
+        val firstBoardId = artboards.firstOrNull()?.id.orEmpty()
+        val sources = nodes.filter { node ->
+            node.type == NodeType.IMAGE && !node.imageUri.isNullOrBlank() &&
+                (node.master || node.artboardId.ifBlank { firstBoardId } in exportedBoardIds)
+        }.map { node ->
+            val uri = node.imageUri
+            FlatMediaFolder.Source(
+                id = node.assetSourceId ?: uri ?: node.id,
+                fileName = AssetLinks.fileName(node),
+                bytes = readMediaBytes(context, uri)
+            )
+        }
+        val media = FlatMediaFolder.collect(
+            sources = sources,
+            policy = FlatMediaFolder.MissingPolicy.SKIP_MISSING
+        )
+        return media.entries.map { ExportArchive.Entry("media/${it.fileName}", it.bytes) }
     }
 
     private fun readMediaBytes(context: Context, uriString: String?): ByteArray? {
