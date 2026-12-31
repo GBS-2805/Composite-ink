@@ -369,8 +369,26 @@ object ExportFiles {
             outputs = outputs, sceneDurationMs = sceneDurationMs
         )
         val entries = withContext(Dispatchers.IO) {
-            pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
-                svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }
+            val output = (pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
+                svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }).toMutableList()
+            // Job 101: placed images go into one flat media folder with unique names.
+            val sources = nodes.filter { it.type == NodeType.IMAGE && !it.imageUri.isNullOrBlank() }.map { node ->
+                val uri = node.imageUri
+                FlatMediaFolder.Source(
+                    id = node.assetSourceId ?: uri ?: node.id,
+                    fileName = AssetLinks.fileName(node),
+                    bytes = readMediaBytes(context, uri)
+                )
+            }
+            val media = FlatMediaFolder.collect(
+                sources = sources,
+                policy = FlatMediaFolder.MissingPolicy.SKIP_MISSING,
+                reservedNames = output.map { it.name }.toSet()
+            )
+            media.entries.forEach { entry ->
+                output.add(ExportArchive.Entry("media/${entry.fileName}", entry.bytes))
+            }
+            output
         }
         val zipName = if (artboards.size == 1) {
             ExportNames.slug(artboards.first().name) + "-board.zip"
@@ -380,6 +398,18 @@ object ExportFiles {
         return withContext(Dispatchers.IO) {
             writeZip(context, entries, zipName)
         }
+    }
+
+    private fun readMediaBytes(context: Context, uriString: String?): ByteArray? {
+        if (uriString.isNullOrBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == "file" || uri.scheme == null) {
+                File(uri.path ?: uriString).takeIf { it.isFile }?.readBytes()
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            }
+        }.getOrNull()
     }
 
     /** Stage 9c: one SVG file that holds every board in its own `<g id="board-<slug>">` group. */
