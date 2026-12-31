@@ -184,6 +184,7 @@ data class StudioUiState(
     /** Phase G3: named paragraph and character styles of this board. */
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
+    val groupStyles: List<com.example.inkstudio.model.GroupStyle> = emptyList(),
     val layerStates: List<com.example.inkstudio.model.LayerState> = emptyList(),
     /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
     val linkCandidate: FrameLinkCandidate? = null,
@@ -459,6 +460,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     stories = loaded.file.project.stories,
                     paragraphStyles = loaded.file.project.paragraphStyles,
                     characterStyles = loaded.file.project.characterStyles,
+                    groupStyles = loaded.file.project.groupStyles,
                     layerStates = loaded.file.project.layerStates,
                     motion = loaded.file.project.motion.toState(),
                     outputs = loaded.file.project.outputs,
@@ -556,6 +558,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         stories = state.stories,
         paragraphStyles = state.paragraphStyles,
         characterStyles = state.characterStyles,
+        groupStyles = state.groupStyles,
         layerStates = state.layerStates,
         outputs = state.outputs
     )
@@ -1641,7 +1644,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun editorSnapshotOf(s: StudioUiState): EditorSnapshot = EditorSnapshot(
         s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens,
-        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles, s.layerStates
+        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles, s.groupStyles, s.layerStates
     )
 
     private fun historyResources(snap: EditorSnapshot): Map<String, String> = mapOf(
@@ -1667,6 +1670,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 stories = prev.stories,
                 paragraphStyles = prev.paragraphStyles,
                 characterStyles = prev.characterStyles,
+                groupStyles = prev.groupStyles,
                 layerStates = prev.layerStates,
                 linkCandidate = null,
                 canUndo = history.parentOfHead() != null,
@@ -2453,6 +2457,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         textColorHex = style.colorHex
     )
 
+    private fun paragraphWithChoice(
+        n: SceneNode,
+        newStyle: ParagraphStyle,
+        s: StudioUiState,
+        choice: com.example.inkstudio.engine.StyleOverrideChoice
+    ): SceneNode {
+        val oldRaw = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val oldResolved = oldRaw?.let { com.example.inkstudio.engine.TextStyleOps.resolveParagraph(it, s.paragraphStyles) }
+        var updated = nodeWithParagraphStyle(n, newStyle)
+        if (choice == com.example.inkstudio.engine.StyleOverrideChoice.KEEP_LOCAL_AND_CHARACTER && oldResolved != null) {
+            // Fields that differ from the old style are local edits; keep them.
+            updated = updated.copy(
+                fontFamily = if (n.fontFamily != oldResolved.fontFamily) n.fontFamily else updated.fontFamily,
+                fontWeight = if (n.fontWeight != oldResolved.fontWeight) n.fontWeight else updated.fontWeight,
+                fontSize = if (n.fontSize != oldResolved.fontSize) n.fontSize else updated.fontSize,
+                lineHeightMultiplier = if (n.lineHeightMultiplier != oldResolved.lineHeight) n.lineHeightMultiplier else updated.lineHeightMultiplier,
+                letterSpacingEm = if (n.letterSpacingEm != oldResolved.letterSpacingEm) n.letterSpacingEm else updated.letterSpacingEm,
+                textAlign = if (n.textAlign != oldResolved.align) n.textAlign else updated.textAlign,
+                textColorHex = if (n.textColorHex != oldResolved.colorHex) n.textColorHex else updated.textColorHex,
+                spaceBefore = if (n.spaceBefore != oldResolved.spaceBefore) n.spaceBefore else updated.spaceBefore,
+                spaceAfter = if (n.spaceAfter != oldResolved.spaceAfter) n.spaceAfter else updated.spaceAfter
+            )
+        }
+        val char = if (choice != com.example.inkstudio.engine.StyleOverrideChoice.DROP_ALL) {
+            n.characterStyleId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+                ?.let { com.example.inkstudio.engine.TextStyleOps.resolveCharacter(it, s.characterStyles) }
+        } else null
+        if (char != null) {
+            updated = nodeWithCharacterStyle(updated, char)
+        } else if (choice == com.example.inkstudio.engine.StyleOverrideChoice.DROP_ALL) {
+            updated = updated.copy(characterStyleId = null, textTransform = "none")
+        }
+        return updated
+    }
+
     /** New from selection: makes a paragraph style from the selected frame's settings and applies it. */
     fun newParagraphStyleFromSelection(): ParagraphStyle? {
         val s = _uiState.value
@@ -2508,21 +2547,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         return style
     }
 
-    /** Applies a paragraph style to the selected frame. Writes its settings into the frame; one undo step. */
-    fun applyParagraphStyle(styleId: String) {
+    /** Applies a resolved paragraph style with the chosen local and character override policy. */
+    fun applyParagraphStyle(
+        styleId: String,
+        choice: com.example.inkstudio.engine.StyleOverrideChoice = com.example.inkstudio.engine.StyleOverrideChoice.KEEP_LOCAL_AND_CHARACTER
+    ) {
         val s = _uiState.value
-        val style = s.paragraphStyles.firstOrNull { it.id == styleId } ?: return
+        val raw = s.paragraphStyles.firstOrNull { it.id == styleId } ?: return
+        val style = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(raw, s.paragraphStyles)
         val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
         pushSnapshot()
-        val updated = nodeWithParagraphStyle(n, style)
+        val updated = paragraphWithChoice(n, style, s, choice)
         _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
-        announce("Applied ${style.name}")
+        announce("Applied ${style.name} (${choice.label})")
     }
 
     /** Applies a character style to the selected frame's text. One undo step. */
     fun applyCharacterStyle(styleId: String) {
         val s = _uiState.value
-        val style = s.characterStyles.firstOrNull { it.id == styleId } ?: return
+        val raw = s.characterStyles.firstOrNull { it.id == styleId } ?: return
+        val style = com.example.inkstudio.engine.TextStyleOps.resolveCharacter(raw, s.characterStyles)
         val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
         pushSnapshot()
         val updated = nodeWithCharacterStyle(n, style)
@@ -2530,15 +2574,133 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Applied ${style.name}")
     }
 
+    /** Makes a new paragraph style based on an existing one; no fields are overridden yet. */
+    fun deriveParagraphStyleFrom(sourceId: String): ParagraphStyle? {
+        val s = _uiState.value
+        val source = s.paragraphStyles.firstOrNull { it.id == sourceId } ?: return null
+        pushSnapshot()
+        val style = source.copy(
+            id = styleUid("ps_"),
+            name = nextStyleName("${source.name} copy", s.paragraphStyles.map { it.name }),
+            basedOnId = source.id,
+            overrides = emptySet()
+        )
+        _uiState.update { st -> st.copy(paragraphStyles = st.paragraphStyles + style) }
+        announce("Made ${style.name} based on ${source.name}")
+        return style
+    }
+
+    /** Makes a group style from the selected frame's current paragraph and character styles. */
+    fun newGroupStyleFromSelection(): com.example.inkstudio.model.GroupStyle? {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return null }
+        if (n.paragraphStyleId == null && n.characterStyleId == null) {
+            announce("Apply a text style first")
+            return null
+        }
+        pushSnapshot()
+        val group = com.example.inkstudio.model.GroupStyle(
+            id = styleUid("gs_"),
+            name = nextStyleName("Group", s.groupStyles.map { it.name }),
+            paragraphStyleIds = listOfNotNull(n.paragraphStyleId),
+            characterStyleIds = listOfNotNull(n.characterStyleId)
+        )
+        _uiState.update { st -> st.copy(groupStyles = st.groupStyles + group) }
+        announce("Made group style ${group.name}")
+        return group
+    }
+
+    /** Applies a group style: its paragraph then character styles win on the selected frame. */
+    fun applyGroupStyle(groupId: String) {
+        val s = _uiState.value
+        val raw = s.groupStyles.firstOrNull { it.id == groupId } ?: return
+        val group = com.example.inkstudio.engine.TextStyleOps.resolveGroup(raw, s.groupStyles)
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        var updated = n
+        for (pid in group.paragraphStyleIds) {
+            val p = s.paragraphStyles.firstOrNull { it.id == pid } ?: continue
+            updated = nodeWithParagraphStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveParagraph(p, s.paragraphStyles))
+        }
+        for (cid in group.characterStyleIds) {
+            val c = s.characterStyles.firstOrNull { it.id == cid } ?: continue
+            updated = nodeWithCharacterStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveCharacter(c, s.characterStyles))
+        }
+        pushSnapshot()
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Applied group style ${group.name}")
+    }
+
+    /** Applies the Next Style of the selected frame's paragraph style. */
+    fun applyNextParagraphStyle() {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        val current = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val nextId = current?.nextStyleId
+        if (nextId == null || s.paragraphStyles.none { it.id == nextId }) {
+            announce("This paragraph style has no Next Style")
+            return
+        }
+        applyParagraphStyle(nextId, com.example.inkstudio.engine.StyleOverrideChoice.DROP_LOCAL_KEEP_CHARACTER)
+    }
+
+    /** Applies a style chain to selected text frames in one undo step (Next Style order). */
+    fun applyParagraphStyleSequence(startStyleId: String) {
+        val s = _uiState.value
+        if (s.paragraphStyles.none { it.id == startStyleId }) return
+        val frames = s.nodes.filter { it.id in s.selectedIds && it.type == NodeType.TEXT }
+            .sortedWith(compareBy({ it.y }, { it.x }))
+        if (frames.isEmpty()) {
+            announce("Select text frames first")
+            return
+        }
+        pushSnapshot()
+        var styleId: String? = startStyleId
+        val byId = frames.map { it.id }.toMutableSet()
+        val updatedNodes = s.nodes.map { n ->
+            if (n.id !in byId) return@map n
+            val raw = styleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+            if (raw == null) return@map n
+            val resolved = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(raw, s.paragraphStyles)
+            styleId = raw.nextStyleId ?: raw.id
+            paragraphWithChoice(n, resolved, s, com.example.inkstudio.engine.StyleOverrideChoice.DROP_LOCAL_KEEP_CHARACTER)
+        }
+        _uiState.update { st -> st.copy(nodes = updatedNodes) }
+        announce("Applied style chain to ${frames.size} frame(s)")
+    }
+
+    /** Re-applies the named styles and removes local formatting without losing the style ids. */
+    fun clearLocalFormatting() {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        val p = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val c = n.characterStyleId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+        if (p == null && c == null) {
+            announce("Apply a style before clearing local formatting")
+            return
+        }
+        var updated = n
+        if (p != null) updated = nodeWithParagraphStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveParagraph(p, s.paragraphStyles))
+        if (c != null) updated = nodeWithCharacterStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveCharacter(c, s.characterStyles))
+        pushSnapshot()
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Cleared local formatting")
+    }
+
     /** Long-press edit: changes a paragraph style and every frame that uses it; one undo step. */
     fun updateParagraphStyle(style: ParagraphStyle) {
         val s = _uiState.value
         if (s.paragraphStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val base = style.basedOnId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val stored = if (base != null) style.copy(
+            overrides = com.example.inkstudio.engine.TextStyleOps.paragraphOverrides(base, style)
+        ) else style.copy(overrides = emptySet())
+        val nextList = s.paragraphStyles.map { if (it.id == style.id) stored else it }
+        val resolved = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(stored, nextList)
         _uiState.update { st ->
             st.copy(
-                paragraphStyles = st.paragraphStyles.map { if (it.id == style.id) style else it },
-                nodes = st.nodes.map { n -> if (n.paragraphStyleId == style.id) nodeWithParagraphStyle(n, style) else n }
+                paragraphStyles = nextList,
+                nodes = st.nodes.map { n -> if (n.paragraphStyleId == style.id) nodeWithParagraphStyle(n, resolved) else n }
             )
         }
         announce("Updated ${style.name}")
@@ -2549,10 +2711,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val s = _uiState.value
         if (s.characterStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val base = style.basedOnId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+        val stored = if (base != null) style.copy(
+            overrides = com.example.inkstudio.engine.TextStyleOps.characterOverrides(base, style)
+        ) else style.copy(overrides = emptySet())
+        val nextList = s.characterStyles.map { if (it.id == style.id) stored else it }
+        val resolved = com.example.inkstudio.engine.TextStyleOps.resolveCharacter(stored, nextList)
         _uiState.update { st ->
             st.copy(
-                characterStyles = st.characterStyles.map { if (it.id == style.id) style else it },
-                nodes = st.nodes.map { n -> if (n.characterStyleId == style.id) nodeWithCharacterStyle(n, style) else n }
+                characterStyles = nextList,
+                nodes = st.nodes.map { n -> if (n.characterStyleId == style.id) nodeWithCharacterStyle(n, resolved) else n }
             )
         }
         announce("Updated ${style.name}")
@@ -3998,7 +4166,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         layerDragBase = null
         val cur = _uiState.value
         if (cur.nodes == base) return
-        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles, cur.layerStates)
+        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles, cur.groupStyles, cur.layerStates)
         if (history.head()?.snapshot != baseSnap) history.append(baseSnap, historyResources(baseSnap))
         val topFirst = cur.nodes
             .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
