@@ -6655,7 +6655,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedAnchorIndex = index) }
     }
 
-    fun deleteSelectedAnchor() {
+    /** Converts the selected anchor to Sharp, Smooth or Smart and keeps the path selected. */
+    fun convertSelectedAnchor(type: com.example.inkstudio.engine.PathNodeType) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one path in Direct Select")
+            return
+        }
+        if (!isPathEditable(node.type)) {
+            announce("This layer has no anchors")
+            return
+        }
+        val index = s.selectedAnchorIndex ?: run {
+            announce("Tap an anchor on the canvas first")
+            return
+        }
+        val parsed = VectorMath.nodeToAnchors(node)
+        val anchors = if (!node.anchors.isNullOrEmpty()) node.anchors!! else parsed.first
+        val closed = if (!node.anchors.isNullOrEmpty()) node.closed else parsed.second
+        if (index !in anchors.indices) return
+        val converted = com.example.inkstudio.engine.PathNodeOps.convert(anchors, index, type, closed)
+        pushSnapshot()
+        val updated = VectorMath.normalizeNodeFromAnchors(
+            node.copy(anchors = converted, anchorsModified = true, closed = closed)
+        )
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { if (it.id == node.id) updated else it })
+        }
+        announce("Smooth curve: anchor ${index + 1} is ${type.label}")
+    }
+
+    fun deleteSelectedAnchor(mode: com.example.inkstudio.engine.NodeDeleteMode = com.example.inkstudio.engine.NodeDeleteMode.KEEP_GEOMETRY) {
         val s = _uiState.value
         val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
             announce("Select one path in Direct Select")
@@ -6676,7 +6706,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Tap an anchor on the canvas first")
             return
         }
-        val (remaining, nextClosed) = VectorMath.deleteAnchor(anchors, index, closed)
+        val (remaining, nextClosed) = com.example.inkstudio.engine.PathNodeOps.delete(anchors, index, closed, mode)
         pushSnapshot()
         if (remaining.size < 2) {
             _uiState.update { cur ->
@@ -6694,7 +6724,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 selectedAnchorIndex = null
             )
         }
-        announce("Deleted anchor ${index + 1} of ${node.name}")
+        announce("${mode.label}: removed anchor ${index + 1} of ${node.name}")
     }
 
     private fun isPathEditable(type: NodeType): Boolean =

@@ -1017,14 +1017,42 @@ private fun WebVectorInspector(
     }
     if (state.selectedAnchorIndex != null) {
         val idx = state.selectedAnchorIndex!!
-        MockBtn(
-            label = "Delete anchor ${idx + 1}",
-            style = MockBtnStyle.INK,
-            pal = pal,
-            onClick = { vm.deleteSelectedAnchor() },
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-            tag = "vector_delete_anchor"
-        )
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            com.example.inkstudio.engine.PathNodeType.entries.forEach { type ->
+                MockBtn(
+                    label = type.label,
+                    style = MockBtnStyle.CARD,
+                    pal = pal,
+                    onClick = { vm.convertSelectedAnchor(type) },
+                    modifier = Modifier.weight(1f),
+                    tag = "vector_anchor_type_${type.name.lowercase()}"
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MockBtn(
+                label = "Delete anchor ${idx + 1}",
+                style = MockBtnStyle.INK,
+                pal = pal,
+                onClick = { vm.deleteSelectedAnchor(com.example.inkstudio.engine.NodeDeleteMode.KEEP_GEOMETRY) },
+                modifier = Modifier.weight(1f),
+                tag = "vector_delete_anchor"
+            )
+            MockBtn(
+                label = "Fit curve delete",
+                style = MockBtnStyle.CARD,
+                pal = pal,
+                onClick = { vm.deleteSelectedAnchor(com.example.inkstudio.engine.NodeDeleteMode.FIT_TO_CURVE) },
+                modifier = Modifier.weight(1f),
+                tag = "vector_fit_delete_anchor"
+            )
+        }
     }
     } else if (subTab == com.example.inkstudio.engine.InspectorSubTab.STYLE) {
     WebSecRow("COLOR", if (fillHex == null && strokeHexVal != null) "STROKE ONLY" else "FILL · STROKE", pal, top = 0.dp)
