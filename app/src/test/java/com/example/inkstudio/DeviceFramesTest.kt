@@ -214,7 +214,8 @@ class DeviceFramesTest {
         )
         assertEquals(expected, vp.zoom, 0.0001f)
         assertEquals(0f, vp.panX, 0.0001f)
-        val outerTop = (852f - 57f) / 2f + vp.panY - vp.zoom * (iphone.height / 2f + m.top)
+        // Fit is canvas-local: the frame sits in the band inside the measured canvas.
+        val outerTop = 852f / 2f + vp.panY - vp.zoom * (iphone.height / 2f + m.top)
         assertEquals(CanvasViewportMath.DEVICE_BAND_TOP, outerTop, 0.001f)
         val outerBottom = outerTop + vp.zoom * (iphone.height + m.top + m.bottom)
         assertEquals(852f - CanvasViewportMath.DEVICE_BOTTOM_ROOM, outerBottom, 0.001f)
@@ -224,8 +225,11 @@ class DeviceFramesTest {
         val mm = DeviceFrames.margins(DeviceFrames.find(mac.device)!!)
         val macVp = CanvasViewportMath.fitBoard(1080f, 2400f, mac)
         assertTrue(mm.bottom > mm.top)
+        val macBand = 2400f - CanvasViewportMath.DEVICE_BOTTOM_ROOM - CanvasViewportMath.DEVICE_BAND_TOP
+        val macTop = CanvasViewportMath.DEVICE_BAND_TOP + (macBand - macVp.zoom * (mac.height + mm.top + mm.bottom)) / 2f
+        val expectedPanY = macTop - 2400f / 2f + macVp.zoom * (mac.height / 2f + mm.top)
+        assertEquals(expectedPanY, macVp.panY, 0.0001f)
         assertTrue(macVp.panY < 0f)
-        assertEquals(-29.5f - ((mm.bottom - mm.top) / 2f) * macVp.zoom, macVp.panY, 0.0001f)
 
         // On a phone-width canvas the whole laptop frame must still fit, which
         // needs a zoom below the old 0.45 floor.
@@ -245,10 +249,9 @@ class DeviceFramesTest {
                 val vp = CanvasViewportMath.fitBoard(w, h, board)
                 val topMargin = DeviceFrames.forArtboard(board.device, board.deviceFinish)
                     ?.let { DeviceFrames.margins(it).top } ?: 0f
-                // The 57dp SiteChrome row sits above the canvas, so canvas-local
-                // coordinates start 57dp down the screen.
-                val outerTop = (h - 57f) / 2f + vp.panY - vp.zoom * (board.height / 2f + topMargin)
-                assertTrue("${board.name} at ${w}x$h starts at $outerTop, under the 100dp tag row", outerTop >= 100f - 0.01f)
+                // Fit is canvas-local: the top of the frame stays below the switcher row.
+                val outerTop = h / 2f + vp.panY - vp.zoom * (board.height / 2f + topMargin)
+                assertTrue("${board.name} at ${w}x$h starts at $outerTop, under the tag row", outerTop >= CanvasViewportMath.DEVICE_BAND_TOP - 0.01f)
             }
         }
     }

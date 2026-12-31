@@ -64,10 +64,10 @@ class ViewportAnimationTest {
         val start = CanvasViewport(panX = 99f, panY = 88f, zoom = 0.5f)
         vm.setViewport(start)
         val s = vm.uiState.value
-        val metrics = app.resources.displayMetrics
+        // Selection zoom uses the measured canvas box, not the full display.
         val expected = CanvasViewportMath.zoomToSelection(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
+            s.canvasWidthDp,
+            s.canvasHeightDp,
             s.artboard, s.nodes, listOf("vp-node")
         )
         vm.zoomToFitOrSelection()

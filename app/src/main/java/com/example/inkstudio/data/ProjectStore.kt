@@ -3,6 +3,7 @@ package com.example.inkstudio.data
 import android.content.Context
 import com.example.inkstudio.engine.CommitResult
 import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.CanvasViewport
 import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
 import com.example.inkstudio.model.MotionState
@@ -86,6 +87,8 @@ data class ProjectSnapshot(
     val layerStates: List<LayerState> = emptyList(),
     /** Render output blocks: main export and preview, stored with the scene. */
     val outputs: SceneOutputs = SceneOutputs(),
+    /** Saved pan/zoom of the active board. Null on old files, so the canvas fits once. */
+    val viewport: CanvasViewport? = null,
     /** Unknown project fields kept from a newer file; written back on save. */
     @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )

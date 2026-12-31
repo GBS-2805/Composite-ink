@@ -198,18 +198,19 @@ class CanvasGestureMachineTest {
     }
 
     @Test
-    fun fitBoardUsesTheWebFitFormula() {
+    fun fitBoardUsesTheMeasuredCanvasBand() {
         val ab = Artboard("ab", "A", 0f, 0f, 390f, 700f)
         val vp = CanvasViewportMath.fitBoard(393f, 852f, ab)
-        val expected = min((393f - 24f) / 390f, (852f - 120f - 117f) / 700f)
+        // Fit inside the band between the switcher row and the bottom controls.
+        val band = 852f - CanvasViewportMath.DEVICE_BOTTOM_ROOM - CanvasViewportMath.DEVICE_BAND_TOP
+        val expected = min((393f - 24f) / 390f, band / 700f)
         assertEquals(expected, vp.zoom, 0.0001f)
         assertEquals(0f, vp.panX, 0.0001f)
-        // 100dp top clearance (header + tag) and 80dp bottom clearance, plus 31dp
-        // so the rotate knob clears the ArtboardSwitcherStrip at Fit zoom.
-        assertEquals(41f, vp.panY, 0.0001f)
+        // The artboard is centred in the band (canvas-local coordinates).
+        assertEquals(CanvasViewportMath.DEVICE_BAND_TOP + band / 2f - 852f / 2f, vp.panY, 0.0001f)
         assertEquals(0f, vp.rotation, 0.0001f)
-        // The old mockup frame fitted 240 x 520 dp and gave about 0.615 here.
-        assertTrue(vp.zoom > 0.85f)
+        val top = 852f / 2f + vp.panY - vp.zoom * (700f / 2f)
+        assertEquals(CanvasViewportMath.DEVICE_BAND_TOP, top, 0.0001f)
     }
 
     @Test
