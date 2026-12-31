@@ -236,6 +236,11 @@ data class StudioUiState(
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
     val motion: MotionState = MotionState(),
+    /** Scrub tween: captured current and target transforms, blended by progress. */
+    val motionTweenActive: Boolean = false,
+    val motionTweenProgress: Float = 0f,
+    val motionTweenFrom: Map<String, MotionEngine.EvaluatedTransform> = emptyMap(),
+    val motionTweenTo: Map<String, MotionEngine.EvaluatedTransform> = emptyMap(),
     /** Render output blocks: main export and preview, loaded with the scene. */
     val outputs: com.example.inkstudio.model.SceneOutputs = com.example.inkstudio.model.SceneOutputs(),
     val showTimelinePocket: Boolean = false,
@@ -428,6 +433,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var repeatBase: SceneNode? = null
     private var repeatBaseNodes: List<SceneNode>? = null
     private var playbackJob: Job? = null
+    private var tweenJob: Job? = null
+    private val motionTween = com.example.inkstudio.engine.MotionTween()
     private var announcementJob: Job? = null
     private var lastRefitSignature: String = ""
     private val boardIo = Mutex()
@@ -6287,19 +6294,91 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- Motion & Keyframes ---
 
+    private fun discardMotionTween() {
+        tweenJob?.cancel()
+        tweenJob = null
+        motionTween.discard()
+    }
+
     fun setTimelineScrub(timeMs: Long) {
         val clamped = timeMs.coerceIn(0L, _uiState.value.motion.durationMs)
-        // Scrubbing takes over from playback. It changes only the preview clock, never the scene.
+        // Normal frame call: stop playback and discard any scrub tween.
         playbackJob?.cancel()
         playbackJob = null
+        discardMotionTween()
         _uiState.update {
             it.copy(
+                motionTweenActive = false,
+                motionTweenProgress = 0f,
+                motionTweenFrom = emptyMap(),
+                motionTweenTo = emptyMap(),
                 motion = it.motion.copy(
                     currentTimeMs = clamped,
                     isPlaying = false
                 )
             )
         }
+    }
+
+    /**
+     * Scrub tween: capture each keyframed node at the current clock, evaluate
+     * the target frame, then blend by progress. With no keyframes or a zero
+     * duration it falls back to a normal frame. The next normal scrub discards it.
+     */
+    fun tweenTimelineTo(targetTimeMs: Long, durationMs: Long = 180L): Boolean {
+        val s = _uiState.value
+        val target = targetTimeMs.coerceIn(0L, s.motion.durationMs)
+        val fromTime = s.motion.currentTimeMs
+        if (target == fromTime) {
+            discardMotionTween()
+            return false
+        }
+        val keyed = s.nodes.withIndex().filter { it.value.keyframes.isNotEmpty() }
+        if (keyed.isEmpty() || durationMs <= 0L) {
+            setTimelineScrub(target)
+            return false
+        }
+        playbackJob?.cancel()
+        playbackJob = null
+        discardMotionTween()
+        for ((index, node) in keyed) {
+            motionTween.capture(
+                node.id,
+                MotionEngine.evaluateNodeAtTime(node, fromTime, index),
+                MotionEngine.evaluateNodeAtTime(node, target, index)
+            )
+        }
+        motionTween.begin(0f)
+        _uiState.update {
+            it.copy(
+                motionTweenActive = true,
+                motionTweenProgress = 0f,
+                motionTweenFrom = motionTween.fromMap(),
+                motionTweenTo = motionTween.toMap(),
+                motion = it.motion.copy(currentTimeMs = fromTime, isPlaying = false)
+            )
+        }
+        tweenJob = viewModelScope.launch {
+            val started = System.currentTimeMillis()
+            var progress = 0f
+            while (progress < 1f) {
+                delay(16L)
+                progress = ((System.currentTimeMillis() - started).toFloat() / durationMs).coerceIn(0f, 1f)
+                motionTween.setProgress(progress)
+                _uiState.update { it.copy(motionTweenProgress = progress) }
+            }
+            motionTween.discard()
+            _uiState.update {
+                it.copy(
+                    motionTweenActive = false,
+                    motionTweenProgress = 0f,
+                    motionTweenFrom = emptyMap(),
+                    motionTweenTo = emptyMap(),
+                    motion = it.motion.copy(currentTimeMs = target, isPlaying = false)
+                )
+            }
+        }
+        return true
     }
 
     fun toggleTimelinePocketVisible() {
@@ -6831,7 +6910,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun togglePlayback() {
         val nextPlaying = !_uiState.value.motion.isPlaying
-        _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
+        if (nextPlaying) {
+            discardMotionTween()
+            _uiState.update {
+                it.copy(
+                    motionTweenActive = false,
+                    motionTweenProgress = 0f,
+                    motionTweenFrom = emptyMap(),
+                    motionTweenTo = emptyMap(),
+                    motion = it.motion.copy(isPlaying = true)
+                )
+            }
+        } else {
+            _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
+        }
         playbackJob?.cancel()
         if (nextPlaying) {
             playbackJob = viewModelScope.launch {
