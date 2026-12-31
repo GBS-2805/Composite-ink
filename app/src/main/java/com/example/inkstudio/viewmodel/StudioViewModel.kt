@@ -237,6 +237,8 @@ data class StudioUiState(
     val recentColors: List<String> = emptyList(),
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
+    /** False until the saved board and its viewport are ready; the canvas draws nothing before that. */
+    val viewportReady: Boolean = false,
     val motion: MotionState = MotionState(),
     /** Scrub tween: captured current and target transforms, blended by progress. */
     val motionTweenActive: Boolean = false,
@@ -440,6 +442,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val motionTween = com.example.inkstudio.engine.MotionTween()
     private var announcementJob: Job? = null
     private var lastRefitSignature: String = ""
+    // Cold start: the canvas reports its real box, the board loads in the background,
+    // and exactly one fit runs after both are ready (or the saved viewport is restored).
+    private var canvasMeasured = false
+    private var boardLoaded = false
+    private var pendingFit = false
     private val boardIo = Mutex()
     private val deletedBoardIds = ConcurrentHashMap.newKeySet<String>()
 
@@ -449,6 +456,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val loaded = withContext(Dispatchers.IO) {
                 BoardStore.loadOrCreate(context, snapshotOf(_uiState.value))
             }
+            val savedViewport = sanitizeViewport(loaded.file.project.viewport)
             _uiState.update { s ->
                 s.copy(
                     nodes = loaded.file.project.nodes,
@@ -464,12 +472,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     layerStates = loaded.file.project.layerStates,
                     motion = loaded.file.project.motion.toState(),
                     outputs = loaded.file.project.outputs,
+                    viewport = savedViewport ?: s.viewport,
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
                 )
             }
-            // Web App.tsx fits the artboard on initial mount.
-            fitBoard(announce = false)
+            boardLoaded = true
+            if (savedViewport != null) {
+                pendingFit = false
+                _uiState.update { it.copy(viewportReady = true) }
+            } else {
+                pendingFit = true
+                applyPendingFitIfReady()
+            }
             val appSettings = withContext(Dispatchers.IO) { AppSettingsStore.load(context) }
             val styleSets = withContext(Dispatchers.IO) { StyleSetStore.load(context) }
             _uiState.update {
@@ -522,22 +537,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     htmlBlocks = htmlBlocks
                 )
             }
-            _uiState
-                .mapNotNull { state ->
-                    // An open spacing or repeat preview is never saved. Apply and
-                    // Cancel close the panel, and the committed state saves then.
-                    if (state.spacingOpen || state.repeatOpen) return@mapNotNull null
-                    PersistRequest(
-                        boardId = state.activeBoardId,
-                        name = boardNameOf(state),
-                        project = snapshotOf(state)
-                    )
+            _uiState.collectLatest { state ->
+                // An open spacing or repeat preview is never saved. Apply and
+                // Cancel close the panel, and the committed state saves then.
+                if (state.spacingOpen || state.repeatOpen || !boardLoaded) return@collectLatest
+                val boardId = state.activeBoardId
+                if (boardId.isBlank() || boardId in deletedBoardIds) return@collectLatest
+                val name = boardNameOf(state)
+                // No deep distinctUntilChanged here: comparing two snapshots walks
+                // all 1,628 nodes on the main thread on every pan/zoom frame. The
+                // debounce already coalesces a burst of changes into one save.
+                delay(450L)
+                withContext(Dispatchers.IO) {
+                    boardIo.withLock {
+                        persistLocked(context, PersistRequest(boardId, name, snapshotOf(state)))
+                    }
                 }
-                .distinctUntilChanged()
-                .collectLatest { request ->
-                    delay(250L)
-                    withContext(Dispatchers.IO) { boardIo.withLock { persistLocked(context, request) } }
-                }
+            }
         }
     }
 
@@ -560,7 +576,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         characterStyles = state.characterStyles,
         groupStyles = state.groupStyles,
         layerStates = state.layerStates,
-        outputs = state.outputs
+        outputs = state.outputs,
+        viewport = state.viewport
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -585,8 +602,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val boards = old?.boards?.map { if (it.id == file.id) meta else it }
             ?: listOf(meta)
         BoardStore.writeIndex(context, BoardIndex(boards = boards, activeId = file.id))
-        // Keep the old autosave path readable for one more release.
-        ProjectStore.save(context, request.project)
+        // The legacy project.json copy is no longer written on every save: it
+        // duplicated the whole board (7.5 MB) after the board file was written.
     }
 
     private suspend fun persistState(state: StudioUiState) {
@@ -1901,18 +1918,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(viewport = vp) }
     }
 
-    /** Re-fits the board after a rotation or window resize without touching the sheet height. */
+    /**
+     * Re-fits the board after a rotation or window resize. The first call is the
+     * cold start: that one is handled by the load path so the old default viewport
+     * never flashes. Later calls wait for the new measured canvas box.
+     */
     fun refitForConfiguration(orientation: Int, widthDp: Int) {
         val signature = "$orientation:$widthDp"
         if (signature == lastRefitSignature) return
+        val first = lastRefitSignature.isEmpty()
         lastRefitSignature = signature
-        val metrics = getApplication<Application>().resources.displayMetrics
-        val vp = CanvasViewportMath.fitBoard(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
-            fitTargetFor(_uiState.value)
-        )
-        _uiState.update { it.copy(viewport = vp) }
+        if (!first) pendingFit = true
+    }
+
+    private fun sanitizeViewport(vp: CanvasViewport?): CanvasViewport? {
+        if (vp == null) return null
+        if (!vp.zoom.isFinite() || vp.zoom <= 0.01f) return null
+        if (!vp.panX.isFinite() || !vp.panY.isFinite() || !vp.rotation.isFinite()) return null
+        return vp
+    }
+
+    private fun applyPendingFitIfReady() {
+        if (!pendingFit || !boardLoaded || !canvasMeasured) return
+        pendingFit = false
+        fitBoard(announce = false)
     }
 
     /**
@@ -1950,16 +1979,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setViewport(viewport: CanvasViewport) {
         viewportJob?.cancel()
         viewportJob = null
-        _uiState.update { it.copy(viewport = viewport) }
+        pendingFit = false
+        _uiState.update { it.copy(viewport = viewport, viewportReady = true) }
     }
 
     /** Animates the viewport with geometric zoom and a derived pan weight. */
     fun animateViewportTo(target: CanvasViewport, durationMs: Long = 220L) {
         val from = _uiState.value.viewport
         viewportJob?.cancel()
+        pendingFit = false
         if (durationMs <= 0L || com.example.inkstudio.engine.ViewportAnimation.same(from, target)) {
             viewportJob = null
-            _uiState.update { it.copy(viewport = target) }
+            _uiState.update { it.copy(viewport = target, viewportReady = true) }
             return
         }
         viewportJob = viewModelScope.launch {
@@ -1971,7 +2002,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(viewport = com.example.inkstudio.engine.ViewportAnimation.interpolate(from, target, t))
                 }
             }
-            _uiState.update { it.copy(viewport = target) }
+            _uiState.update { it.copy(viewport = target, viewportReady = true) }
             viewportJob = null
         }
     }
@@ -1985,11 +2016,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Web App.tsx handleZoomToFit: fit the active board with the web formula. */
     fun fitBoard(announce: Boolean = false) {
-        val metrics = getApplication<Application>().resources.displayMetrics
+        // Fit to the measured canvas box, not the full display: full-screen metrics
+        // include the status bar and top bar and pushed the board under the chrome.
+        val s = _uiState.value
         val vp = CanvasViewportMath.fitBoard(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
-            fitTargetFor(_uiState.value)
+            s.canvasWidthDp,
+            s.canvasHeightDp,
+            fitTargetFor(s)
         )
         if (announce) animateViewportTo(vp) else setViewport(vp)
         if (announce) announce("Zoomed to fit board")
@@ -2003,10 +2036,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             fitBoard(announce = true)
             return
         }
-        val metrics = getApplication<Application>().resources.displayMetrics
         val vp = CanvasViewportMath.zoomToSelection(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
+            s.canvasWidthDp,
+            s.canvasHeightDp,
             s.artboard,
             s.nodes,
             s.selectedIds
@@ -4400,10 +4432,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setCanvasSize(widthDp: Float, heightDp: Float) {
         if (widthDp <= 0f || heightDp <= 0f) return
+        canvasMeasured = true
         _uiState.update { s ->
             if (abs(s.canvasWidthDp - widthDp) < 0.5f && abs(s.canvasHeightDp - heightDp) < 0.5f) s
             else s.copy(canvasWidthDp = widthDp, canvasHeightDp = heightDp)
         }
+        applyPendingFitIfReady()
     }
 
     fun dropHtmlBlock(record: HtmlBlockRecord) {
