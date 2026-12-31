@@ -978,15 +978,10 @@ fun VectorCanvasView(
             width = canvasWidthPx.roundToInt().coerceAtLeast(1),
             height = canvasHeightPx.roundToInt().coerceAtLeast(1),
             signature = listOf(
-                state.copy(nodes = emptyList()),
-                marqueeRect,
-                draftShapeRect,
-                lassoPath,
-                freehandPath
+                state.copy(nodes = emptyList(), liveGuides = emptyList())
             ),
             nodes = state.nodes,
-            bounded = state.motion.currentTimeMs == 0L && !state.motion.isPlaying &&
-                marqueeRect == null && draftShapeRect == null && lassoPath == null && freehandPath == null,
+            bounded = state.motion.currentTimeMs == 0L && !state.motion.isPlaying,
             // Selection chrome (handles and rotate knob) sits outside the node box.
             screenPadding = 120f * densityScale,
             worldToScreen = { wx, wy ->
@@ -1153,17 +1148,6 @@ fun VectorCanvasView(
                             drawPinnedGuides(board, renderScale, textMeasurer, densityScale)
                         }
                     }
-                    if (state.smartGuidesEnabled && state.liveGuides.isNotEmpty() && selectedNodes.size == 1) {
-                        val moving = selectedNodes[0]
-                        val others = state.nodes.filter {
-                            (it.artboardId.isBlank() || it.artboardId == activeBoard.id) && it.id != moving.id
-                        }
-                        val measurements = com.example.inkstudio.engine.LayoutMath.computeSpacingMeasurements(moving, activeBoard, others)
-                        with(CanvasRenderer) {
-                            drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
-                        }
-                    }
-                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale, state.themeDark)
                     if (state.showMotionPaths) {
                         val pathStroke = PathEffect.dashPathEffect(floatArrayOf(6f / renderScale, 5f / renderScale), 0f)
                         state.nodes.forEachIndexed { idx, node ->
@@ -1222,102 +1206,6 @@ fun VectorCanvasView(
                             drawCircle(color = Color.White, radius = 2.0f / renderScale, center = start)
                             drawCircle(color = protoColor, radius = 5.0f / renderScale, center = end)
                         }
-                    }
-                    drawPenDraftOverlay(state.penDraftAnchors, renderScale)
-
-                    marqueeRect?.let { r ->
-                        // Web marquee: #2563EB at 8% fill, 1.2 px stroke.
-                        drawRect(
-                            color = WheelChrome.AnchorStroke.copy(alpha = 0.08f),
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height)
-                        )
-                        drawRect(
-                            color = WheelChrome.AnchorStroke,
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height),
-                            style = Stroke(1.2f / renderScale)
-                        )
-                    }
-                    // Phase H1: lasso loop and freehand stroke preview, in the wheel accent colour.
-                    run {
-                        val loopColor = WheelChrome.accent(state.wheelPalette, state.themeDark)
-                        val loop: List<CanvasPoint> = when {
-                            lassoPath != null -> lassoPath!!
-                            state.activeTool == ToolId.LASSO && state.lassoMode == "polygon" && state.lassoDraft.isNotEmpty() ->
-                                state.lassoDraft.map { CanvasPoint(it.x, it.y) }
-                            else -> emptyList()
-                        }
-                        // These overlays draw in world coordinates (the canvas is translated and scaled).
-                        if (loop.isNotEmpty()) {
-                            val pts = loop
-                            val path = androidx.compose.ui.graphics.Path()
-                            path.moveTo(pts[0].x, pts[0].y)
-                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
-                            if (pts.size >= 3) {
-                                path.close()
-                                drawPath(path, color = loopColor.copy(alpha = 0.12f))
-                            }
-                            drawPath(
-                                path = path,
-                                color = loopColor,
-                                style = Stroke(
-                                    width = 1.6f / renderScale,
-                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                        floatArrayOf(7f / renderScale, 5f / renderScale), 0f
-                                    )
-                                )
-                            )
-                            if (state.lassoMode == "polygon") {
-                                pts.forEach { drawCircle(color = loopColor, radius = 3.2f / renderScale, center = Offset(it.x, it.y)) }
-                            }
-                        }
-                        freehandPath?.takeIf { it.size >= 2 }?.let { pts ->
-                            val path = androidx.compose.ui.graphics.Path()
-                            path.moveTo(pts[0].x, pts[0].y)
-                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
-                            val brush = state.activeTool == ToolId.BRUSH
-                            val w = if (brush) state.freehandWidth else (state.freehandWidth * 0.6f).coerceAtLeast(1.5f)
-                            drawPath(
-                                path = path,
-                                color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
-                                style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-                            )
-                        }
-                    }
-                    // Phase H2 item 16: crop frame and corner handles for the selected image (world coords).
-                    if (state.activeTool == ToolId.CROP && state.cropFrame.size == 4) {
-                        val cr = WheelChrome.accent(state.wheelPalette, state.themeDark)
-                        val f = state.cropFrame
-                        val cpath = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(f[0].x, f[0].y); lineTo(f[1].x, f[1].y); lineTo(f[2].x, f[2].y); lineTo(f[3].x, f[3].y); close()
-                        }
-                        drawPath(cpath, color = cr.copy(alpha = 0.12f))
-                        drawPath(cpath, color = cr, style = Stroke(2f / renderScale))
-                        // Thirds guide lines.
-                        for (k in 1..2) {
-                            val t = k / 3f
-                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[1].x - f[0].x) * t, f[0].y + (f[1].y - f[0].y) * t), Offset(f[3].x + (f[2].x - f[3].x) * t, f[3].y + (f[2].y - f[3].y) * t), strokeWidth = 1f / renderScale)
-                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[3].x - f[0].x) * t, f[0].y + (f[3].y - f[0].y) * t), Offset(f[1].x + (f[2].x - f[1].x) * t, f[1].y + (f[2].y - f[1].y) * t), strokeWidth = 1f / renderScale)
-                        }
-                        f.forEach { p ->
-                            drawCircle(color = Color.White, radius = 8f / renderScale, center = Offset(p.x, p.y))
-                            drawCircle(color = cr, radius = 8f / renderScale, center = Offset(p.x, p.y), style = Stroke(2.4f / renderScale))
-                        }
-                    }
-                    draftShapeRect?.let { r ->
-                        val amber = parseHexColor(state.activeColorHex)
-                        drawRect(
-                            color = amber.copy(alpha = 0.25f),
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height)
-                        )
-                        drawRect(
-                            color = amber,
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height),
-                            style = Stroke(1.8f / renderScale)
-                        )
                     }
                 }
             }
@@ -1706,6 +1594,128 @@ fun VectorCanvasView(
         // Selection chrome and gesture input sit above the live block overlay.
         Canvas(modifier = gestureOverlayModifier) {
             with(CanvasRenderer) {
+                // Transient overlays (snap lines, marquee, lasso, crop and draft
+                // shapes) draw on the overlay canvas, so pointer moves do not
+                // redraw the committed content canvas.
+                withTransform({
+                    translate(left = originX, top = originY)
+                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
+                    if (abs(state.viewport.rotation) > 0.01f) {
+                        rotate(
+                            degrees = state.viewport.rotation,
+                            pivot = Offset(boardCenterX, boardCenterY)
+                        )
+                    }
+                }) {
+                    if (state.smartGuidesEnabled && state.liveGuides.isNotEmpty() && selectedNodes.size == 1) {
+                        val moving = selectedNodes[0]
+                        val others = state.nodes.filter {
+                            (it.artboardId.isBlank() || it.artboardId == activeBoard.id) && it.id != moving.id
+                        }
+                        val measurements = com.example.inkstudio.engine.LayoutMath.computeSpacingMeasurements(moving, activeBoard, others)
+                        with(CanvasRenderer) {
+                            drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
+                        }
+                    }
+                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale, state.themeDark)
+                    drawPenDraftOverlay(state.penDraftAnchors, renderScale)
+
+                    marqueeRect?.let { r ->
+                        // Web marquee: #2563EB at 8% fill, 1.2 px stroke.
+                        drawRect(
+                            color = WheelChrome.AnchorStroke.copy(alpha = 0.08f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = WheelChrome.AnchorStroke,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.2f / renderScale)
+                        )
+                    }
+                    // Phase H1: lasso loop and freehand stroke preview, in the wheel accent colour.
+                    run {
+                        val loopColor = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val loop: List<CanvasPoint> = when {
+                            lassoPath != null -> lassoPath!!
+                            state.activeTool == ToolId.LASSO && state.lassoMode == "polygon" && state.lassoDraft.isNotEmpty() ->
+                                state.lassoDraft.map { CanvasPoint(it.x, it.y) }
+                            else -> emptyList()
+                        }
+                        // These overlays draw in world coordinates (the canvas is translated and scaled).
+                        if (loop.isNotEmpty()) {
+                            val pts = loop
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            if (pts.size >= 3) {
+                                path.close()
+                                drawPath(path, color = loopColor.copy(alpha = 0.12f))
+                            }
+                            drawPath(
+                                path = path,
+                                color = loopColor,
+                                style = Stroke(
+                                    width = 1.6f / renderScale,
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(7f / renderScale, 5f / renderScale), 0f
+                                    )
+                                )
+                            )
+                            if (state.lassoMode == "polygon") {
+                                pts.forEach { drawCircle(color = loopColor, radius = 3.2f / renderScale, center = Offset(it.x, it.y)) }
+                            }
+                        }
+                        freehandPath?.takeIf { it.size >= 2 }?.let { pts ->
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            val brush = state.activeTool == ToolId.BRUSH
+                            val w = if (brush) state.freehandWidth else (state.freehandWidth * 0.6f).coerceAtLeast(1.5f)
+                            drawPath(
+                                path = path,
+                                color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
+                                style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                            )
+                        }
+                    }
+                    // Phase H2 item 16: crop frame and corner handles for the selected image (world coords).
+                    if (state.activeTool == ToolId.CROP && state.cropFrame.size == 4) {
+                        val cr = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val f = state.cropFrame
+                        val cpath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(f[0].x, f[0].y); lineTo(f[1].x, f[1].y); lineTo(f[2].x, f[2].y); lineTo(f[3].x, f[3].y); close()
+                        }
+                        drawPath(cpath, color = cr.copy(alpha = 0.12f))
+                        drawPath(cpath, color = cr, style = Stroke(2f / renderScale))
+                        // Thirds guide lines.
+                        for (k in 1..2) {
+                            val t = k / 3f
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[1].x - f[0].x) * t, f[0].y + (f[1].y - f[0].y) * t), Offset(f[3].x + (f[2].x - f[3].x) * t, f[3].y + (f[2].y - f[3].y) * t), strokeWidth = 1f / renderScale)
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[3].x - f[0].x) * t, f[0].y + (f[3].y - f[0].y) * t), Offset(f[1].x + (f[2].x - f[1].x) * t, f[1].y + (f[2].y - f[1].y) * t), strokeWidth = 1f / renderScale)
+                        }
+                        f.forEach { p ->
+                            drawCircle(color = Color.White, radius = 8f / renderScale, center = Offset(p.x, p.y))
+                            drawCircle(color = cr, radius = 8f / renderScale, center = Offset(p.x, p.y), style = Stroke(2.4f / renderScale))
+                        }
+                    }
+                    draftShapeRect?.let { r ->
+                        val amber = parseHexColor(state.activeColorHex)
+                        drawRect(
+                            color = amber.copy(alpha = 0.25f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = amber,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.8f / renderScale)
+                        )
+                    }
+                }
+
                 val selection = selectionBox
                 if (selection != null) {
                     withTransform({
