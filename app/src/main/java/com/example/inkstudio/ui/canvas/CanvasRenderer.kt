@@ -44,6 +44,9 @@ import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.engine.LayerFx
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.NodePaintInput
+import com.example.inkstudio.engine.NodePaintState
+import com.example.inkstudio.engine.NodePaintStats
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.LayoutGridType
@@ -72,7 +75,178 @@ import kotlin.math.sin
 private val CanvasJakarta = com.example.inkstudio.ui.theme.StudioFonts.PlusJakartaSans
 private val CanvasMono = com.example.inkstudio.ui.theme.StudioFonts.JetBrainsMono
 
+private data class NodePaths(
+    val rectPath: Path?,
+    val ovalPath: Path?,
+    val linePath: Path?,
+    val shapePath: Path?,
+    val shapeClosed: Boolean,
+    val htmlClipPath: Path?,
+    val textClipPath: Path?
+)
+
+private data class NodeBrushes(
+    val fillBrush: Brush?,
+    val solidColor: Color,
+    val strokeColor: Color,
+    val shadowColor: Color,
+    val blend: BlendMode
+)
+
+private data class NodeTransform(
+    val x: Float,
+    val y: Float,
+    val rotation: Float,
+    val scaleX: Float,
+    val scaleY: Float
+)
+
+private data class ImagePaintKey(val bitmap: ImageBitmap?, val width: Int, val height: Int)
+
+private class ClipHolder(val path: Path?)
+
+private data class ChildPaintKey(
+    val themeDark: Boolean,
+    val fontScale: Float,
+    val artboardBgHex: String,
+    val backdropHex: String?,
+    val pageNumber: Int,
+    val storyFlows: Map<String, com.example.inkstudio.data.StoryFlow>
+)
+
 object CanvasRenderer {
+
+    private const val MAX_PAINT_CACHE = 256
+    private val paintCache = object : LinkedHashMap<String, NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder>>(64, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder>>?
+        ): Boolean = size > MAX_PAINT_CACHE
+    }
+    private val paintLock = Any()
+    private var cameraKey: List<Float>? = null
+    private var cameraRevision: Int = 0
+
+    /** Monotonic epoch; changes when the canvas camera (pan, zoom, rotation) moves. */
+    fun cameraEpochFor(originX: Float, originY: Float, scale: Float, rotation: Float): Int = synchronized(paintLock) {
+        val key = listOf(originX, originY, scale, rotation)
+        if (key != cameraKey) {
+            cameraKey = key
+            cameraRevision++
+        }
+        cameraRevision
+    }
+
+    private fun paintStateOf(key: String): NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder> =
+        synchronized(paintLock) { paintCache.getOrPut(key) { NodePaintState() } }
+
+    /** Drops every cached node paint (used by tests and when a scene is reloaded). */
+    fun clearPaintCache() {
+        synchronized(paintLock) { paintCache.clear() }
+    }
+
+    /** Build counters for one node id, or null when it is not cached. */
+    fun paintCacheStats(key: String): NodePaintStats? = synchronized(paintLock) { paintCache[key]?.stats() }
+
+    private fun buildNodePaths(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        w: Float,
+        h: Float
+    ): NodePaths {
+        var rectPath: Path? = null
+        var ovalPath: Path? = null
+        var linePath: Path? = null
+        var shapePath: Path? = null
+        var shapeClosed = node.closed
+        var htmlClipPath: Path? = null
+        var textClipPath: Path? = null
+        if (!node.htmlBlockId.isNullOrBlank()) {
+            if (node.pieceClip == null) {
+                val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
+                htmlClipPath = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+            }
+        } else when (node.type) {
+            NodeType.RECT -> {
+                rectPath = VectorMath.buildComposePath(
+                    CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
+                    closed = true,
+                    cornerRadius = 0f
+                )
+            }
+            NodeType.ELLIPSE -> {
+                ovalPath = Path().apply { addOval(Rect(0f, 0f, w, h)) }
+            }
+            NodeType.LINE -> {
+                linePath = Path().apply {
+                    moveTo(0f, h / 2f)
+                    lineTo(w, h / 2f)
+                }
+            }
+            NodeType.POLYGON, NodeType.STAR, NodeType.PATH, NodeType.BLOB -> {
+                val (anchors, closed) = if (!eval.anchors.isNullOrEmpty()) {
+                    eval.anchors to node.closed
+                } else {
+                    VectorMath.nodeToAnchors(node.copy(width = w, height = h))
+                }
+                shapeClosed = closed
+                val cornerRadii = CornerMath.radiiOf(node)
+                val shapedAnchors: List<com.example.inkstudio.model.PathAnchor> =
+                    if (closed && anchors.size >= 3 && cornerRadii.any) {
+                        CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
+                    } else anchors
+                val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
+                if (!node.extraContours.isNullOrEmpty()) {
+                    for (contour in node.extraContours) {
+                        if (contour.size >= 2) {
+                            path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
+                        }
+                    }
+                    if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
+                }
+                shapePath = path
+            }
+            NodeType.TEXT -> {
+                if (node.storyId == null) {
+                    val textRadii = CornerMath.radiiOf(node)
+                    if (textRadii.any) {
+                        textClipPath = VectorMath.buildComposePath(
+                            CornerMath.roundRectAnchors(w, h, textRadii, node.cornerMode), closed = true, cornerRadius = 0f
+                        )
+                    }
+                }
+            }
+            else -> Unit
+        }
+        return NodePaths(rectPath, ovalPath, linePath, shapePath, shapeClosed, htmlClipPath, textClipPath)
+    }
+
+    private fun buildNodeBrushes(node: SceneNode, w: Float, h: Float): NodeBrushes {
+        val fillBrush = node.fill.gradient?.let { g ->
+            val colors = g.stops.map { parseHexColor(it.colorHex) }.ifEmpty { listOf(StudioColors.PrimaryOrange, StudioColors.ThermalCobalt) }
+            val rad = VectorMath.degToRad(g.angle)
+            val dx = cos(rad).toFloat() * w * 0.5f
+            val dy = sin(rad).toFloat() * h * 0.5f
+            Brush.linearGradient(
+                colors = colors,
+                start = Offset(w / 2f - dx, h / 2f - dy),
+                end = Offset(w / 2f + dx, h / 2f + dy)
+            )
+        } ?: node.fill.radial?.let { r ->
+            val colors = r.stops.map { parseHexColor(it.colorHex) }.ifEmpty { listOf(StudioColors.PrimaryOrange, StudioColors.ThermalCobalt) }
+            Brush.radialGradient(
+                colors = colors,
+                center = Offset(w * r.cx.coerceIn(-1f, 2f), h * r.cy.coerceIn(-1f, 2f)),
+                radius = max(1f, max(w, h) * r.radius.coerceIn(0.01f, 4f))
+            )
+        }
+        return NodeBrushes(
+            fillBrush = fillBrush,
+            solidColor = parseHexColor(node.fill.solidHex, StudioColors.PrimaryOrange),
+            strokeColor = parseHexColor(node.strokeHex, Color.Transparent),
+            shadowColor = parseHexColor(node.shadowColorHex, Color.Black),
+            blend = toComposeBlendMode(node.blendMode)
+        )
+    }
 
     fun toComposeBlendMode(mode: BlendModeType): BlendMode = when (mode) {
         BlendModeType.NORMAL -> BlendMode.SrcOver
@@ -456,7 +630,9 @@ object CanvasRenderer {
         backdropHex: String? = null,
         storyFlows: Map<String, com.example.inkstudio.data.StoryFlow> = emptyMap(),
         /** Phase G5: 1-based page number for the {page} token; 0 leaves the token as written. */
-        pageNumber: Int = 0
+        pageNumber: Int = 0,
+        /** Changes when the canvas camera moves, so cached transforms refresh. */
+        cameraEpoch: Int = 0
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -464,35 +640,39 @@ object CanvasRenderer {
         val cx = eval.x + w / 2f
         val cy = eval.y + h / 2f
 
-        val fillBrush = node.fill.gradient?.let { g ->
-            val colors = g.stops.map { parseHexColor(it.colorHex) }.ifEmpty { listOf(StudioColors.PrimaryOrange, StudioColors.ThermalCobalt) }
-            val rad = VectorMath.degToRad(g.angle)
-            val dx = cos(rad).toFloat() * w * 0.5f
-            val dy = sin(rad).toFloat() * h * 0.5f
-            Brush.linearGradient(
-                colors = colors,
-                start = Offset(w / 2f - dx, h / 2f - dy),
-                end = Offset(w / 2f + dx, h / 2f + dy)
-            )
-        } ?: node.fill.radial?.let { r ->
-            val colors = r.stops.map { parseHexColor(it.colorHex) }.ifEmpty { listOf(StudioColors.PrimaryOrange, StudioColors.ThermalCobalt) }
-            Brush.radialGradient(
-                colors = colors,
-                center = Offset(w * r.cx.coerceIn(-1f, 2f), h * r.cy.coerceIn(-1f, 2f)),
-                radius = max(1f, max(w, h) * r.radius.coerceIn(0.01f, 4f))
+        val paintState = paintStateOf(node.id)
+        val painted = synchronized(paintState) {
+            paintState.update(
+                NodePaintInput(
+                    node = node,
+                    eval = eval,
+                    imageKey = ImagePaintKey(htmlPreview, htmlPreview?.width ?: 0, htmlPreview?.height ?: 0),
+                    clipKey = node.clip,
+                    childKey = ChildPaintKey(themeDark, fontScale, artboardBgHex, backdropHex, pageNumber, storyFlows),
+                    cameraEpoch = cameraEpoch
+                ),
+                buildPath = { buildNodePaths(node, eval, w, h) },
+                buildBrush = { buildNodeBrushes(node, w, h) },
+                buildTransform = { NodeTransform(eval.x, eval.y, eval.rotation, eval.scaleX, eval.scaleY) },
+                buildClip = { ClipHolder(node.clip?.let { buildClipPath(it) }) }
             )
         }
-        val solidColor = parseHexColor(node.fill.solidHex, StudioColors.PrimaryOrange)
-        val strokeColor = parseHexColor(node.strokeHex, Color.Transparent)
-        val blend = toComposeBlendMode(node.blendMode)
+        val paths = painted.path
+        val brushes = painted.brush
+        val nodeTransform = painted.transform
+        val clipShape = painted.clip.path
+        val fillBrush = brushes.fillBrush
+        val solidColor = brushes.solidColor
+        val strokeColor = brushes.strokeColor
+        val blend = brushes.blend
 
         withTransform({
-            translate(left = eval.x, top = eval.y)
-            rotate(degrees = eval.rotation, pivot = Offset(w / 2f, h / 2f))
-            scale(scaleX = eval.scaleX, scaleY = eval.scaleY, pivot = Offset(w / 2f, h / 2f))
+            translate(left = nodeTransform.x, top = nodeTransform.y)
+            rotate(degrees = nodeTransform.rotation, pivot = Offset(w / 2f, h / 2f))
+            scale(scaleX = nodeTransform.scaleX, scaleY = nodeTransform.scaleY, pivot = Offset(w / 2f, h / 2f))
         }) {
             if (node.shadowBlur > 0f) {
-                val shadowBase = parseHexColor(node.shadowColorHex, Color.Black)
+                val shadowBase = brushes.shadowColor
                 val blur = node.shadowBlur.coerceIn(0f, 64f)
                 val spread = blur * 0.35f
                 drawRoundRect(
@@ -529,7 +709,6 @@ object CanvasRenderer {
                 )
             }
 
-            val clipShape = node.clip?.let { buildClipPath(it) }
             val drawNodeBody: () -> Unit = body@{
             if (!node.htmlBlockId.isNullOrBlank()) {
                 // Real block nodes: cached picture while the board moves; live WebView when resting.
@@ -541,7 +720,7 @@ object CanvasRenderer {
                     // only the block's own rendered code.
                     val corner = CornerRadius(node.cornerRadius, node.cornerRadius)
                     if (htmlPreview != null) {
-                        val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+                        val clip = paths.htmlClipPath ?: Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
                         clipPath(clip) {
                             val s = min(w / htmlPreview.width, h / htmlPreview.height)
                             val dw = htmlPreview.width * s
@@ -562,7 +741,7 @@ object CanvasRenderer {
             } else when (node.type) {
                 NodeType.RECT -> {
                     // Phase D: per-corner radii and Smooth/Round mode, built as a real path.
-                    val rectPath = VectorMath.buildComposePath(
+                    val rectPath = paths.rectPath ?: VectorMath.buildComposePath(
                         CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
                         closed = true,
                         cornerRadius = 0f
@@ -587,14 +766,14 @@ object CanvasRenderer {
                         }
                     }
                     if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
-                        val oval = Path().apply { addOval(Rect(0f, 0f, w, h)) }
+                        val oval = paths.ovalPath ?: Path().apply { addOval(Rect(0f, 0f, w, h)) }
                         drawAlignedStroke(oval, strokeColor, node, eval.opacity, blend)
                     }
                 }
                 NodeType.LINE -> {
                     val lineStroke = if (strokeColor != Color.Transparent) strokeColor else solidColor
                     val sw = if (node.strokeWidth > 0f) node.strokeWidth else 3f
-                    val linePath = Path().apply {
+                    val linePath = paths.linePath ?: Path().apply {
                         moveTo(0f, h / 2f)
                         lineTo(w, h / 2f)
                     }
@@ -610,26 +789,8 @@ object CanvasRenderer {
                     )
                 }
                 NodeType.POLYGON, NodeType.STAR, NodeType.PATH, NodeType.BLOB -> {
-                    val (anchors, closed) = if (!eval.anchors.isNullOrEmpty()) {
-                        eval.anchors to node.closed
-                    } else {
-                        VectorMath.nodeToAnchors(node.copy(width = w, height = h))
-                    }
-                    // Phase D: each corner gets its own radius and curve mode as real cubic handles.
-                    val cornerRadii = CornerMath.radiiOf(node)
-                    val shapedAnchors: List<com.example.inkstudio.model.PathAnchor> =
-                        if (closed && anchors.size >= 3 && cornerRadii.any) {
-                            CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
-                        } else anchors
-                    val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
-                    if (!node.extraContours.isNullOrEmpty()) {
-                        for (contour in node.extraContours) {
-                            if (contour.size >= 2) {
-                                path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
-                            }
-                        }
-                        if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
-                    }
+                    val closed = paths.shapeClosed
+                    val path = paths.shapePath ?: Path()
                     if (closed && solidColor != Color.Transparent) {
                         if (fillBrush != null) {
                             drawPath(path, brush = fillBrush, alpha = eval.opacity, blendMode = blend)
@@ -746,7 +907,7 @@ object CanvasRenderer {
                     // Phase D: text frames round as a clip (the glyphs stay text).
                     val textRadii = CornerMath.radiiOf(node)
                     if (textRadii.any) {
-                        val clipPathRect = VectorMath.buildComposePath(
+                        val clipPathRect = paths.textClipPath ?: VectorMath.buildComposePath(
                             CornerMath.roundRectAnchors(w, h, textRadii, node.cornerMode), closed = true, cornerRadius = 0f
                         )
                         clipPath(clipPathRect) {
@@ -864,13 +1025,14 @@ object CanvasRenderer {
         }
     }
 
-    private val fxTiles = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+    private val fxTiles = com.example.inkstudio.engine.RenderCacheManager<ImageBitmap>()
 
-    private fun fxTile(key: String, pixels: IntArray): ImageBitmap = fxTiles.getOrPut(key) {
-        val bmp = android.graphics.Bitmap.createBitmap(LayerFx.TILE, LayerFx.TILE, android.graphics.Bitmap.Config.ARGB_8888)
-        bmp.setPixels(pixels, 0, LayerFx.TILE, 0, 0, LayerFx.TILE, LayerFx.TILE)
-        bmp.asImageBitmap()
-    }
+    private fun fxTile(key: String, pixels: IntArray): ImageBitmap =
+        fxTiles.getOrBuild(listOf(com.example.inkstudio.engine.EffectStep(key)), 0) {
+            val bmp = android.graphics.Bitmap.createBitmap(LayerFx.TILE, LayerFx.TILE, android.graphics.Bitmap.Config.ARGB_8888)
+            bmp.setPixels(pixels, 0, LayerFx.TILE, 0, 0, LayerFx.TILE, LayerFx.TILE)
+            bmp.asImageBitmap()
+        }
 
     /**
      * Phase H2 item 17: film grain and built-in texture overlay for any node drawn by this renderer.
