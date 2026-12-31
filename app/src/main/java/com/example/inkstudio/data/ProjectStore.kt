@@ -14,6 +14,7 @@ import com.example.inkstudio.model.TextStory
 import com.example.inkstudio.model.ParagraphStyle
 import com.example.inkstudio.model.CharacterStyle
 import com.example.inkstudio.model.LayerState
+import com.example.inkstudio.model.GroupStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.elementNames
@@ -79,6 +80,8 @@ data class ProjectSnapshot(
     /** Phase G3: named paragraph and character styles. Old files decode with empty lists. */
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
+    /** Group styles (paragraph + character sets); old files decode with an empty list. */
+    val groupStyles: List<GroupStyle> = emptyList(),
     /** Named layer states (visibility and effects); old files decode with an empty list. */
     val layerStates: List<LayerState> = emptyList(),
     /** Render output blocks: main export and preview, stored with the scene. */
@@ -123,6 +126,7 @@ object ProjectStore {
                 snapshot.stories,
                 snapshot.paragraphStyles,
                 snapshot.characterStyles,
+                snapshot.groupStyles,
                 snapshot.layerStates,
                 snapshot.outputs
             )
