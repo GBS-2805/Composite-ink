@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -113,6 +114,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.SceneFrameDamageTracker
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.BlockDomSnapshot
@@ -174,6 +176,18 @@ private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
     return SelectionBox(minX, minY, maxX - minX, maxY - minY, 0f, null)
 }
 
+
+@Composable
+private fun DamageCanvas(
+    modifier: Modifier,
+    damage: List<com.example.inkstudio.engine.DirtyRect>,
+    content: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit
+) {
+    Canvas(modifier = modifier) {
+        val clip = DamageClip.pathFor(damage, size.width, size.height)
+        if (clip == null) content() else clipPath(clip) { content() }
+    }
+}
 
 @Composable
 fun VectorCanvasView(
@@ -310,6 +324,7 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
+    val frameDamageTracker = remember { SceneFrameDamageTracker() }
     // A6: long-press on a block opens the contextual chip row when a listener is set.
     gestureMachine.blockContextMenuEnabled = onBlockContextMenu != null
     gestureMachine.onBlockContextMenu = { id, x, y -> latestOnBlockContextMenu?.invoke(id, x, y) }
@@ -956,7 +971,34 @@ fun VectorCanvasView(
                     }
             }
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        val rotationRad = Math.toRadians(state.viewport.rotation.toDouble())
+        val rotationCos = kotlin.math.cos(rotationRad).toFloat()
+        val rotationSin = kotlin.math.sin(rotationRad).toFloat()
+        val frameDamage = frameDamageTracker.compute(
+            width = canvasWidthPx.roundToInt().coerceAtLeast(1),
+            height = canvasHeightPx.roundToInt().coerceAtLeast(1),
+            signature = listOf(
+                state.copy(nodes = emptyList()),
+                marqueeRect,
+                draftShapeRect,
+                lassoPath,
+                freehandPath
+            ),
+            nodes = state.nodes,
+            bounded = state.motion.currentTimeMs == 0L && !state.motion.isPlaying &&
+                marqueeRect == null && draftShapeRect == null && lassoPath == null && freehandPath == null,
+            // Selection chrome (handles and rotate knob) sits outside the node box.
+            screenPadding = 120f * densityScale,
+            worldToScreen = { wx, wy ->
+                val dx = wx - boardCenterX
+                val dy = wy - boardCenterY
+                val rx = boardCenterX + dx * rotationCos - dy * rotationSin
+                val ry = boardCenterY + dx * rotationSin + dy * rotationCos
+                (originX + rx * renderScale) to (originY + ry * renderScale)
+            }
+        )
+        DamageCanvas(modifier = Modifier.fillMaxSize(), damage = frameDamage) {
+            val paintCamera = CanvasRenderer.cameraEpochFor(originX, originY, renderScale, state.viewport.rotation)
             with(CanvasRenderer) {
                 val gridVp = CanvasViewport(
                     panX = canvasWidthPx / 2f + state.viewport.panX * densityScale,
@@ -1012,7 +1054,8 @@ fun VectorCanvasView(
                                             textMeasurer = textMeasurer,
                                             themeDark = state.themeDark,
                                             fontScale = densityScale,
-                                            htmlPreview = null
+                                            htmlPreview = null,
+                                            cameraEpoch = paintCamera
                                         )
                                     }
                                 }
@@ -1069,7 +1112,8 @@ fun VectorCanvasView(
                                             artboardBgHex = boardBgHex,
                                             backdropHex = backdropHex,
                                             storyFlows = storyFlows,
-                                            pageNumber = pageNumber
+                                            pageNumber = pageNumber,
+                                            cameraEpoch = paintCamera
                                         )
                                     }
                                     val blurPx = if (android.os.Build.VERSION.SDK_INT >= 31) (node.fx?.blur ?: 0f).coerceIn(0f, 40f) else 0f
