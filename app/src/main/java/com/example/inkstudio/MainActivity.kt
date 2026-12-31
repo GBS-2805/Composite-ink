@@ -568,7 +568,7 @@ fun InkStudioApp(
                                     onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
                                     onRedo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.redo() },
                                     onTogglePlay = vm::togglePlayback,
-                                    onScrubTime = vm::setTimelineScrub,
+                                    onScrubTime = { vm.tweenTimelineTo(it) },
                                     onAddKeyframe = { vm.toggleKeyframeAtCurrentTime() },
                                     onTogglePropertyKeyframe = { prop -> vm.toggleKeyframeAtCurrentTime(prop) },
                                     onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
