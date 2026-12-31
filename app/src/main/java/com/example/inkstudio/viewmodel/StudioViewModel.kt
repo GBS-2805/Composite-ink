@@ -6614,6 +6614,59 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce(if (closed) "Opened ${node.name}" else "Closed ${node.name}")
     }
 
+    /** Converts the selected closed shape or curve into an editable text frame. */
+    fun convertSelectedShapeToTextFrame() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one shape first")
+            return
+        }
+        if (!com.example.inkstudio.data.TextFrames.canBecomeFrame(node)) {
+            announce("Select a closed shape or curve to convert")
+            return
+        }
+        val storyId = VectorMath.uid("story")
+        val frame = com.example.inkstudio.data.TextFrames.shapeToFrame(node, storyId) ?: return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == node.id) frame else it },
+                stories = cur.stories + TextStory(storyId, node.text.orEmpty()),
+                selectedIds = listOf(node.id)
+            )
+        }
+        announce("Converted ${node.name} to a text frame", undoable = true)
+    }
+
+    /** Changes the selected artistic text layer into frame text and moves its text to a story. */
+    fun convertSelectedArtisticTextToFrame() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one text layer first")
+            return
+        }
+        if (!com.example.inkstudio.data.TextFrames.isArtisticText(node)) {
+            announce("Select artistic text to convert")
+            return
+        }
+        val storyId = VectorMath.uid("story")
+        val frame = com.example.inkstudio.data.TextFrames.artisticToFrame(node, storyId) ?: return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == node.id) frame else it },
+                stories = cur.stories + TextStory(storyId, node.text.orEmpty()),
+                selectedIds = listOf(node.id)
+            )
+        }
+        announce("Converted ${node.name} to a text frame", undoable = true)
+    }
+
+    /** Which text object type the selected layer is, if it is text. */
+    fun selectedTextKind(): com.example.inkstudio.data.TextObjectKind? =
+        _uiState.value.nodes.firstOrNull { it.id == _uiState.value.selectedIds.singleOrNull() }
+            ?.let { com.example.inkstudio.data.TextFrames.kindOf(it) }
+
     /** Turns the selected text layer into editable vector outlines. */
     fun outlineSelectedText() {
         val s = _uiState.value
