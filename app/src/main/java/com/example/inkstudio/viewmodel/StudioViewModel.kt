@@ -234,6 +234,8 @@ data class StudioUiState(
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
     val motion: MotionState = MotionState(),
+    /** Render output blocks: main export and preview, loaded with the scene. */
+    val outputs: com.example.inkstudio.model.SceneOutputs = com.example.inkstudio.model.SceneOutputs(),
     val showTimelinePocket: Boolean = false,
     val editingTextNodeId: String? = null,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
@@ -448,6 +450,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     paragraphStyles = loaded.file.project.paragraphStyles,
                     characterStyles = loaded.file.project.characterStyles,
                     motion = loaded.file.project.motion.toState(),
+                    outputs = loaded.file.project.outputs,
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
                 )
@@ -541,7 +544,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pages = PageModel.normalize(state.artboards, state.pages),
         stories = state.stories,
         paragraphStyles = state.paragraphStyles,
-        characterStyles = state.characterStyles
+        characterStyles = state.characterStyles,
+        outputs = state.outputs
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -1949,6 +1953,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setExportIncludeCropMarks(include: Boolean) {
         _uiState.update { it.copy(exportIncludeCropMarks = include) }
         persistSettings()
+    }
+    /** Change the saved main or preview output block. The scene autosaves it. */
+    fun updateSceneOutputs(updater: (com.example.inkstudio.model.SceneOutputs) -> com.example.inkstudio.model.SceneOutputs) {
+        _uiState.update { s -> s.copy(outputs = updater(s.outputs).sanitized()) }
     }
     fun setExportBackgroundMode(mode: String) {
         _uiState.update { it.copy(exportBackgroundMode = mode) }
@@ -4905,7 +4913,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 beatSnap = state.motion.beatSnap,
                 cutOnMotion = state.motion.cutOnMotion,
                 loop = state.motion.loop
-            )
+            ),
+            outputs = state.outputs
         )
     }
 
@@ -4933,6 +4942,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 linkCandidate = null,
                 pageSheetOpen = false,
                 motion = project.motion.toState(),
+                outputs = project.outputs,
                 boards = boards,
                 activeBoardId = file.id,
                 selectedIds = emptyList(),
@@ -6738,6 +6748,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (nextPlaying) {
             playbackJob = viewModelScope.launch {
                 val initial = _uiState.value.motion
+                val preview = com.example.inkstudio.engine.OutputPlan.previewPlayback(
+                    _uiState.value.outputs,
+                    initial.durationMs
+                )
+                if (!preview.legacyDefaults) {
+                    // The live preview plays the saved `preview` range at its frame rate.
+                    var elapsedMs = (initial.currentTimeMs - preview.startMs)
+                        .coerceIn(0L, preview.spanMs)
+                    var lastTick = System.currentTimeMillis()
+                    while (_uiState.value.motion.isPlaying) {
+                        val m = _uiState.value.motion
+                        delay(preview.frameDelayMs)
+                        val now = System.currentTimeMillis()
+                        elapsedMs += now - lastTick
+                        lastTick = now
+                        val sample = preview.timeAt(elapsedMs, m.loopMode)
+                        _uiState.update { s ->
+                            s.copy(motion = s.motion.copy(currentTimeMs = sample.timeMs, isPlaying = !sample.stop))
+                        }
+                        if (sample.stop) break
+                    }
+                    return@launch
+                }
                 val durStart = initial.durationMs.coerceAtLeast(100L)
                 var elapsedMs = initial.currentTimeMs.coerceIn(0L, durStart)
                 var lastTick = System.currentTimeMillis()
