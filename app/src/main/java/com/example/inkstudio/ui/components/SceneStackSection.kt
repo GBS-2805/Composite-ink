@@ -141,6 +141,18 @@ fun SceneStackSection(
     val allSelectedLocked = activeBatchNodes.isNotEmpty() && activeBatchNodes.all { it.locked }
     val hiddenCount = remember(boardNodes) { boardNodes.count { !it.visible } }
     val lockedCount = remember(boardNodes) { boardNodes.count { it.locked } }
+    val queryTypes: Set<com.example.inkstudio.model.NodeType> = when (activeFilter) {
+        LayerTree.LayerFilter.ALL -> emptySet()
+        LayerTree.LayerFilter.TEXT -> setOf(com.example.inkstudio.model.NodeType.TEXT)
+        LayerTree.LayerFilter.SHAPE -> setOf(
+            com.example.inkstudio.model.NodeType.RECT, com.example.inkstudio.model.NodeType.ELLIPSE,
+            com.example.inkstudio.model.NodeType.POLYGON, com.example.inkstudio.model.NodeType.STAR,
+            com.example.inkstudio.model.NodeType.PATH, com.example.inkstudio.model.NodeType.BLOB,
+            com.example.inkstudio.model.NodeType.LINE
+        )
+        LayerTree.LayerFilter.BLOCK -> setOf(com.example.inkstudio.model.NodeType.COMPONENT)
+        LayerTree.LayerFilter.MEDIA -> setOf(com.example.inkstudio.model.NodeType.IMAGE)
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -188,6 +200,97 @@ fun SceneStackSection(
                     )
                 }
             }
+        }
+
+        // Named layer states and rule-based visibility query.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LAYER STATES (${state.layerStates.size})",
+                fontFamily = Mono,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.6.sp,
+                color = mutedColor
+            )
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(surface2Color)
+                    .border(1.dp, lineColor, RoundedCornerShape(999.dp))
+                    .clickable { vm.saveLayerState() }
+                    .padding(horizontal = 12.dp)
+                    .testTag("layer_state_save"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Save state",
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = inkColor
+                )
+            }
+        }
+        state.layerStates.forEach { st ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(surface2Color)
+                    .border(1.dp, lineColor, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = st.name,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { vm.applyLayerState(st.id) }
+                        .padding(vertical = 12.dp)
+                        .testTag("layer_state_row_${st.id}"),
+                    fontFamily = Jakarta,
+                    fontSize = 12.sp,
+                    color = inkColor
+                )
+                Text(
+                    text = "Delete",
+                    modifier = Modifier
+                        .clickable { vm.deleteLayerState(st.id) }
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    fontFamily = Jakarta,
+                    fontSize = 11.sp,
+                    color = mutedColor
+                )
+            }
+        }
+        val query = com.example.inkstudio.model.LayerQuery(
+            nameContains = searchQuery.takeIf { it.isNotBlank() },
+            types = queryTypes
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(surface2Color)
+                .border(1.dp, lineColor, RoundedCornerShape(12.dp))
+                .clickable { vm.applyLayerQuery(query) }
+                .testTag("layer_query_apply"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Query: hide layers that do not match",
+                fontFamily = Jakarta,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = inkColor
+            )
         }
 
         // Search bar (48dp height)
