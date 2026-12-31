@@ -42,6 +42,14 @@ object MotionEngine {
         val anchors: List<PathAnchor>?
     )
 
+    /** Result of one frame-guarded node evaluation. */
+    data class FrameEvaluation(
+        val transform: EvaluatedTransform,
+        val modified: Boolean
+    )
+
+    private val evalProperties = FramePropertyGroup()
+
     fun evalEasing(type: EasingType, rawT: Float): Float {
         val t = VectorMath.clamp(rawT, 0f, 1f)
         if (t == 0f) return 0f
@@ -83,21 +91,49 @@ object MotionEngine {
         }
     }
 
-    private fun sampleTrack(track: List<Keyframe>?, timeMs: Long, fallback: Float): Float {
+    private fun sampleTrack(track: List<Keyframe>?, timeMs: Long, fallback: Float, frameId: Int? = null): Float {
         if (track.isNullOrEmpty()) return fallback
         // Flat-array binary search with clamp at both ends; the track's easing
         // objects are built once and cached by list identity.
-        return LottieTrackCache.scalar(track).sample(timeMs)
+        val property = LottieTrackCache.scalar(track)
+        return if (frameId == null) property.sample(timeMs) else property.sample(timeMs, frameId)
     }
 
-    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int = 0): EvaluatedTransform {
+    private fun sameTransform(a: EvaluatedTransform, b: EvaluatedTransform): Boolean {
+        val eps = FramePropertyGroup.DEFAULT_EPSILON
+        if (abs(a.x - b.x) > eps || abs(a.y - b.y) > eps ||
+            abs(a.scaleX - b.scaleX) > eps || abs(a.scaleY - b.scaleY) > eps ||
+            abs(a.rotation - b.rotation) > eps || abs(a.opacity - b.opacity) > eps
+        ) return false
+        val aa = a.anchors
+        val bb = b.anchors
+        if (aa == null || bb == null) return aa == null && bb == null
+        if (aa.size != bb.size) return false
+        for (i in aa.indices) {
+            val p = aa[i]
+            val q = bb[i]
+            if (p.id != q.id || p.mode != q.mode) return false
+            if (abs(p.x - q.x) > eps || abs(p.y - q.y) > eps ||
+                abs(p.inX - q.inX) > eps || abs(p.inY - q.inY) > eps ||
+                abs(p.outX - q.outX) > eps || abs(p.outY - q.outY) > eps
+            ) return false
+        }
+        return true
+    }
+
+    private fun evaluateNodeRaw(
+        node: SceneNode,
+        timeMs: Long,
+        indexInScene: Int,
+        frameId: Int?
+    ): EvaluatedTransform {
         val staggeredTime = max(0L, timeMs - node.staggerMs * indexInScene)
         val tracks = node.keyframes
-        val x = sampleTrack(tracks[KeyframeProperty.X], staggeredTime, node.x)
-        val y = sampleTrack(tracks[KeyframeProperty.Y], staggeredTime, node.y)
-        val scaleFactor = sampleTrack(tracks[KeyframeProperty.SCALE], staggeredTime, 1f)
-        val rotation = sampleTrack(tracks[KeyframeProperty.ROTATION], staggeredTime, node.rotation)
-        val opacity = VectorMath.clamp(sampleTrack(tracks[KeyframeProperty.OPACITY], staggeredTime, node.opacity), 0f, 1f)
+        val x = sampleTrack(tracks[KeyframeProperty.X], staggeredTime, node.x, frameId)
+        val y = sampleTrack(tracks[KeyframeProperty.Y], staggeredTime, node.y, frameId)
+        val scaleFactor = sampleTrack(tracks[KeyframeProperty.SCALE], staggeredTime, 1f, frameId)
+        val rotation = sampleTrack(tracks[KeyframeProperty.ROTATION], staggeredTime, node.rotation, frameId)
+        val opacity = VectorMath.clamp(sampleTrack(tracks[KeyframeProperty.OPACITY], staggeredTime, node.opacity, frameId), 0f, 1f)
 
         var anchors = node.anchors
         val morphTrack = tracks[KeyframeProperty.MORPH]
@@ -132,6 +168,35 @@ object MotionEngine {
             opacity = opacity,
             anchors = anchors
         )
+    }
+
+    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int = 0): EvaluatedTransform =
+        evaluateNodeRaw(node, timeMs, indexInScene, null)
+
+    /**
+     * Evaluates one node once per [frameId]. A second consumer in the same frame
+     * reuses the result, and [FrameEvaluation.modified] is set only when the
+     * transform or its anchors moved.
+     */
+    fun evaluateNodeFrame(
+        node: SceneNode,
+        timeMs: Long,
+        indexInScene: Int = 0,
+        frameId: Int
+    ): FrameEvaluation {
+        val property = evalProperties.property<EvaluatedTransform>("eval:${node.id}:$indexInScene") { a, b ->
+            sameTransform(a, b)
+        }
+        val alreadyEvaluated = property.hasValue && property.frameId == frameId
+        val transform = property.evaluate(frameId) { evaluateNodeRaw(node, timeMs, indexInScene, frameId) }
+        return FrameEvaluation(transform, if (alreadyEvaluated) false else property.modified)
+    }
+
+    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int, frameId: Int): EvaluatedTransform =
+        evaluateNodeFrame(node, timeMs, indexInScene, frameId).transform
+
+    fun clearFrameEvaluationCache() {
+        evalProperties.reset()
     }
 
     fun getUniqueKeyframeTimes(node: SceneNode): List<Long> {
