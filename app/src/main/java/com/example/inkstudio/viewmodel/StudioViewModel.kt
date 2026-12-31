@@ -62,6 +62,8 @@ import com.example.inkstudio.engine.ImageTrace
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.engine.HistoryDag
+import com.example.inkstudio.engine.HistoryStep
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.InspectorSubTab
@@ -416,8 +418,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
-    private val undoStack = ArrayDeque<EditorSnapshot>()
-    private val redoStack = ArrayDeque<EditorSnapshot>()
+    private val history = HistoryDag<EditorSnapshot>()
     // Phase A: session memory for the spacing panel and live preview bases.
     private var lastSpacingGap: Float = 24f
     private var lastSpacingMode: SpacingMode = SpacingMode.EQUAL_GAPS
@@ -1627,16 +1628,77 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun editorSnapshotOf(s: StudioUiState): EditorSnapshot = EditorSnapshot(
+        s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens,
+        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles
+    )
+
+    private fun historyResources(snap: EditorSnapshot): Map<String, String> = mapOf(
+        "nodes" to Integer.toHexString(snap.nodes.hashCode()),
+        "artboards" to Integer.toHexString(snap.artboards.hashCode()),
+        "tokens" to Integer.toHexString(snap.tokens.hashCode()),
+        "stories" to Integer.toHexString(snap.stories.hashCode()),
+        "selection" to Integer.toHexString(snap.selectedIds.hashCode())
+    )
+
+    private fun restoreHistoryStep(step: HistoryStep<EditorSnapshot>, message: String) {
+        val cur = _uiState.value
+        val prev = step.snapshot
+        _uiState.update {
+            it.copy(
+                nodes = keepCornerPrefs(prev.nodes, cur.nodes),
+                selectedIds = prev.selectedIds,
+                artboards = prev.artboards,
+                activeArtboardId = prev.activeArtboardId,
+                tokens = prev.tokens,
+                groups = prev.groups,
+                pages = PageModel.normalize(prev.artboards, prev.pages),
+                stories = prev.stories,
+                paragraphStyles = prev.paragraphStyles,
+                characterStyles = prev.characterStyles,
+                linkCandidate = null,
+                canUndo = history.parentOfHead() != null,
+                canRedo = history.newestChild(step.id) != null,
+                editingTextNodeId = null
+            )
+        }
+        if (message.isNotEmpty()) announce(message)
+    }
+
     private fun pushSnapshot() {
         val s = _uiState.value
         // Undo-step boundary: close pending save hot ops into one interaction.
         BoardStore.endBoardInteraction(s.activeBoardId)
         ProjectStore.endProjectInteraction()
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles))
-        if (undoStack.size > 100) undoStack.removeFirst()
-        redoStack.clear()
-        _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
+        val snap = editorSnapshotOf(s)
+        val head = history.head()
+        if (head == null || head.snapshot != snap) {
+            history.append(snap, historyResources(snap))
+        }
+        _uiState.update { it.copy(canUndo = history.headId != null, canRedo = false) }
     }
+
+    /** Number of live steps in the branchable history. */
+    fun historyStepCount(): Int = history.size
+
+    /** Live branch tips. A new edit after undo keeps the old branch as a tip. */
+    fun historyTips(): Set<Int> = history.tips
+
+    fun historySteps(): List<Int> = history.stepsInOrder().map { it.id }
+
+    fun historyResourceHash(name: String): String? = history.resourceHash(name)
+
+    /** Moves the head to a step as a preview. No step is committed. */
+    fun previewHistoryStep(stepId: Int): Boolean {
+        val step = history.step(stepId) ?: return false
+        history.moveHead(stepId)
+        restoreHistoryStep(step, "Preview step ${step.rev}")
+        return true
+    }
+
+    fun removeHistoryStep(stepId: Int): Boolean = history.removeStep(stepId)
+
+    fun restoreHistoryStep(stepId: Int): Boolean = history.restoreStep(stepId)
 
     /**
      * Phase D follow-up: link-all and Round/Smooth are preferences, not geometry. Undo and
@@ -1656,61 +1718,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun undo() {
         if (_uiState.value.repeatOpen) cancelRepeat()
         if (_uiState.value.spacingOpen) cancelSpacing()
-        if (undoStack.isEmpty()) return
         val cur = _uiState.value
+        val head = history.head() ?: return
         BoardStore.endBoardInteraction(cur.activeBoardId)
         ProjectStore.endProjectInteraction()
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        val prev = undoStack.removeLast()
-        _uiState.update {
-            it.copy(
-                nodes = keepCornerPrefs(prev.nodes, cur.nodes),
-                selectedIds = prev.selectedIds,
-                artboards = prev.artboards,
-                activeArtboardId = prev.activeArtboardId,
-                tokens = prev.tokens,
-                groups = prev.groups,
-                pages = PageModel.normalize(prev.artboards, prev.pages),
-                stories = prev.stories,
-                paragraphStyles = prev.paragraphStyles,
-                characterStyles = prev.characterStyles,
-                linkCandidate = null,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty(),
-                editingTextNodeId = null
-            )
+        val curSnap = editorSnapshotOf(cur)
+        if (head.snapshot != curSnap) {
+            history.append(curSnap, historyResources(curSnap))
         }
-        announce("Undid change")
+        val target = history.parentOfHead() ?: return
+        history.moveHead(target.id)
+        restoreHistoryStep(target, "Undid change")
     }
 
     fun redo() {
         if (_uiState.value.repeatOpen) cancelRepeat()
         if (_uiState.value.spacingOpen) cancelSpacing()
-        if (redoStack.isEmpty()) return
         val cur = _uiState.value
+        val head = history.head() ?: return
+        val target = history.newestChild(head.id) ?: return
         BoardStore.endBoardInteraction(cur.activeBoardId)
         ProjectStore.endProjectInteraction()
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeBoardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        val next = redoStack.removeLast()
-        _uiState.update {
-            it.copy(
-                nodes = keepCornerPrefs(next.nodes, cur.nodes),
-                selectedIds = next.selectedIds,
-                artboards = next.artboards,
-                activeArtboardId = next.activeArtboardId,
-                tokens = next.tokens,
-                groups = next.groups,
-                pages = PageModel.normalize(next.artboards, next.pages),
-                stories = next.stories,
-                paragraphStyles = next.paragraphStyles,
-                characterStyles = next.characterStyles,
-                linkCandidate = null,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty(),
-                editingTextNodeId = null
-            )
-        }
-        announce("Redid change")
+        history.moveHead(target.id)
+        restoreHistoryStep(target, "Redid change")
     }
 
     // --- Wheel Interactions (Strict Left/Right behavior) ---
@@ -3857,9 +3887,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         layerDragBase = null
         val cur = _uiState.value
         if (cur.nodes == base) return
-        undoStack.addLast(EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        if (undoStack.size > 100) undoStack.removeFirst()
-        redoStack.clear()
+        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles)
+        if (history.head()?.snapshot != baseSnap) history.append(baseSnap, historyResources(baseSnap))
         val topFirst = cur.nodes
             .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
             .map { it.id }
@@ -4928,8 +4957,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private fun applyBoard(file: BoardFile, boards: List<BoardMeta>, message: String) {
         playbackJob?.cancel()
         playbackJob = null
-        undoStack.clear()
-        redoStack.clear()
+        history.clear()
         val project = file.project
         val activeId = project.activeArtboardId
             .takeIf { id -> project.artboards.any { it.id == id } }
