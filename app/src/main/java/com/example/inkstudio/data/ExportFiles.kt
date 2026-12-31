@@ -20,6 +20,7 @@ import com.example.inkstudio.engine.ExportLayout
 import com.example.inkstudio.engine.ExportNames
 import com.example.inkstudio.engine.FontFiles
 import com.example.inkstudio.engine.MultiPagePdfExporter
+import com.example.inkstudio.engine.OutputPlan
 import com.example.inkstudio.engine.PdfVectorExporter
 import com.example.inkstudio.engine.ScenePngExporter
 import com.example.inkstudio.engine.psd.PsdWriter
@@ -29,6 +30,7 @@ import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SceneOutputs
 import com.example.inkstudio.ui.studio.BlockPreviewEngine
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.ui.studio.WebIcons
@@ -217,8 +219,12 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        fontResolver: FontFamily.Resolver
+        fontResolver: FontFamily.Resolver,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): List<File> {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
+        val renderScale = scaleAfterShrink(scale, OutputPlan.stillExportShrink(outputs, sceneDurationMs))
         val textMeasurer = exportTextMeasurer(fontResolver)
         val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = withContext(Dispatchers.IO) {
@@ -228,9 +234,9 @@ object ExportFiles {
             ScenePngExporter.render(
                 artboard = artboard,
                 nodes = nodes,
-                scale = scale,
+                scale = renderScale,
                 includeBackground = includeBackground,
-                timeMs = timeMs,
+                timeMs = resolvedTimeMs,
                 textMeasurer = textMeasurer,
                 images = imagesByBoard[artboard].orEmpty(),
                 htmlPreviews = htmlPreviews
@@ -250,7 +256,51 @@ object ExportFiles {
         timeMs: Long,
         fontResolver: FontFamily.Resolver,
         aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect = com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5,
-        includeHud: Boolean = true
+        includeHud: Boolean = true,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
+    ): File {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
+        val shrink = OutputPlan.stillExportShrink(outputs, sceneDurationMs)
+        return renderPosterFile(
+            context, artboard, nodes, themeDark, resolvedTimeMs, fontResolver, aspect, includeHud, shrink
+        )
+    }
+
+    /** Poster preview from the `preview` block; defaults keep the old 3000 ms poster. */
+    suspend fun previewPosterFile(
+        context: Context,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        themeDark: Boolean,
+        fontResolver: FontFamily.Resolver,
+        aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect = com.example.inkstudio.engine.LayoutMath.PosterAspect.PORTRAIT_4_5,
+        includeHud: Boolean = true,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L,
+        legacyTimeMs: Long = 3000L
+    ): File {
+        val plan = OutputPlan.forPreview(outputs, sceneDurationMs)
+        val resolvedTimeMs = if (plan.legacyDefaults) legacyTimeMs else plan.startMs
+        val shrink = if (plan.legacyDefaults) 1 else plan.shrink
+        return renderPosterFile(
+            context, artboard, nodes, themeDark, resolvedTimeMs, fontResolver, aspect, includeHud, shrink
+        )
+    }
+
+    private fun scaleAfterShrink(scale: Int, shrink: Int): Int =
+        if (shrink <= 1) scale else (scale / shrink).coerceAtLeast(1)
+
+    private suspend fun renderPosterFile(
+        context: Context,
+        artboard: Artboard,
+        nodes: List<SceneNode>,
+        themeDark: Boolean,
+        timeMs: Long,
+        fontResolver: FontFamily.Resolver,
+        aspect: com.example.inkstudio.engine.LayoutMath.PosterAspect,
+        includeHud: Boolean,
+        shrink: Int
     ): File {
         val textMeasurer = exportTextMeasurer(fontResolver)
         val images = withContext(Dispatchers.IO) { ScenePngExporter.loadImages(context, nodes, artboard) }
@@ -262,7 +312,8 @@ object ExportFiles {
             textMeasurer = textMeasurer,
             images = images,
             aspect = aspect,
-            includeHud = includeHud
+            includeHud = includeHud,
+            shrink = shrink
         )
         images.values.forEach { it.recycle() }
         return withContext(Dispatchers.IO) { write(context, rendered.name, rendered.bytes) }
@@ -274,8 +325,11 @@ object ExportFiles {
         nodes: List<SceneNode>,
         includeBackground: Boolean,
         timeMs: Long,
-        allArtboards: List<Artboard> = emptyList()
+        allArtboards: List<Artboard> = emptyList(),
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): List<Pair<File, String>> = withContext(Dispatchers.IO) {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         val htmlPreviews = blockPreviews(context, nodes)
         // Phase G5: page numbers and master objects come from the whole document.
         val docs = allArtboards.ifEmpty { artboards }
@@ -285,7 +339,7 @@ object ExportFiles {
                 nodes = nodes,
                 options = SvgExporter.Options(
                     includeBackground = includeBackground,
-                    timeMs = timeMs,
+                    timeMs = resolvedTimeMs,
                     images = svgImages(context, nodes, artboard) + svgBlockImages(htmlPreviews, nodes, artboard),
                     artboards = docs,
                     pageNumber = docs.indexOfFirst { it.id == artboard.id } + 1
@@ -302,10 +356,18 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        fontResolver: FontFamily.Resolver
+        fontResolver: FontFamily.Resolver,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): File {
-        val pngs = pngFiles(context, artboards, nodes, scale, includeBackground, timeMs, fontResolver)
-        val svgs = svgFiles(context, artboards, nodes, includeBackground, timeMs)
+        val pngs = pngFiles(
+            context, artboards, nodes, scale, includeBackground, timeMs, fontResolver,
+            outputs = outputs, sceneDurationMs = sceneDurationMs
+        )
+        val svgs = svgFiles(
+            context, artboards, nodes, includeBackground, timeMs,
+            outputs = outputs, sceneDurationMs = sceneDurationMs
+        )
         val entries = withContext(Dispatchers.IO) {
             pngs.map { ExportArchive.Entry(it.name, it.readBytes()) } +
                 svgs.map { ExportArchive.Entry(it.first.name, it.second.toByteArray(Charsets.UTF_8)) }
@@ -328,8 +390,11 @@ object ExportFiles {
         activeArtboardId: String,
         includeBackground: Boolean,
         timeMs: Long,
-        scale: Int = 1
+        scale: Int = 1,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): Pair<File, String> = withContext(Dispatchers.IO) {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = artboards.associate { board ->
             board.id to (svgImages(context, nodes, board) + svgBlockImages(htmlPreviews, nodes, board))
@@ -337,7 +402,7 @@ object ExportFiles {
         val svg = SvgExporter.buildAll(
             artboards = artboards,
             nodes = nodes,
-            options = SvgExporter.Options(includeBackground = includeBackground, timeMs = timeMs),
+            options = SvgExporter.Options(includeBackground = includeBackground, timeMs = resolvedTimeMs),
             activeArtboardId = activeArtboardId,
             imagesByBoard = imagesByBoard,
             scale = scale
@@ -355,11 +420,17 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        fontResolver: FontFamily.Resolver
+        fontResolver: FontFamily.Resolver,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): File {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         val textMeasurer = exportTextMeasurer(fontResolver)
         val htmlPreviews = blockPreviews(context, nodes)
-        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val safeScale = scaleAfterShrink(
+            scale.coerceIn(1, ExportLayout.MAX_SCALE),
+            OutputPlan.stillExportShrink(outputs, sceneDurationMs)
+        )
         val layout = ExportLayout.layout(artboards, activeArtboardId, safeScale)
         val imagesByBoard = withContext(Dispatchers.IO) {
             artboards.associateWith { board -> ScenePngExporter.loadImages(context, nodes, board) }
@@ -374,7 +445,7 @@ object ExportFiles {
                     nodes = nodes,
                     scale = safeScale,
                     includeBackground = includeBackground,
-                    timeMs = timeMs,
+                    timeMs = resolvedTimeMs,
                     textMeasurer = textMeasurer,
                     images = imagesByBoard[board].orEmpty(),
                     htmlPreviews = htmlPreviews
@@ -408,8 +479,11 @@ object ExportFiles {
         themeDark: Boolean,
         timeMs: Long,
         fontResolver: FontFamily.Resolver,
-        onProgress: (Float) -> Unit = {}
+        onProgress: (Float) -> Unit = {},
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): Result<File> = withContext(Dispatchers.Default) {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         val textMeasurer = exportTextMeasurer(fontResolver)
         val htmlPreviews = blockPreviews(context, nodes)
         val imagesByBoard = withContext(Dispatchers.IO) {
@@ -426,7 +500,7 @@ object ExportFiles {
                 options = PdfVectorExporter.Options(
                     includeBackground = includeBackground,
                     themeDark = themeDark,
-                    timeMs = timeMs,
+                    timeMs = resolvedTimeMs,
                     activeArtboardId = activeArtboardId,
                     startFirst = true,
                     fontProvider = { family, weight -> FontFiles.trueTypeFont(context, family, weight) }
@@ -453,11 +527,17 @@ object ExportFiles {
         scale: Int,
         includeBackground: Boolean,
         timeMs: Long,
-        fontResolver: FontFamily.Resolver
+        fontResolver: FontFamily.Resolver,
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): File = withContext(Dispatchers.Default) {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         val textMeasurer = exportTextMeasurer(fontResolver)
         val htmlPreviews = blockPreviews(context, nodes)
-        val safeScale = scale.coerceIn(1, ExportLayout.MAX_SCALE)
+        val safeScale = scaleAfterShrink(
+            scale.coerceIn(1, ExportLayout.MAX_SCALE),
+            OutputPlan.stillExportShrink(outputs, sceneDurationMs)
+        )
         val boards = if (allBoards && artboards.size > 1) {
             artboards
         } else {
@@ -476,7 +556,7 @@ object ExportFiles {
                     nodes = nodes,
                     scale = safeScale,
                     includeBackground = includeBackground,
-                    timeMs = timeMs,
+                    timeMs = resolvedTimeMs,
                     textMeasurer = textMeasurer,
                     images = imagesByBoard[board].orEmpty(),
                     htmlPreviews = htmlPreviews
@@ -526,8 +606,11 @@ object ExportFiles {
         allArtboards: List<Artboard> = emptyList(),
         bleeds: Map<String, Float> = emptyMap(),
         cropMarks: Boolean = false,
-        onProgress: (Float) -> Unit = {}
+        onProgress: (Float) -> Unit = {},
+        outputs: SceneOutputs = SceneOutputs(),
+        sceneDurationMs: Long = 0L
     ): Result<File> = withContext(Dispatchers.Default) {
+        val resolvedTimeMs = OutputPlan.stillExportTimeMs(outputs, sceneDurationMs, timeMs)
         // Phase G5: page numbers and master objects come from the whole document.
         val docs = allArtboards.ifEmpty { artboards }
         val textMeasurer = exportTextMeasurer(fontResolver)
@@ -548,7 +631,7 @@ object ExportFiles {
                 options = PdfVectorExporter.Options(
                     includeBackground = includeBackground,
                     themeDark = themeDark,
-                    timeMs = timeMs,
+                    timeMs = resolvedTimeMs,
                     activeArtboardId = activeArtboardId,
                     startFirst = startFirst,
                     fontProvider = { family, weight -> FontFiles.trueTypeFont(context, family, weight) },
@@ -568,10 +651,10 @@ object ExportFiles {
         context: Context,
         artboard: Artboard,
         nodes: List<SceneNode>,
-        durationMs: Long,
+        sceneDurationMs: Long,
         fontResolver: FontFamily.Resolver,
         resolution: SceneVideoExporter.ExportResolution = SceneVideoExporter.ExportResolution.HD_720,
-        fps: Int = 24,
+        outputs: SceneOutputs = SceneOutputs(),
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
@@ -584,12 +667,12 @@ object ExportFiles {
                 outputFile = target,
                 artboard = artboard,
                 nodes = nodes,
-                durationMs = durationMs,
+                sceneDurationMs = sceneDurationMs,
                 textMeasurer = textMeasurer,
                 images = images,
                 htmlPreviews = htmlPreviews,
+                outputs = outputs,
                 resolution = resolution,
-                fps = fps,
                 loopMode = loopMode,
                 onProgress = onProgress
             )
@@ -602,10 +685,10 @@ object ExportFiles {
         context: Context,
         artboard: Artboard,
         nodes: List<SceneNode>,
-        durationMs: Long,
+        sceneDurationMs: Long,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         fontResolver: FontFamily.Resolver,
-        fps: Int = 12,
+        outputs: SceneOutputs = SceneOutputs(),
         onProgress: (Float) -> Unit = {}
     ): Result<File> = withContext(Dispatchers.Default) {
         val textMeasurer = exportTextMeasurer(fontResolver)
@@ -617,12 +700,12 @@ object ExportFiles {
                 outputFile = target,
                 artboard = artboard,
                 nodes = nodes,
-                durationMs = durationMs,
+                sceneDurationMs = sceneDurationMs,
                 loopMode = loopMode,
                 textMeasurer = textMeasurer,
                 images = images,
                 htmlPreviews = htmlPreviews,
-                fps = fps,
+                outputs = outputs,
                 onProgress = onProgress
             )
         } finally {

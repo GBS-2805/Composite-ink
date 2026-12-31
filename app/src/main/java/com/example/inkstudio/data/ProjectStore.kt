@@ -6,6 +6,7 @@ import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.LayerGroup
 import com.example.inkstudio.model.MotionState
 import com.example.inkstudio.model.Page
+import com.example.inkstudio.model.SceneOutputs
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.TextStory
@@ -73,7 +74,9 @@ data class ProjectSnapshot(
     val stories: List<TextStory> = emptyList(),
     /** Phase G3: named paragraph and character styles. Old files decode with empty lists. */
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
-    val characterStyles: List<CharacterStyle> = emptyList()
+    val characterStyles: List<CharacterStyle> = emptyList(),
+    /** Render output blocks: main export and preview, stored with the scene. */
+    val outputs: SceneOutputs = SceneOutputs()
 )
 
 object ProjectStore {

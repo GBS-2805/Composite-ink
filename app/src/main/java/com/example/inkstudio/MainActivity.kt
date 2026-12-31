@@ -335,7 +335,9 @@ fun InkStudioApp(
                     nodes = s.nodes,
                     themeDark = s.themeDark,
                     timeMs = s.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = s.outputs,
+                    sceneDurationMs = s.motion.durationMs
                 )
             }.getOrNull()
             if (file != null) {
@@ -355,7 +357,9 @@ fun InkStudioApp(
                     artboards = listOf(s.artboard),
                     nodes = s.nodes,
                     includeBackground = true,
-                    timeMs = s.motion.currentTimeMs
+                    timeMs = s.motion.currentTimeMs,
+                    outputs = s.outputs,
+                    sceneDurationMs = s.motion.durationMs
                 )
             }.getOrNull()
             val first = files?.firstOrNull()

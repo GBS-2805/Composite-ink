@@ -10,6 +10,7 @@ import androidx.compose.ui.text.TextMeasurer
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.PlaybackLoopMode
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SceneOutputs
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -31,6 +32,14 @@ object SceneVideoExporter {
     }
 
     data class VideoSpec(val width: Int, val height: Int, val fps: Int, val totalFrames: Int)
+
+    data class VideoRenderPlan(
+        val spec: VideoSpec,
+        val startMs: Long,
+        val spanMs: Long,
+        val step: Int = 1,
+        val legacyDefaults: Boolean = true
+    )
 
     fun computeSpec(
         artboard: Artboard,
@@ -56,6 +65,53 @@ object SceneVideoExporter {
         return VideoSpec(w, h, safeFps, totalFrames)
     }
 
+    /** Resolves the saved `main` output block into frame count and start offset. */
+    fun plan(
+        artboard: Artboard,
+        outputs: SceneOutputs,
+        sceneDurationMs: Long,
+        resolution: ExportResolution = ExportResolution.HD_720,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+        legacyDefaultFps: Int = 24
+    ): VideoRenderPlan {
+        val outputPlan = OutputPlan.forExport(outputs, sceneDurationMs, legacyDefaultFps)
+        val rawW = artboard.width.coerceAtLeast(1f)
+        val rawH = artboard.height.coerceAtLeast(1f)
+        val maxDim = resolution.maxDim.toFloat()
+        val shrinkScale = if (outputPlan.legacyDefaults) 1f else 1f / outputPlan.shrink.coerceAtLeast(1)
+        val scale = min(1f, maxDim / max(rawW, rawH)) * shrinkScale
+        val w = evenFloor((rawW * scale).roundToInt().coerceAtLeast(128))
+        val h = evenFloor((rawH * scale).roundToInt().coerceAtLeast(128))
+        val safeFps = outputPlan.fps.coerceIn(12, 30)
+        val clampedDuration = outputPlan.spanMs.coerceIn(500L, 12_000L)
+        val baseFrames = if (outputPlan.legacyDefaults) {
+            ((clampedDuration / 1000f) * safeFps).roundToInt().coerceAtLeast(safeFps / 2)
+        } else {
+            outputPlan.frameCount.coerceAtLeast(1)
+        }
+        val totalFrames = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 2) {
+            baseFrames * 2 - 2
+        } else {
+            baseFrames
+        }
+        return VideoRenderPlan(
+            VideoSpec(w, h, safeFps, totalFrames),
+            outputPlan.startMs,
+            clampedDuration,
+            outputPlan.step,
+            outputPlan.legacyDefaults
+        )
+    }
+
+    fun computeSpec(
+        artboard: Artboard,
+        outputs: SceneOutputs,
+        sceneDurationMs: Long,
+        resolution: ExportResolution = ExportResolution.HD_720,
+        loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+        legacyDefaultFps: Int = 24
+    ): VideoSpec = plan(artboard, outputs, sceneDurationMs, resolution, loopMode, legacyDefaultFps).spec
+
     fun fileName(artboard: Artboard, resolution: ExportResolution = ExportResolution.HD_720): String {
         val slug = artboard.name.lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
@@ -68,20 +124,22 @@ object SceneVideoExporter {
         outputFile: File,
         artboard: Artboard,
         nodes: List<SceneNode>,
-        durationMs: Long,
+        sceneDurationMs: Long,
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
         htmlPreviews: Map<String, Bitmap> = emptyMap(),
+        outputs: SceneOutputs = SceneOutputs(),
         resolution: ExportResolution = ExportResolution.HD_720,
-        fps: Int = 24,
         loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
         onProgress: (Float) -> Unit = {}
     ): Result<File> = runCatching {
         if (outputFile.exists()) outputFile.delete()
         outputFile.parentFile?.mkdirs()
 
-        val spec = computeSpec(artboard, durationMs, resolution, fps, loopMode)
-        val clampedDuration = durationMs.coerceIn(500L, 12_000L)
+        val renderPlan = plan(artboard, outputs, sceneDurationMs, resolution, loopMode)
+        val spec = renderPlan.spec
+        val clampedDuration = renderPlan.spanMs
+        val startMs = renderPlan.startMs
         val bitRate = (spec.width * spec.height * (if (resolution == ExportResolution.FHD_1080) 5 else 4))
             .coerceIn(1_200_000, 8_000_000)
 
@@ -147,17 +205,27 @@ object SceneVideoExporter {
             }
 
             for (frameIdx in 0 until spec.totalFrames) {
-                val timeMs = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
+                val sampleIndex = if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
                     val period = max(1, baseFrames - 1)
                     val cycle = period * 2
                     val idxInCycle = frameIdx % cycle
-                    val mapped = if (idxInCycle <= period) idxInCycle else cycle - idxInCycle
-                    ((mapped.toFloat() / period.toFloat()) * clampedDuration).roundToInt().toLong()
-                } else if (spec.totalFrames <= 1) {
-                    0L
+                    if (idxInCycle <= period) idxInCycle else cycle - idxInCycle
                 } else {
-                    ((frameIdx.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
+                    frameIdx
                 }
+                val baseTimeMs = if (renderPlan.legacyDefaults) {
+                    if (loopMode == PlaybackLoopMode.BOOMERANG && baseFrames > 1) {
+                        val period = max(1, baseFrames - 1)
+                        ((sampleIndex.toFloat() / period.toFloat()) * clampedDuration).roundToInt().toLong()
+                    } else if (spec.totalFrames <= 1) {
+                        0L
+                    } else {
+                        ((frameIdx.toFloat() / (spec.totalFrames - 1).toFloat()) * clampedDuration).roundToInt().toLong()
+                    }
+                } else {
+                    (sampleIndex.toLong() * renderPlan.step * 1000.0 / spec.fps).roundToInt().toLong()
+                }
+                val timeMs = startMs + baseTimeMs
                 val bmp = ScenePngExporter.renderFrameBitmap(
                     artboard = artboard,
                     nodes = nodes,
