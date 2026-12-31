@@ -313,6 +313,8 @@ class SceneFrameDamageTracker(
     private var lastHeight = 1
     private var lastSignature: Any? = null
     private var lastNodes: List<SceneNode> = emptyList()
+    private var lastSceneNonce: Int? = null
+    private var lastElementNonces: Map<String, Int> = emptyMap()
     private var lastBounded = true
 
     fun compute(
@@ -322,22 +324,33 @@ class SceneFrameDamageTracker(
         nodes: List<SceneNode>,
         bounded: Boolean = true,
         screenPadding: Float = 0f,
-        worldToScreen: (Float, Float) -> Pair<Float, Float>
+        worldToScreen: (Float, Float) -> Pair<Float, Float>,
+        /** Scene nonce: a change with no visible node diff marks the whole target dirty. */
+        sceneNonce: Int? = null,
+        /** Element nonces: a changed nonce marks that element dirty even when its fields match. */
+        elementNonces: Map<String, Int> = emptyMap()
     ): List<DirtyRect> {
         val w = max(1, width)
         val h = max(1, height)
 
         frame.beginFrame(w, h)
         val sameOrder = nodes.size == lastNodes.size && nodes.indices.all { nodes[it].id == lastNodes[it].id }
+        // Any scene update can affect content outside the node boxes (tokens,
+        // artboard background, chrome), so it always marks the full target.
+        val sceneChanged = sceneNonce != null && lastSceneNonce != null &&
+            sceneNonce != lastSceneNonce
         val full = !hasFrame || w != lastWidth || h != lastHeight || !bounded ||
-            signature != lastSignature || !sameOrder
+            signature != lastSignature || !sameOrder || sceneChanged
         if (full) {
             frame.markFull()
         } else {
             for (i in nodes.indices) {
                 val old = lastNodes[i]
                 val cur = nodes[i]
-                if (old == cur) continue
+                val oldElementNonce = lastElementNonces[old.id]
+                val curElementNonce = elementNonces[cur.id]
+                val elementChanged = oldElementNonce != curElementNonce
+                if (old == cur && !elementChanged) continue
                 if (!isBounded(old) || !isBounded(cur)) {
                     frame.markFull()
                     break
@@ -352,6 +365,8 @@ class SceneFrameDamageTracker(
         lastHeight = h
         lastSignature = signature
         lastNodes = nodes
+        lastSceneNonce = sceneNonce ?: lastSceneNonce
+        lastElementNonces = elementNonces
         lastBounded = bounded
         return damage
     }

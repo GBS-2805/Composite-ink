@@ -2,6 +2,9 @@ package com.example.inkstudio
 
 import com.example.inkstudio.engine.DirtyRect
 import com.example.inkstudio.engine.RenderDirtyRegion
+import com.example.inkstudio.engine.SceneFrameDamageTracker
+import com.example.inkstudio.model.NodeType
+import com.example.inkstudio.model.SceneNode
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -94,6 +97,41 @@ class RenderDirtyRegionTest {
         val merged = tracking.commit()
         assertEquals(40, merged.size)
         assertEquals(40 * 16, merged.sumOf { it.width * it.height })
+    }
+
+    @Test
+    fun damageTrackerUsesSceneNonceAndElementNonce() {
+        val node = SceneNode(
+            id = "n",
+            name = "N",
+            type = NodeType.RECT,
+            x = 10f, y = 10f, width = 20f, height = 20f
+        )
+        val nodes = listOf(node)
+        val tracker = SceneFrameDamageTracker()
+        fun compute(sceneNonce: Int, elementNonce: Int): List<DirtyRect> = tracker.compute(
+            width = 100,
+            height = 100,
+            signature = "scene",
+            nodes = nodes,
+            bounded = true,
+            screenPadding = 0f,
+            worldToScreen = { x, y -> x to y },
+            sceneNonce = sceneNonce,
+            elementNonces = mapOf("n" to elementNonce)
+        )
+
+        assertEquals(listOf(DirtyRect(0, 0, 100, 100)), compute(1, 1))
+        assertTrue(compute(1, 1).isEmpty())
+
+        // A scene update marks the whole canvas, even when an element also changed.
+        assertEquals(listOf(DirtyRect(0, 0, 100, 100)), compute(2, 2))
+
+        // An in-place element change without a scene update marks that node's box.
+        val elementDamage = compute(2, 3)
+        assertTrue(elementDamage.isNotEmpty())
+        assertFalse(elementDamage.any { it.width >= 100 && it.height >= 100 })
+        assertTrue(elementDamage.any { it.x <= 10 && it.right >= 30 && it.y <= 10 && it.bottom >= 30 })
     }
 
     @Test

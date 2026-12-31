@@ -46,14 +46,42 @@ class NodePaintWiringTest {
         imageKey: Any? = null,
         clipKey: Any? = null,
         childKey: Any? = null,
-        cameraEpoch: Int = 0
+        cameraEpoch: Int = 0,
+        evalModified: Boolean = true,
+        sceneNonce: Int = 0,
+        elementNonce: Int = 0
     ) = update(
-        NodePaintInput(node, eval, imageKey = imageKey, clipKey = clipKey, childKey = childKey, cameraEpoch = cameraEpoch),
+        NodePaintInput(
+            node, eval, imageKey = imageKey, clipKey = clipKey, childKey = childKey,
+            cameraEpoch = cameraEpoch, evalModified = evalModified,
+            sceneNonce = sceneNonce, elementNonce = elementNonce
+        ),
         buildPath = { "path:${node.width}x${node.height}" },
         buildBrush = { "brush:${node.fill.solidHex}" },
         buildTransform = { "t:${eval.x},${eval.y},${eval.rotation},${eval.scaleX},${eval.scaleY}" },
         buildClip = { node.clip?.toString() ?: "clip" }
     )
+
+    @Test
+    fun evalModifiedFalseSkipsEvalDiffAndNoncesRebuildThePaintCache() {
+        val paint = state()
+        val first = paint.step()
+
+        // The frame guard says the evaluated transform did not move, so a
+        // different eval value does not refresh the paint cache.
+        val quiet = paint.step(eval = baseEval.copy(x = 88f), evalModified = false)
+        assertEquals(PaintUpdateFlag.NONE, quiet.flags)
+        assertSame(first.transform, quiet.transform)
+        assertEquals(1, paint.stats().transformBuilds)
+
+        // An element nonce or scene nonce change is a real cache miss.
+        val element = paint.step(sceneNonce = 7, elementNonce = 2)
+        assertEquals(PaintUpdateFlag.ALL, element.flags)
+        assertEquals(2, paint.stats().transformBuilds)
+        val scene = paint.step(sceneNonce = 8, elementNonce = 2)
+        assertEquals(PaintUpdateFlag.ALL, scene.flags)
+        assertEquals(3, paint.stats().transformBuilds)
+    }
 
     @Test
     fun unchangedNodeReusesPathBrushAndTransformAfterFirstFrame() {
