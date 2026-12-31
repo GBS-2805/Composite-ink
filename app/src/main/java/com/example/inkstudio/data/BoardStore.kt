@@ -128,14 +128,10 @@ object BoardStore {
         nodes: List<com.example.inkstudio.model.SceneNode>
     ): JsonObject {
         if (nodes.none { it.extraFields.isNotEmpty() }) return project
-        val array = project["nodes"] as? kotlinx.serialization.json.JsonArray ?: return project
-        val merged = kotlinx.serialization.json.JsonArray(array.mapIndexed { index, element ->
-            val extra = nodes.getOrNull(index)?.extraFields.orEmpty()
-            if (extra.isEmpty()) return@mapIndexed element
-            val nodeObj = element.jsonObject
-            JsonObject(nodeObj + extra.filterKeys { it !in nodeObj && it !in nodeKnownKeys })
-        })
-        return JsonObject(project + ("nodes" to merged))
+        val merged = UnknownJson.mergeExtrasByIndex(
+            project.toString(), "nodes", nodeKnownKeys, nodes.map { it.extraFields }
+        )
+        return json.parseToJsonElement(merged).jsonObject
     }
 
     fun decodeBoard(raw: String): BoardFile? {
@@ -148,9 +144,7 @@ object BoardStore {
         val extras = obj.filterKeys { it !in boardKnownKeys }
         val projectObj = obj["project"] as? JsonObject
         val projectExtras = projectObj?.filterKeys { it !in projectKnownKeys }.orEmpty()
-        val nodeExtras = (projectObj?.get("nodes") as? kotlinx.serialization.json.JsonArray)?.map { element ->
-            element.jsonObject.filterKeys { it !in nodeKnownKeys }
-        }.orEmpty()
+        val nodeExtras = projectObj?.let { UnknownJson.extrasByIndex(it.toString(), "nodes", nodeKnownKeys) }.orEmpty()
         val decoded = runCatching { json.decodeFromJsonElement(BoardFile.serializer(), obj) }.getOrNull()
             ?: return null
         val nodes = decoded.project.nodes.mapIndexed { index, node ->

@@ -2,6 +2,7 @@ package com.example.inkstudio.data
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -43,5 +44,37 @@ object UnknownJson {
             }
         }
         return merged.toString()
+    }
+
+    /** Unknown fields of each object in [arrayKey], in array order. Malformed JSON returns an empty list. */
+    fun extrasByIndex(
+        raw: String,
+        arrayKey: String,
+        knownKeys: Set<String>
+    ): List<Map<String, JsonElement>> = runCatching {
+        val root = json.parseToJsonElement(raw).jsonObject
+        val array = root[arrayKey] as? JsonArray ?: return emptyList()
+        array.map { element -> element.jsonObject.filterKeys { it !in knownKeys } }
+    }.getOrDefault(emptyList())
+
+    /** Writes unknown fields back into each object in [arrayKey], keeping known keys as encoded. */
+    fun mergeExtrasByIndex(
+        raw: String,
+        arrayKey: String,
+        knownKeys: Set<String>,
+        extrasByIndex: List<Map<String, JsonElement>>
+    ): String {
+        if (extrasByIndex.all { it.isEmpty() }) return raw
+        return runCatching {
+            val root = json.parseToJsonElement(raw).jsonObject
+            val array = root[arrayKey] as? JsonArray ?: return raw
+            val merged = JsonArray(array.mapIndexed { index, element ->
+                val extra = extrasByIndex.getOrNull(index).orEmpty()
+                if (extra.isEmpty()) return@mapIndexed element
+                val obj = element.jsonObject
+                JsonObject(obj + extra.filterKeys { it !in obj && it !in knownKeys })
+            })
+            JsonObject(root + (arrayKey to merged)).toString()
+        }.getOrDefault(raw)
     }
 }

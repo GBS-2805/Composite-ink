@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Job 89: unknown fields of each object survive project and board round trips. */
@@ -64,6 +65,12 @@ class ProjectObjectFieldsTest {
         assertEquals(4, encodedFirst["futureNodeField"]!!.jsonObject["version"]!!.jsonPrimitive.content.toInt())
         // Known fields are still written by the class.
         assertEquals("One", encodedFirst["name"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun malformedNodeEntryDoesNotThrowAndReturnsNull() {
+        val raw = "{\"id\":\"b\",\"name\":\"B\",\"savedAt\":1,\"project\":{\"nodes\":[42],\"artboards\":[],\"activeArtboardId\":\"\"}}"
+        assertNull(BoardStore.decodeBoard(raw))
     }
 
     @Test
