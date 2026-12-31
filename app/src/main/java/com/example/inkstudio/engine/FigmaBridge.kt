@@ -451,7 +451,20 @@ object FigmaBridge {
             return "nonzero"
         }
 
+        fun rawSourceProps(el: org.w3c.dom.Element): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            out["tag"] = el.tagName.lowercase()
+            val attrs = el.attributes
+            for (i in 0 until attrs.length) {
+                val attr = attrs.item(i) as? org.w3c.dom.Attr ?: continue
+                out[attr.name] = attr.value
+            }
+            return out
+        }
         fun pushNode(n: SceneNode) { nodes.add(n); seq++ }
+        fun pushNodeWithProps(el: org.w3c.dom.Element, n: SceneNode) {
+            pushNode(n.copy(sourceProps = rawSourceProps(el)))
+        }
         fun svgPathDToSubpaths(d: String): List<Pair<MutableList<PathAnchor>, Boolean>> {
             val subpaths = mutableListOf<Pair<MutableList<PathAnchor>, Boolean>>()
             val anchors = mutableListOf<PathAnchor>()
@@ -732,7 +745,7 @@ object FigmaBridge {
                     val extras = subpaths.filterIndexed { idx, _ -> idx != mainIdx }.map { local(it.second) }
                     val hasFill = fillV != "transparent"
                     val anyClosed = subpaths.any { it.first }
-                    pushNode(SceneNode(
+                    pushNodeWithProps(el, SceneNode(
                         id = VectorMath.uid("svg"),
                         name = baseName ?: "Vector Path ${seq + 1}",
                         type = NodeType.PATH,
@@ -761,7 +774,7 @@ object FigmaBridge {
                         val ax = Math.abs(elM.a); val ay = Math.abs(elM.d)
                         val x0 = if (elM.a < 0) p.first - ax * rw else p.first
                         val y0 = if (elM.d < 0) p.second - ay * rh else p.second
-                        pushNode(SceneNode(
+                        pushNodeWithProps(el, SceneNode(
                             id = VectorMath.uid("svg"),
                             name = name,
                             type = NodeType.RECT,
@@ -790,7 +803,7 @@ object FigmaBridge {
                         val x0 = minX; val y0 = minY
                         val w = maxOf(12f, maxX - minX); val h = maxOf(12f, maxY - minY)
                         val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
-                        pushNode(SceneNode(
+                        pushNodeWithProps(el, SceneNode(
                             id = VectorMath.uid("svg"),
                             name = name,
                             type = NodeType.PATH,
@@ -815,7 +828,7 @@ object FigmaBridge {
                     val name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Ellipse ${seq + 1}"
                     if (axisAligned(elM)) {
                         val p = matPt(elM, cxx, cyy)
-                        pushNode(SceneNode(
+                        pushNodeWithProps(el, SceneNode(
                             id = VectorMath.uid("svg"),
                             name = name,
                             type = NodeType.ELLIPSE,
@@ -846,7 +859,7 @@ object FigmaBridge {
                         val x0 = minX; val y0 = minY
                         val w = maxOf(12f, maxX - minX); val h = maxOf(12f, maxY - minY)
                         val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
-                        pushNode(SceneNode(
+                        pushNodeWithProps(el, SceneNode(
                             id = VectorMath.uid("svg"),
                             name = name,
                             type = NodeType.PATH,
@@ -868,7 +881,7 @@ object FigmaBridge {
                     val y2 = el.getAttribute("y2").toFloatOrNull() ?: 0f
                     val p1 = matPt(elM, x1, y1)
                     val p2 = matPt(elM, x2, y2)
-                    pushNode(SceneNode(
+                    pushNodeWithProps(el, SceneNode(
                         id = VectorMath.uid("svg"),
                         name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Line ${seq + 1}",
                         type = NodeType.LINE,
@@ -898,7 +911,7 @@ object FigmaBridge {
                         val x0 = minX; val y0 = minY
                         val w = maxOf(8f, maxX - minX); val h = maxOf(8f, maxY - minY)
                         val newAnchors = anchors.map { a -> a.copy(x = a.x - x0, y = a.y - y0, inX = a.inX - x0, inY = a.inY - y0, outX = a.outX - x0, outY = a.outY - y0) }
-                        pushNode(SceneNode(
+                        pushNodeWithProps(el, SceneNode(
                             id = VectorMath.uid("svg"),
                             name = el.getAttribute("id").takeIf { it.isNotBlank() } ?: "SVG Shape ${seq + 1}",
                             type = NodeType.PATH,
@@ -920,7 +933,7 @@ object FigmaBridge {
                     val fs = maxOf(4f, fontSize)
                     val content = el.textContent?.trim()?.ifBlank { "SVG Text" } ?: "SVG Text"
                     val p = matPt(elM, x, y)
-                    pushNode(SceneNode(
+                    pushNodeWithProps(el, SceneNode(
                         id = VectorMath.uid("svg"),
                         name = content.take(20).ifBlank { "SVG Text ${seq + 1}" },
                         type = NodeType.TEXT,

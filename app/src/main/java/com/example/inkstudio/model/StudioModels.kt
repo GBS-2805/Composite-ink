@@ -472,6 +472,8 @@ data class SceneNode(
     val linkTrigger: PrototypeTrigger = PrototypeTrigger.TAP,
     /** Delay in milliseconds before firing when linkTrigger is AUTO_DELAY. */
     val linkDelayMs: Long = 1200L,
+    /** Raw properties from the imported source object (for SVG: tag and attributes). */
+    val sourceProps: Map<String, String> = emptyMap(),
     /** Unknown fields kept from a newer project file for this object; written back on save. */
     @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )
