@@ -679,6 +679,7 @@ data class EditorSnapshot(
     val stories: List<TextStory> = emptyList(),
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
+    val groupStyles: List<GroupStyle> = emptyList(),
     val layerStates: List<LayerState> = emptyList()
 )
 
@@ -708,7 +709,13 @@ data class ParagraphStyle(
     val align: String = "left",
     val colorHex: String? = null,
     val spaceBefore: Float = 0f,
-    val spaceAfter: Float = 0f
+    val spaceAfter: Float = 0f,
+    /** Based-on parent; null = a root style. */
+    val basedOnId: String? = null,
+    /** Next Style in a chain; null = no next style. */
+    val nextStyleId: String? = null,
+    /** Fields that this style overrides from [basedOnId]. */
+    val overrides: Set<String> = emptySet()
 )
 
 /** A named visibility and effect combination for layers. */
@@ -732,6 +739,16 @@ data class LayerQuery(
 
 enum class LayerQueryScope { DOCUMENT, SELECTION, ARTBOARD }
 
+/** A named group style that applies paragraph and character styles together. */
+@Serializable
+data class GroupStyle(
+    val id: String,
+    val name: String,
+    val basedOnId: String? = null,
+    val paragraphStyleIds: List<String> = emptyList(),
+    val characterStyleIds: List<String> = emptyList()
+)
+
 /** Phase G3: a named character style: font, weight, size, tracking, case and colour. */
 @Serializable
 data class CharacterStyle(
@@ -742,7 +759,9 @@ data class CharacterStyle(
     val fontSize: Float = 20f,
     val letterSpacingEm: Float = 0f,
     val textTransform: String = "none",
-    val colorHex: String? = null
+    val colorHex: String? = null,
+    val basedOnId: String? = null,
+    val overrides: Set<String> = emptySet()
 )
 
 /**
