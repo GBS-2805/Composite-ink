@@ -3,7 +3,6 @@ package com.example.inkstudio.data
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,7 +21,9 @@ object TypedSceneStream {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun encode(file: BoardFile): String {
-        val root = json.parseToJsonElement(BoardStore.encodeBoard(file)).jsonObject
+        // Compact root: no giant string then re-parse; the old path copied the
+        // whole board through JSON text twice on every save.
+        val root = BoardStore.encodeBoardCompact(file)
         val project = root["project"]?.jsonObject ?: return ""
         val meta = buildJsonObject {
             root.forEach { (key, value) -> if (key != "project") put(key, value) }
@@ -47,15 +48,22 @@ object TypedSceneStream {
 
     fun decode(raw: String): BoardFile? {
         if (!raw.startsWith("$MAGIC ")) return null
-        val lines = raw.lineSequence().filter { it.isNotEmpty() }.toList()
-        if (lines.size < 5) return null
-        val header = lines[0].split(' ')
+        // Parse line by line and keep parsed objects only. The old path collected
+        // every line, built one merged JSON tree and stringified it again: three
+        // copies of a 7 MB board caused an OutOfMemoryError at startup.
+        val lines = raw.lineSequence().filter { it.isNotEmpty() }.iterator()
+        if (!lines.hasNext()) return null
+        val header = lines.next().split(' ')
         if (header.size != 2 || header[0] != MAGIC || header[1].toIntOrNull() != STREAM_VERSION) return null
         var name = ""
         var version = -1
         var frames = -1
-        val records = LinkedHashMap<String, MutableList<String>>()
-        for (line in lines.drop(1)) {
+        var boardObj: JsonObject? = null
+        var projectObj: JsonObject? = null
+        val nodeList = ArrayList<JsonObject>()
+        var nodeCount = 0
+        while (lines.hasNext()) {
+            val line = lines.next()
             val tab = line.indexOf('\t')
             if (tab <= 0) return null
             val key = line.substring(0, tab)
@@ -66,30 +74,29 @@ object TypedSceneStream {
                 }.getOrNull() ?: return null
                 "version" -> version = value.toIntOrNull() ?: return null
                 "frames" -> frames = value.toIntOrNull() ?: return null
+                "@board" -> {
+                    if (boardObj != null) return null
+                    boardObj = runCatching { json.parseToJsonElement(value).jsonObject }.getOrNull() ?: return null
+                }
+                "@project" -> {
+                    if (projectObj != null) return null
+                    projectObj = runCatching { json.parseToJsonElement(value).jsonObject }.getOrNull() ?: return null
+                }
+                "@node" -> {
+                    val node = runCatching { json.parseToJsonElement(value).jsonObject }.getOrNull() ?: return null
+                    nodeCount++
+                    if (frames in 0 until nodeCount) return null
+                    nodeList.add(node)
+                }
                 else -> {
                     if (!key.startsWith("@")) return null
-                    records.getOrPut(key.removePrefix("@")) { ArrayList() }.add(value)
                 }
             }
         }
         if (version < 0 || frames < 0 || name.isEmpty()) return null
-        val boardJson = records["board"]?.singleOrNull() ?: return null
-        val projectJson = records["project"]?.singleOrNull() ?: return null
-        val nodeLines = records["node"].orEmpty()
-        if (nodeLines.size != frames) return null
-        val meta = runCatching { json.parseToJsonElement(boardJson).jsonObject }.getOrNull() ?: return null
-        val base = runCatching { json.parseToJsonElement(projectJson).jsonObject }.getOrNull() ?: return null
-        val nodes = runCatching {
-            buildJsonArray { nodeLines.forEach { add(json.parseToJsonElement(it)) } }
-        }.getOrNull() ?: return null
-        val project = buildJsonObject {
-            base.forEach { (key, value) -> put(key, value) }
-            put("nodes", nodes)
-        }
-        val root = buildJsonObject {
-            meta.forEach { (key, value) -> put(key, value) }
-            put("project", project)
-        }
-        return BoardStore.decodeBoardJson(root.toString())
+        val board = boardObj ?: return null
+        val project = projectObj ?: return null
+        if (nodeList.size != frames) return null
+        return BoardStore.decodeBoardParts(board, project, JsonArray(nodeList))
     }
 }

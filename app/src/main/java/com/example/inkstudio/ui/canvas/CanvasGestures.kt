@@ -105,54 +105,40 @@ object CanvasViewportMath {
     /** Screen space kept under the frame: the hint chip, the Add/Tools row and the bottom bar. */
     const val DEVICE_BOTTOM_ROOM = 250f
 
+    /**
+     * Fits the active page in the measured canvas box. The top and bottom chrome
+     * sit inside the canvas, so one band is reserved for them: below the switcher
+     * pill row ([DEVICE_BAND_TOP]) and above the hint chip, Add/Tools row and
+     * bottom bar ([DEVICE_BOTTOM_ROOM]). All numbers are canvas-local dp.
+     */
     fun fitBoard(canvasWidth: Float, canvasHeight: Float, artboard: Artboard): CanvasViewport {
         val vw = max(1f, canvasWidth)
-        val vh = canvasHeight - 120f
+        val band = max(1f, canvasHeight - DEVICE_BOTTOM_ROOM - DEVICE_BAND_TOP)
         // Fit the whole device (bezel, buttons, laptop deck), not just the screen.
         val frame = DeviceFrames.forArtboard(artboard.device, artboard.deviceFinish)
         val m = frame?.let { DeviceFrames.margins(it) }
         val frameW = artboard.width + (m?.left ?: 0f) + (m?.right ?: 0f)
         val frameH = artboard.height + (m?.top ?: 0f) + (m?.bottom ?: 0f)
-        if (m != null) {
-            // A device mockup fits whole inside one band: below the switcher pill row and
-            // above the hint chip and bottom tools, so the frame never hides behind them.
-            val band = max(1f, canvasHeight - DEVICE_BOTTOM_ROOM - DEVICE_BAND_TOP)
-            val zoom = VectorMath.clamp(
-                min(
-                    (vw - 24f) / max(1f, frameW),
-                    band / max(1f, frameH)
-                ),
-                0.15f,
-                2.2f
-            )
-            // Centre the frame in the band; the 57dp SiteChrome row sits above the canvas.
-            val outerTop = DEVICE_BAND_TOP + (band - zoom * frameH) / 2f
-            val panY = outerTop - (canvasHeight - 57f) / 2f + zoom * (artboard.height / 2f + m.top)
-            return CanvasViewport(
-                panX = -((m.right - m.left) / 2f) * zoom,
-                panY = panY,
-                zoom = zoom,
-                rotation = 0f
-            )
-        }
-        // Plain board: the 57dp SiteChrome row sits above the canvas, so the real canvas
-        // height is vh + 120 - 57. Leave 100dp above the frame (74dp header
-        // guard + 26dp artboard tag) and 80dp below it: usable height is
-        // vh - 117dp, and the fitted frame centre moves down by 10dp.
-        val fitHeight = max(1f, vh - 117f)
         // Low floor so wide laptop mockups still fit whole on a phone-width canvas.
-        val fitZoom = VectorMath.clamp(
+        val zoom = VectorMath.clamp(
             min(
                 (vw - 24f) / max(1f, frameW),
-                fitHeight / max(1f, frameH)
+                band / max(1f, frameH)
             ),
             0.15f,
             2.2f
         )
+        // Centre the artboard (and its frame, if any) inside the band.
+        val panY = if (m != null) {
+            val outerTop = DEVICE_BAND_TOP + (band - zoom * frameH) / 2f
+            outerTop - canvasHeight / 2f + zoom * (artboard.height / 2f + m.top)
+        } else {
+            DEVICE_BAND_TOP + band / 2f - canvasHeight / 2f
+        }
         return CanvasViewport(
-            panX = 0f,
-            panY = 41f,
-            zoom = fitZoom,
+            panX = if (m != null) -((m.right - m.left) / 2f) * zoom else 0f,
+            panY = panY,
+            zoom = zoom,
             rotation = 0f
         )
     }

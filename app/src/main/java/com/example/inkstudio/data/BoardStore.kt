@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -78,6 +79,11 @@ object BoardStore {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+    /** Compact encoding for the typed stream: default values are not written. */
+    private val compactJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
     private val boardKnownKeys: Set<String> by lazy {
         BoardFile.serializer().descriptor.elementNames.toSet()
     }
@@ -94,14 +100,19 @@ object BoardStore {
     fun decodeIndex(raw: String): BoardIndex? =
         runCatching { json.decodeFromString(BoardIndex.serializer(), raw) }.getOrNull()
 
-    fun encodeBoard(file: BoardFile): String {
+    fun encodeBoard(file: BoardFile): String = encodeBoardObject(file, json).toString()
+
+    /** Board JSON with defaults omitted, for the typed stream. */
+    internal fun encodeBoardCompact(file: BoardFile): JsonObject = encodeBoardObject(file, compactJson)
+
+    private fun encodeBoardObject(file: BoardFile, encoder: Json): JsonObject {
         // Channels that sit at the node defaults are not written to the file.
         val pruned = file.copy(
             project = file.project.copy(nodes = file.project.nodes.map { KeyframeChannels.pruneNode(it) })
         )
-        val root = json.encodeToJsonElement(BoardFile.serializer(), pruned).jsonObject
+        val root = encoder.encodeToJsonElement(BoardFile.serializer(), pruned).jsonObject
         val project = root["project"]?.jsonObject
-        val mergedRoot = buildJsonObject {
+        return buildJsonObject {
             for ((key, value) in root) {
                 if (key == "project" && project != null) {
                     val projectWithNodes = projectWithNodeExtras(project, pruned.project.nodes)
@@ -120,7 +131,6 @@ object BoardStore {
                 if (key !in boardKnownKeys && key !in root) put(key, value)
             }
         }
-        return mergedRoot.toString()
     }
 
     private fun projectWithNodeExtras(
@@ -128,10 +138,14 @@ object BoardStore {
         nodes: List<com.example.inkstudio.model.SceneNode>
     ): JsonObject {
         if (nodes.none { it.extraFields.isNotEmpty() }) return project
-        val merged = UnknownJson.mergeExtrasByIndex(
-            project.toString(), "nodes", nodeKnownKeys, nodes.map { it.extraFields }
-        )
-        return json.parseToJsonElement(merged).jsonObject
+        val array = project["nodes"] as? JsonArray ?: return project
+        val merged = JsonArray(array.mapIndexed { index, element ->
+            val extra = nodes.getOrNull(index)?.extraFields.orEmpty()
+            if (extra.isEmpty()) return@mapIndexed element
+            val obj = element.jsonObject
+            JsonObject(obj + extra.filterKeys { it !in obj && it !in nodeKnownKeys })
+        })
+        return JsonObject(project + ("nodes" to merged))
     }
 
     fun decodeBoard(raw: String): BoardFile? {
@@ -140,20 +154,44 @@ object BoardStore {
     }
 
     internal fun decodeBoardJson(raw: String): BoardFile? {
-        val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return null
-        val extras = obj.filterKeys { it !in boardKnownKeys }
-        val projectObj = obj["project"] as? JsonObject
-        val projectExtras = projectObj?.filterKeys { it !in projectKnownKeys }.orEmpty()
-        val nodeExtras = projectObj?.let { UnknownJson.extrasByIndex(it.toString(), "nodes", nodeKnownKeys) }.orEmpty()
-        val decoded = runCatching { json.decodeFromJsonElement(BoardFile.serializer(), obj) }.getOrNull()
-            ?: return null
-        val nodes = decoded.project.nodes.mapIndexed { index, node ->
-            val extra = nodeExtras.getOrNull(index).orEmpty()
-            if (extra.isEmpty()) node else node.copy(extraFields = extra)
+        val root = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return null
+        val projectObj = root["project"] as? JsonObject ?: return null
+        val nodes = projectObj["nodes"] as? JsonArray ?: return null
+        return decodeBoardParts(root, projectObj, nodes)
+    }
+
+    /**
+     * Builds a board from already parsed JSON objects. No full-size JSON string is
+     * made here: the old path copied the whole project three times and ran out of
+     * memory on large boards (1,628 nodes) at startup.
+     */
+    internal fun decodeBoardParts(
+        boardObj: JsonObject,
+        projectObj: JsonObject,
+        nodes: JsonArray
+    ): BoardFile? {
+        val boardExtras = UnknownJson.extrasOf(boardObj, boardKnownKeys)
+        val projectExtras = projectObj.filterKeys { it !in projectKnownKeys && it != "nodes" }
+        val nodeExtras = nodes.map { element ->
+            (element as? JsonObject)?.let { UnknownJson.extrasOf(it, nodeKnownKeys) }.orEmpty()
         }
+        val root = JsonObject(
+            boardObj + ("project" to JsonObject(projectObj + ("nodes" to nodes)))
+        )
+        val decoded = runCatching { json.decodeFromJsonElement(BoardFile.serializer(), root) }.getOrNull()
+            ?: return null
+        val nodesWithExtras = if (nodeExtras.any { it.isNotEmpty() }) {
+            decoded.project.nodes.mapIndexed { index, node ->
+                val extra = nodeExtras.getOrNull(index).orEmpty()
+                if (extra.isEmpty()) node else node.copy(extraFields = extra)
+            }
+        } else decoded.project.nodes
         val file = decoded.copy(
-            extraFields = extras,
-            project = decoded.project.copy(nodes = nodes, extraFields = projectExtras)
+            extraFields = boardExtras,
+            project = decoded.project.copy(
+                nodes = nodesWithExtras,
+                extraFields = projectExtras
+            )
         )
         return migrate(file).also { migrated ->
             // Precompute keyframe interpolation data and flat arrays once, when parsed.
@@ -193,16 +231,20 @@ object BoardStore {
             val ordered = available.ifEmpty { existing.boards }
             // Prefer the active board, then any other board whose file reads cleanly.
             // A 0 byte or half-written file is skipped, never opened as an empty board.
+            // Each file is decoded at most once: the old path read the active board twice.
+            val decoded = HashMap<String, BoardFile?>()
+            fun readOnce(id: String): BoardFile? = decoded.getOrPut(id) { readBoard(context, id) }
             val preferred = ordered.firstOrNull { it.id == existing.activeId }
             val readOrder = listOfNotNull(preferred) + ordered.filter { it.id != preferred?.id }
             var file: BoardFile? = null
             for (meta in readOrder) {
-                file = readBoard(context, meta.id)
+                file = readOnce(meta.id)
                 if (file != null) break
             }
             if (file != null) {
-                val readableIds = available.filter { meta -> readBoard(context, meta.id) != null }.map { it.id }
-                val cleanBoards = existing.boards.filter { it.id in readableIds }
+                val cleanBoards = existing.boards.filter { meta ->
+                    meta.id == file.id || (meta in available && readOnce(meta.id) != null)
+                }
                 val cleanIndex = existing.copy(
                     boards = cleanBoards,
                     activeId = file.id
@@ -304,10 +346,19 @@ object BoardStore {
         val stream = TypedSceneStream.encode(file)
         if (stream.isEmpty()) return false
         // Keep the previous complete file as a backup before the typed stream replaces it.
+        // A rename is free; copying a multi-megabyte file on every save was not.
+        val backup = File(dir, "${file.id}.json.bak")
         if (target.exists()) {
-            runCatching { target.copyTo(File(dir, "${file.id}.json.bak"), overwrite = true) }
+            runCatching {
+                if (backup.exists()) backup.delete()
+                if (!target.renameTo(backup)) target.copyTo(backup, overwrite = true)
+            }
         }
-        return writeAtomically(target, stream)
+        val ok = writeAtomically(target, stream)
+        if (!ok && backup.exists() && !target.exists()) {
+            runCatching { backup.renameTo(target) }
+        }
+        return ok
     }
 
     /**

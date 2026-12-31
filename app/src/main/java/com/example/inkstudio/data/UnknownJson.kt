@@ -46,6 +46,10 @@ object UnknownJson {
         return merged.toString()
     }
 
+    /** Unknown fields of one already parsed object. */
+    fun extrasOf(obj: JsonObject, knownKeys: Set<String>): Map<String, JsonElement> =
+        obj.filterKeys { it !in knownKeys }
+
     /** Unknown fields of each object in [arrayKey], in array order. Malformed JSON returns an empty list. */
     fun extrasByIndex(
         raw: String,

@@ -654,6 +654,7 @@ data class DesignTokens(
     val paperBgHex: String = "#EFECE4"
 )
 
+@Serializable
 data class CanvasViewport(
     val panX: Float = 0f,
     val panY: Float = 16f,

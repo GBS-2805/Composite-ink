@@ -3,6 +3,7 @@ package com.example.inkstudio
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.example.inkstudio.data.BoardStore
 import com.example.inkstudio.data.PageModel
 import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.model.Artboard
@@ -326,11 +327,13 @@ class PageG1Test {
         vm.undo()
         assertEquals(24f, vm.uiState.value.pages[0].marginLeft, 0.01f)
 
-        // Two pages: the fit now leaves room for the neighbour peeks, so zoom goes down.
+        // Two pages: the fit never zooms in past the single-page fit and still fits the page.
         vm.addPage()
         val multi = vm.uiState.value
         assertEquals(2, multi.pages.size)
-        assertTrue("multi-page fit zooms out for neighbours (${multi.viewport.zoom} vs $singleZoom)", multi.viewport.zoom < singleZoom)
+        assertTrue("multi-page fit does not zoom in (${multi.viewport.zoom} vs $singleZoom)", multi.viewport.zoom <= singleZoom + 0.0001f)
+        val band = multi.canvasHeightDp - com.example.inkstudio.ui.canvas.CanvasViewportMath.DEVICE_BOTTOM_ROOM - com.example.inkstudio.ui.canvas.CanvasViewportMath.DEVICE_BAND_TOP
+        assertTrue("page fits the band", multi.viewport.zoom * multi.artboard.height <= band + 0.01f)
 
         // Arrows and swipe call the same functions. Select a layer first: a page change clears it.
         vm.previousPage()
@@ -366,12 +369,14 @@ class PageG1Test {
         vm.updatePageMargins(vm.uiState.value.activeArtboardId, margin = 32f, bleed = 8f)
         val expected = vm.uiState.value.pages
         assertEquals(3, expected.size)
-        // Autosave runs 250 ms after the last change on the IO dispatcher.
+        // Autosave runs shortly after the last change on the IO dispatcher and writes
+        // the board file (the legacy project.json copy is no longer written each save).
         val deadline = System.currentTimeMillis() + 15_000
         var saved: ProjectStoreSnapshot? = null
         while (System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
-            val snap = ProjectStore.load(app)
+            val activeId = BoardStore.readIndex(app)?.activeId
+            val snap = activeId?.let { BoardStore.loadBoard(app, it) }?.project
             if (snap != null && snap.pages.size == 3) { saved = ProjectStoreSnapshot(snap.pages); break }
             Thread.sleep(30)
         }
