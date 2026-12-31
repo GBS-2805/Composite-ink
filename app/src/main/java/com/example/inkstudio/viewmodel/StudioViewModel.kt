@@ -184,6 +184,7 @@ data class StudioUiState(
     /** Phase G3: named paragraph and character styles of this board. */
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
+    val layerStates: List<com.example.inkstudio.model.LayerState> = emptyList(),
     /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
     val linkCandidate: FrameLinkCandidate? = null,
     /** Phase G7: preflight sheet. Open while a pending export has unresolved items. */
@@ -458,6 +459,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     stories = loaded.file.project.stories,
                     paragraphStyles = loaded.file.project.paragraphStyles,
                     characterStyles = loaded.file.project.characterStyles,
+                    layerStates = loaded.file.project.layerStates,
                     motion = loaded.file.project.motion.toState(),
                     outputs = loaded.file.project.outputs,
                     boards = loaded.index.boards,
@@ -554,6 +556,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         stories = state.stories,
         paragraphStyles = state.paragraphStyles,
         characterStyles = state.characterStyles,
+        layerStates = state.layerStates,
         outputs = state.outputs
     )
 
@@ -1638,7 +1641,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun editorSnapshotOf(s: StudioUiState): EditorSnapshot = EditorSnapshot(
         s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens,
-        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles
+        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles, s.layerStates
     )
 
     private fun historyResources(snap: EditorSnapshot): Map<String, String> = mapOf(
@@ -1664,6 +1667,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 stories = prev.stories,
                 paragraphStyles = prev.paragraphStyles,
                 characterStyles = prev.characterStyles,
+                layerStates = prev.layerStates,
                 linkCandidate = null,
                 canUndo = history.parentOfHead() != null,
                 canRedo = history.newestChild(step.id) != null,
@@ -2552,6 +2556,80 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         announce("Updated ${style.name}")
+    }
+
+    // ---------------- Layer states and rule-based queries ----------------
+
+    private fun layerStateUid(): String =
+        "ls_" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+
+    /** Saves current visibility and effects of the active board layers as a named state. */
+    fun saveLayerState(name: String? = null): com.example.inkstudio.model.LayerState? {
+        val s = _uiState.value
+        val boardNodes = s.nodes.filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+        if (boardNodes.isEmpty()) {
+            announce("Add layers before saving a layer state")
+            return null
+        }
+        val label = name?.takeIf { it.isNotBlank() }
+            ?: nextStyleName("State", s.layerStates.map { it.name })
+        val state = com.example.inkstudio.engine.LayerStateOps.capture(layerStateUid(), label, boardNodes)
+        pushSnapshot()
+        _uiState.update { it.copy(layerStates = it.layerStates + state) }
+        announce("Saved layer state ${state.name}")
+        return state
+    }
+
+    /** Applies a named layer state and keeps it undoable. */
+    fun applyLayerState(stateId: String) {
+        val s = _uiState.value
+        val state = s.layerStates.firstOrNull { it.id == stateId } ?: return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = com.example.inkstudio.engine.LayerStateOps.apply(state, st.nodes))
+        }
+        announce("Applied layer state ${state.name}")
+    }
+
+    fun deleteLayerState(stateId: String) {
+        val s = _uiState.value
+        if (s.layerStates.none { it.id == stateId }) return
+        pushSnapshot()
+        _uiState.update { st -> st.copy(layerStates = st.layerStates.filterNot { it.id == stateId }) }
+        announce("Deleted layer state")
+    }
+
+    /**
+     * Applies a rule-based query: matching layers are shown, non-matching
+     * layers inside the scope are hidden. Layers outside the scope stay as they are.
+     */
+    fun applyLayerQuery(
+        query: com.example.inkstudio.model.LayerQuery,
+        scope: com.example.inkstudio.model.LayerQueryScope = com.example.inkstudio.model.LayerQueryScope.DOCUMENT
+    ): Int {
+        val s = _uiState.value
+        val scopedIds: Set<String> = when (scope) {
+            com.example.inkstudio.model.LayerQueryScope.DOCUMENT -> s.nodes.map { it.id }.toSet()
+            com.example.inkstudio.model.LayerQueryScope.SELECTION -> s.selectedIds.toSet()
+            com.example.inkstudio.model.LayerQueryScope.ARTBOARD -> s.nodes.filter {
+                it.artboardId == s.activeArtboardId || it.artboardId.isBlank()
+            }.map { it.id }.toSet()
+        }
+        val matched = com.example.inkstudio.engine.LayerStateOps.query(
+            query, s.nodes, scope, s.selectedIds, s.activeArtboardId
+        ).map { it.id }.toSet()
+        if (matched.isEmpty() && query != com.example.inkstudio.model.LayerQuery()) {
+            announce("No layers match the query")
+            return 0
+        }
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                if (n.id !in scopedIds) n else n.copy(visible = n.id in matched)
+            })
+        }
+        announce("Query matched ${matched.size} layer(s)")
+        return matched.size
     }
 
     // ---------------- Phase G4: text wrap around shapes ----------------
@@ -3920,7 +3998,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         layerDragBase = null
         val cur = _uiState.value
         if (cur.nodes == base) return
-        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles)
+        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles, cur.layerStates)
         if (history.head()?.snapshot != baseSnap) history.append(baseSnap, historyResources(baseSnap))
         val topFirst = cur.nodes
             .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
