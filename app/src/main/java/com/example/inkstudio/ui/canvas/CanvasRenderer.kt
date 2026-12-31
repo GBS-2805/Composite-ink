@@ -47,6 +47,10 @@ import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.NodePaintInput
 import com.example.inkstudio.engine.NodePaintState
 import com.example.inkstudio.engine.NodePaintStats
+import com.example.inkstudio.engine.StyleDrawList
+import com.example.inkstudio.engine.StyleKey
+import com.example.inkstudio.engine.StyleKind
+import com.example.inkstudio.engine.StyleShapeSpec
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.LayoutGridType
@@ -83,6 +87,13 @@ private data class NodePaths(
     val shapeClosed: Boolean,
     val htmlClipPath: Path?,
     val textClipPath: Path?
+)
+
+/** Paths owned by the node's fill and stroke styles for this frame. */
+private data class NodeStylePaths(
+    val fill: Path?,
+    val stroke: Path?,
+    val closed: Boolean
 )
 
 private data class NodeBrushes(
@@ -122,6 +133,17 @@ object CanvasRenderer {
             eldest: MutableMap.MutableEntry<String, NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder>>?
         ): Boolean = size > MAX_PAINT_CACHE
     }
+    private val styleCache = object : LinkedHashMap<String, StyleDrawList<Path>>(64, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, StyleDrawList<Path>>?
+        ): Boolean {
+            if (size > MAX_PAINT_CACHE && eldest != null) {
+                synchronized(paintLock) { paintCache.remove(eldest.key) }
+            }
+            return size > MAX_PAINT_CACHE
+        }
+    }
+    private val styleLock = Any()
     private val paintLock = Any()
     private var cameraKey: List<Float>? = null
     private var cameraRevision: Int = 0
@@ -139,25 +161,186 @@ object CanvasRenderer {
     private fun paintStateOf(key: String): NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder> =
         synchronized(paintLock) { paintCache.getOrPut(key) { NodePaintState() } }
 
+    private fun styleListOf(key: String): StyleDrawList<Path> = synchronized(styleLock) {
+        styleCache.getOrPut(key) {
+            StyleDrawList(
+                createPath = { Path() },
+                clearPath = { path -> path.reset() },
+                appendPath = { into, shape -> into.addPath(shape) }
+            )
+        }
+    }
+
     /** Drops every cached node paint (used by tests and when a scene is reloaded). */
     fun clearPaintCache() {
         synchronized(paintLock) { paintCache.clear() }
+        synchronized(styleLock) { styleCache.clear() }
     }
 
     /** Build counters for one node id, or null when it is not cached. */
     fun paintCacheStats(key: String): NodePaintStats? = synchronized(paintLock) { paintCache[key]?.stats() }
 
-    private fun buildNodePaths(
+    private fun buildRectPath(node: SceneNode, w: Float, h: Float): Path =
+        VectorMath.buildComposePath(
+            CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
+            closed = true,
+            cornerRadius = 0f
+        )
+
+    private fun buildOvalPath(w: Float, h: Float): Path =
+        Path().apply { addOval(Rect(0f, 0f, w, h)) }
+
+    private fun buildLinePath(w: Float, h: Float): Path =
+        Path().apply {
+            moveTo(0f, h / 2f)
+            lineTo(w, h / 2f)
+        }
+
+    private fun shapeClosedOf(
         node: SceneNode,
         eval: MotionEngine.EvaluatedTransform,
         w: Float,
         h: Float
+    ): Boolean = if (!eval.anchors.isNullOrEmpty()) {
+        node.closed
+    } else {
+        VectorMath.nodeToAnchors(node.copy(width = w, height = h)).second
+    }
+
+    private fun buildShapePath(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        w: Float,
+        h: Float,
+        closed: Boolean
+    ): Path {
+        val anchors = if (!eval.anchors.isNullOrEmpty()) eval.anchors
+        else VectorMath.nodeToAnchors(node.copy(width = w, height = h)).first
+        val cornerRadii = CornerMath.radiiOf(node)
+        val shapedAnchors: List<PathAnchor> =
+            if (closed && anchors.size >= 3 && cornerRadii.any) {
+                CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
+            } else anchors
+        val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
+        if (!node.extraContours.isNullOrEmpty()) {
+            for (contour in node.extraContours) {
+                if (contour.size >= 2) {
+                    path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
+                }
+            }
+            if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
+        }
+        return path
+    }
+
+    /**
+     * Feeds the node's fill and stroke styles to its style draw list. Each style
+     * owns its path; [StyleDrawList.render] rebuilds a shape path only when its
+     * geometry or style transform changed, and writes a style path only while
+     * its flag is set.
+     */
+    private fun updateStyledPaths(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        w: Float,
+        h: Float
+    ): NodeStylePaths {
+        val styleList = styleListOf(node.id)
+        if (!node.htmlBlockId.isNullOrBlank()) {
+            synchronized(styleList) { styleList.setFrame(emptyList()) }
+            return NodeStylePaths(null, null, node.closed)
+        }
+        val fillKey = StyleKey(StyleKind.FILL, node.id)
+        val strokeKey = StyleKey(StyleKind.STROKE, node.id)
+        val solidColor = parseHexColor(node.fill.solidHex, StudioColors.PrimaryOrange)
+        val strokeColor = parseHexColor(node.strokeHex, Color.Transparent)
+        val specs = ArrayList<StyleShapeSpec>(2)
+        val paints = HashMap<StyleKey, Any?>()
+        val fillPaint = listOf(node.fill, eval.opacity)
+        val strokePaint = listOf(
+            node.fill, node.strokeHex, node.strokeWidth, node.strokeCap, node.strokeJoin,
+            node.dashOn, node.dashOff, node.strokeAlign, eval.opacity
+        )
+        var closed = node.closed
+        when (node.type) {
+            NodeType.RECT -> {
+                val geometry = listOf("rect", w, h, node.cornerRadius, node.cornerRadii, node.cornerMode)
+                if (solidColor != Color.Transparent) {
+                    specs.add(StyleShapeSpec("fill", fillKey, geometry, null))
+                    paints[fillKey] = fillPaint
+                }
+                if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
+                    specs.add(StyleShapeSpec("stroke", strokeKey, geometry, null))
+                    paints[strokeKey] = strokePaint
+                }
+            }
+            NodeType.ELLIPSE -> {
+                val geometry = listOf("oval", w, h)
+                if (solidColor != Color.Transparent) {
+                    specs.add(StyleShapeSpec("fill", fillKey, geometry, null))
+                    paints[fillKey] = fillPaint
+                }
+                if (strokeColor != Color.Transparent && node.strokeWidth > 0f) {
+                    specs.add(StyleShapeSpec("stroke", strokeKey, geometry, null))
+                    paints[strokeKey] = strokePaint
+                }
+            }
+            NodeType.LINE -> {
+                val geometry = listOf("line", w, h)
+                specs.add(StyleShapeSpec("stroke", strokeKey, geometry, null))
+                paints[strokeKey] = strokePaint
+            }
+            NodeType.POLYGON, NodeType.STAR, NodeType.PATH, NodeType.BLOB -> {
+                closed = shapeClosedOf(node, eval, w, h)
+                val geometry = listOf(
+                    "shape", node.type, w, h, node.closed, node.cornerRadius, node.cornerRadii,
+                    node.cornerMode, node.sides, node.innerRadius, node.pointsCount, node.anchors,
+                    node.extraContours, node.evenOddFill, eval.anchors
+                )
+                if (closed && solidColor != Color.Transparent) {
+                    specs.add(StyleShapeSpec("fill", fillKey, geometry, null))
+                    paints[fillKey] = fillPaint
+                }
+                if ((strokeColor != Color.Transparent && node.strokeWidth > 0f) || !closed) {
+                    specs.add(StyleShapeSpec("stroke", strokeKey, geometry, null))
+                    paints[strokeKey] = strokePaint
+                }
+            }
+            else -> {
+                synchronized(styleList) { styleList.setFrame(emptyList()) }
+                return NodeStylePaths(null, null, node.closed)
+            }
+        }
+        return synchronized(styleList) {
+            styleList.setFrame(specs, paints)
+            styleList.render { spec ->
+                when (node.type) {
+                    NodeType.RECT -> buildRectPath(node, w, h)
+                    NodeType.ELLIPSE -> buildOvalPath(w, h)
+                    NodeType.LINE -> buildLinePath(w, h)
+                    else -> buildShapePath(node, eval, w, h, closed)
+                }
+            }
+            NodeStylePaths(
+                fill = if (specs.any { it.style == fillKey }) styleList.shapePath(fillKey, "fill") else null,
+                stroke = if (specs.any { it.style == strokeKey }) styleList.shapePath(strokeKey, "stroke") else null,
+                closed = closed
+            )
+        }
+    }
+
+    private fun buildNodePaths(
+        node: SceneNode,
+        eval: MotionEngine.EvaluatedTransform,
+        w: Float,
+        h: Float,
+        styled: NodeStylePaths
     ): NodePaths {
         var rectPath: Path? = null
         var ovalPath: Path? = null
         var linePath: Path? = null
         var shapePath: Path? = null
-        var shapeClosed = node.closed
+        var shapeClosed = styled.closed
         var htmlClipPath: Path? = null
         var textClipPath: Path? = null
         if (!node.htmlBlockId.isNullOrBlank()) {
@@ -166,44 +349,13 @@ object CanvasRenderer {
                 htmlClipPath = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
             }
         } else when (node.type) {
-            NodeType.RECT -> {
-                rectPath = VectorMath.buildComposePath(
-                    CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
-                    closed = true,
-                    cornerRadius = 0f
-                )
-            }
-            NodeType.ELLIPSE -> {
-                ovalPath = Path().apply { addOval(Rect(0f, 0f, w, h)) }
-            }
-            NodeType.LINE -> {
-                linePath = Path().apply {
-                    moveTo(0f, h / 2f)
-                    lineTo(w, h / 2f)
-                }
-            }
+            NodeType.RECT -> rectPath = styled.fill ?: styled.stroke
+            NodeType.ELLIPSE -> ovalPath = styled.stroke ?: styled.fill
+            NodeType.LINE -> linePath = styled.stroke ?: styled.fill
             NodeType.POLYGON, NodeType.STAR, NodeType.PATH, NodeType.BLOB -> {
-                val (anchors, closed) = if (!eval.anchors.isNullOrEmpty()) {
-                    eval.anchors to node.closed
-                } else {
-                    VectorMath.nodeToAnchors(node.copy(width = w, height = h))
-                }
-                shapeClosed = closed
-                val cornerRadii = CornerMath.radiiOf(node)
-                val shapedAnchors: List<com.example.inkstudio.model.PathAnchor> =
-                    if (closed && anchors.size >= 3 && cornerRadii.any) {
-                        CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
-                    } else anchors
-                val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
-                if (!node.extraContours.isNullOrEmpty()) {
-                    for (contour in node.extraContours) {
-                        if (contour.size >= 2) {
-                            path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
-                        }
-                    }
-                    if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
-                }
-                shapePath = path
+                // Keep a geometry fallback when both styles are inactive, so turning a
+                // fill or stroke on later (COLOR/STROKE flags, not PATH) still draws.
+                shapePath = styled.fill ?: styled.stroke ?: buildShapePath(node, eval, w, h, shapeClosed)
             }
             NodeType.TEXT -> {
                 if (node.storyId == null) {
@@ -640,6 +792,7 @@ object CanvasRenderer {
         val cx = eval.x + w / 2f
         val cy = eval.y + h / 2f
 
+        val styledPaths = updateStyledPaths(node, eval, w, h)
         val paintState = paintStateOf(node.id)
         val painted = synchronized(paintState) {
             paintState.update(
@@ -651,7 +804,7 @@ object CanvasRenderer {
                     childKey = ChildPaintKey(themeDark, fontScale, artboardBgHex, backdropHex, pageNumber, storyFlows),
                     cameraEpoch = cameraEpoch
                 ),
-                buildPath = { buildNodePaths(node, eval, w, h) },
+                buildPath = { buildNodePaths(node, eval, w, h, styledPaths) },
                 buildBrush = { buildNodeBrushes(node, w, h) },
                 buildTransform = { NodeTransform(eval.x, eval.y, eval.rotation, eval.scaleX, eval.scaleY) },
                 buildClip = { ClipHolder(node.clip?.let { buildClipPath(it) }) }
