@@ -243,9 +243,10 @@ object CanvasRenderer {
         node: SceneNode,
         eval: MotionEngine.EvaluatedTransform,
         w: Float,
-        h: Float
+        h: Float,
+        cacheKey: String = node.id
     ): NodeStylePaths {
-        val styleList = styleListOf(node.id)
+        val styleList = styleListOf(cacheKey)
         if (!node.htmlBlockId.isNullOrBlank()) {
             synchronized(styleList) { styleList.setFrame(emptyList()) }
             return NodeStylePaths(null, null, node.closed)
@@ -784,7 +785,13 @@ object CanvasRenderer {
         /** Phase G5: 1-based page number for the {page} token; 0 leaves the token as written. */
         pageNumber: Int = 0,
         /** Changes when the canvas camera moves, so cached transforms refresh. */
-        cameraEpoch: Int = 0
+        cameraEpoch: Int = 0,
+        /** Scene nonce from [com.example.inkstudio.engine.SceneNonce]. */
+        sceneNonce: Int = 0,
+        /** Element nonce folded into the cache key for an in-place change. */
+        elementNonce: Int = 0,
+        /** Frame-guarded property flag: false means the evaluated transform did not move. */
+        evalModified: Boolean = true
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -792,8 +799,10 @@ object CanvasRenderer {
         val cx = eval.x + w / 2f
         val cy = eval.y + h / 2f
 
-        val styledPaths = updateStyledPaths(node, eval, w, h)
-        val paintState = paintStateOf(node.id)
+        val cacheKey = if (sceneNonce == 0 && elementNonce == 0) node.id
+            else "$sceneNonce:$elementNonce:${node.id}"
+        val styledPaths = updateStyledPaths(node, eval, w, h, cacheKey)
+        val paintState = paintStateOf(cacheKey)
         val painted = synchronized(paintState) {
             paintState.update(
                 NodePaintInput(
@@ -802,7 +811,10 @@ object CanvasRenderer {
                     imageKey = ImagePaintKey(htmlPreview, htmlPreview?.width ?: 0, htmlPreview?.height ?: 0),
                     clipKey = node.clip,
                     childKey = ChildPaintKey(themeDark, fontScale, artboardBgHex, backdropHex, pageNumber, storyFlows),
-                    cameraEpoch = cameraEpoch
+                    cameraEpoch = cameraEpoch,
+                    evalModified = evalModified,
+                    sceneNonce = sceneNonce,
+                    elementNonce = elementNonce
                 ),
                 buildPath = { buildNodePaths(node, eval, w, h, styledPaths) },
                 buildBrush = { buildNodeBrushes(node, w, h) },

@@ -145,13 +145,54 @@ class FlatKeyframeProperty(private val track: PreparedTrack) {
         }
     }
 
+    private var guardedFrameId: Int = FrameProperty.UNSET
+    private var guardedFrameNo: Float = Float.NaN
+    private var guardedValue: Float = 0f
+    private var guardedHasValue: Boolean = false
+
+    /** Number of raw samples computed by [sample]. */
+    var sampleCount: Int = 0
+        private set
+    /** True when the latest guarded sample moved the value. */
+    var modified: Boolean = false
+        private set
+
     fun timeAt(index: Int): Float = LottiePropertyMath.frameNo(frames, count, index)
     fun valueAt(index: Int): Float = frames[index * LottiePropertyMath.STRIDE + LottiePropertyMath.VALUE_OFFSET]
 
     fun nearestIndex(frameNo: Float): Int = LottiePropertyMath.nearest(frames, count, frameNo)
 
+    /**
+     * Samples once per frame identifier for the same frame time. A second
+     * consumer in the same frame gets the stored value. [modified] is set only
+     * when the sampled value moved past the Lottie epsilon.
+     */
+    fun sample(frameNo: Float, frameId: Int): Float {
+        if (guardedHasValue && guardedFrameId == frameId && guardedFrameNo == frameNo) {
+            modified = false
+            return guardedValue
+        }
+        val next = sample(frameNo)
+        modified = !guardedHasValue || abs(next - guardedValue) > LottiePropertyMath.EPSILON
+        guardedValue = next
+        guardedFrameId = frameId
+        guardedFrameNo = frameNo
+        guardedHasValue = true
+        return next
+    }
+
+    fun sample(timeMs: Long, frameId: Int): Float = sample(timeMs.toFloat(), frameId)
+
+    fun invalidateFrame() {
+        guardedFrameId = FrameProperty.UNSET
+        guardedFrameNo = Float.NaN
+        guardedHasValue = false
+        modified = false
+    }
+
     /** Samples at [frameNo] (milliseconds as a float, matching the key times). */
     fun sample(frameNo: Float): Float {
+        sampleCount++
         require(count > 0) { "FlatKeyframeProperty needs at least one key" }
         if (count == 1 || frameNo <= timeAt(0)) return valueAt(0)
         if (frameNo >= timeAt(count - 1)) return valueAt(count - 1)

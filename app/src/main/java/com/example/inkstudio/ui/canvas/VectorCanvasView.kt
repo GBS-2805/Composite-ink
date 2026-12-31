@@ -115,6 +115,7 @@ import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.engine.MotionEngine
 import com.example.inkstudio.engine.SceneFrameDamageTracker
+import com.example.inkstudio.engine.SceneNonce
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.BlockDomSnapshot
@@ -325,6 +326,7 @@ fun VectorCanvasView(
 
     val gestureMachine = remember { CanvasGestureMachine() }
     val frameDamageTracker = remember { SceneFrameDamageTracker() }
+    val sceneNonce = remember { SceneNonce() }
     // A6: long-press on a block opens the contextual chip row when a listener is set.
     gestureMachine.blockContextMenuEnabled = onBlockContextMenu != null
     gestureMachine.onBlockContextMenu = { id, x, y -> latestOnBlockContextMenu?.invoke(id, x, y) }
@@ -370,6 +372,22 @@ fun VectorCanvasView(
         val boardCenterY = activeBoard.y + activeBoard.height / 2f
         val originX = canvasWidthPx / 2f + state.viewport.panX * densityScale - boardCenterX * renderScale
         val originY = canvasHeightPx / 2f + state.viewport.panY * densityScale - boardCenterY * renderScale
+        val renderSceneNonce = remember(
+            state.nodes,
+            state.artboards,
+            state.activeArtboardId,
+            state.tokens,
+            state.pages,
+            state.stories,
+            state.paragraphStyles,
+            state.characterStyles
+        ) { sceneNonce.triggerUpdate() }
+        val renderFrameId = renderSceneNonce * 31 + state.motion.currentTimeMs.toInt()
+        // Element nonce: identity catches a replaced object, content hash catches
+        // an in-place element change that did not bump the scene nonce.
+        val elementNonces = state.nodes.associate {
+            it.id to (31 * System.identityHashCode(it) + it.hashCode())
+        }
 
         // Web VectorCanvas selAccent follows the wheel palette.
         val selAccent = WheelChrome.selectionAccent(state.wheelPalette)
@@ -990,7 +1008,9 @@ fun VectorCanvasView(
                 val rx = boardCenterX + dx * rotationCos - dy * rotationSin
                 val ry = boardCenterY + dx * rotationSin + dy * rotationCos
                 (originX + rx * renderScale) to (originY + ry * renderScale)
-            }
+            },
+            sceneNonce = renderSceneNonce,
+            elementNonces = elementNonces
         )
         DamageCanvas(modifier = Modifier.fillMaxSize(), damage = frameDamage) {
             val paintCamera = CanvasRenderer.cameraEpochFor(originX, originY, renderScale, state.viewport.rotation)
@@ -1077,19 +1097,23 @@ fun VectorCanvasView(
                                 run {
                                     // Web VectorCanvas.tsx line 1794: keyframes only apply
                                     // while playing or after time has moved past 0.
-                                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
-                                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                                    val evalFrame = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                                        MotionEngine.evaluateNodeFrame(node, state.motion.currentTimeMs, idx, renderFrameId)
                                     } else {
-                                        MotionEngine.EvaluatedTransform(
-                                            x = node.x,
-                                            y = node.y,
-                                            scaleX = node.scaleX,
-                                            scaleY = node.scaleY,
-                                            rotation = node.rotation,
-                                            opacity = node.opacity,
-                                            anchors = node.anchors
+                                        MotionEngine.FrameEvaluation(
+                                            MotionEngine.EvaluatedTransform(
+                                                x = node.x,
+                                                y = node.y,
+                                                scaleX = node.scaleX,
+                                                scaleY = node.scaleY,
+                                                rotation = node.rotation,
+                                                opacity = node.opacity,
+                                                anchors = node.anchors
+                                            ),
+                                            true
                                         )
                                     }
+                                    val eval = evalFrame.transform
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
                                     val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
@@ -1108,7 +1132,10 @@ fun VectorCanvasView(
                                             backdropHex = backdropHex,
                                             storyFlows = storyFlows,
                                             pageNumber = pageNumber,
-                                            cameraEpoch = paintCamera
+                                            cameraEpoch = paintCamera,
+                                            sceneNonce = renderSceneNonce,
+                                            elementNonce = elementNonces[node.id] ?: 0,
+                                            evalModified = evalFrame.modified
                                         )
                                     }
                                     val blurPx = if (android.os.Build.VERSION.SDK_INT >= 31) (node.fx?.blur ?: 0f).coerceIn(0f, 40f) else 0f
@@ -1381,7 +1408,7 @@ fun VectorCanvasView(
                     val owner = node.artboardId.ifBlank { state.activeArtboardId }
                     if (owner != board.id) return@forEachIndexed
                     val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
-                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx, renderFrameId)
                     } else {
                         MotionEngine.EvaluatedTransform(
                             x = node.x,
