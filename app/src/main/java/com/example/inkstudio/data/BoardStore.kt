@@ -1,6 +1,7 @@
 package com.example.inkstudio.data
 
 import android.content.Context
+import com.example.inkstudio.engine.KeyframeChannels
 import com.example.inkstudio.model.Artboard
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -64,8 +65,13 @@ object BoardStore {
     fun decodeIndex(raw: String): BoardIndex? =
         runCatching { json.decodeFromString(BoardIndex.serializer(), raw) }.getOrNull()
 
-    fun encodeBoard(file: BoardFile): String =
-        json.encodeToString(BoardFile.serializer(), file)
+    fun encodeBoard(file: BoardFile): String {
+        // Channels that sit at the node defaults are not written to the file.
+        val pruned = file.copy(
+            project = file.project.copy(nodes = file.project.nodes.map { KeyframeChannels.pruneNode(it) })
+        )
+        return json.encodeToString(BoardFile.serializer(), pruned)
+    }
 
     fun decodeBoard(raw: String): BoardFile? =
         runCatching { json.decodeFromString(BoardFile.serializer(), raw) }.getOrNull()
