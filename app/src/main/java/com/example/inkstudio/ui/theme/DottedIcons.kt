@@ -1,6 +1,5 @@
 package com.example.inkstudio.ui.theme
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -147,7 +145,10 @@ object DottedIcons {
     fun bits(name: String): LongArray = masks[name] ?: zero
 }
 
-/** Draws one dotted icon in a square Canvas. [modifier] sets the size. */
+/**
+ * Draws the clean Pixelarticons vector for [name] (see [PixelIcons]). [modifier] sets the size.
+ * The dot masks above stay only as legacy art data for the canvas insert tool.
+ */
 @Composable
 fun DottedIcon(
     name: String,
@@ -155,39 +156,12 @@ fun DottedIcon(
     tint: Color = Color.Unspecified,
     contentDescription: String? = null
 ) {
-    val color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint
-    val bits = DottedIcons.bits(name)
-    Canvas(
-        modifier = modifier.then(
-            if (contentDescription != null) {
-                Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
-            } else {
-                Modifier
-            }
-        )
-    ) {
-        val k = size.minDimension / DottedIcons.BOX
-        val r = DottedIcons.DOT_R * k
-        val low = bits.getOrElse(0) { 0L }
-        val high = bits.getOrElse(1) { 0L }
-        for (row in 0 until DottedIcons.GRID) {
-            for (col in 0 until DottedIcons.GRID) {
-                val idx = row * DottedIcons.GRID + col
-                val word = if (idx < 63) low else high
-                val bit = if (idx < 63) idx else idx - 63
-                if (((word ushr bit) and 1L) != 0L) {
-                    drawCircle(
-                        color = color,
-                        radius = r,
-                        center = Offset(
-                            (DottedIcons.ORIGIN + col * DottedIcons.PITCH) * k,
-                            (DottedIcons.ORIGIN + row * DottedIcons.PITCH) * k
-                        )
-                    )
-                }
-            }
-        }
-    }
+    PixelartIcon(
+        name = name,
+        modifier = modifier,
+        tint = tint,
+        contentDescription = contentDescription
+    )
 }
 
 /**
