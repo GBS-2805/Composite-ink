@@ -6340,11 +6340,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         playbackJob?.cancel()
         playbackJob = null
+        val continuing = motionTween.active
+        val previousProgress = motionTween.progress
+        val previousFrom = s.motionTweenFrom
+        val previousTo = s.motionTweenTo
         discardMotionTween()
         for ((index, node) in keyed) {
+            val oldFrom = previousFrom[node.id]
+            val oldTo = previousTo[node.id]
+            val start = if (continuing && oldFrom != null && oldTo != null) {
+                MotionEngine.blendTransform(oldFrom, oldTo, previousProgress)
+            } else {
+                MotionEngine.evaluateNodeAtTime(node, fromTime, index)
+            }
             motionTween.capture(
                 node.id,
-                MotionEngine.evaluateNodeAtTime(node, fromTime, index),
+                start,
                 MotionEngine.evaluateNodeAtTime(node, target, index)
             )
         }
