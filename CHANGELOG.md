@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.33 (versionCode 35) — 2026-12-31
+
+Build: `ink-studio-1.1.33-debug.apk` (debug, arm64-v8a + armeabi-v7a + x86 + x86_64).
+
+Fixes for the slow startup, slow page switching and dot-matrix UI icons:
+- Startup: board files are decoded without full-size JSON copies (this crashed the
+  old build with OutOfMemoryError on a 192 MB heap), the active board is read once
+  instead of twice, and the canvas draws nothing until the board and viewport are
+  ready, then fits once from the measured canvas box.
+- Save: the typed board stream is compact (defaults omitted; 7.6 MB to 4.36 MB for
+  the 14-page sample board), the old 7.6 MB file is renamed to `.bak` instead of
+  copied, and the duplicate 7.5 MB `project.json` write is gone.
+- Viewport: pan and zoom are saved with the board and restored on the next open;
+  rotation/resize refits from the new measured canvas.
+- Canvas: off-screen pages and layers are culled, node groups and master placements
+  are cached, and per-frame work no longer deep-hashes or deep-compares 1,628 nodes.
+- Icons: all 99 UI icons are now Pixelarticons vectors (24x24, MIT, Gerrit Halfmann)
+  instead of 11x11 dot grids. The old dot masks remain only as canvas art data.
+
 ## 1.1.32 (versionCode 34) — 2026-12-31
 
 Build: `ink-studio-1.1.32-arm64-v8a-debug.apk` (debug, arm64-v8a).
