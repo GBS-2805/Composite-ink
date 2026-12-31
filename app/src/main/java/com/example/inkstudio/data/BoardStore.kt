@@ -1,6 +1,7 @@
 package com.example.inkstudio.data
 
 import android.content.Context
+import com.example.inkstudio.engine.CommitResult
 import com.example.inkstudio.engine.KeyframeChannels
 import com.example.inkstudio.engine.LottieTrackCache
 import com.example.inkstudio.model.Artboard
@@ -8,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** One row in the on-device board list. */
 @Serializable
@@ -54,6 +56,14 @@ object BoardStore {
     const val VERSION = 3
     private const val DIR = "boards"
     private const val INDEX = "index.json"
+
+    private data class SaveEntry(
+        val session: SceneSaveSession,
+        var nonNodeKey: Any? = null
+    )
+
+    private val saveSessions = ConcurrentHashMap<String, SaveEntry>()
+    private val saveLock = Any()
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -170,12 +180,53 @@ object BoardStore {
 
     fun saveBoard(context: Context, file: BoardFile): Boolean {
         val ok = writeBoardFile(context, file)
-        if (ok) BoardCloud.onLocalBoardSaved(context, file)
+        if (ok) {
+            stageBoardSave(file)
+            BoardCloud.onLocalBoardSaved(context, file)
+        }
         return ok
     }
 
-    fun saveBoardFromCloud(context: Context, file: BoardFile): Boolean =
-        writeBoardFile(context, file)
+    fun saveBoardFromCloud(context: Context, file: BoardFile): Boolean {
+        val ok = writeBoardFile(context, file)
+        if (ok) stageBoardSave(file, wholeDocument = true)
+        return ok
+    }
+
+    /**
+     * Records the saved node changes as editor deltas and stages them as hot
+     * ops. The first save and any change outside the node list use the
+     * whole-document fallback. The board file itself is still written whole.
+     */
+    fun stageBoardSave(file: BoardFile, wholeDocument: Boolean = false): CommitResult = synchronized(saveLock) {
+        val entry = saveSessions.getOrPut(file.id) { SaveEntry(SceneSaveSession()) }
+        val key = listOf(
+            file.name,
+            file.project.artboards,
+            file.project.activeArtboardId,
+            file.project.tokens,
+            file.project.groups,
+            file.project.motion,
+            file.project.pages,
+            file.project.stories,
+            file.project.paragraphStyles,
+            file.project.characterStyles,
+            file.project.outputs
+        )
+        val forceWhole = wholeDocument || entry.nonNodeKey == null || entry.nonNodeKey != key
+        entry.nonNodeKey = key
+        return entry.session.stage(file.project.nodes, forceWhole)
+    }
+
+    /** Closes pending hot ops into one interaction at an undo-step boundary. */
+    fun endBoardInteraction(boardId: String): Int = synchronized(saveLock) {
+        saveSessions[boardId]?.session?.endInteraction() ?: 0
+    }
+
+    /** Save journal for tests and diagnostics. */
+    fun boardSaveSession(boardId: String): SceneSaveSession? = synchronized(saveLock) {
+        saveSessions[boardId]?.session
+    }
 
     private fun writeBoardFile(context: Context, file: BoardFile): Boolean {
         if (!safeId(file.id)) return false

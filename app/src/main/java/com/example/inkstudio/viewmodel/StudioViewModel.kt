@@ -1629,6 +1629,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushSnapshot() {
         val s = _uiState.value
+        // Undo-step boundary: close pending save hot ops into one interaction.
+        BoardStore.endBoardInteraction(s.activeBoardId)
+        ProjectStore.endProjectInteraction()
         undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
@@ -1655,6 +1658,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (undoStack.isEmpty()) return
         val cur = _uiState.value
+        BoardStore.endBoardInteraction(cur.activeBoardId)
+        ProjectStore.endProjectInteraction()
         redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
         val prev = undoStack.removeLast()
         _uiState.update {
@@ -1683,7 +1688,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.spacingOpen) cancelSpacing()
         if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
+        BoardStore.endBoardInteraction(cur.activeBoardId)
+        ProjectStore.endProjectInteraction()
+        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeBoardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
         val next = redoStack.removeLast()
         _uiState.update {
             it.copy(
