@@ -3229,7 +3229,7 @@ internal fun WebMotionTab(
     val animatedCount = remember(state.nodes) { TimelineMath.animatedNodes(state.nodes).size }
     val seek: (Float, Int) -> Unit = { x, w ->
         val fraction = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f)
-        vm.setTimelineScrub(TimelineMath.timeForFraction(fraction, duration, motion.beatSnap, motion.bpm))
+        vm.tweenTimelineTo(TimelineMath.timeForFraction(fraction, duration, motion.beatSnap, motion.bpm))
     }
 
     Box(modifier = modifier) {
@@ -4130,7 +4130,7 @@ internal fun WebTimelineTab(
                                             modifier = Modifier
                                                 .offset(x = laneW * (leftPct / 100f) - 24.dp, y = 0.dp)
                                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                                .clickable { vm.setTimelineScrub(ms) }
+                                                .clickable { vm.tweenTimelineTo(ms) }
                                                 .semantics { contentDescription = "Seek ${track.label} keyframe at ${String.format(Locale.US, "%.2fs", ms / 1000f)}" }
                                                 .testTag("timeline_kf_${track.label}_${ms}_$i"),
                                             contentAlignment = Alignment.Center
