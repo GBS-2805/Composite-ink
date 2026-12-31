@@ -434,6 +434,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var repeatBaseNodes: List<SceneNode>? = null
     private var playbackJob: Job? = null
     private var tweenJob: Job? = null
+    private var viewportJob: Job? = null
     private val motionTween = com.example.inkstudio.engine.MotionTween()
     private var announcementJob: Job? = null
     private var lastRefitSignature: String = ""
@@ -1939,7 +1940,32 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     // --- Canvas & Nodes ---
 
     fun setViewport(viewport: CanvasViewport) {
+        viewportJob?.cancel()
+        viewportJob = null
         _uiState.update { it.copy(viewport = viewport) }
+    }
+
+    /** Animates the viewport with geometric zoom and a derived pan weight. */
+    fun animateViewportTo(target: CanvasViewport, durationMs: Long = 220L) {
+        val from = _uiState.value.viewport
+        viewportJob?.cancel()
+        if (durationMs <= 0L || com.example.inkstudio.engine.ViewportAnimation.same(from, target)) {
+            viewportJob = null
+            _uiState.update { it.copy(viewport = target) }
+            return
+        }
+        viewportJob = viewModelScope.launch {
+            val frames = (durationMs / 16L).coerceAtLeast(1L).toInt()
+            for (i in 1..frames) {
+                delay(16L)
+                val t = i.toFloat() / frames
+                _uiState.update {
+                    it.copy(viewport = com.example.inkstudio.engine.ViewportAnimation.interpolate(from, target, t))
+                }
+            }
+            _uiState.update { it.copy(viewport = target) }
+            viewportJob = null
+        }
     }
 
     fun zoomBy(factor: Float) {
@@ -1957,7 +1983,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             metrics.heightPixels / metrics.density,
             fitTargetFor(_uiState.value)
         )
-        _uiState.update { it.copy(viewport = vp) }
+        if (announce) animateViewportTo(vp) else setViewport(vp)
         if (announce) announce("Zoomed to fit board")
     }
 
@@ -1977,7 +2003,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             s.nodes,
             s.selectedIds
         )
-        _uiState.update { it.copy(viewport = vp) }
+        animateViewportTo(vp)
         announce("Zoomed to selection")
     }
 
