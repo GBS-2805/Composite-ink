@@ -334,13 +334,16 @@ class SceneFrameDamageTracker(
         val h = max(1, height)
 
         frame.beginFrame(w, h)
-        val sameOrder = nodes.size == lastNodes.size && nodes.indices.all { nodes[it].id == lastNodes[it].id }
         // Any scene update can affect content outside the node boxes (tokens,
         // artboard background, chrome), so it always marks the full target.
         val sceneChanged = sceneNonce != null && lastSceneNonce != null &&
             sceneNonce != lastSceneNonce
-        val full = !hasFrame || w != lastWidth || h != lastHeight || !bounded ||
-            signature != lastSignature || !sameOrder || sceneChanged
+        val baseFull = !hasFrame || w != lastWidth || h != lastHeight || !bounded ||
+            signature != lastSignature || sceneChanged
+        // The order scan is only needed when the frame is not already full; panning
+        // and zooming used to walk every layer id on every frame.
+        val sameOrder = baseFull || (nodes.size == lastNodes.size && nodes.indices.all { nodes[it].id == lastNodes[it].id })
+        val full = baseFull || !sameOrder
         if (full) {
             frame.markFull()
         } else {
@@ -350,7 +353,10 @@ class SceneFrameDamageTracker(
                 val oldElementNonce = lastElementNonces[old.id]
                 val curElementNonce = elementNonces[cur.id]
                 val elementChanged = oldElementNonce != curElementNonce
-                if (old == cur && !elementChanged) continue
+                // Same instance with the same nonce: nothing changed. Avoid the deep
+                // equals() walk of the node (it includes every path anchor).
+                if (old === cur && !elementChanged) continue
+                if (!elementChanged && old == cur) continue
                 if (!isBounded(old) || !isBounded(cur)) {
                     frame.markFull()
                     break
