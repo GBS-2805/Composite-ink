@@ -199,6 +199,41 @@ object MotionEngine {
         evalProperties.reset()
     }
 
+    /** Blends two evaluated transforms by progress, including matching anchor lists. */
+    fun blendTransform(
+        from: EvaluatedTransform,
+        to: EvaluatedTransform,
+        progress: Float
+    ): EvaluatedTransform {
+        val t = progress.coerceIn(0f, 1f)
+        fun mix(a: Float, b: Float): Float = a + (b - a) * t
+        val anchors = when {
+            from.anchors == null || to.anchors == null -> if (t < 0.5f) from.anchors else to.anchors
+            from.anchors.size != to.anchors.size -> if (t < 0.5f) from.anchors else to.anchors
+            else -> from.anchors.mapIndexed { i, a ->
+                val b = to.anchors[i]
+                if (a.id != b.id) a else a.copy(
+                    x = mix(a.x, b.x),
+                    y = mix(a.y, b.y),
+                    inX = mix(a.inX, b.inX),
+                    inY = mix(a.inY, b.inY),
+                    outX = mix(a.outX, b.outX),
+                    outY = mix(a.outY, b.outY),
+                    mode = if (t < 0.5f) a.mode else b.mode
+                )
+            }
+        }
+        return EvaluatedTransform(
+            x = mix(from.x, to.x),
+            y = mix(from.y, to.y),
+            scaleX = mix(from.scaleX, to.scaleX),
+            scaleY = mix(from.scaleY, to.scaleY),
+            rotation = mix(from.rotation, to.rotation),
+            opacity = mix(from.opacity, to.opacity),
+            anchors = anchors
+        )
+    }
+
     fun getUniqueKeyframeTimes(node: SceneNode): List<Long> {
         val times = mutableListOf<Long>()
         node.keyframes.values.forEach { track ->

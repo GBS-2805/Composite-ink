@@ -1097,7 +1097,7 @@ fun VectorCanvasView(
                                 run {
                                     // Web VectorCanvas.tsx line 1794: keyframes only apply
                                     // while playing or after time has moved past 0.
-                                    val evalFrame = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                                    val rawEvalFrame = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
                                         MotionEngine.evaluateNodeFrame(node, state.motion.currentTimeMs, idx, renderFrameId)
                                     } else {
                                         MotionEngine.FrameEvaluation(
@@ -1113,6 +1113,14 @@ fun VectorCanvasView(
                                             true
                                         )
                                     }
+                                    val tweenFrom = state.motionTweenFrom[node.id]
+                                    val tweenTo = state.motionTweenTo[node.id]
+                                    val evalFrame = if (state.motionTweenActive && tweenFrom != null && tweenTo != null && node.keyframes.isNotEmpty()) {
+                                        MotionEngine.FrameEvaluation(
+                                            MotionEngine.blendTransform(tweenFrom, tweenTo, state.motionTweenProgress),
+                                            true
+                                        )
+                                    } else rawEvalFrame
                                     val eval = evalFrame.transform
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
@@ -1407,7 +1415,7 @@ fun VectorCanvasView(
                     if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
                     val owner = node.artboardId.ifBlank { state.activeArtboardId }
                     if (owner != board.id) return@forEachIndexed
-                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                    val rawEval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
                         MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx, renderFrameId)
                     } else {
                         MotionEngine.EvaluatedTransform(
@@ -1420,6 +1428,11 @@ fun VectorCanvasView(
                             anchors = node.anchors
                         )
                     }
+                    val tweenFrom = state.motionTweenFrom[node.id]
+                    val tweenTo = state.motionTweenTo[node.id]
+                    val eval = if (state.motionTweenActive && tweenFrom != null && tweenTo != null && node.keyframes.isNotEmpty()) {
+                        MotionEngine.blendTransform(tweenFrom, tweenTo, state.motionTweenProgress)
+                    } else rawEval
                     val screenTopDp = canvasWorldToScreen(
                         CanvasPoint(eval.x, eval.y),
                         state.viewport,
