@@ -2691,16 +2691,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val s = _uiState.value
         if (s.paragraphStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val old = s.paragraphStyles.first { it.id == style.id }
         val base = style.basedOnId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
-        val stored = if (base != null) style.copy(
-            overrides = com.example.inkstudio.engine.TextStyleOps.paragraphOverrides(base, style)
-        ) else style.copy(overrides = emptySet())
+        val stored = if (base != null) {
+            val ops = com.example.inkstudio.engine.TextStyleOps
+            val resolvedBase = ops.resolveParagraph(base, s.paragraphStyles)
+            style.copy(overrides = ops.mergeOverrides(
+                old.overrides,
+                ops.paragraphFields(old),
+                ops.paragraphFields(style),
+                ops.paragraphFields(resolvedBase)
+            ))
+        } else style.copy(overrides = emptySet())
         val nextList = s.paragraphStyles.map { if (it.id == style.id) stored else it }
-        val resolved = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(stored, nextList)
         _uiState.update { st ->
             st.copy(
                 paragraphStyles = nextList,
-                nodes = st.nodes.map { n -> if (n.paragraphStyleId == style.id) nodeWithParagraphStyle(n, resolved) else n }
+                nodes = st.nodes.map { n ->
+                    val pid = n.paragraphStyleId
+                    val ops = com.example.inkstudio.engine.TextStyleOps
+                    if (pid != null && style.id in ops.paragraphChain(pid, nextList)) {
+                        val p = nextList.firstOrNull { it.id == pid } ?: return@map n
+                        nodeWithParagraphStyle(n, ops.resolveParagraph(p, nextList))
+                    } else n
+                }
             )
         }
         announce("Updated ${style.name}")
@@ -2711,16 +2725,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val s = _uiState.value
         if (s.characterStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val old = s.characterStyles.first { it.id == style.id }
         val base = style.basedOnId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
-        val stored = if (base != null) style.copy(
-            overrides = com.example.inkstudio.engine.TextStyleOps.characterOverrides(base, style)
-        ) else style.copy(overrides = emptySet())
+        val stored = if (base != null) {
+            val ops = com.example.inkstudio.engine.TextStyleOps
+            val resolvedBase = ops.resolveCharacter(base, s.characterStyles)
+            style.copy(overrides = ops.mergeOverrides(
+                old.overrides,
+                ops.characterFields(old),
+                ops.characterFields(style),
+                ops.characterFields(resolvedBase)
+            ))
+        } else style.copy(overrides = emptySet())
         val nextList = s.characterStyles.map { if (it.id == style.id) stored else it }
-        val resolved = com.example.inkstudio.engine.TextStyleOps.resolveCharacter(stored, nextList)
         _uiState.update { st ->
             st.copy(
                 characterStyles = nextList,
-                nodes = st.nodes.map { n -> if (n.characterStyleId == style.id) nodeWithCharacterStyle(n, resolved) else n }
+                nodes = st.nodes.map { n ->
+                    val cid = n.characterStyleId
+                    val ops = com.example.inkstudio.engine.TextStyleOps
+                    if (cid != null && style.id in ops.characterChain(cid, nextList)) {
+                        val c = nextList.firstOrNull { it.id == cid } ?: return@map n
+                        nodeWithCharacterStyle(n, ops.resolveCharacter(c, nextList))
+                    } else n
+                }
             )
         }
         announce("Updated ${style.name}")

@@ -73,6 +73,38 @@ class TextStyleHierarchyTest {
     }
 
     @Test
+    fun baseEditsPropagateToDerivedStylesAndKeepOverrides() {
+        val vm = readyVm()
+        vm.addNode(textNode("ts-b", y = 100f))
+        vm.selectNodes(listOf("ts-b"))
+        val p0 = vm.newParagraphStyleFromSelection()!!
+        vm.updateParagraphStyle(p0.copy(fontSize = 26f, colorHex = "#222222"))
+        val p1 = vm.deriveParagraphStyleFrom(p0.id)!!
+        vm.updateParagraphStyle(vm.uiState.value.paragraphStyles.first { it.id == p1.id }.copy(fontSize = 32f))
+        val p2 = vm.deriveParagraphStyleFrom(p1.id)!!
+        vm.updateParagraphStyle(vm.uiState.value.paragraphStyles.first { it.id == p2.id }.copy(fontSize = 40f))
+        vm.applyParagraphStyle(p2.id, StyleOverrideChoice.DROP_ALL)
+        assertEquals(40f, vm.uiState.value.nodes.first { it.id == "ts-b" }.fontSize, 0f)
+
+        // A base edit must re-render nodes using derived styles and keep child overrides.
+        vm.updateParagraphStyle(vm.uiState.value.paragraphStyles.first { it.id == p0.id }.copy(fontSize = 50f, colorHex = "#ff0000"))
+        val afterBase = vm.uiState.value.nodes.first { it.id == "ts-b" }
+        assertEquals(40f, afterBase.fontSize, 0f)
+        assertEquals("#ff0000", afterBase.textColorHex)
+        assertTrue("colorHex" !in vm.uiState.value.paragraphStyles.first { it.id == p2.id }.overrides)
+
+        // Editing a grandchild must not turn inherited fields into stale overrides.
+        val p2now = vm.uiState.value.paragraphStyles.first { it.id == p2.id }
+        vm.updateParagraphStyle(p2now.copy(lineHeight = 1.8f))
+        val p2edited = vm.uiState.value.paragraphStyles.first { it.id == p2.id }
+        val resolved = TextStyleOps.resolveParagraph(p2edited, vm.uiState.value.paragraphStyles)
+        assertEquals(40f, resolved.fontSize, 0f)
+        assertEquals("#ff0000", resolved.colorHex)
+        assertTrue("colorHex" !in p2edited.overrides)
+        assertEquals(1.8f, vm.uiState.value.nodes.first { it.id == "ts-b" }.lineHeightMultiplier, 0f)
+    }
+
+    @Test
     fun applyChoicesNextChainGroupAndClearLocalWorkInViewModel() {
         val vm = readyVm()
         vm.addNode(textNode("ts-a", y = 0f))
