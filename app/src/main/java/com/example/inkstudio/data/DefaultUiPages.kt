@@ -4,24 +4,27 @@ import android.content.Context
 import com.example.inkstudio.model.Artboard
 import com.example.inkstudio.model.Page
 import com.example.inkstudio.model.SceneNode
+import java.util.zip.GZIPInputStream
 
 /**
  * Debug default file: the app's main pages as editable boards.
  *
  * The pages are generated from the dotted mockups by `mockups/dotted/gen_pages.py`
- * into `assets/default_board.json`. Every layer is a normal scene node
- * (rectangle, ellipse, text or dotted path), so it can be edited like any board.
+ * into the debug-only gzipped asset `default_board.gzip`. Every layer is a normal scene
+ * node (rectangle, ellipse, text or dotted path), so it can be edited like any board.
  * The old starter scene is added as the last board so it is not lost.
  */
 object DefaultUiPages {
-    const val ASSET = "default_board.json"
+    const val ASSET = "default_board.gzip"
     const val STARTER_BOARD_ID = "ui-14-starter"
     const val STARTER_BOARD_NAME = "14 · Starter · Weekly report"
 
     /** The default file, or null when the asset is missing or does not decode. */
     fun load(context: Context): BoardFile? {
         val raw = runCatching {
-            context.applicationContext.assets.open(ASSET).bufferedReader().use { it.readText() }
+            context.applicationContext.assets.open(ASSET).use { input ->
+                GZIPInputStream(input).bufferedReader().use { it.readText() }
+            }
         }.getOrNull() ?: return null
         val file = BoardStore.decodeBoard(raw) ?: return null
         if (file.project.artboards.isEmpty()) return null

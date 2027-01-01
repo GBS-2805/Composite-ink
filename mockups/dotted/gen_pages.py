@@ -2,9 +2,10 @@
 """Emit the debug default file: the app's main pages as editable boards.
 
 Source of truth: the dotted mockups (render.py, icons.py) and the brand fonts.
-Writes ink-native/app/src/main/assets/default_board.json (BoardFile JSON).
+Writes app/src/debug/assets/default_board.gzip (gzipped BoardFile JSON, debug builds only).
 Run:  python3 mockups/dotted/gen_pages.py
 """
+import gzip
 import json
 import math
 import os
@@ -16,7 +17,7 @@ sys.path.insert(0, HERE)
 import icons  # noqa: E402
 import render  # noqa: E402
 
-OUT = os.path.join(ROOT, "ink-native", "app", "src", "main", "assets", "default_board.json")
+OUT = os.path.join(ROOT, "app", "src", "debug", "assets", "default_board.gzip")
 
 # The canvas draws text at 10 px minimum (CanvasRenderer fs.coerceIn(10f, 96f)).
 # The mockup design is 411 x 913 with 6.4 px meta text, so every page is drawn at
@@ -661,7 +662,7 @@ def main():
         },
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
+    with gzip.open(OUT, "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump(board, f, separators=(",", ":"), ensure_ascii=False)
     print(f"wrote {OUT}: {len(artboards)} boards, {len(nodes)} nodes, {os.path.getsize(OUT)} bytes")
 
