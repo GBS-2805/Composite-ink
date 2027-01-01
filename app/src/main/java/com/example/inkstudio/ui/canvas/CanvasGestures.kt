@@ -38,8 +38,34 @@ const val LONG_PRESS_SLOP_DP = 8f
 /** Touch target diameter in dp around each selection corner and the rotate knob. */
 const val SELECTION_HANDLE_HIT_DP = 48f
 
+/**
+ * Top chrome, in dp below the safe-area top inset. The canvas reserves the full
+ * height, so the board bar never covers canvas content.
+ */
+const val SITE_CHROME_ROW_HEIGHT_DP = 46f
+const val SITE_CHROME_HEIGHT_DP = SITE_CHROME_ROW_HEIGHT_DP + 1f
+const val BOARD_HEADER_HEIGHT_DP = 48f
+const val STUDIO_TOP_CHROME_DP = SITE_CHROME_HEIGHT_DP + BOARD_HEADER_HEIGHT_DP
+
+/**
+ * Bottom chrome slots, in dp above the navigation-bar inset. One owner per slot:
+ * the page pill shares the Add / Tools row, and the selection bars sit above it.
+ */
+const val ADD_TOOLS_BOTTOM_DP = 74f
+const val ADD_TOOLS_ROW_HEIGHT_DP = 48f
+const val SELECTION_BAR_BOTTOM_DP = 128f
+const val MULTI_SELECT_BAR_BOTTOM_DP = 188f
+/** Visual heights of the two selection bars, without their bottom offset. */
+const val SELECTION_BAR_HEIGHT_DP = 56f
+const val MULTI_SELECT_BAR_HEIGHT_DP = 52f
+/** Gap kept above the bar in the same slot. */
+const val BOTTOM_BAR_GAP_DP = 8f
+const val TESTER_TAB_BOTTOM_DP = ADD_TOOLS_BOTTOM_DP + ADD_TOOLS_ROW_HEIGHT_DP + BOTTOM_BAR_GAP_DP
+const val TESTER_TAB_SELECTED_BOTTOM_DP = SELECTION_BAR_BOTTOM_DP + SELECTION_BAR_HEIGHT_DP + BOTTOM_BAR_GAP_DP
+const val TESTER_TAB_MULTI_BOTTOM_DP = MULTI_SELECT_BAR_BOTTOM_DP + MULTI_SELECT_BAR_HEIGHT_DP + BOTTOM_BAR_GAP_DP
+
 /** Real layout values of ArtboardSwitcherStrip in canvas-local dp (single source of truth). */
-const val ARTBOARD_SWITCHER_TOP_PADDING_DP = 64f
+const val ARTBOARD_SWITCHER_TOP_PADDING_DP = 8f
 const val ARTBOARD_SWITCHER_VERTICAL_PADDING_DP = 2f
 const val ARTBOARD_SWITCHER_CHIP_HEIGHT_DP = 48f
 const val ARTBOARD_SWITCHER_BOTTOM_GAP_DP = 4f
@@ -101,7 +127,7 @@ object CanvasViewportMath {
     fun clampZoom(zoom: Float): Float = VectorMath.clamp(zoom, MIN_ZOOM, MAX_ZOOM)
 
     /** Canvas-local top of the device frame band: clears the switcher pill row. */
-    const val DEVICE_BAND_TOP = 134f
+    const val DEVICE_BAND_TOP = 78f
     /** Screen space kept under the frame: the hint chip, the Add/Tools row and the bottom bar. */
     const val DEVICE_BOTTOM_ROOM = 250f
 

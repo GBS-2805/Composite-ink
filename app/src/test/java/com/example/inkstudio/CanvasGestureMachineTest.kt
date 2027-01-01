@@ -740,10 +740,10 @@ class CanvasGestureMachineTest {
         // The old corner exclusion is gone too: corners hit the live page.
         assertTrue(liveBlockTouchFraction(block, 115f, 165f, vp, board, canvasW, canvasH) != null)
         // Editor controls sit outside the body: corner handle, rotate knob, move grip, outer band.
-        // At zoom 1 on this 400 x 800 canvas, block top is 150 so the natural grip (76) is above
-        // CANVAS_TOP_GUARD_DP (120) and flips below the block (284..310).
+        // At zoom 1 on this 400 x 800 canvas, block top is 150 and the natural grip sits at 76,
+        // below CANVAS_TOP_GUARD_DP (64), so it stays above the block and clears the switcher.
         val grip = moveGripPlacement(block, vp, board, canvasW, canvasH)
-        assertTrue(grip.flippedBelow)
+        assertFalse(grip.flippedBelow)
         assertTrue(grip.top >= CANVAS_TOP_GUARD_DP)
         assertEquals(LiveBlockChrome.RESIZE, liveBlockChromeHit(block, 102f, 150f, vp, board, canvasW, canvasH))
         assertEquals(LiveBlockChrome.ROTATE, liveBlockChromeHit(block, 200f, 126f, vp, board, canvasW, canvasH))
@@ -899,8 +899,7 @@ class CanvasGestureMachineTest {
         val knob = rotateKnobScreenRect(block, vp, flipBoard, phoneW, phoneH, extraPaddingDp = 0f)
         val pill = atomsPillPlacement(block, vp, flipBoard, phoneW, phoneH)
 
-        // Move grip flips below the top block and stays draggable on its drawn pill.
-        assertTrue("Move grip should flip below top guard at Fit zoom", grip.flippedBelow)
+        // The move grip stays below the top guard and is draggable on its drawn pill.
         assertTrue(grip.top >= CANVAS_TOP_GUARD_DP)
         assertEquals(
             LiveBlockChrome.MOVE_GRIP,

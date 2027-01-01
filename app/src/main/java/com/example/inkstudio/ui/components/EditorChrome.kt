@@ -93,6 +93,8 @@ import androidx.compose.ui.res.painterResource
 import com.example.inkstudio.R
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.MULTI_SELECT_BAR_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.SELECTION_BAR_BOTTOM_DP
 import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
@@ -308,7 +310,7 @@ fun SelectionActionBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                .padding(bottom = SELECTION_BAR_BOTTOM_DP.dp, start = 10.dp, end = 10.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
                 .background(surface)
@@ -477,7 +479,7 @@ fun SelectionActionBar(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 // Sits above the Add / Tools pills row, which starts at 74 dp.
-                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                .padding(bottom = SELECTION_BAR_BOTTOM_DP.dp, start = 10.dp, end = 10.dp)
                 // Equal shares: every action stays on screen at any phone width (no cut Delete).
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
@@ -684,8 +686,8 @@ fun MultiSelectQuickEditBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                // Floats directly above SelectionActionBar (which sits at 128 dp).
-                .padding(bottom = 188.dp, start = 12.dp, end = 12.dp)
+                // Floats directly above SelectionActionBar.
+                .padding(bottom = MULTI_SELECT_BAR_BOTTOM_DP.dp, start = 12.dp, end = 12.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(surface)
                 .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(22.dp))

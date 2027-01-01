@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +44,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.inkstudio.ui.canvas.STUDIO_TOP_CHROME_DP
+import com.example.inkstudio.ui.canvas.TESTER_TAB_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.TESTER_TAB_MULTI_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.TESTER_TAB_SELECTED_BOTTOM_DP
 import com.example.inkstudio.ui.studio.BlockPreviewStore
 import com.example.inkstudio.viewmodel.StudioUiState
 import java.util.Locale
@@ -48,6 +55,11 @@ import java.util.Locale
 private val TESTER_CREAM = Color(0xFFF4EFE6)
 private val TESTER_MUTED = Color(0xFFA89EC4)
 private val TESTER_SEL = Color(0xE6B9A7F2)
+
+/** Visible width and height of the eye tab; its left border sits off-screen. */
+private val EYE_TAB_WIDTH = 44.dp
+private val EYE_TAB_HEIGHT = 64.dp
+private val EYE_TAB_BORDER = 3.dp
 
 /** Web TesterOverlay MODES: id, label and the 3x3 Viénot-style matrix. */
 private val TESTER_MODES: List<Triple<String, String, FloatArray?>> = listOf(
@@ -113,16 +125,26 @@ fun TesterOverlay(
                     .testTag("tester_scrim")
             )
         }
-        // Eye tab: flush left, right above the left wheel.
+        // Eye tab: flush left, above the bottom bars. The box is one border wider
+        // than the visible tab and shifted left by that border, so the border sits
+        // off-screen and the visible tab touches the screen edge. It lifts above
+        // the selection bar and the multi-select quick bar while those are shown.
+        val eyeBottom = when {
+            state.selectedIds.size >= 2 -> TESTER_TAB_MULTI_BOTTOM_DP
+            state.selectedIds.isNotEmpty() -> TESTER_TAB_SELECTED_BOTTOM_DP
+            else -> TESTER_TAB_BOTTOM_DP
+        }
+        val eyeShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                // Lift clear of the selection action bar (128 dp + 48 dp + gap) while a selection shows.
-                .padding(bottom = if (state.selectedIds.isEmpty()) 148.dp else 216.dp)
-                .size(width = 44.dp, height = 64.dp)
-                .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
+                .offset(x = -EYE_TAB_BORDER)
+                .navigationBarsPadding()
+                .padding(bottom = eyeBottom.dp)
+                .size(width = EYE_TAB_WIDTH + EYE_TAB_BORDER, height = EYE_TAB_HEIGHT)
+                .clip(eyeShape)
                 .background(Color(0xF018181A))
-                .border(3.dp, TESTER_SEL, RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
+                .border(EYE_TAB_BORDER, TESTER_SEL, eyeShape)
                 .clickable { onSetOpen(!open) }
                 .testTag("tester_tab"),
             contentAlignment = Alignment.Center
@@ -143,7 +165,8 @@ fun TesterOverlay(
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 76.dp)
+                    .statusBarsPadding()
+                    .padding(top = (STUDIO_TOP_CHROME_DP + 8f).dp)
                     .width(panelW)
                     .heightIn(max = panelMaxH)
                     .clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))

@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,19 +70,25 @@ import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
 
-private val PILL_BOTTOM_PADDING = 92.dp
+/** Narrow-phone and wide-screen pill widths; the arrows and label split it by weight. */
+private val PAGE_PILL_WIDTH = 136.dp
+private val PAGE_PILL_WIDTH_WIDE = 168.dp
+private const val PAGE_ARROW_WEIGHT = 40f
+private const val PAGE_LABEL_WEIGHT = 56f
 
 /**
- * Phase G1: the page pill at the bottom edge. Reads "2 / 6". Tap the number to open the page
- * sheet, tap the arrows or swipe the pill sideways to change page. A single-page document
- * shows "1 / 1" and has no arrows.
+ * Phase G1: the page pill. Reads "2 / 6". Tap the number to open the page sheet,
+ * tap the arrows or swipe the pill sideways to change page. It sits in the centre
+ * slot of the Add / Tools row, so it never overlaps another bottom bar. A single-page
+ * document shows "1 / 1" and no arrows. A multi-page pill has a fixed width and
+ * splits it between the two arrows and the label. The Tools pill takes the space
+ * that is left and shortens its label when the active tool name is long.
  */
 @Composable
 fun PagePillBar(
     count: Int,
     index: Int,
     themeDark: Boolean,
-    accentColor: Color,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onOpenSheet: () -> Unit,
@@ -96,89 +103,92 @@ fun PagePillBar(
     val haptic = rememberGatedHaptic()
     val prev by rememberUpdatedState(onPrev)
     val next by rememberUpdatedState(onNext)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(bottom = PILL_BOTTOM_PADDING)
-                .clip(RoundedCornerShape(999.dp))
-                .background(pillBg)
-                .border(1.dp, pillLine, RoundedCornerShape(999.dp))
-                .pointerInput(count) {
-                    var total = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragCancel = { total = 0f },
-                        onDragEnd = {
-                            if (total > 70f) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                prev()
-                            } else if (total < -70f) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                next()
-                            }
-                            total = 0f
-                        },
-                        onHorizontalDrag = { change, drag ->
-                            change.consume()
-                            total += drag
+    val multiPage = count > 1
+    val pillWidth = if (LocalConfiguration.current.screenWidthDp < 400) PAGE_PILL_WIDTH else PAGE_PILL_WIDTH_WIDE
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .then(if (multiPage) Modifier.width(pillWidth) else Modifier)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(pillBg)
+            .border(1.dp, pillLine, RoundedCornerShape(999.dp))
+            .pointerInput(count) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragCancel = { total = 0f },
+                    onDragEnd = {
+                        if (total > 70f) {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            prev()
+                        } else if (total < -70f) {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            next()
                         }
-                    )
+                        total = 0f
+                    },
+                    onHorizontalDrag = { change, drag ->
+                        change.consume()
+                        total += drag
+                    }
+                )
+            }
+            .testTag("page_pill_bar")
+    ) {
+        if (multiPage) {
+            PageArrow(
+                label = "‹",
+                a11y = "Previous page",
+                tag = "page_prev",
+                enabled = index > 0,
+                ink = if (index > 0) ink else muted.copy(alpha = 0.45f),
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onPrev()
+                },
+                modifier = Modifier.weight(PAGE_ARROW_WEIGHT)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .then(if (multiPage) Modifier.weight(PAGE_LABEL_WEIGHT) else Modifier.widthIn(min = 48.dp))
+                .heightIn(min = 48.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onOpenSheet()
                 }
-                .testTag("page_pill_bar"),
-            horizontalArrangement = Arrangement.Center
+                .testTag("page_pill")
+                .clearAndSetSemantics { contentDescription = "Page ${index + 1} of $count. Open pages sheet" },
+            contentAlignment = Alignment.Center
         ) {
-            if (count > 1) {
-                PageArrow(
-                    label = "‹",
-                    a11y = "Previous page",
-                    tag = "page_prev",
-                    enabled = index > 0,
-                    ink = if (index > 0) ink else muted.copy(alpha = 0.45f),
-                    onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onPrev()
-                    }
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .widthIn(min = 48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onOpenSheet()
-                    }
-                    .testTag("page_pill")
-                    .clearAndSetSemantics { contentDescription = "Page ${index + 1} of $count. Open pages sheet" }
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${index + 1} / $count",
-                    fontFamily = Mono,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (accentColor != Color.Unspecified) ink else ink,
-                    maxLines = 1
-                )
-            }
-            if (count > 1) {
-                PageArrow(
-                    label = "›",
-                    a11y = "Next page",
-                    tag = "page_next",
-                    enabled = index < count - 1,
-                    ink = if (index < count - 1) ink else muted.copy(alpha = 0.45f),
-                    onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onNext()
-                    }
-                )
-            }
+            Text(
+                text = "${index + 1} / $count",
+                fontFamily = Mono,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (multiPage) {
+            PageArrow(
+                label = "›",
+                a11y = "Next page",
+                tag = "page_next",
+                enabled = index < count - 1,
+                ink = if (index < count - 1) ink else muted.copy(alpha = 0.45f),
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onNext()
+                },
+                modifier = Modifier.weight(PAGE_ARROW_WEIGHT)
+            )
         }
     }
 }
@@ -190,11 +200,12 @@ private fun PageArrow(
     tag: String,
     enabled: Boolean,
     ink: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        modifier = modifier
+            .heightIn(min = 48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
