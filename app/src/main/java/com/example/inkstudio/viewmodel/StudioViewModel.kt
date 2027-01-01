@@ -62,6 +62,8 @@ import com.example.inkstudio.engine.ImageTrace
 import com.example.inkstudio.engine.CornerMath
 import com.example.inkstudio.engine.DocumentImporter
 import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.engine.HistoryDag
+import com.example.inkstudio.engine.HistoryStep
 import com.example.inkstudio.engine.HtmlBlockRules
 import com.example.inkstudio.engine.IllustratorImporter
 import com.example.inkstudio.engine.InspectorSubTab
@@ -182,6 +184,8 @@ data class StudioUiState(
     /** Phase G3: named paragraph and character styles of this board. */
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
     val characterStyles: List<CharacterStyle> = emptyList(),
+    val groupStyles: List<com.example.inkstudio.model.GroupStyle> = emptyList(),
+    val layerStates: List<com.example.inkstudio.model.LayerState> = emptyList(),
     /** Phase G2: the "Link to this frame" offer after a frame is drawn next to a full frame. */
     val linkCandidate: FrameLinkCandidate? = null,
     /** Phase G7: preflight sheet. Open while a pending export has unresolved items. */
@@ -233,7 +237,16 @@ data class StudioUiState(
     val recentColors: List<String> = emptyList(),
     val liveGuides: List<SmartGuide> = emptyList(),
     val viewport: CanvasViewport = CanvasViewport(),
+    /** False until the saved board and its viewport are ready; the canvas draws nothing before that. */
+    val viewportReady: Boolean = false,
     val motion: MotionState = MotionState(),
+    /** Scrub tween: captured current and target transforms, blended by progress. */
+    val motionTweenActive: Boolean = false,
+    val motionTweenProgress: Float = 0f,
+    val motionTweenFrom: Map<String, MotionEngine.EvaluatedTransform> = emptyMap(),
+    val motionTweenTo: Map<String, MotionEngine.EvaluatedTransform> = emptyMap(),
+    /** Render output blocks: main export and preview, loaded with the scene. */
+    val outputs: com.example.inkstudio.model.SceneOutputs = com.example.inkstudio.model.SceneOutputs(),
     val showTimelinePocket: Boolean = false,
     val editingTextNodeId: String? = null,
     val penDraftAnchors: List<PathAnchor> = emptyList(),
@@ -414,8 +427,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
-    private val undoStack = ArrayDeque<EditorSnapshot>()
-    private val redoStack = ArrayDeque<EditorSnapshot>()
+    override fun onCleared() {
+        stopPlaybackClock()
+        super.onCleared()
+    }
+
+    private val history = HistoryDag<EditorSnapshot>()
     // Phase A: session memory for the spacing panel and live preview bases.
     private var lastSpacingGap: Float = 24f
     private var lastSpacingMode: SpacingMode = SpacingMode.EQUAL_GAPS
@@ -424,9 +441,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var spacingIds: List<String> = emptyList()
     private var repeatBase: SceneNode? = null
     private var repeatBaseNodes: List<SceneNode>? = null
-    private var playbackJob: Job? = null
+    // Job 143: playback frame ticks come from a dedicated timer thread; missed
+    // frames are dropped so the playhead follows the elapsed time.
+    private var playbackTicker: com.example.inkstudio.engine.PlaybackTicker? = null
+    private var tweenJob: Job? = null
+    private var viewportJob: Job? = null
+    private val motionTween = com.example.inkstudio.engine.MotionTween()
     private var announcementJob: Job? = null
     private var lastRefitSignature: String = ""
+    // Cold start: the canvas reports its real box, the board loads in the background,
+    // and exactly one fit runs after both are ready (or the saved viewport is restored).
+    private var canvasMeasured = false
+    private var boardLoaded = false
+    private var pendingFit = false
     private val boardIo = Mutex()
     private val deletedBoardIds = ConcurrentHashMap.newKeySet<String>()
 
@@ -436,6 +463,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val loaded = withContext(Dispatchers.IO) {
                 BoardStore.loadOrCreate(context, snapshotOf(_uiState.value))
             }
+            val savedViewport = sanitizeViewport(loaded.file.project.viewport)
             _uiState.update { s ->
                 s.copy(
                     nodes = loaded.file.project.nodes,
@@ -447,13 +475,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     stories = loaded.file.project.stories,
                     paragraphStyles = loaded.file.project.paragraphStyles,
                     characterStyles = loaded.file.project.characterStyles,
+                    groupStyles = loaded.file.project.groupStyles,
+                    layerStates = loaded.file.project.layerStates,
                     motion = loaded.file.project.motion.toState(),
+                    outputs = loaded.file.project.outputs,
+                    viewport = savedViewport ?: s.viewport,
                     boards = loaded.index.boards,
                     activeBoardId = loaded.file.id
                 )
             }
-            // Web App.tsx fits the artboard on initial mount.
-            fitBoard(announce = false)
+            boardLoaded = true
+            if (savedViewport != null) {
+                pendingFit = false
+                _uiState.update { it.copy(viewportReady = true) }
+            } else {
+                pendingFit = true
+                applyPendingFitIfReady()
+            }
             val appSettings = withContext(Dispatchers.IO) { AppSettingsStore.load(context) }
             val styleSets = withContext(Dispatchers.IO) { StyleSetStore.load(context) }
             _uiState.update {
@@ -506,22 +544,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     htmlBlocks = htmlBlocks
                 )
             }
-            _uiState
-                .mapNotNull { state ->
-                    // An open spacing or repeat preview is never saved. Apply and
-                    // Cancel close the panel, and the committed state saves then.
-                    if (state.spacingOpen || state.repeatOpen) return@mapNotNull null
-                    PersistRequest(
-                        boardId = state.activeBoardId,
-                        name = boardNameOf(state),
-                        project = snapshotOf(state)
-                    )
+            _uiState.collectLatest { state ->
+                // An open spacing or repeat preview is never saved. Apply and
+                // Cancel close the panel, and the committed state saves then.
+                if (state.spacingOpen || state.repeatOpen || !boardLoaded) return@collectLatest
+                val boardId = state.activeBoardId
+                if (boardId.isBlank() || boardId in deletedBoardIds) return@collectLatest
+                val name = boardNameOf(state)
+                // No deep distinctUntilChanged here: comparing two snapshots walks
+                // all 1,628 nodes on the main thread on every pan/zoom frame. The
+                // debounce already coalesces a burst of changes into one save.
+                delay(450L)
+                withContext(Dispatchers.IO) {
+                    boardIo.withLock {
+                        persistLocked(context, PersistRequest(boardId, name, snapshotOf(state)))
+                    }
                 }
-                .distinctUntilChanged()
-                .collectLatest { request ->
-                    delay(250L)
-                    withContext(Dispatchers.IO) { boardIo.withLock { persistLocked(context, request) } }
-                }
+            }
         }
     }
 
@@ -541,7 +580,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pages = PageModel.normalize(state.artboards, state.pages),
         stories = state.stories,
         paragraphStyles = state.paragraphStyles,
-        characterStyles = state.characterStyles
+        characterStyles = state.characterStyles,
+        groupStyles = state.groupStyles,
+        layerStates = state.layerStates,
+        outputs = state.outputs,
+        viewport = state.viewport
     )
 
     private fun boardNameOf(state: StudioUiState): String =
@@ -566,8 +609,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val boards = old?.boards?.map { if (it.id == file.id) meta else it }
             ?: listOf(meta)
         BoardStore.writeIndex(context, BoardIndex(boards = boards, activeId = file.id))
-        // Keep the old autosave path readable for one more release.
-        ProjectStore.save(context, request.project)
+        // The legacy project.json copy is no longer written on every save: it
+        // duplicated the whole board (7.5 MB) after the board file was written.
     }
 
     private suspend fun persistState(state: StudioUiState) {
@@ -1466,6 +1509,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         refreshOffsetPreview()
     }
 
+    /** Keeps the live Offset and Blend previews in step with the scene after an edit. */
+    private fun refreshLivePreviews() {
+        val s = _uiState.value
+        if (s.offsetPreview != null) refreshOffsetPreview()
+        if (s.blendPreview != null) refreshBlendPreview()
+    }
+
     /** Recomputes the live offset preview for the single selected shape. */
     fun refreshOffsetPreview() {
         val s = _uiState.value
@@ -1623,13 +1673,82 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun editorSnapshotOf(s: StudioUiState): EditorSnapshot = EditorSnapshot(
+        s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens,
+        s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles, s.groupStyles, s.layerStates
+    )
+
+    private fun historyResources(snap: EditorSnapshot): Map<String, String> = mapOf(
+        "nodes" to Integer.toHexString(snap.nodes.hashCode()),
+        "artboards" to Integer.toHexString(snap.artboards.hashCode()),
+        "tokens" to Integer.toHexString(snap.tokens.hashCode()),
+        "stories" to Integer.toHexString(snap.stories.hashCode()),
+        "selection" to Integer.toHexString(snap.selectedIds.hashCode())
+    )
+
+    private fun restoreHistoryStep(step: HistoryStep<EditorSnapshot>, message: String) {
+        val cur = _uiState.value
+        val prev = step.snapshot
+        _uiState.update {
+            it.copy(
+                nodes = keepCornerPrefs(prev.nodes, cur.nodes),
+                selectedIds = prev.selectedIds,
+                artboards = prev.artboards,
+                activeArtboardId = prev.activeArtboardId,
+                tokens = prev.tokens,
+                groups = prev.groups,
+                pages = PageModel.normalize(prev.artboards, prev.pages),
+                stories = prev.stories,
+                paragraphStyles = prev.paragraphStyles,
+                characterStyles = prev.characterStyles,
+                groupStyles = prev.groupStyles,
+                layerStates = prev.layerStates,
+                linkCandidate = null,
+                canUndo = history.parentOfHead() != null,
+                canRedo = history.newestChild(step.id) != null,
+                editingTextNodeId = null
+            )
+        }
+        // Undo and redo restore geometry, so a live Offset or Blend preview must be
+        // rebuilt from the restored layers, or it shows the old position.
+        refreshLivePreviews()
+        if (message.isNotEmpty()) announce(message)
+    }
+
     private fun pushSnapshot() {
         val s = _uiState.value
-        undoStack.addLast(EditorSnapshot(s.nodes, s.selectedIds, s.artboards, s.activeArtboardId, s.tokens, s.groups, s.pages, s.stories, s.paragraphStyles, s.characterStyles))
-        if (undoStack.size > 100) undoStack.removeFirst()
-        redoStack.clear()
-        _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
+        // Undo-step boundary: close pending save hot ops into one interaction.
+        BoardStore.endBoardInteraction(s.activeBoardId)
+        ProjectStore.endProjectInteraction()
+        val snap = editorSnapshotOf(s)
+        val head = history.head()
+        if (head == null || head.snapshot != snap) {
+            history.append(snap, historyResources(snap))
+        }
+        _uiState.update { it.copy(canUndo = history.headId != null, canRedo = false) }
     }
+
+    /** Number of live steps in the branchable history. */
+    fun historyStepCount(): Int = history.size
+
+    /** Live branch tips. A new edit after undo keeps the old branch as a tip. */
+    fun historyTips(): Set<Int> = history.tips
+
+    fun historySteps(): List<Int> = history.stepsInOrder().map { it.id }
+
+    fun historyResourceHash(name: String): String? = history.resourceHash(name)
+
+    /** Moves the head to a step as a preview. No step is committed. */
+    fun previewHistoryStep(stepId: Int): Boolean {
+        val step = history.step(stepId) ?: return false
+        history.moveHead(stepId)
+        restoreHistoryStep(step, "Preview step ${step.rev}")
+        return true
+    }
+
+    fun removeHistoryStep(stepId: Int): Boolean = history.removeStep(stepId)
+
+    fun restoreHistoryStep(stepId: Int): Boolean = history.restoreStep(stepId)
 
     /**
      * Phase D follow-up: link-all and Round/Smooth are preferences, not geometry. Undo and
@@ -1649,57 +1768,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun undo() {
         if (_uiState.value.repeatOpen) cancelRepeat()
         if (_uiState.value.spacingOpen) cancelSpacing()
-        if (undoStack.isEmpty()) return
         val cur = _uiState.value
-        redoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        val prev = undoStack.removeLast()
-        _uiState.update {
-            it.copy(
-                nodes = keepCornerPrefs(prev.nodes, cur.nodes),
-                selectedIds = prev.selectedIds,
-                artboards = prev.artboards,
-                activeArtboardId = prev.activeArtboardId,
-                tokens = prev.tokens,
-                groups = prev.groups,
-                pages = PageModel.normalize(prev.artboards, prev.pages),
-                stories = prev.stories,
-                paragraphStyles = prev.paragraphStyles,
-                characterStyles = prev.characterStyles,
-                linkCandidate = null,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty(),
-                editingTextNodeId = null
-            )
+        val head = history.head() ?: return
+        BoardStore.endBoardInteraction(cur.activeBoardId)
+        ProjectStore.endProjectInteraction()
+        val curSnap = editorSnapshotOf(cur)
+        if (head.snapshot != curSnap) {
+            history.append(curSnap, historyResources(curSnap))
         }
-        announce("Undid change")
+        val target = history.parentOfHead() ?: return
+        history.moveHead(target.id)
+        restoreHistoryStep(target, "Undid change")
     }
 
     fun redo() {
         if (_uiState.value.repeatOpen) cancelRepeat()
         if (_uiState.value.spacingOpen) cancelSpacing()
-        if (redoStack.isEmpty()) return
         val cur = _uiState.value
-        undoStack.addLast(EditorSnapshot(cur.nodes, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        val next = redoStack.removeLast()
-        _uiState.update {
-            it.copy(
-                nodes = keepCornerPrefs(next.nodes, cur.nodes),
-                selectedIds = next.selectedIds,
-                artboards = next.artboards,
-                activeArtboardId = next.activeArtboardId,
-                tokens = next.tokens,
-                groups = next.groups,
-                pages = PageModel.normalize(next.artboards, next.pages),
-                stories = next.stories,
-                paragraphStyles = next.paragraphStyles,
-                characterStyles = next.characterStyles,
-                linkCandidate = null,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty(),
-                editingTextNodeId = null
-            )
-        }
-        announce("Redid change")
+        val head = history.head() ?: return
+        val target = history.newestChild(head.id) ?: return
+        BoardStore.endBoardInteraction(cur.activeBoardId)
+        ProjectStore.endProjectInteraction()
+        history.moveHead(target.id)
+        restoreHistoryStep(target, "Redid change")
     }
 
     // --- Wheel Interactions (Strict Left/Right behavior) ---
@@ -1844,18 +1935,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(viewport = vp) }
     }
 
-    /** Re-fits the board after a rotation or window resize without touching the sheet height. */
+    /**
+     * Re-fits the board after a rotation or window resize. The first call is the
+     * cold start: that one is handled by the load path so the old default viewport
+     * never flashes. Later calls wait for the new measured canvas box.
+     */
     fun refitForConfiguration(orientation: Int, widthDp: Int) {
         val signature = "$orientation:$widthDp"
         if (signature == lastRefitSignature) return
+        val first = lastRefitSignature.isEmpty()
         lastRefitSignature = signature
-        val metrics = getApplication<Application>().resources.displayMetrics
-        val vp = CanvasViewportMath.fitBoard(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
-            fitTargetFor(_uiState.value)
-        )
-        _uiState.update { it.copy(viewport = vp) }
+        if (!first) pendingFit = true
+    }
+
+    private fun sanitizeViewport(vp: CanvasViewport?): CanvasViewport? {
+        if (vp == null) return null
+        if (!vp.zoom.isFinite() || vp.zoom <= 0.01f) return null
+        if (!vp.panX.isFinite() || !vp.panY.isFinite() || !vp.rotation.isFinite()) return null
+        return vp
+    }
+
+    private fun applyPendingFitIfReady() {
+        if (!pendingFit || !boardLoaded || !canvasMeasured) return
+        pendingFit = false
+        fitBoard(announce = false)
     }
 
     /**
@@ -1891,7 +1994,34 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     // --- Canvas & Nodes ---
 
     fun setViewport(viewport: CanvasViewport) {
-        _uiState.update { it.copy(viewport = viewport) }
+        viewportJob?.cancel()
+        viewportJob = null
+        pendingFit = false
+        _uiState.update { it.copy(viewport = viewport, viewportReady = true) }
+    }
+
+    /** Animates the viewport with geometric zoom and a derived pan weight. */
+    fun animateViewportTo(target: CanvasViewport, durationMs: Long = 220L) {
+        val from = _uiState.value.viewport
+        viewportJob?.cancel()
+        pendingFit = false
+        if (durationMs <= 0L || com.example.inkstudio.engine.ViewportAnimation.same(from, target)) {
+            viewportJob = null
+            _uiState.update { it.copy(viewport = target, viewportReady = true) }
+            return
+        }
+        viewportJob = viewModelScope.launch {
+            val frames = (durationMs / 16L).coerceAtLeast(1L).toInt()
+            for (i in 1..frames) {
+                delay(16L)
+                val t = i.toFloat() / frames
+                _uiState.update {
+                    it.copy(viewport = com.example.inkstudio.engine.ViewportAnimation.interpolate(from, target, t))
+                }
+            }
+            _uiState.update { it.copy(viewport = target, viewportReady = true) }
+            viewportJob = null
+        }
     }
 
     fun zoomBy(factor: Float) {
@@ -1903,13 +2033,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Web App.tsx handleZoomToFit: fit the active board with the web formula. */
     fun fitBoard(announce: Boolean = false) {
-        val metrics = getApplication<Application>().resources.displayMetrics
+        // Fit to the measured canvas box, not the full display: full-screen metrics
+        // include the status bar and top bar and pushed the board under the chrome.
+        val s = _uiState.value
         val vp = CanvasViewportMath.fitBoard(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
-            fitTargetFor(_uiState.value)
+            s.canvasWidthDp,
+            s.canvasHeightDp,
+            fitTargetFor(s)
         )
-        _uiState.update { it.copy(viewport = vp) }
+        if (announce) animateViewportTo(vp) else setViewport(vp)
         if (announce) announce("Zoomed to fit board")
     }
 
@@ -1921,15 +2053,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             fitBoard(announce = true)
             return
         }
-        val metrics = getApplication<Application>().resources.displayMetrics
         val vp = CanvasViewportMath.zoomToSelection(
-            metrics.widthPixels / metrics.density,
-            metrics.heightPixels / metrics.density,
+            s.canvasWidthDp,
+            s.canvasHeightDp,
             s.artboard,
             s.nodes,
             s.selectedIds
         )
-        _uiState.update { it.copy(viewport = vp) }
+        animateViewportTo(vp)
         announce("Zoomed to selection")
     }
 
@@ -1949,6 +2080,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setExportIncludeCropMarks(include: Boolean) {
         _uiState.update { it.copy(exportIncludeCropMarks = include) }
         persistSettings()
+    }
+    /** Change the saved main or preview output block. The scene autosaves it. */
+    fun updateSceneOutputs(updater: (com.example.inkstudio.model.SceneOutputs) -> com.example.inkstudio.model.SceneOutputs) {
+        _uiState.update { s -> s.copy(outputs = updater(s.outputs).sanitized()) }
     }
     fun setExportBackgroundMode(mode: String) {
         _uiState.update { it.copy(exportBackgroundMode = mode) }
@@ -2371,6 +2506,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         textColorHex = style.colorHex
     )
 
+    private fun paragraphWithChoice(
+        n: SceneNode,
+        newStyle: ParagraphStyle,
+        s: StudioUiState,
+        choice: com.example.inkstudio.engine.StyleOverrideChoice
+    ): SceneNode {
+        val oldRaw = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val oldResolved = oldRaw?.let { com.example.inkstudio.engine.TextStyleOps.resolveParagraph(it, s.paragraphStyles) }
+        var updated = nodeWithParagraphStyle(n, newStyle)
+        if (choice == com.example.inkstudio.engine.StyleOverrideChoice.KEEP_LOCAL_AND_CHARACTER && oldResolved != null) {
+            // Fields that differ from the old style are local edits; keep them.
+            updated = updated.copy(
+                fontFamily = if (n.fontFamily != oldResolved.fontFamily) n.fontFamily else updated.fontFamily,
+                fontWeight = if (n.fontWeight != oldResolved.fontWeight) n.fontWeight else updated.fontWeight,
+                fontSize = if (n.fontSize != oldResolved.fontSize) n.fontSize else updated.fontSize,
+                lineHeightMultiplier = if (n.lineHeightMultiplier != oldResolved.lineHeight) n.lineHeightMultiplier else updated.lineHeightMultiplier,
+                letterSpacingEm = if (n.letterSpacingEm != oldResolved.letterSpacingEm) n.letterSpacingEm else updated.letterSpacingEm,
+                textAlign = if (n.textAlign != oldResolved.align) n.textAlign else updated.textAlign,
+                textColorHex = if (n.textColorHex != oldResolved.colorHex) n.textColorHex else updated.textColorHex,
+                spaceBefore = if (n.spaceBefore != oldResolved.spaceBefore) n.spaceBefore else updated.spaceBefore,
+                spaceAfter = if (n.spaceAfter != oldResolved.spaceAfter) n.spaceAfter else updated.spaceAfter
+            )
+        }
+        val char = if (choice != com.example.inkstudio.engine.StyleOverrideChoice.DROP_ALL) {
+            n.characterStyleId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+                ?.let { com.example.inkstudio.engine.TextStyleOps.resolveCharacter(it, s.characterStyles) }
+        } else null
+        if (char != null) {
+            updated = nodeWithCharacterStyle(updated, char)
+        } else if (choice == com.example.inkstudio.engine.StyleOverrideChoice.DROP_ALL) {
+            updated = updated.copy(characterStyleId = null, textTransform = "none")
+        }
+        return updated
+    }
+
     /** New from selection: makes a paragraph style from the selected frame's settings and applies it. */
     fun newParagraphStyleFromSelection(): ParagraphStyle? {
         val s = _uiState.value
@@ -2426,21 +2596,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         return style
     }
 
-    /** Applies a paragraph style to the selected frame. Writes its settings into the frame; one undo step. */
-    fun applyParagraphStyle(styleId: String) {
+    /** Applies a resolved paragraph style with the chosen local and character override policy. */
+    fun applyParagraphStyle(
+        styleId: String,
+        choice: com.example.inkstudio.engine.StyleOverrideChoice = com.example.inkstudio.engine.StyleOverrideChoice.KEEP_LOCAL_AND_CHARACTER
+    ) {
         val s = _uiState.value
-        val style = s.paragraphStyles.firstOrNull { it.id == styleId } ?: return
+        val raw = s.paragraphStyles.firstOrNull { it.id == styleId } ?: return
+        val style = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(raw, s.paragraphStyles)
         val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
         pushSnapshot()
-        val updated = nodeWithParagraphStyle(n, style)
+        val updated = paragraphWithChoice(n, style, s, choice)
         _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
-        announce("Applied ${style.name}")
+        announce("Applied ${style.name} (${choice.label})")
     }
 
     /** Applies a character style to the selected frame's text. One undo step. */
     fun applyCharacterStyle(styleId: String) {
         val s = _uiState.value
-        val style = s.characterStyles.firstOrNull { it.id == styleId } ?: return
+        val raw = s.characterStyles.firstOrNull { it.id == styleId } ?: return
+        val style = com.example.inkstudio.engine.TextStyleOps.resolveCharacter(raw, s.characterStyles)
         val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
         pushSnapshot()
         val updated = nodeWithCharacterStyle(n, style)
@@ -2448,15 +2623,147 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Applied ${style.name}")
     }
 
+    /** Makes a new paragraph style based on an existing one; no fields are overridden yet. */
+    fun deriveParagraphStyleFrom(sourceId: String): ParagraphStyle? {
+        val s = _uiState.value
+        val source = s.paragraphStyles.firstOrNull { it.id == sourceId } ?: return null
+        pushSnapshot()
+        val style = source.copy(
+            id = styleUid("ps_"),
+            name = nextStyleName("${source.name} copy", s.paragraphStyles.map { it.name }),
+            basedOnId = source.id,
+            overrides = emptySet()
+        )
+        _uiState.update { st -> st.copy(paragraphStyles = st.paragraphStyles + style) }
+        announce("Made ${style.name} based on ${source.name}")
+        return style
+    }
+
+    /** Makes a group style from the selected frame's current paragraph and character styles. */
+    fun newGroupStyleFromSelection(): com.example.inkstudio.model.GroupStyle? {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return null }
+        if (n.paragraphStyleId == null && n.characterStyleId == null) {
+            announce("Apply a text style first")
+            return null
+        }
+        pushSnapshot()
+        val group = com.example.inkstudio.model.GroupStyle(
+            id = styleUid("gs_"),
+            name = nextStyleName("Group", s.groupStyles.map { it.name }),
+            paragraphStyleIds = listOfNotNull(n.paragraphStyleId),
+            characterStyleIds = listOfNotNull(n.characterStyleId)
+        )
+        _uiState.update { st -> st.copy(groupStyles = st.groupStyles + group) }
+        announce("Made group style ${group.name}")
+        return group
+    }
+
+    /** Applies a group style: its paragraph then character styles win on the selected frame. */
+    fun applyGroupStyle(groupId: String) {
+        val s = _uiState.value
+        val raw = s.groupStyles.firstOrNull { it.id == groupId } ?: return
+        val group = com.example.inkstudio.engine.TextStyleOps.resolveGroup(raw, s.groupStyles)
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        var updated = n
+        for (pid in group.paragraphStyleIds) {
+            val p = s.paragraphStyles.firstOrNull { it.id == pid } ?: continue
+            updated = nodeWithParagraphStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveParagraph(p, s.paragraphStyles))
+        }
+        for (cid in group.characterStyleIds) {
+            val c = s.characterStyles.firstOrNull { it.id == cid } ?: continue
+            updated = nodeWithCharacterStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveCharacter(c, s.characterStyles))
+        }
+        pushSnapshot()
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Applied group style ${group.name}")
+    }
+
+    /** Applies the Next Style of the selected frame's paragraph style. */
+    fun applyNextParagraphStyle() {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        val current = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val nextId = current?.nextStyleId
+        if (nextId == null || s.paragraphStyles.none { it.id == nextId }) {
+            announce("This paragraph style has no Next Style")
+            return
+        }
+        applyParagraphStyle(nextId, com.example.inkstudio.engine.StyleOverrideChoice.DROP_LOCAL_KEEP_CHARACTER)
+    }
+
+    /** Applies a style chain to selected text frames in one undo step (Next Style order). */
+    fun applyParagraphStyleSequence(startStyleId: String) {
+        val s = _uiState.value
+        if (s.paragraphStyles.none { it.id == startStyleId }) return
+        val frames = s.nodes.filter { it.id in s.selectedIds && it.type == NodeType.TEXT }
+            .sortedWith(compareBy({ it.y }, { it.x }))
+        if (frames.isEmpty()) {
+            announce("Select text frames first")
+            return
+        }
+        pushSnapshot()
+        var styleId: String? = startStyleId
+        val byId = frames.map { it.id }.toMutableSet()
+        val updatedNodes = s.nodes.map { n ->
+            if (n.id !in byId) return@map n
+            val raw = styleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+            if (raw == null) return@map n
+            val resolved = com.example.inkstudio.engine.TextStyleOps.resolveParagraph(raw, s.paragraphStyles)
+            styleId = raw.nextStyleId ?: raw.id
+            paragraphWithChoice(n, resolved, s, com.example.inkstudio.engine.StyleOverrideChoice.DROP_LOCAL_KEEP_CHARACTER)
+        }
+        _uiState.update { st -> st.copy(nodes = updatedNodes) }
+        announce("Applied style chain to ${frames.size} frame(s)")
+    }
+
+    /** Re-applies the named styles and removes local formatting without losing the style ids. */
+    fun clearLocalFormatting() {
+        val s = _uiState.value
+        val n = selectedTextNode(s) ?: run { announce("Select a text frame first"); return }
+        val p = n.paragraphStyleId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val c = n.characterStyleId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+        if (p == null && c == null) {
+            announce("Apply a style before clearing local formatting")
+            return
+        }
+        var updated = n
+        if (p != null) updated = nodeWithParagraphStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveParagraph(p, s.paragraphStyles))
+        if (c != null) updated = nodeWithCharacterStyle(updated, com.example.inkstudio.engine.TextStyleOps.resolveCharacter(c, s.characterStyles))
+        pushSnapshot()
+        _uiState.update { st -> st.copy(nodes = st.nodes.map { if (it.id == updated.id) updated else it }) }
+        announce("Cleared local formatting")
+    }
+
     /** Long-press edit: changes a paragraph style and every frame that uses it; one undo step. */
     fun updateParagraphStyle(style: ParagraphStyle) {
         val s = _uiState.value
         if (s.paragraphStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val old = s.paragraphStyles.first { it.id == style.id }
+        val base = style.basedOnId?.let { id -> s.paragraphStyles.firstOrNull { it.id == id } }
+        val stored = if (base != null) {
+            val ops = com.example.inkstudio.engine.TextStyleOps
+            val resolvedBase = ops.resolveParagraph(base, s.paragraphStyles)
+            style.copy(overrides = ops.mergeOverrides(
+                old.overrides,
+                ops.paragraphFields(old),
+                ops.paragraphFields(style),
+                ops.paragraphFields(resolvedBase)
+            ))
+        } else style.copy(overrides = emptySet())
+        val nextList = s.paragraphStyles.map { if (it.id == style.id) stored else it }
         _uiState.update { st ->
             st.copy(
-                paragraphStyles = st.paragraphStyles.map { if (it.id == style.id) style else it },
-                nodes = st.nodes.map { n -> if (n.paragraphStyleId == style.id) nodeWithParagraphStyle(n, style) else n }
+                paragraphStyles = nextList,
+                nodes = st.nodes.map { n ->
+                    val pid = n.paragraphStyleId
+                    val ops = com.example.inkstudio.engine.TextStyleOps
+                    if (pid != null && style.id in ops.paragraphChain(pid, nextList)) {
+                        val p = nextList.firstOrNull { it.id == pid } ?: return@map n
+                        nodeWithParagraphStyle(n, ops.resolveParagraph(p, nextList))
+                    } else n
+                }
             )
         }
         announce("Updated ${style.name}")
@@ -2467,13 +2774,107 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val s = _uiState.value
         if (s.characterStyles.none { it.id == style.id }) return
         pushSnapshot()
+        val old = s.characterStyles.first { it.id == style.id }
+        val base = style.basedOnId?.let { id -> s.characterStyles.firstOrNull { it.id == id } }
+        val stored = if (base != null) {
+            val ops = com.example.inkstudio.engine.TextStyleOps
+            val resolvedBase = ops.resolveCharacter(base, s.characterStyles)
+            style.copy(overrides = ops.mergeOverrides(
+                old.overrides,
+                ops.characterFields(old),
+                ops.characterFields(style),
+                ops.characterFields(resolvedBase)
+            ))
+        } else style.copy(overrides = emptySet())
+        val nextList = s.characterStyles.map { if (it.id == style.id) stored else it }
         _uiState.update { st ->
             st.copy(
-                characterStyles = st.characterStyles.map { if (it.id == style.id) style else it },
-                nodes = st.nodes.map { n -> if (n.characterStyleId == style.id) nodeWithCharacterStyle(n, style) else n }
+                characterStyles = nextList,
+                nodes = st.nodes.map { n ->
+                    val cid = n.characterStyleId
+                    val ops = com.example.inkstudio.engine.TextStyleOps
+                    if (cid != null && style.id in ops.characterChain(cid, nextList)) {
+                        val c = nextList.firstOrNull { it.id == cid } ?: return@map n
+                        nodeWithCharacterStyle(n, ops.resolveCharacter(c, nextList))
+                    } else n
+                }
             )
         }
         announce("Updated ${style.name}")
+    }
+
+    // ---------------- Layer states and rule-based queries ----------------
+
+    private fun layerStateUid(): String =
+        "ls_" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+
+    /** Saves current visibility and effects of the active board layers as a named state. */
+    fun saveLayerState(name: String? = null): com.example.inkstudio.model.LayerState? {
+        val s = _uiState.value
+        val boardNodes = s.nodes.filter { it.artboardId == s.activeArtboardId || it.artboardId.isBlank() }
+        if (boardNodes.isEmpty()) {
+            announce("Add layers before saving a layer state")
+            return null
+        }
+        val label = name?.takeIf { it.isNotBlank() }
+            ?: nextStyleName("State", s.layerStates.map { it.name })
+        val state = com.example.inkstudio.engine.LayerStateOps.capture(layerStateUid(), label, boardNodes)
+        pushSnapshot()
+        _uiState.update { it.copy(layerStates = it.layerStates + state) }
+        announce("Saved layer state ${state.name}")
+        return state
+    }
+
+    /** Applies a named layer state and keeps it undoable. */
+    fun applyLayerState(stateId: String) {
+        val s = _uiState.value
+        val state = s.layerStates.firstOrNull { it.id == stateId } ?: return
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = com.example.inkstudio.engine.LayerStateOps.apply(state, st.nodes))
+        }
+        announce("Applied layer state ${state.name}")
+    }
+
+    fun deleteLayerState(stateId: String) {
+        val s = _uiState.value
+        if (s.layerStates.none { it.id == stateId }) return
+        pushSnapshot()
+        _uiState.update { st -> st.copy(layerStates = st.layerStates.filterNot { it.id == stateId }) }
+        announce("Deleted layer state")
+    }
+
+    /**
+     * Applies a rule-based query: matching layers are shown, non-matching
+     * layers inside the scope are hidden. Layers outside the scope stay as they are.
+     */
+    fun applyLayerQuery(
+        query: com.example.inkstudio.model.LayerQuery,
+        scope: com.example.inkstudio.model.LayerQueryScope = com.example.inkstudio.model.LayerQueryScope.DOCUMENT
+    ): Int {
+        val s = _uiState.value
+        val scopedIds: Set<String> = when (scope) {
+            com.example.inkstudio.model.LayerQueryScope.DOCUMENT -> s.nodes.map { it.id }.toSet()
+            com.example.inkstudio.model.LayerQueryScope.SELECTION -> s.selectedIds.toSet()
+            com.example.inkstudio.model.LayerQueryScope.ARTBOARD -> s.nodes.filter {
+                it.artboardId == s.activeArtboardId || it.artboardId.isBlank()
+            }.map { it.id }.toSet()
+        }
+        val matched = com.example.inkstudio.engine.LayerStateOps.query(
+            query, s.nodes, scope, s.selectedIds, s.activeArtboardId
+        ).map { it.id }.toSet()
+        if (matched.isEmpty() && query != com.example.inkstudio.model.LayerQuery()) {
+            announce("No layers match the query")
+            return 0
+        }
+        pushSnapshot()
+        _uiState.update { st ->
+            st.copy(nodes = st.nodes.map { n ->
+                if (n.id !in scopedIds) n else n.copy(visible = n.id in matched)
+            })
+        }
+        announce("Query matched ${matched.size} layer(s)")
+        return matched.size
     }
 
     // ---------------- Phase G4: text wrap around shapes ----------------
@@ -3842,9 +4243,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         layerDragBase = null
         val cur = _uiState.value
         if (cur.nodes == base) return
-        undoStack.addLast(EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles))
-        if (undoStack.size > 100) undoStack.removeFirst()
-        redoStack.clear()
+        val baseSnap = EditorSnapshot(base, cur.selectedIds, cur.artboards, cur.activeArtboardId, cur.tokens, cur.groups, cur.pages, cur.stories, cur.paragraphStyles, cur.characterStyles, cur.groupStyles, cur.layerStates)
+        if (history.head()?.snapshot != baseSnap) history.append(baseSnap, historyResources(baseSnap))
         val topFirst = cur.nodes
             .filter { it.artboardId == cur.activeArtboardId || it.artboardId.isBlank() }
             .map { it.id }
@@ -4035,6 +4435,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (recordHistory) pushSnapshot()
         _uiState.update { s -> s.copy(nodes = transform(s.nodes)) }
+        refreshLivePreviews()
     }
 
     fun updateSelectedNode(recordHistory: Boolean = true, updater: (SceneNode) -> SceneNode) {
@@ -4043,16 +4444,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s ->
             s.copy(nodes = s.nodes.map { if (it.id in s.selectedIds) updater(it) else it })
         }
+        refreshLivePreviews()
     }
 
     // --- Real HTML blocks (beUI / blocks.so) ---
 
     fun setCanvasSize(widthDp: Float, heightDp: Float) {
         if (widthDp <= 0f || heightDp <= 0f) return
+        canvasMeasured = true
         _uiState.update { s ->
             if (abs(s.canvasWidthDp - widthDp) < 0.5f && abs(s.canvasHeightDp - heightDp) < 0.5f) s
             else s.copy(canvasWidthDp = widthDp, canvasHeightDp = heightDp)
         }
+        applyPendingFitIfReady()
     }
 
     fun dropHtmlBlock(record: HtmlBlockRecord) {
@@ -4581,6 +4985,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Added $name icon")
     }
 
+    /** Drops one dotted brand icon on the active board as an editable vector layer. */
+    fun insertDottedIcon(name: String) {
+        val state = _uiState.value
+        val ab = state.artboard
+        val size = 96f
+        val node = com.example.inkstudio.ui.theme.DottedVectors.node(
+            name = name,
+            x = ab.x + ab.width / 2f - size / 2f,
+            y = ab.y + ab.height / 2f - size / 2f,
+            size = size,
+            colorHex = state.activeColorHex,
+            id = VectorMath.uid("icon")
+        ) ?: return
+        addNode(node)
+        openSheet(null)
+        announce("Added $name icon")
+    }
+
     /**
      * Web StudioSheet shapes tab dropShapeAtCenter: original size (112 x 112,
      * line 160 x 4), board centre, active colour, 8 px radius on rectangle and
@@ -4887,15 +5309,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 beatSnap = state.motion.beatSnap,
                 cutOnMotion = state.motion.cutOnMotion,
                 loop = state.motion.loop
-            )
+            ),
+            outputs = state.outputs
         )
     }
 
     private fun applyBoard(file: BoardFile, boards: List<BoardMeta>, message: String) {
-        playbackJob?.cancel()
-        playbackJob = null
-        undoStack.clear()
-        redoStack.clear()
+        stopPlaybackClock()
+        history.clear()
         val project = file.project
         val activeId = project.activeArtboardId
             .takeIf { id -> project.artboards.any { it.id == id } }
@@ -4915,6 +5336,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 linkCandidate = null,
                 pageSheetOpen = false,
                 motion = project.motion.toState(),
+                outputs = project.outputs,
                 boards = boards,
                 activeBoardId = file.id,
                 selectedIds = emptyList(),
@@ -5340,9 +5762,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             // Phase G6: the placed image keeps its source id, checksum and modified time.
             val linkedNode = withContext(Dispatchers.IO) {
-                com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
-                    com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
-                }
+                com.example.inkstudio.data.AssetLinks.linkAll(
+                    listOf(node),
+                    { n -> com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri) }
+                ).single()
             }
             addNode(linkedNode)
             openSheet(null)
@@ -5484,11 +5907,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             // Phase G6: imported image files keep their source id, checksum and modified time.
             val importContext = getApplication<Application>()
             var importNodes = withContext(Dispatchers.IO) {
-                artwork.nodes.map { n ->
-                    com.example.inkstudio.data.AssetLinks.withSource(n) { node ->
-                        com.example.inkstudio.data.AssetLinks.probeUri(importContext, node.imageUri)
-                    }
-                }
+                com.example.inkstudio.data.AssetLinks.linkAll(
+                    artwork.nodes,
+                    probe = { node -> com.example.inkstudio.data.AssetLinks.probeUri(importContext, node.imageUri) }
+                )
             }
             var importGroups = artwork.groups
             boardIds.forEach { boardId ->
@@ -6224,19 +6646,100 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- Motion & Keyframes ---
 
+    private fun discardMotionTween() {
+        tweenJob?.cancel()
+        tweenJob = null
+        motionTween.discard()
+    }
+
     fun setTimelineScrub(timeMs: Long) {
         val clamped = timeMs.coerceIn(0L, _uiState.value.motion.durationMs)
-        // Scrubbing takes over from playback. It changes only the preview clock, never the scene.
-        playbackJob?.cancel()
-        playbackJob = null
+        // Normal frame call: stop playback and discard any scrub tween.
+        stopPlaybackClock()
+        discardMotionTween()
         _uiState.update {
             it.copy(
+                motionTweenActive = false,
+                motionTweenProgress = 0f,
+                motionTweenFrom = emptyMap(),
+                motionTweenTo = emptyMap(),
                 motion = it.motion.copy(
                     currentTimeMs = clamped,
                     isPlaying = false
                 )
             )
         }
+    }
+
+    /**
+     * Scrub tween: capture each keyframed node at the current clock, evaluate
+     * the target frame, then blend by progress. With no keyframes or a zero
+     * duration it falls back to a normal frame. The next normal scrub discards it.
+     */
+    fun tweenTimelineTo(targetTimeMs: Long, durationMs: Long = 180L): Boolean {
+        val s = _uiState.value
+        val target = targetTimeMs.coerceIn(0L, s.motion.durationMs)
+        val fromTime = s.motion.currentTimeMs
+        if (target == fromTime) {
+            discardMotionTween()
+            return false
+        }
+        val keyed = s.nodes.withIndex().filter { it.value.keyframes.isNotEmpty() }
+        if (keyed.isEmpty() || durationMs <= 0L) {
+            setTimelineScrub(target)
+            return false
+        }
+        stopPlaybackClock()
+        val continuing = motionTween.active
+        val previousProgress = motionTween.progress
+        val previousFrom = s.motionTweenFrom
+        val previousTo = s.motionTweenTo
+        discardMotionTween()
+        for ((index, node) in keyed) {
+            val oldFrom = previousFrom[node.id]
+            val oldTo = previousTo[node.id]
+            val start = if (continuing && oldFrom != null && oldTo != null) {
+                MotionEngine.blendTransform(oldFrom, oldTo, previousProgress)
+            } else {
+                MotionEngine.evaluateNodeAtTime(node, fromTime, index)
+            }
+            motionTween.capture(
+                node.id,
+                start,
+                MotionEngine.evaluateNodeAtTime(node, target, index)
+            )
+        }
+        motionTween.begin(0f)
+        _uiState.update {
+            it.copy(
+                motionTweenActive = true,
+                motionTweenProgress = 0f,
+                motionTweenFrom = motionTween.fromMap(),
+                motionTweenTo = motionTween.toMap(),
+                motion = it.motion.copy(currentTimeMs = fromTime, isPlaying = false)
+            )
+        }
+        tweenJob = viewModelScope.launch {
+            val started = System.currentTimeMillis()
+            var progress = 0f
+            while (progress < 1f) {
+                delay(16L)
+                progress = ((System.currentTimeMillis() - started).toFloat() / durationMs).coerceIn(0f, 1f)
+                motionTween.setProgress(progress)
+                _uiState.update { it.copy(motionTweenProgress = progress) }
+            }
+            motionTween.discard()
+            _uiState.update {
+                it.copy(
+                    motionTweenActive = false,
+                    motionTweenProgress = 0f,
+                    motionTweenFrom = emptyMap(),
+                    motionTweenTo = emptyMap(),
+                    motion = it.motion.copy(currentTimeMs = target, isPlaying = false)
+                )
+            }
+        }
+        return true
     }
 
     fun toggleTimelinePocketVisible() {
@@ -6292,7 +6795,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setPrototypePreviewOpen(open: Boolean) {
         if (open) {
-            playbackJob?.cancel()
+            stopPlaybackClock()
             _uiState.update {
                 it.copy(
                     prototypePreviewOpen = true,
@@ -6476,7 +6979,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedAnchorIndex = index) }
     }
 
-    fun deleteSelectedAnchor() {
+    /** Converts the selected anchor to Sharp, Smooth or Smart and keeps the path selected. */
+    fun convertSelectedAnchor(type: com.example.inkstudio.engine.PathNodeType) {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one path in Direct Select")
+            return
+        }
+        if (!isPathEditable(node.type)) {
+            announce("This layer has no anchors")
+            return
+        }
+        val index = s.selectedAnchorIndex ?: run {
+            announce("Tap an anchor on the canvas first")
+            return
+        }
+        val parsed = VectorMath.nodeToAnchors(node)
+        val anchors = if (!node.anchors.isNullOrEmpty()) node.anchors!! else parsed.first
+        val closed = if (!node.anchors.isNullOrEmpty()) node.closed else parsed.second
+        if (index !in anchors.indices) return
+        val converted = com.example.inkstudio.engine.PathNodeOps.convert(anchors, index, type, closed)
+        pushSnapshot()
+        val updated = VectorMath.normalizeNodeFromAnchors(
+            node.copy(anchors = converted, anchorsModified = true, closed = closed)
+        )
+        _uiState.update { cur ->
+            cur.copy(nodes = cur.nodes.map { if (it.id == node.id) updated else it })
+        }
+        announce("Smooth curve: anchor ${index + 1} is ${type.label}")
+    }
+
+    fun deleteSelectedAnchor(mode: com.example.inkstudio.engine.NodeDeleteMode = com.example.inkstudio.engine.NodeDeleteMode.KEEP_GEOMETRY) {
         val s = _uiState.value
         val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
             announce("Select one path in Direct Select")
@@ -6497,7 +7030,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Tap an anchor on the canvas first")
             return
         }
-        val (remaining, nextClosed) = VectorMath.deleteAnchor(anchors, index, closed)
+        val (remaining, nextClosed) = com.example.inkstudio.engine.PathNodeOps.delete(anchors, index, closed, mode)
         pushSnapshot()
         if (remaining.size < 2) {
             _uiState.update { cur ->
@@ -6515,7 +7048,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 selectedAnchorIndex = null
             )
         }
-        announce("Deleted anchor ${index + 1} of ${node.name}")
+        announce("${mode.label}: removed anchor ${index + 1} of ${node.name}")
     }
 
     private fun isPathEditable(type: NodeType): Boolean =
@@ -6551,6 +7084,59 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce(if (closed) "Opened ${node.name}" else "Closed ${node.name}")
     }
 
+    /** Converts the selected closed shape or curve into an editable text frame. */
+    fun convertSelectedShapeToTextFrame() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one shape first")
+            return
+        }
+        if (!com.example.inkstudio.data.TextFrames.canBecomeFrame(node)) {
+            announce("Select a closed shape or curve to convert")
+            return
+        }
+        val storyId = VectorMath.uid("story")
+        val frame = com.example.inkstudio.data.TextFrames.shapeToFrame(node, storyId) ?: return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == node.id) frame else it },
+                stories = cur.stories + TextStory(storyId, node.text.orEmpty()),
+                selectedIds = listOf(node.id)
+            )
+        }
+        announce("Converted ${node.name} to a text frame", undoable = true)
+    }
+
+    /** Changes the selected artistic text layer into frame text and moves its text to a story. */
+    fun convertSelectedArtisticTextToFrame() {
+        val s = _uiState.value
+        val node = s.nodes.firstOrNull { it.id == s.selectedIds.singleOrNull() } ?: run {
+            announce("Select one text layer first")
+            return
+        }
+        if (!com.example.inkstudio.data.TextFrames.isArtisticText(node)) {
+            announce("Select artistic text to convert")
+            return
+        }
+        val storyId = VectorMath.uid("story")
+        val frame = com.example.inkstudio.data.TextFrames.artisticToFrame(node, storyId) ?: return
+        pushSnapshot()
+        _uiState.update { cur ->
+            cur.copy(
+                nodes = cur.nodes.map { if (it.id == node.id) frame else it },
+                stories = cur.stories + TextStory(storyId, node.text.orEmpty()),
+                selectedIds = listOf(node.id)
+            )
+        }
+        announce("Converted ${node.name} to a text frame", undoable = true)
+    }
+
+    /** Which text object type the selected layer is, if it is text. */
+    fun selectedTextKind(): com.example.inkstudio.data.TextObjectKind? =
+        _uiState.value.nodes.firstOrNull { it.id == _uiState.value.selectedIds.singleOrNull() }
+            ?.let { com.example.inkstudio.data.TextFrames.kindOf(it) }
+
     /** Turns the selected text layer into editable vector outlines. */
     fun outlineSelectedText() {
         val s = _uiState.value
@@ -6562,7 +7148,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             announce("Select a text layer to outline")
             return
         }
-        val font = com.example.inkstudio.engine.FontFiles.trueTypeFont(getApplication(), node.fontFamily) ?: run {
+        val font = com.example.inkstudio.engine.FontFiles.trueTypeFont(getApplication(), node.fontFamily, node.fontWeight) ?: run {
             announce("The font file for ${node.fontFamily} could not be read")
             return
         }
@@ -6594,7 +7180,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             anchors = shifted.first(),
             anchorsModified = true,
             extraContours = shifted.drop(1).ifEmpty { null },
-            evenOddFill = shifted.size > 1,
+            // TrueType contours use winding direction for holes, not even-odd. Overlapping
+            // contours (b, 4, R, ...) must stay solid, and hole contours stay empty.
+            evenOddFill = false,
             closed = true,
             text = null,
             clip = null
@@ -6711,34 +7299,106 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Removed symbol")
     }
 
+    /** Stops the playback clock and its timer thread; the playhead stays where it is. */
+    private fun stopPlaybackClock() {
+        playbackTicker?.stop()
+        playbackTicker = null
+    }
+
+    /** Job 1: subframe switch exposed to callers; off by default shows integer frames. */
+    fun setSubframeEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(motion = it.motion.copy(subframe = enabled)) }
+    }
+
     fun togglePlayback() {
         val nextPlaying = !_uiState.value.motion.isPlaying
-        _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
-        playbackJob?.cancel()
         if (nextPlaying) {
-            playbackJob = viewModelScope.launch {
-                val initial = _uiState.value.motion
-                val durStart = initial.durationMs.coerceAtLeast(100L)
-                var elapsedMs = initial.currentTimeMs.coerceIn(0L, durStart)
-                var lastTick = System.currentTimeMillis()
-                while (_uiState.value.motion.isPlaying) {
-                    val m = _uiState.value.motion
-                    val stepDelay = if (m.cutOnMotion) 83L else 16L
-                    delay(stepDelay)
-                    val now = System.currentTimeMillis()
-                    val delta = now - lastTick
-                    lastTick = now
-                    val dur = m.durationMs.coerceAtLeast(100L)
-                    elapsedMs += delta
-                    val mapped = MotionEngine.sampleMotionTime(elapsedMs, dur, m.loopMode)
-                    val stop = m.loopMode == PlaybackLoopMode.ONCE && elapsedMs >= dur
-                    _uiState.update { s ->
-                        s.copy(motion = s.motion.copy(currentTimeMs = mapped, isPlaying = !stop))
-                    }
-                    if (stop) break
-                }
+            discardMotionTween()
+            _uiState.update {
+                it.copy(
+                    motionTweenActive = false,
+                    motionTweenProgress = 0f,
+                    motionTweenFrom = emptyMap(),
+                    motionTweenTo = emptyMap(),
+                    motion = it.motion.copy(isPlaying = true)
+                )
             }
+        } else {
+            _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
         }
+        stopPlaybackClock()
+        if (!nextPlaying) return
+        val initial = _uiState.value.motion
+        val preview = com.example.inkstudio.engine.OutputPlan.previewPlayback(
+            _uiState.value.outputs,
+            initial.durationMs
+        )
+        // The live preview plays the saved `preview` range at its frame rate;
+        // without one the whole timeline plays at 60 fps (12 fps with Cut on motion).
+        val usePreviewRange = !preview.legacyDefaults
+        val clock = if (usePreviewRange) {
+            com.example.inkstudio.engine.PlaybackClock(
+                preview.startMs,
+                preview.startMs + preview.spanMs,
+                initial.loopMode
+            )
+        } else {
+            com.example.inkstudio.engine.PlaybackClock(0L, initial.durationMs.coerceAtLeast(100L), initial.loopMode)
+        }
+        clock.seek(initial.currentTimeMs)
+        val frameDelayMs = if (usePreviewRange) preview.frameDelayMs
+            else if (initial.cutOnMotion) 83L else 16L
+        // Job 1: the clock keeps the raw floating frame; the displayed frame is
+        // truncated by default (or kept fractional with subframe on), clamped to
+        // the animation and segment, and the same frame is not rendered again.
+        val playbackFps = (if (usePreviewRange) preview.fps else if (initial.cutOnMotion) 12 else 60)
+            .coerceAtLeast(1).toFloat()
+        fun frameAt(ms: Long): Float = (ms * playbackFps / 1000f).roundToInt().toFloat()
+        val framePosition = com.example.inkstudio.engine.FramePosition(
+            firstFrame = 0f,
+            segmentStart = frameAt(clock.current.startMs),
+            segmentEnd = frameAt(clock.current.endMs),
+            totalFrames = frameAt(initial.durationMs)
+        )
+        framePosition.seek(initial.currentTimeMs * playbackFps / 1000f)
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        var appliedElapsedMs = 0L
+        val ticker = com.example.inkstudio.engine.PlaybackTicker(
+            frameDelayMs = frameDelayMs,
+            onTick = onTick@{ tick ->
+                val m = _uiState.value.motion
+                if (!m.isPlaying) {
+                    playbackTicker?.stop()
+                    return@onTick
+                }
+                framePosition.setSubframe(m.subframe)
+                // The tick only moves the playhead. A tick that arrives while the
+                // last picture is still being drawn replaces the pending one, so
+                // the delta covers the time since the last applied tick.
+                val delta = (tick.elapsedMs - appliedElapsedMs).coerceAtLeast(0L)
+                if (delta <= 0L) return@onTick
+                appliedElapsedMs = tick.elapsedMs
+                clock.loopMode = m.loopMode
+                val event = clock.advance(delta)
+                framePosition.segmentStart = frameAt(clock.current.startMs)
+                framePosition.segmentEnd = frameAt(clock.current.endMs)
+                framePosition.totalFrames = frameAt(m.durationMs)
+                framePosition.seek(event.timeMs * playbackFps / 1000f)
+                val shown = framePosition.gotoFrame()
+                if (shown != null) {
+                    val displayMs = framePosition.timeMs(playbackFps).coerceIn(0L, m.durationMs)
+                    _uiState.update { s ->
+                        s.copy(motion = s.motion.copy(currentTimeMs = displayMs, isPlaying = !event.done))
+                    }
+                } else if (event.done) {
+                    _uiState.update { s -> s.copy(motion = s.motion.copy(isPlaying = false)) }
+                }
+                if (event.done) playbackTicker?.stop()
+            },
+            deliver = { runnable -> mainHandler.post(runnable) }
+        )
+        playbackTicker = ticker
+        ticker.start()
     }
 
     private fun snappedKeyframeTime(s: StudioUiState): Long =
@@ -7408,9 +8068,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             imageFit = "fit"
         )
         // Phase G6: the placed image keeps its source id, checksum and modified time.
-        val linkedNode = com.example.inkstudio.data.AssetLinks.withSource(node) { n ->
-            com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri)
-        }
+        val linkedNode = com.example.inkstudio.data.AssetLinks.linkAll(
+            listOf(node),
+            { n -> com.example.inkstudio.data.AssetLinks.probeUri(context, n.imageUri) }
+        ).single()
         addNode(linkedNode)
         announce("Added $name to canvas")
         persistState(_uiState.value)

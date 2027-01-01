@@ -82,7 +82,10 @@ import com.example.inkstudio.model.GridMode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.StudioDestination
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.BOARD_HEADER_HEIGHT_DP
 import com.example.inkstudio.ui.canvas.CanvasPoint
+import com.example.inkstudio.ui.canvas.SITE_CHROME_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.SITE_CHROME_ROW_HEIGHT_DP
 import com.example.inkstudio.ui.canvas.canvasWorldToScreen
 import com.example.inkstudio.ui.sheets.BoardsSheetContent
 import com.example.inkstudio.ui.theme.DottedIcon
@@ -135,11 +138,11 @@ private fun ModeCapsuleTab(
 ) {
     Box(
         modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(19.dp))
+            .height(34.dp)
+            .clip(RoundedCornerShape(17.dp))
             .background(if (active) activeBg else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = 7.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
@@ -150,14 +153,14 @@ private fun ModeCapsuleTab(
         ) {
             DottedIcon(
                 name = icon,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(18.dp),
                 tint = if (active) activeInk else muted
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             FitText(
                 text = label,
                 fontFamily = Jakarta,
-                fontSize = 13.5.sp,
+                fontSize = 12.5.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 color = if (active) activeInk else muted,
                 minFontSize = 6.sp,
@@ -196,26 +199,26 @@ fun SiteChromeBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(start = 16.dp, end = 12.dp, top = 6.dp),
+                .height(SITE_CHROME_ROW_HEIGHT_DP.dp)
+                .padding(start = 12.dp, end = 8.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
-                    .weight(1.25f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(19.dp))
                     .clickable(onClick = onWordmarkClick)
                     .padding(horizontal = 2.dp)
                     .testTag("site_wordmark"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                DottedIcon(name = "spark", modifier = Modifier.size(17.dp), tint = mark)
+                DottedIcon(name = "spark", modifier = Modifier.size(18.dp), tint = mark)
                 FitText(
                     text = "Ink Studio",
                     fontFamily = Jakarta,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.15).sp,
                     color = ink,
@@ -245,7 +248,7 @@ fun SiteChromeBar(
                 onClick = onExploreClick,
                 modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             DottedIconButton(
                 name = if (themeDark) "sun" else "moon",
                 description = if (themeDark) "Switch to light mode" else "Switch to dark mode",
@@ -253,7 +256,7 @@ fun SiteChromeBar(
                 tag = "site_theme_button",
                 size = 40.dp,
                 circle = 34.dp,
-                iconSize = 17.dp,
+                iconSize = 18.dp,
                 tint = ink,
                 border = line
             )
@@ -267,13 +270,9 @@ fun SiteChromeBar(
 @Composable
 fun BoardPhoneHeader(
     state: StudioUiState,
-    importMode: Boolean,
     onBack: () -> Unit,
     onBoardNameClick: () -> Unit,
-    onToggleTheme: () -> Unit,
     onExport: () -> Unit,
-    onModeToggle: () -> Unit,
-    onShare: () -> Unit,
     onMore: () -> Unit,
     moreMenu: @Composable () -> Unit,
     modifier: Modifier = Modifier
@@ -281,18 +280,12 @@ fun BoardPhoneHeader(
     val dark = state.themeDark
     val ink = chromeInk(dark)
     val line = chromeLine(dark)
-    val track = when (state.wheelPalette) {
-        WheelPalette.GOO -> Color(0x8CF2A6C8)
-        WheelPalette.THERMAL -> Color(0x80FF323C)
-    }
-    val dot = when (state.wheelPalette) {
-        WheelPalette.GOO -> Color(0xFFC9A6E8)
-        WheelPalette.THERMAL -> Color(0xFF78D7FF)
-    }
+    // 48 dp tap targets with 36 dp visual circles. Rare actions (import image,
+    // share, theme) live in the More menu and the site bar, so the board name has room.
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(BOARD_HEADER_HEIGHT_DP.dp)
             .testTag("board_phone_header"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -302,7 +295,9 @@ fun BoardPhoneHeader(
             onClick = onBack,
             tag = "top_back_button",
             tint = ink,
-            border = line
+            border = line,
+            circle = 36.dp,
+            iconSize = 20.dp
         )
         Box(
             modifier = Modifier
@@ -316,69 +311,25 @@ fun BoardPhoneHeader(
             FitText(
                 text = state.artboard.name,
                 fontFamily = Jakarta,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = 14.5.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.145.sp,
                 color = ink,
-                minFontSize = 7.sp,
+                minFontSize = 8.sp,
                 modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             DottedIconButton(
-                name = if (dark) "sun" else "moon",
-                description = if (dark) "Switch to light mode" else "Switch to dark mode",
-                onClick = onToggleTheme,
-                tag = "top_theme_button",
-                tint = ink,
-                border = line
-            )
-            DottedIconButton(
-                name = if (importMode) "upload" else "download",
-                description = if (importMode) "Import image onto board" else "Export poster",
+                name = "download",
+                description = "Export poster",
                 onClick = onExport,
                 tag = "top_export_button",
                 tint = ink,
-                border = line
-            )
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onModeToggle)
-                    .semantics { contentDescription = "Toggle import mode" }
-                    .testTag("top_mode_toggle"),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, line, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 4.dp, height = 15.dp)
-                            .background(track, RoundedCornerShape(999.dp))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (-0.5).dp, y = if (importMode) 9.dp else (-1).dp)
-                                .size(5.dp)
-                                .background(dot, CircleShape)
-                        )
-                    }
-                }
-            }
-            DottedIconButton(
-                name = "upload",
-                description = "Share poster",
-                onClick = onShare,
-                tag = "top_share_button",
-                tint = ink,
-                border = line
+                border = line,
+                circle = 36.dp,
+                iconSize = 18.dp
             )
             Box {
                 DottedIconButton(
@@ -387,7 +338,9 @@ fun BoardPhoneHeader(
                     onClick = onMore,
                     tag = "top_more_button",
                     tint = ink,
-                    border = line
+                    border = line,
+                    circle = 36.dp,
+                    iconSize = 18.dp
                 )
                 moreMenu()
             }
@@ -440,7 +393,6 @@ fun WebBoardChromeTopBar(
 ) {
     var showBoards by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
-    var importMode by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cloudState by BoardCloud.uiState.collectAsStateWithLifecycle()
@@ -459,16 +411,9 @@ fun WebBoardChromeTopBar(
         )
         BoardPhoneHeader(
             state = state,
-            importMode = importMode,
             onBack = { showBoards = true },
             onBoardNameClick = onOpenFrame,
-            onToggleTheme = onToggleTheme,
-            onExport = {
-                // Web TopBar: the download icon exports the poster directly.
-                if (importMode) onToggleSheet(SheetTab.IMAGES) else onExportPoster()
-            },
-            onModeToggle = { importMode = !importMode },
-            onShare = { onToggleSheet(SheetTab.SHARE) },
+            onExport = { onExportPoster() },
             onMore = { showMoreMenu = !showMoreMenu },
             moreMenu = {
                 // Dotted / lighter menu: flat surface, hairline, compact rows, dotted icon each.
@@ -494,7 +439,7 @@ fun WebBoardChromeTopBar(
                             leadingIcon = {
                                 DottedIcon(
                                     name = icon,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(20.dp),
                                     tint = if (enabled) muted else muted.copy(alpha = 0.4f)
                                 )
                             },
@@ -550,6 +495,8 @@ fun WebBoardChromeTopBar(
                     MenuItem("layers", "Layers (${state.nodes.size})") { onToggleSheet(SheetTab.LAYERS) }
                     MenuItem("motion", "Motion & Export") { onToggleSheet(SheetTab.MOTION) }
                     MenuItem("download", "Export poster") { onExportPoster() }
+                    MenuItem("image", "Import image onto board") { onToggleSheet(SheetTab.IMAGES) }
+                    MenuItem("upload", "Share poster") { onToggleSheet(SheetTab.SHARE) }
                     MenuItem("trace", "Export SVG") { onExportSvg() }
                     MenuItem("save", "Save board file") { onExportBoardFile() }
                     MenuItem("upload", "Open board file") { onOpenBoardFile() }
@@ -633,7 +580,12 @@ fun WebBoardChromeTopBar(
 
 /* -------------------------------------------------- web board chrome pieces */
 
-/** Web App.tsx asset yard tab: right edge, top 38%, 32x36, rounded-l-xl. */
+/**
+ * Web App.tsx asset yard tab: an IMAGE icon on the right screen edge, top 38% of
+ * the window, 32 x 40 dp, rounded left corners only and no right border. The box is
+ * 1 dp wider and shifted 1 dp to the right, so its right border sits off-screen and
+ * the visible tab is flush with the edge.
+ */
 @Composable
 fun AssetYardTab(
     themeDark: Boolean,
@@ -649,9 +601,8 @@ fun AssetYardTab(
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = maxHeight * 0.38f)
-                .padding(end = 12.dp)
-                .size(width = 32.dp, height = 40.dp)
+                .offset(x = 1.dp, y = maxHeight * 0.38f)
+                .size(width = 33.dp, height = 40.dp)
                 .clip(shape)
                 .background(background)
                 .border(1.dp, line, shape)
@@ -660,7 +611,7 @@ fun AssetYardTab(
                 .testTag("asset_yard_tab"),
             contentAlignment = Alignment.Center
         ) {
-            DottedIcon(name = "eye", modifier = Modifier.size(16.dp), tint = ink)
+            DottedIcon(name = "image", modifier = Modifier.size(18.dp), tint = ink)
         }
     }
 }

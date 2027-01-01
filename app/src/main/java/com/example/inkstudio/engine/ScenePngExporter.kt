@@ -209,7 +209,8 @@ object ScenePngExporter {
         textMeasurer: TextMeasurer,
         images: Map<String, Bitmap>,
         aspect: LayoutMath.PosterAspect = LayoutMath.PosterAspect.PORTRAIT_4_5,
-        includeHud: Boolean = true
+        includeHud: Boolean = true,
+        shrink: Int = 1
     ): Rendered {
         val posterW = aspect.width
         val posterH = aspect.height
@@ -296,15 +297,23 @@ object ScenePngExporter {
             }
         }
 
+        val safeShrink = shrink.coerceAtLeast(1)
+        val outW = (posterW / safeShrink).coerceAtLeast(1)
+        val outH = (posterH / safeShrink).coerceAtLeast(1)
+        val finalBitmap = if (safeShrink > 1) {
+            Bitmap.createScaledBitmap(bitmap, outW, outH, true).also { bitmap.recycle() }
+        } else {
+            bitmap
+        }
         val output = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-        bitmap.recycle()
+        finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        finalBitmap.recycle()
         val slug = artboard.name.lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifBlank { "poster" }
         val suffix = if (includeHud) "" else "-clean"
-        return Rendered("$slug-poster-${posterW}x${posterH}$suffix.png", output.toByteArray())
+        return Rendered("$slug-poster-${outW}x${outH}$suffix.png", output.toByteArray())
     }
 
     /** Draws the artboard inside the current transform; device presets clip to the rounded screen and draw the frame on top. */

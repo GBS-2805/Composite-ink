@@ -23,12 +23,15 @@ import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +82,10 @@ object BoardCloud {
     private val uploadMutex = Mutex()
     private val pullMutex = Mutex()
     private val tombstoneLock = Any()
+    private val deltaLock = Any()
+    private val lastSentVersions = mutableMapOf<String, Long>()
+    private var lastFullResyncMs = 0L
+    private var resyncJob: Job? = null
 
     private val _uiState = MutableStateFlow(CloudUiState())
     val uiState: StateFlow<CloudUiState> = _uiState.asStateFlow()
@@ -218,6 +225,12 @@ object BoardCloud {
                 }
             }
         } finally {
+            resyncJob?.cancel()
+            resyncJob = null
+            synchronized(deltaLock) {
+                lastSentVersions.clear()
+                lastFullResyncMs = 0L
+            }
             _uiState.update {
                 it.copy(
                     account = BoardCloudMerge.clearAccountForSignOut(),
@@ -239,7 +252,8 @@ object BoardCloud {
             if (!ensureFirebase(appContext)) return@launch
             val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return@launch
             if (!BoardCloudMerge.isSafeId(file.id)) return@launch
-            uploadSerialized(appContext, uid, file)
+            val uploaded = uploadSerialized(appContext, uid, file)
+            if (uploaded) synchronized(deltaLock) { BoardCloudDelta.recordSent(lastSentVersions, file.id, file.savedAt) }
         }
     }
 
@@ -251,6 +265,7 @@ object BoardCloud {
         val appContext = context.applicationContext
         ioScope.launch {
             addTombstone(appContext, id)
+            synchronized(deltaLock) { lastSentVersions.remove(id) }
             if (!ensureFirebase(appContext)) return@launch
             val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return@launch
             if (!BoardCloudMerge.isSafeId(id)) return@launch
@@ -342,16 +357,57 @@ object BoardCloud {
                     _uiState.update { it.copy(revision = it.revision + 1) }
                 }
 
+                val now = System.currentTimeMillis()
+                // Plan from the post-merge board set so remote-winning boards keep their saved version.
+                val postMergeLocal = localBoards.toMutableMap()
+                result.toSaveLocally.forEach { postMergeLocal[it.id] = it }
+                val postMergeVersions = result.updatedIndex.boards.mapNotNull { meta ->
+                    postMergeLocal[meta.id]?.let { meta.id to it.savedAt }
+                }
+                val plan = synchronized(deltaLock) {
+                    BoardCloudDelta.plan(
+                        files = postMergeVersions,
+                        lastSent = lastSentVersions.toMap(),
+                        nowMs = now,
+                        lastFullResyncMs = lastFullResyncMs
+                    )
+                }
+                val candidates = if (plan.fullResync) {
+                    result.updatedIndex.boards.mapNotNull { postMergeLocal[it.id] }
+                } else {
+                    result.toUpload.filter { it.id in plan.ids }
+                }
                 var uploadSucceeded = true
-                result.toUpload.forEach { localFile ->
+                candidates.forEach { localFile ->
                     val ok = uploadSerialized(appContext, user.uid, localFile, updateStatus = false)
                     if (!ok) uploadSucceeded = false
                 }
+                if (uploadSucceeded || candidates.isEmpty()) {
+                    synchronized(deltaLock) {
+                        candidates.forEach { BoardCloudDelta.recordSent(lastSentVersions, it.id, it.savedAt) }
+                        if (plan.fullResync) lastFullResyncMs = now
+                    }
+                }
+                if (uploadSucceeded) ensureResyncLoop(appContext)
 
                 _uiState.update {
                     it.copy(status = if (uploadSucceeded) CloudSyncStatus.SYNCED else CloudSyncStatus.OFFLINE)
                 }
                 uploadSucceeded
+            }
+        }
+    }
+
+    private fun ensureResyncLoop(context: Context) {
+        if (resyncJob?.isActive == true) return
+        resyncJob = ioScope.launch {
+            while (isActive) {
+                delay(BoardCloudDelta.FULL_RESYNC_INTERVAL_MS)
+                val user = if (ensureFirebase(context)) {
+                    runCatching { Firebase.auth.currentUser }.getOrNull()
+                } else null
+                if (user == null) break
+                pullAndMerge(context)
             }
         }
     }

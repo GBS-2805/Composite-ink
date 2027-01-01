@@ -1116,6 +1116,64 @@ internal fun WebIconsTab(
             .verticalScroll(rememberScrollState())
             .testTag("web_icons_tab")
     ) {
+        // Dotted brand set: all 99 marks, the same family the app UI uses.
+        Text(
+            text = "DOTTED BRAND · 99 MARKS",
+            fontFamily = Mono,
+            fontSize = 11.sp,
+            lineHeight = 16.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.122.sp,
+            color = PC.ink.copy(alpha = 0.82f)
+        )
+        Spacer(Modifier.height(7.dp))
+        val dottedNames = remember { com.example.inkstudio.ui.theme.DottedIcons.names.toList() }
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("dotted_icons_section"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            dottedNames.chunked(4).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { name ->
+                        val shape = RoundedCornerShape(11.dp)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(60.dp)
+                                .clip(shape)
+                                .background(PC.card)
+                                .border(0.8.dp, PC.line, shape)
+                                .clickable { vm.insertDottedIcon(name) }
+                                .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 6.dp)
+                                .testTag("dotted_icon_card_$name"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                        ) {
+                            com.example.inkstudio.ui.theme.DottedIcon(
+                                name = name,
+                                modifier = Modifier.size(28.dp),
+                                tint = PC.ink,
+                                contentDescription = name
+                            )
+                            Text(
+                                text = name,
+                                fontFamily = Jakarta,
+                                fontSize = 11.5.sp,
+                                lineHeight = 13.3.sp,
+                                color = PC.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         Text(
             text = "Monoline marks on a 24 grid. Tap one to drop it at the board center as a real vector path, then pull its vertices in direct select.",
             fontFamily = Jakarta,
@@ -2378,8 +2436,9 @@ private fun TypeStylesSection(state: StudioUiState, vm: StudioViewModel) {
     val selected = state.nodes.firstOrNull { it.id in state.selectedIds && it.type == NodeType.TEXT }
     var editingParagraph by remember { mutableStateOf<String?>(null) }
     var editingCharacter by remember { mutableStateOf<String?>(null) }
+    var pendingParagraph by remember { mutableStateOf<String?>(null) }
     val cardShape = RoundedCornerShape(10.dp)
-    PanelSectionHead("TYPE STYLES", "${state.paragraphStyles.size + state.characterStyles.size} SAVED")
+    PanelSectionHead("TYPE STYLES", "${state.paragraphStyles.size + state.characterStyles.size + state.groupStyles.size} SAVED")
     Spacer(Modifier.height(7.dp))
     Column(
         modifier = Modifier
@@ -2418,11 +2477,61 @@ private fun TypeStylesSection(state: StudioUiState, vm: StudioViewModel) {
                 a11y = "Paragraph style ${st.name}, $size pixels, weight ${st.fontWeight}, ${st.align} align, used by $users frames" +
                     (if (onFrame) ", used by the selected frame" else "") + ". Tap to apply, long press to edit.",
                 tag = "para_style_row_${st.id}",
-                onClick = { vm.applyParagraphStyle(st.id) },
+                onClick = { pendingParagraph = st.id },
                 onLongClick = {
                     editingParagraph = st.id
                     editingCharacter = null
                 }
+            )
+        }
+        val pending = pendingParagraph?.let { id -> state.paragraphStyles.firstOrNull { it.id == id } }
+        if (pending != null) {
+            Text(
+                text = "Apply ${pending.name}: keep or drop overrides?",
+                fontFamily = Jakarta,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = PC.ink
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                com.example.inkstudio.engine.StyleOverrideChoice.entries.forEach { choice ->
+                    TypeStyleButton(
+                        label = choice.label,
+                        a11y = "Apply ${pending.name}, ${choice.label}",
+                        tag = "apply_para_${choice.name.lowercase()}",
+                        onClick = {
+                            vm.applyParagraphStyle(pending.id, choice)
+                            pendingParagraph = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TypeStyleButton(
+                label = "Next style",
+                a11y = "Apply the Next Style of the selected frame",
+                tag = "apply_next_style",
+                onClick = { vm.applyNextParagraphStyle() },
+                modifier = Modifier.weight(1f)
+            )
+            TypeStyleButton(
+                label = "Apply chain",
+                a11y = "Apply the style chain to the selected text frames",
+                tag = "apply_style_chain",
+                onClick = {
+                    val start = selected?.paragraphStyleId ?: state.paragraphStyles.firstOrNull()?.id
+                    if (start != null) vm.applyParagraphStyleSequence(start)
+                },
+                modifier = Modifier.weight(1f)
+            )
+            TypeStyleButton(
+                label = "Clear local",
+                a11y = "Clear local formatting but keep styles",
+                tag = "clear_local_formatting",
+                onClick = { vm.clearLocalFormatting() },
+                modifier = Modifier.weight(1f)
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -2458,6 +2567,35 @@ private fun TypeStylesSection(state: StudioUiState, vm: StudioViewModel) {
                     editingCharacter = st.id
                     editingParagraph = null
                 }
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "GROUP STYLES",
+                fontFamily = Mono,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.6.sp,
+                color = PC.muted
+            )
+            TypeStyleButton(
+                label = "Group from selection",
+                a11y = "Make a group style from the selected frame styles",
+                tag = "new_group_style",
+                onClick = { vm.newGroupStyleFromSelection() },
+                modifier = Modifier.weight(0.6f)
+            )
+        }
+        state.groupStyles.forEachIndexed { i, gs ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(0.8.dp).background(PC.line))
+            TypeStyleRow(
+                name = gs.name,
+                meta = "${gs.paragraphStyleIds.size} paragraph / ${gs.characterStyleIds.size} character",
+                badge = "",
+                a11y = "Group style ${gs.name}. Tap to apply.",
+                tag = "group_style_row_${gs.id}",
+                onClick = { vm.applyGroupStyle(gs.id) },
+                onLongClick = { }
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -2511,6 +2649,8 @@ private fun ParagraphStyleEditor(style: ParagraphStyle, onSave: (ParagraphStyle)
     var colour by remember(style.id) { mutableStateOf(style.colorHex.orEmpty()) }
     var weight by remember(style.id) { mutableStateOf(style.fontWeight.toString()) }
     var align by remember(style.id) { mutableStateOf(style.align) }
+    var basedOn by remember(style.id) { mutableStateOf(style.basedOnId.orEmpty()) }
+    var nextStyle by remember(style.id) { mutableStateOf(style.nextStyleId.orEmpty()) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2541,6 +2681,10 @@ private fun ParagraphStyleEditor(style: ParagraphStyle, onSave: (ParagraphStyle)
         StyleChoiceRow("Weight", STYLE_WEIGHTS, weight, "para_style_weight", "Style weight") { weight = it }
         StyleChoiceRow("Align", STYLE_ALIGNS, align, "para_style_align", "Style align") { align = it }
         StyleEditField("Colour hex", colour, "Style colour hex", "para_style_colour") { colour = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StyleEditField("Based on id", basedOn, "Based on style id", "para_style_based_on", onChange = { basedOn = it }, modifier = Modifier.weight(1f))
+            StyleEditField("Next style id", nextStyle, "Next style id", "para_style_next", onChange = { nextStyle = it }, modifier = Modifier.weight(1f))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TypeStyleButton(
                 label = "Save style",
@@ -2558,7 +2702,9 @@ private fun ParagraphStyleEditor(style: ParagraphStyle, onSave: (ParagraphStyle)
                             align = align,
                             colorHex = normalizeStyleHex(colour) ?: style.colorHex,
                             spaceBefore = (before.toFloatOrNull() ?: style.spaceBefore).coerceIn(0f, 200f),
-                            spaceAfter = (after.toFloatOrNull() ?: style.spaceAfter).coerceIn(0f, 200f)
+                            spaceAfter = (after.toFloatOrNull() ?: style.spaceAfter).coerceIn(0f, 200f),
+                            basedOnId = basedOn.trim().ifBlank { null },
+                            nextStyleId = nextStyle.trim().ifBlank { null }
                         )
                     )
                 },

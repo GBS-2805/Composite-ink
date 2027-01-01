@@ -5,7 +5,7 @@ import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
 import com.tom_roush.fontbox.ttf.GlyphDescription
 import com.tom_roush.fontbox.ttf.TrueTypeFont
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * Turns text into editable vector contours using the TrueType outlines of the
@@ -20,7 +20,7 @@ object TextOutliner {
 
     fun contours(node: SceneNode, font: TrueTypeFont): List<List<PathAnchor>>? {
         val raw = node.text ?: node.name
-        return contours(
+        val base = contours(
             text = raw,
             font = font,
             fontSize = node.fontSize,
@@ -30,7 +30,15 @@ object TextOutliner {
             align = node.textAlign,
             maxWidth = node.width,
             transform = node.textTransform
-        )
+        ) ?: return null
+        if (!FontFiles.usesSynthBold(node.fontFamily, node.fontWeight)) return base
+        // The canvas fakes bold with a stroke. Bake that stroke into the contours so the
+        // outlined layer has the same thickness as the text on the canvas.
+        val size = node.fontSize.coerceIn(10f, 96f)
+        val asked = (abs(node.scaleX) + abs(node.scaleY)) / 2f
+        val factor = if (asked < 0.01f) 1f else asked
+        val localWidth = FontFiles.fakeBoldStrokeWidth(size * factor) / factor
+        return ContourGeometry.expandNonzeroFill(base, localWidth) ?: base
     }
 
     fun contours(
@@ -202,10 +210,11 @@ object TextOutliner {
         if (firstOn < 0) return emptyList()
         val ordered = ArrayList<P>(pts.size)
         for (i in pts.indices) ordered += pts[(firstOn + i) % pts.size]
-        if (!ordered.last().on) {
-            // Last point is a control point: the closing end is the start point.
-            ordered += ordered.first()
-        }
+        // Close the contour back to its first point. If it ends on a control point,
+        // the closing end is the start point. If it ends on an on-curve point (the usual
+        // case), the closing line back to the start is a real segment and its point
+        // must stay an anchor, so append the start in both cases.
+        if (ordered.size > 1) ordered += ordered.first()
 
         data class Seg(val c1x: Float, val c1y: Float, val c2x: Float, val c2y: Float, val ex: Float, val ey: Float)
         val segs = mutableListOf<Seg>()

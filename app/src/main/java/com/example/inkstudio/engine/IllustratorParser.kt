@@ -419,7 +419,8 @@ object IllustratorParser {
                 anchors = fitted.first(),
                 anchorsModified = true,
                 extraContours = fitted.drop(1).ifEmpty { null },
-                evenOddFill = fitted.size > 1,
+                // Glyph contours use nonzero winding: holes come from opposite contour direction.
+                evenOddFill = false,
                 closed = true
             )
             textOutlinedCount++

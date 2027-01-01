@@ -53,7 +53,7 @@ object PdfVectorExporter {
         val timeMs: Long = 0L,
         val activeArtboardId: String = "",
         val startFirst: Boolean = true,
-        val fontProvider: (String) -> TrueTypeFont? = { null },
+        val fontProvider: (String, Int) -> TrueTypeFont? = { _, _ -> null },
         /** Phase G5: all document pages, so master objects are placed on each page. */
         val artboards: List<Artboard> = emptyList(),
         /** Phase G5: 1-based page number per page id for the {page} token. */
@@ -496,7 +496,7 @@ object PdfVectorExporter {
                     addAnchors(path, anchors, closed, map)
                     val extras = node.extraContours.orEmpty().filter { it.isNotEmpty() }
                     extras.forEach { addAnchors(path, it, true, map) }
-                    drawPathNode(node, eval, path, closed, extras.isNotEmpty() || node.evenOddFill, w, h)
+                    drawPathNode(node, eval, path, closed, node.evenOddFill, w, h)
                 }
                 NodeType.TEXT -> drawTextNode(node, eval, map, w, h)
                 NodeType.CARD -> drawCardNode(node, eval, map, w, h)
@@ -659,16 +659,18 @@ object PdfVectorExporter {
             }
         }
 
-        private fun fontFor(family: String): TrueTypeFont? {
-            if (fontCache.containsKey(family)) return fontCache[family]
-            val font = runCatching { options.fontProvider(family) }.getOrNull()
-            fontCache[family] = font
+        private fun fontFor(family: String, weight: Int): TrueTypeFont? {
+            val key = "$family|$weight"
+            if (fontCache.containsKey(key)) return fontCache[key]
+            val font = runCatching { options.fontProvider(family, weight) }.getOrNull()
+            fontCache[key] = font
             return font
         }
 
         private fun outlineText(
             text: String,
             family: String,
+            weight: Int,
             fontSize: Float,
             letterSpacingEm: Float,
             lineHeightMultiplier: Float,
@@ -678,7 +680,7 @@ object PdfVectorExporter {
             transform: String,
             map: (Float, Float) -> FloatArray
         ): ShapePath? {
-            val font = fontFor(family) ?: return null
+            val font = fontFor(family, weight) ?: return null
             val contours = TextOutliner.contours(
                 text = text,
                 font = font,
@@ -705,10 +707,12 @@ object PdfVectorExporter {
             val hex = if (node.textColorHex.isNullOrBlank()) node.fill.solidHex else node.textColorHex
             val rawText = node.text ?: node.name
             val raw = (if (pageNumber > 0) com.example.inkstudio.data.MasterPages.resolveText(rawText, pageNumber) else rawText).trim()
+            val size = node.fontSize.coerceIn(10f, 96f)
             val outline = outlineText(
                 text = raw,
                 family = node.fontFamily,
-                fontSize = node.fontSize.coerceIn(10f, 96f),
+                weight = node.fontWeight,
+                fontSize = size,
                 letterSpacingEm = node.letterSpacingEm,
                 lineHeightMultiplier = node.lineHeightMultiplier,
                 italic = node.textItalic,
@@ -718,10 +722,42 @@ object PdfVectorExporter {
                 map = map
             )
             if (outline != null) {
-                fillSolid(outline, hex, eval.opacity, BlendModeType.NORMAL, evenOdd = true)
+                // Canvas rule: a family with only a 400 file gets fake bold from weight 600 up.
+                if (FontFiles.usesSynthBold(node.fontFamily, node.fontWeight)) {
+                    val factor = (abs(eval.scaleX) + abs(eval.scaleY)) / 2f
+                    val width = FontFiles.fakeBoldStrokeWidth(size * factor) * scale
+                    fillSynthBold(outline, hex, eval.opacity, evenOdd = false, strokeWidth = width)
+                } else {
+                    // Glyph contours can overlap (for example the bowl of b or the bar of 4).
+                    // TrueType uses the nonzero winding rule, so holes stay holes and overlaps stay filled.
+                    fillSolid(outline, hex, eval.opacity, BlendModeType.NORMAL, evenOdd = false)
+                }
             } else {
-                fallbackText(raw.replace('\n', ' '), hex, node.fontSize.coerceIn(10f, 96f), map(0f, node.fontSize * 0.95f), eval.opacity)
+                fallbackText(raw.replace('\n', ' '), hex, size, map(0f, node.fontSize * 0.95f), eval.opacity)
             }
+        }
+
+        /** Fill plus stroke with one colour: the PDF form of Skia fake bold. */
+        private fun fillSynthBold(
+            path: ShapePath,
+            hex: String,
+            opacity: Float,
+            evenOdd: Boolean,
+            strokeWidth: Float
+        ) {
+            val c = color(hex)
+            if (c[3] <= 0f) return
+            cs.saveGraphicsState()
+            applyAlpha(opacity, c[3], BlendModeType.NORMAL)
+            cs.setNonStrokingColor(c[0], c[1], c[2])
+            cs.setStrokingColor(c[0], c[1], c[2])
+            cs.setLineWidth(strokeWidth.coerceAtLeast(0.01f))
+            cs.setLineJoinStyle(0)
+            cs.setLineCapStyle(0)
+            cs.setLineDashPattern(floatArrayOf(), 0f)
+            emit(path)
+            if (evenOdd) cs.fillAndStrokeEvenOdd() else cs.fillAndStroke()
+            cs.restoreGraphicsState()
         }
 
         /** Built-in Helvetica text for the rare case when a font cannot be read. */
@@ -762,19 +798,22 @@ object PdfVectorExporter {
             val pad = if (w < 130f) 12f else 18f
             var cursorY = 14f
             node.cardEyebrow?.let { eyebrow ->
-                drawOutlinedLine(eyebrow, "#EB631B", 9f, pad, cursorY + 12f, w - pad * 2f, map, eval.opacity)
+                val eyeSize = if (w < 130f) 8.5f else 9.5f
+                drawOutlinedLine(eyebrow, "#EB631B", eyeSize, pad, cursorY + 12f, w - pad * 2f, map, eval.opacity, family = "JetBrains Mono", weight = 600)
                 cursorY += 16f
             }
             node.cardTitle?.let { title ->
                 val size = if (w < 130f) 13f else 15f
-                drawOutlinedLine(title, onCard, size, pad, cursorY + size, w - pad * 2f, map, eval.opacity)
+                drawOutlinedLine(title, onCard, size, pad, cursorY + size, w - pad * 2f, map, eval.opacity, weight = 700)
                 cursorY += size + 8f
             }
             node.cardSubtitle?.let { sub ->
-                drawOutlinedLine(sub.take(90), onCard, 11f, pad, cursorY + 11f, w - pad * 2f, map, eval.opacity)
+                drawOutlinedLine(sub.take(90), onCard, 11f, pad, cursorY + 11f, w - pad * 2f, map, eval.opacity, weight = 400)
             }
-            node.cardAction?.let { action ->
-                drawOutlinedLine(action, "#EB631B", 11f, pad, max(cursorY + 16f, h - 14f), w - pad * 2f, map, eval.opacity)
+            node.cardAction?.let { rawAct ->
+                // Canvas swaps the ASCII arrow for the real arrow glyph.
+                val action = rawAct.replace("->", "\u2192")
+                drawOutlinedLine(action, "#EB631B", 11f, pad, max(cursorY + 16f, h - 14f), w - pad * 2f, map, eval.opacity, family = "JetBrains Mono", weight = 700)
             }
         }
 
@@ -786,12 +825,15 @@ object PdfVectorExporter {
             baselineY: Float,
             maxWidth: Float,
             map: (Float, Float) -> FloatArray,
-            opacity: Float
+            opacity: Float,
+            weight: Int = 400,
+            family: String = "Plus Jakarta Sans"
         ) {
             val topY = baselineY - size * 0.95f
             val path = outlineText(
                 text = text,
-                family = "Plus Jakarta Sans",
+                family = family,
+                weight = weight,
                 fontSize = size,
                 letterSpacingEm = 0f,
                 lineHeightMultiplier = 1.1f,
@@ -801,7 +843,7 @@ object PdfVectorExporter {
                 transform = "none",
                 map = { lx, ly -> map(x + lx, topY + ly) }
             )
-            if (path != null) fillSolid(path, hex, opacity, BlendModeType.NORMAL, evenOdd = true)
+            if (path != null) fillSolid(path, hex, opacity, BlendModeType.NORMAL, evenOdd = false)
         }
 
         private fun drawImageNode(
@@ -883,8 +925,8 @@ object PdfVectorExporter {
             val style = node.blockStyle
             val title = style?.title ?: node.cardTitle ?: ""
             val body = style?.body ?: node.cardSubtitle ?: ""
-            if (title.isNotEmpty()) drawOutlinedLine(title, style?.inkHex ?: "#141417", 15f, 14f, 30f, w - 28f, map, eval.opacity)
-            if (body.isNotEmpty()) drawOutlinedLine(body.take(90), style?.inkHex ?: "#141417", 11f, 14f, 48f, w - 28f, map, eval.opacity)
+            if (title.isNotEmpty()) drawOutlinedLine(title, style?.inkHex ?: "#141417", 15f, 14f, 30f, w - 28f, map, eval.opacity, weight = 700)
+            if (body.isNotEmpty()) drawOutlinedLine(body.take(90), style?.inkHex ?: "#141417", 11f, 14f, 48f, w - 28f, map, eval.opacity, weight = 400)
         }
     }
 }

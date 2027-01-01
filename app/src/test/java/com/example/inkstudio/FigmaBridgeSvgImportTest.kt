@@ -1,7 +1,11 @@
 package com.example.inkstudio
 
+import com.example.inkstudio.data.ProjectSnapshot
+import com.example.inkstudio.data.ProjectStore
 import com.example.inkstudio.data.SvgImport
 import com.example.inkstudio.engine.FigmaBridge
+import com.example.inkstudio.model.Artboard
+import com.example.inkstudio.model.DesignTokens
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
@@ -21,6 +25,39 @@ class FigmaBridgeSvgImportTest {
             assertTrue("bad width", n.width > 0f && n.width < 20_000f)
             assertTrue("bad height", n.height > 0f && n.height < 20_000f)
         }
+    }
+
+    @Test
+    fun keepsRawSourcePropertiesForImportedObjects() {
+        val svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+              <rect id="hero" x="10" y="12" width="30" height="20" rx="3" fill="#ff0000" data-part="cover"/>
+              <path id="line" d="M0 0 L10 10" stroke="#000"/>
+            </svg>
+        """.trimIndent()
+        val nodes = FigmaBridge.importSvgString(svg)
+        assertEquals(2, nodes.size)
+        val rect = nodes.first { it.name == "hero" }
+        assertEquals("rect", rect.sourceProps["tag"])
+        assertEquals("hero", rect.sourceProps["id"])
+        assertEquals("#ff0000", rect.sourceProps["fill"])
+        assertEquals("3", rect.sourceProps["rx"])
+        assertEquals("cover", rect.sourceProps["data-part"])
+        val path = nodes.first { it.name == "line" }
+        assertEquals("path", path.sourceProps["tag"])
+        assertEquals("M0 0 L10 10", path.sourceProps["d"])
+
+        // Raw properties are saved with the project and load again.
+        val snapshot = ProjectSnapshot(
+            nodes = nodes,
+            artboards = listOf(Artboard("ab-1", "Board")),
+            activeArtboardId = "ab-1",
+            tokens = DesignTokens("Ink", "#EB631B", "#2563EB", "#F4EFE6", "#18181B", "#71717A", 12f, 8f)
+        )
+        val decoded = ProjectStore.decode(ProjectStore.encode(snapshot))
+        assertNotNull(decoded)
+        val savedRect = decoded!!.nodes.first { it.name == "hero" }
+        assertEquals(rect.sourceProps, savedRect.sourceProps)
     }
 
     @Test

@@ -37,6 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.inkstudio.data.HtmlBlockCatalogue
+import com.example.inkstudio.engine.ImageEvictionCache
+import com.example.inkstudio.engine.ImageTrimResult
+import com.example.inkstudio.engine.MemoryPressure
 import com.example.inkstudio.model.BlockDomSnapshot
 import com.example.inkstudio.model.HtmlBlockRecord
 import kotlinx.coroutines.Dispatchers
@@ -200,17 +203,68 @@ object BlockPreviewStore {
     val images = mutableStateMapOf<String, ImageBitmap>()
     private val loading = mutableSetOf<String>()
     private val saver = Executors.newSingleThreadExecutor()
+    // Job 110: a preview image is held once, a last-access history orders the
+    // items, and a memory shortage drops the oldest unreferenced ones.
+    private val cache = ImageEvictionCache<ImageBitmap>(
+        onDrop = { id, image -> if (images[id] === image) images.remove(id) }
+    )
 
-    fun hasMemory(id: String): Boolean = images.containsKey(id)
+    fun hasMemory(id: String): Boolean = images.containsKey(id) || cache.contains(id)
+
+    /** Image for [id] when it is in memory, marked as just used by the access history. */
+    fun image(id: String): ImageBitmap? {
+        val mem = images[id]
+        if (mem != null) {
+            cache.touch(id)
+            return mem
+        }
+        val cached = cache.get(id) ?: return null
+        images[id] = cached
+        return cached
+    }
+
+    /** Marks the previews of blocks in use (on the active board, exporting) as referenced. */
+    fun setPinned(ids: Collection<String>) {
+        cache.setPinned(ids.distinct())
+    }
+
+    /** Number of preview images held in memory. */
+    fun cachedCount(): Int = cache.size
+
+    /** Primary ids in last-access order, oldest first. */
+    fun idsByLastAccess(): List<String> = cache.idsByLastAccess()
+
+    /** Maps an Android ComponentCallbacks2 trim level to a cache pressure level. */
+    @Suppress("DEPRECATION")
+    fun memoryPressureFor(level: Int): MemoryPressure = when {
+        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> MemoryPressure.COMPLETE
+        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE -> MemoryPressure.RUNNING_CRITICAL
+        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> MemoryPressure.RUNNING_LOW
+        level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> MemoryPressure.RUNNING_CRITICAL
+        level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> MemoryPressure.RUNNING_LOW
+        // TRIM_MEMORY_UI_HIDDEN and lower are not a memory shortage.
+        else -> MemoryPressure.NORMAL
+    }
+
+    /**
+     * Android memory callback: drops the oldest unreferenced preview images
+     * until the cache is down to the share the pressure level allows.
+     */
+    fun onTrimMemory(level: Int): ImageTrimResult = cache.trim(memoryPressureFor(level))
+
+    private fun putImage(id: String, image: ImageBitmap) {
+        cache.put(id, image, bytes = image.width.toLong() * image.height * 4L)
+        images[id] = image
+    }
 
     suspend fun ensure(context: Context, record: HtmlBlockRecord): ImageBitmap? {
-        images[record.id]?.let { return it }
+        image(record.id)?.let { return it }
         if (loading.add(record.id)) {
             try {
                 val disk = withContext(Dispatchers.IO) { readDisk(context, record.id) }
                 if (disk != null) {
                     val image = disk.asImageBitmap()
-                    images[record.id] = image
+                    putImage(record.id, image)
                     return image
                 }
             } finally {
@@ -218,13 +272,13 @@ object BlockPreviewStore {
             }
             BlockPreviewEngine.request(context, record)
         }
-        return images[record.id]
+        return image(record.id)
     }
 
     fun save(context: Context, record: HtmlBlockRecord, bitmap: Bitmap) {
         val scaled = if (bitmap.width == PREVIEW_W && bitmap.height == PREVIEW_H) bitmap
         else Bitmap.createScaledBitmap(bitmap, PREVIEW_W, PREVIEW_H, true)
-        images[record.id] = scaled.asImageBitmap()
+        putImage(record.id, scaled.asImageBitmap())
         val appContext = context.applicationContext
         saver.execute {
             runCatching {

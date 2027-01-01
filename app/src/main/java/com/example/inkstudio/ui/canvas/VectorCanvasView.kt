@@ -37,11 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +79,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -118,6 +114,8 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.HtmlBlockCatalogue
 import com.example.inkstudio.data.LayerTree
 import com.example.inkstudio.engine.MotionEngine
+import com.example.inkstudio.engine.SceneFrameDamageTracker
+import com.example.inkstudio.engine.SceneNonce
 import com.example.inkstudio.engine.VectorMath
 import com.example.inkstudio.model.AnchorMode
 import com.example.inkstudio.model.BlockDomSnapshot
@@ -126,6 +124,7 @@ import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.BlockAtomsState
@@ -166,6 +165,17 @@ private data class SelectionBox(
     val single: SceneNode?
 )
 
+/** Per-scene draw lookups (grouping, master placements, link probes), built once. */
+private class CanvasDrawCache(
+    val nodesByBoard: Map<String, List<SceneNode>>,
+    val lowDetailByBoard: Map<String, List<SceneNode>>,
+    val placedByBoard: Map<String, List<com.example.inkstudio.data.MasterPages.Placed>>,
+    val contrastByBoard: Map<String, List<SceneNode>>,
+    val componentNodesByBoard: Map<String, List<Pair<Int, SceneNode>>>,
+    val blockStateNodes: List<SceneNode>,
+    val linkStatuses: Map<String, String>
+)
+
 private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
     if (nodes.isEmpty()) return null
     if (nodes.size == 1) {
@@ -179,6 +189,18 @@ private fun selectionBoxOf(nodes: List<SceneNode>): SelectionBox? {
     return SelectionBox(minX, minY, maxX - minX, maxY - minY, 0f, null)
 }
 
+
+@Composable
+private fun DamageCanvas(
+    modifier: Modifier,
+    damage: List<com.example.inkstudio.engine.DirtyRect>,
+    content: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit
+) {
+    Canvas(modifier = modifier) {
+        val clip = DamageClip.pathFor(damage, size.width, size.height)
+        if (clip == null) content() else clipPath(clip) { content() }
+    }
+}
 
 @Composable
 fun VectorCanvasView(
@@ -260,6 +282,22 @@ fun VectorCanvasView(
         storyFlows.values.filter { it.isOverset }.mapNotNull { it.oversetFrameId }.toSet()
     }
     val density = LocalDensity.current
+    // Loading guard: while the board and its viewport are being restored, report the
+    // real canvas size and draw nothing. The first frame stays cheap, and the old
+    // default viewport never flashes before the fitted one is applied.
+    if (!state.viewportReady) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val densityScale = density.density
+            val w = constraints.maxWidth / densityScale
+            val h = constraints.maxHeight / densityScale
+            LaunchedEffect(w, h) { onCanvasSizeChange(w, h) }
+        }
+        return
+    }
+    // Cheap identity keys: remember()/LaunchedEffect() keys use equals(), so keying
+    // on the node list itself deep-compares every node (and its anchors) per frame.
+    val nodesKey = System.identityHashCode(state.nodes)
+    val artboardsKey = System.identityHashCode(state.artboards)
     val latestState by rememberUpdatedState(state)
     val latestOnViewportChange by rememberUpdatedState(onViewportChange)
     val latestOnSelectNodes by rememberUpdatedState(onSelectNodes)
@@ -279,7 +317,7 @@ fun VectorCanvasView(
         androidx.compose.ui.graphics.rememberGraphicsLayer(),
         androidx.compose.ui.graphics.rememberGraphicsLayer()
     )
-    LaunchedEffect(state.activeTool, state.selectedIds, state.cropFrame, state.nodes) {
+    LaunchedEffect(state.activeTool, state.selectedIds, state.cropFrame, nodesKey, state.nodes.size) {
         latestOnCropRefresh()
     }
     val latestOnLiveGuides by rememberUpdatedState(onLiveGuides)
@@ -315,6 +353,11 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
+    // Job 363: metadata of the last drawn frame. Written by the draw pass and
+    // read by the gesture hit test, so a click uses the bounds that were painted.
+    val renderMetaRef = remember { object { var value: com.example.inkstudio.engine.RenderMetadata? = null } }
+    val frameDamageTracker = remember { SceneFrameDamageTracker() }
+    val sceneNonce = remember { SceneNonce() }
     // A6: long-press on a block opens the contextual chip row when a listener is set.
     gestureMachine.blockContextMenuEnabled = onBlockContextMenu != null
     gestureMachine.onBlockContextMenu = { id, x, y -> latestOnBlockContextMenu?.invoke(id, x, y) }
@@ -327,9 +370,13 @@ fun VectorCanvasView(
     var freehandPath by remember { mutableStateOf<List<CanvasPoint>?>(null) }
     val context = LocalContext.current
     val latestOriginChange by rememberUpdatedState(onCanvasOriginChange)
-    val blockPreviewImages = BlockPreviewStore.images
-    val previewIds = state.nodes.mapNotNull { it.htmlBlockId }.distinct()
+    val previewIds = remember(nodesKey, state.nodes.size) {
+        state.nodes.mapNotNull { it.htmlBlockId }.distinct()
+    }
     LaunchedEffect(previewIds) {
+        // The previews of the blocks on this board are referenced; memory pressure
+        // may drop every other preview first.
+        BlockPreviewStore.setPinned(previewIds)
         previewIds.forEach { id ->
             HtmlBlockCatalogue.find(context, id)?.let { rec -> BlockPreviewStore.ensure(context, rec) }
         }
@@ -360,15 +407,80 @@ fun VectorCanvasView(
         val boardCenterY = activeBoard.y + activeBoard.height / 2f
         val originX = canvasWidthPx / 2f + state.viewport.panX * densityScale - boardCenterX * renderScale
         val originY = canvasHeightPx / 2f + state.viewport.panY * densityScale - boardCenterY * renderScale
+        val renderSceneNonce = remember(
+            nodesKey, state.nodes.size,
+            artboardsKey, state.artboards.size,
+            state.activeArtboardId,
+            System.identityHashCode(state.tokens),
+            System.identityHashCode(state.pages), state.pages.size,
+            System.identityHashCode(state.stories), state.stories.size,
+            System.identityHashCode(state.paragraphStyles), state.paragraphStyles.size,
+            System.identityHashCode(state.characterStyles), state.characterStyles.size
+        ) { sceneNonce.triggerUpdate() }
+        val renderFrameId = renderSceneNonce * 31 + state.motion.currentTimeMs.toInt()
+        // Job 5: parent placement times local placement, cached per frame.
+        val placementCache = remember { com.example.inkstudio.engine.PlacementCache<String>() }
+        // Element nonce: SceneNode is immutable and every edit replaces the instance,
+        // so identity is enough. Computed once per node list, never per pan/zoom frame.
+        val elementNonces = remember(nodesKey, state.nodes.size) {
+            val out = HashMap<String, Int>(state.nodes.size * 2)
+            for (node in state.nodes) out[node.id] = System.identityHashCode(node)
+            out
+        }
 
         // Web VectorCanvas selAccent follows the wheel palette.
         val selAccent = WheelChrome.selectionAccent(state.wheelPalette)
-        val selectedNodes = state.nodes.filter { it.id in state.selectedIds }
+        val selectedNodes = remember(nodesKey, state.nodes.size, state.selectedIds) {
+            if (state.selectedIds.isEmpty()) emptyList() else state.nodes.filter { it.id in state.selectedIds }
+        }
+        val selectedIdSet = if (state.selectedIds.isEmpty()) emptySet() else state.selectedIds.toHashSet()
+        val motionActive = state.motion.isPlaying || state.motion.currentTimeMs > 0L || state.motionTweenActive
 
         // Every HTML block on the active board is live while the board rests and no sheet is open.
-        val blockRecords = state.htmlBlocks.associateBy { it.id }
-        val htmlNodesOnActiveBoard = state.nodes.filter {
-            it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
+        val blockRecords = remember(System.identityHashCode(state.htmlBlocks), state.htmlBlocks.size) {
+            state.htmlBlocks.associateBy { it.id }
+        }
+        val htmlNodesOnActiveBoard = remember(nodesKey, state.nodes.size, state.activeArtboardId) {
+            state.nodes.filter {
+                it.visible && !it.htmlBlockId.isNullOrBlank() && it.artboardId.ifBlank { state.activeArtboardId } == state.activeArtboardId
+            }
+        }
+
+        // Viewport culling and per-page grouping, computed once per scene or camera
+        // change. A frame then only draws the active page and visible neighbour pages.
+        val visibleWorld = remember(state.viewport, activeBoard, canvasWidthDp, canvasHeightDp) {
+            CanvasCull.visibleWorldRect(state.viewport, activeBoard, canvasWidthDp, canvasHeightDp)
+        }
+        val visibleBoards = remember(state.artboards, visibleWorld) {
+            state.artboards.filter { CanvasCull.isBoardVisible(it, visibleWorld) }
+        }
+        val lowDetailColors = remember { HashMap<String, Color>() }
+        val drawCache = remember(nodesKey, state.nodes.size, artboardsKey, state.artboards.size, state.activeArtboardId) {
+            val placedByBoard = HashMap<String, List<com.example.inkstudio.data.MasterPages.Placed>>(state.artboards.size)
+            for (board in state.artboards) {
+                placedByBoard[board.id] = com.example.inkstudio.data.MasterPages.placedOn(state.nodes, state.artboards, board.id)
+            }
+            val componentNodes = HashMap<String, MutableList<Pair<Int, SceneNode>>>()
+            state.nodes.forEachIndexed { idx, node ->
+                if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
+                val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                componentNodes.getOrPut(owner) { ArrayList() }.add(idx to node)
+            }
+            CanvasDrawCache(
+                nodesByBoard = CanvasCull.nodesByBoard(state.nodes, state.artboards),
+                lowDetailByBoard = CanvasCull.lowDetailNodesByBoard(state.nodes, state.artboards),
+                placedByBoard = placedByBoard,
+                contrastByBoard = placedByBoard.mapValues { entry -> entry.value.map { it.node } },
+                componentNodesByBoard = componentNodes,
+                blockStateNodes = CanvasCull.blockStateNodes(state.nodes, state.activeArtboardId),
+                linkStatuses = state.nodes
+                    .filter { it.type == NodeType.IMAGE && com.example.inkstudio.data.AssetLinks.isLink(it) }
+                    .associate { n ->
+                        n.id to com.example.inkstudio.data.AssetLinks.statusOf(n) { x ->
+                            com.example.inkstudio.data.AssetLinks.probeUri(context, x.imageUri)
+                        }
+                    }
+            )
         }
         // Do not key on node bounds: the block engine updates the node height
         // after measuring the page, and remounting on that change would reload
@@ -603,7 +715,8 @@ fun VectorCanvasView(
                             lassoMode = s.lassoMode,
                             atomModeNodeId = s.atomModeNodeId,
                             blockAtoms = s.blockAtoms,
-                            blockAtomNatH = s.blockAtomNatH
+                            blockAtomNatH = s.blockAtomNatH,
+                            renderMeta = renderMetaRef.value
                         )
                     }
                     val livePointers = mutableSetOf<Int>()
@@ -961,7 +1074,77 @@ fun VectorCanvasView(
                     }
             }
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        val rotationRad = Math.toRadians(state.viewport.rotation.toDouble())
+        val rotationCos = kotlin.math.cos(rotationRad).toFloat()
+        val rotationSin = kotlin.math.sin(rotationRad).toFloat()
+        // Cheap visual signature: comparing the whole state on every frame used to
+        // deep-compare the catalogue and block lists. Node edits are covered by the
+        // scene nonce and element nonces; these are the fields that change pixels.
+        val frameSignature = listOf(
+            state.viewport,
+            state.activeArtboardId,
+            state.activeTool,
+            state.artboards,
+            state.pages,
+            state.tokens,
+            state.themeDark,
+            state.gridMode,
+            state.gridSize,
+            state.gridOpacity,
+            state.showOnionSkin,
+            state.showMotionPaths,
+            state.showPrototypeLinks,
+            state.selectedIds,
+            state.selectedAnchorIndex,
+            state.cropFrame,
+            state.cornerActiveIndex,
+            state.motion.isPlaying,
+            state.motion.currentTimeMs,
+            state.motion.durationMs,
+            state.motionTweenActive,
+            state.motionTweenProgress,
+            state.motionTweenFrom,
+            state.motionTweenTo,
+            state.offsetPreview,
+            state.blendPreview,
+            state.stories,
+            state.paragraphStyles,
+            state.characterStyles,
+            state.groupStyles,
+            state.layerStates,
+            state.outputs,
+            state.wheelPalette,
+            state.gridOpen,
+            state.activeSheet,
+            state.canvasWidthDp,
+            state.canvasHeightDp,
+            state.activeLayoutGridId,
+            state.editingTextNodeId,
+            state.atomModeNodeId,
+            state.liveGuides.size,
+            System.identityHashCode(state.htmlBlocks),
+            state.htmlBlocks.size
+        )
+        val frameDamage = frameDamageTracker.compute(
+            width = canvasWidthPx.roundToInt().coerceAtLeast(1),
+            height = canvasHeightPx.roundToInt().coerceAtLeast(1),
+            signature = frameSignature,
+            nodes = state.nodes,
+            bounded = state.motion.currentTimeMs == 0L && !state.motion.isPlaying,
+            // Selection chrome (handles and rotate knob) sits outside the node box.
+            screenPadding = 120f * densityScale,
+            worldToScreen = { wx, wy ->
+                val dx = wx - boardCenterX
+                val dy = wy - boardCenterY
+                val rx = boardCenterX + dx * rotationCos - dy * rotationSin
+                val ry = boardCenterY + dx * rotationSin + dy * rotationCos
+                (originX + rx * renderScale) to (originY + ry * renderScale)
+            },
+            sceneNonce = renderSceneNonce,
+            elementNonces = elementNonces
+        )
+        DamageCanvas(modifier = Modifier.fillMaxSize(), damage = frameDamage) {
+            val paintCamera = CanvasRenderer.cameraEpochFor(originX, originY, renderScale, state.viewport.rotation)
             with(CanvasRenderer) {
                 val gridVp = CanvasViewport(
                     panX = canvasWidthPx / 2f + state.viewport.panX * densityScale,
@@ -970,6 +1153,13 @@ fun VectorCanvasView(
                     rotation = 0f
                 )
                 drawInfiniteGrid(state.gridMode, gridVp, state.themeDark, state.gridSize, state.gridOpacity)
+                // Job 371: transform the world layer really has (camera), and the
+                // per-frame canvas context wrapper over the native canvas.
+                val worldBase = com.example.inkstudio.engine.Affine2D.camera(
+                    originX, originY, renderScale, state.viewport.rotation, boardCenterX, boardCenterY
+                )
+                val worldCtx = worldCanvasContext(worldBase)
+                val metaLayers = ArrayList<com.example.inkstudio.engine.LayerRenderMetadata>()
                 withTransform({
                     translate(left = originX, top = originY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
@@ -980,7 +1170,7 @@ fun VectorCanvasView(
                         )
                     }
                 }) {
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         drawArtboard(
                             artboard = board,
                             themeDark = state.themeDark,
@@ -989,7 +1179,7 @@ fun VectorCanvasView(
                             showLabel = false
                         )
                     }
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         // Phase G1: neighbour pages draw at low detail; the current page draws full detail.
                         val isNeighbourPage = state.pages.size > 1 && board.id != state.activeArtboardId
                         clipRect(
@@ -999,7 +1189,13 @@ fun VectorCanvasView(
                             bottom = board.y + board.height
                         ) {
                             if (isNeighbourPage) {
-                                drawLowDetailPage(board, state)
+                                drawLowDetailPage(
+                                    board = board,
+                                    nodes = drawCache.lowDetailByBoard[board.id].orEmpty(),
+                                    dark = state.themeDark,
+                                    visibleWorld = visibleWorld,
+                                    colorCache = lowDetailColors
+                                )
                                 return@clipRect
                             }
                             if (state.showOnionSkin) {
@@ -1017,15 +1213,18 @@ fun VectorCanvasView(
                                             textMeasurer = textMeasurer,
                                             themeDark = state.themeDark,
                                             fontScale = densityScale,
-                                            htmlPreview = null
+                                            htmlPreview = null,
+                                            cameraEpoch = paintCamera,
+                                            canvasCtx = worldCtx
                                         )
                                     }
                                 }
                             }
                             // Phase G5: own nodes plus the master objects that show on this page.
-                            val placedNodes = com.example.inkstudio.data.MasterPages.placedOn(state.nodes, state.artboards, board.id)
+                            // The placement list and the contrast list are cached per scene.
+                            val placedNodes = drawCache.placedByBoard[board.id].orEmpty()
                             val pageNumber = com.example.inkstudio.data.MasterPages.pageNumber(state.pages, state.artboards, board.id)
-                            val boardNodesForContrast = placedNodes.map { it.node }
+                            val boardNodesForContrast = drawCache.contrastByBoard[board.id].orEmpty()
                             val boardBgHex = if (board.device.isNotBlank()) {
                                 com.example.inkstudio.data.DeviceFrames.screenFillHex(board.backgroundHex, state.themeDark)
                             } else if (board.backgroundHex.equals("transparent", ignoreCase = true)) {
@@ -1033,37 +1232,121 @@ fun VectorCanvasView(
                             } else {
                                 board.backgroundHex
                             }
-                            // Phase E: live previews (offset copy, blend steps) draw on top of the scene.
-                            val previewShapes = ArrayList<SceneNode>(4)
-                            state.offsetPreview?.let { previewShapes.add(it) }
-                            state.blendPreview?.let { previewShapes.addAll(it) }
-                            val drawnPlaced = if (previewShapes.isEmpty()) placedNodes else placedNodes + previewShapes.map { com.example.inkstudio.data.MasterPages.Placed(it) }
+                            // Phase E: live previews (offset copy, blend steps) belong to the
+                            // inspector. Each preview draws in the stacking slot of the layer it
+                            // previews, never on top of unrelated layers: an offset preview of a
+                            // background card must not cover the page content above it.
+                            val inspectorOpen = state.activeSheet == SheetTab.INSPECTOR
+                            val offsetPreviewNode = if (inspectorOpen) state.offsetPreview else null
+                            val blendPreviewNodes = if (inspectorOpen) state.blendPreview.orEmpty() else emptyList()
+                            val previewIds = HashSet<String>(1 + blendPreviewNodes.size)
+                            val drawnPlaced: List<com.example.inkstudio.data.MasterPages.Placed> = if (offsetPreviewNode == null && blendPreviewNodes.isEmpty()) {
+                                placedNodes
+                            } else {
+                                val out = ArrayList<com.example.inkstudio.data.MasterPages.Placed>(placedNodes.size + 1 + blendPreviewNodes.size)
+                                var offsetInserted = offsetPreviewNode == null
+                                var blendInserted = blendPreviewNodes.isEmpty()
+                                val lastSelectedIdx = placedNodes.indexOfLast { it.node.id in selectedIdSet }
+                                for ((i, placed) in placedNodes.withIndex()) {
+                                    out.add(placed)
+                                    if (!offsetInserted && placed.node.id in selectedIdSet) {
+                                        val p = offsetPreviewNode!!
+                                        previewIds.add(p.id)
+                                        out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                        offsetInserted = true
+                                    }
+                                    if (!blendInserted && i == lastSelectedIdx) {
+                                        blendPreviewNodes.forEach { p ->
+                                            previewIds.add(p.id)
+                                            out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                        }
+                                        blendInserted = true
+                                    }
+                                }
+                                if (!offsetInserted) {
+                                    val p = offsetPreviewNode!!
+                                    previewIds.add(p.id)
+                                    out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                }
+                                if (!blendInserted) {
+                                    blendPreviewNodes.forEach { p ->
+                                        previewIds.add(p.id)
+                                        out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                    }
+                                }
+                                out
+                            }
                             var blurSlot = 0
                             drawnPlaced.forEachIndexed { idx, placed ->
                                 val node = placed.node
+                                // Preview shapes stay in the scene, so they are never culled.
+                                if (node.id !in previewIds && !CanvasCull.isPlacedVisible(placed, visibleWorld, selectedIdSet, motionActive)) {
+                                    return@forEachIndexed
+                                }
                                 run {
                                     // Web VectorCanvas.tsx line 1794: keyframes only apply
                                     // while playing or after time has moved past 0.
-                                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
-                                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                                    val rawEvalFrame = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                                        MotionEngine.evaluateNodeFrame(node, state.motion.currentTimeMs, idx, renderFrameId)
                                     } else {
-                                        MotionEngine.EvaluatedTransform(
-                                            x = node.x,
-                                            y = node.y,
-                                            scaleX = node.scaleX,
-                                            scaleY = node.scaleY,
-                                            rotation = node.rotation,
-                                            opacity = node.opacity,
-                                            anchors = node.anchors
+                                        MotionEngine.FrameEvaluation(
+                                            MotionEngine.EvaluatedTransform(
+                                                x = node.x,
+                                                y = node.y,
+                                                scaleX = node.scaleX,
+                                                scaleY = node.scaleY,
+                                                rotation = node.rotation,
+                                                opacity = node.opacity,
+                                                anchors = node.anchors
+                                            ),
+                                            true
                                         )
                                     }
+                                    val tweenFrom = state.motionTweenFrom[node.id]
+                                    val tweenTo = state.motionTweenTo[node.id]
+                                    val evalFrame = if (state.motionTweenActive && tweenFrom != null && tweenTo != null && node.keyframes.isNotEmpty()) {
+                                        MotionEngine.FrameEvaluation(
+                                            MotionEngine.blendTransform(tweenFrom, tweenTo, state.motionTweenProgress),
+                                            true
+                                        )
+                                    } else rawEvalFrame
+                                    val eval = evalFrame.transform
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
-                                    val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
+                                    val preview = if (liveCovers) null else node.htmlBlockId?.let { BlockPreviewStore.image(it) }
                                     val backdropHex = if (!state.themeDark && node.type == NodeType.TEXT) {
                                         com.example.inkstudio.engine.CanvasContrastMath.backdropHexBehind(node, boardNodesForContrast)
                                     } else null
-                                    val drawOne: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                                    // Job 5: the drawn node transform and the metadata use
+                                    // the same cached page placement and node local placement.
+                                    val placementFrame = state.motion.currentTimeMs
+                                    val placementPageKey = com.example.inkstudio.engine.NodePlacement.pageKey(
+                                        board.id, placed.dx, placed.dy
+                                    )
+                                    placementCache.placement(
+                                        placementPageKey,
+                                        null,
+                                        placementFrame,
+                                        com.example.inkstudio.engine.NodePlacement.pageToken(placed.dx, placed.dy)
+                                    ) { com.example.inkstudio.engine.NodePlacement.pageLocal(placed.dx, placed.dy) }
+                                    // Job 363: report the layer that is about to be drawn
+                                    // with the transform it is drawn with.
+                                    if (node.visible && node.id !in previewIds && board.id == state.activeArtboardId) {
+                                        metaLayers.add(
+                                            com.example.inkstudio.engine.RenderMetadataCollector.layerForNode(
+                                                node = node,
+                                                eval = eval,
+                                                boardId = board.id,
+                                                drawIndex = idx,
+                                                offsetX = placed.dx,
+                                                offsetY = placed.dy,
+                                                camera = worldBase,
+                                                frameTimeMs = placementFrame,
+                                                placementCache = placementCache
+                                            )
+                                        )
+                                    }
+                                    val drawOne: androidx.compose.ui.graphics.drawscope.DrawScope.(com.example.inkstudio.engine.CanvasContext?) -> Unit = { nodeCtx ->
                                         drawSceneNode(
                                             node = node,
                                             eval = eval,
@@ -1074,7 +1357,15 @@ fun VectorCanvasView(
                                             artboardBgHex = boardBgHex,
                                             backdropHex = backdropHex,
                                             storyFlows = storyFlows,
-                                            pageNumber = pageNumber
+                                            pageNumber = pageNumber,
+                                            cameraEpoch = paintCamera,
+                                            sceneNonce = renderSceneNonce,
+                                            elementNonce = elementNonces[node.id] ?: 0,
+                                            evalModified = evalFrame.modified,
+                                            canvasCtx = nodeCtx,
+                                            placementCache = placementCache,
+                                            placementParentKey = placementPageKey,
+                                            placementFrame = placementFrame
                                         )
                                     }
                                     val blurPx = if (android.os.Build.VERSION.SDK_INT >= 31) (node.fx?.blur ?: 0f).coerceIn(0f, 40f) else 0f
@@ -1086,45 +1377,44 @@ fun VectorCanvasView(
                                         val lw = (node.width + pad * 2f).coerceAtLeast(2f).roundToInt()
                                         val lh = (node.height + pad * 2f).coerceAtLeast(2f).roundToInt()
                                         layer.record(size = IntSize(lw, lh)) {
-                                            translate(left = pad - eval.x + placed.dx, top = pad - eval.y + placed.dy) { drawOne() }
+                                            // The layer records into its own canvas: keep the plain path.
+                                            translate(left = pad - eval.x + placed.dx, top = pad - eval.y + placed.dy) { drawOne(null) }
                                         }
                                         layer.topLeft = IntOffset((eval.x - pad).roundToInt(), (eval.y - pad).roundToInt())
                                         drawLayer(layer)
-                                    } else if (placed.dx != 0f || placed.dy != 0f) {
-                                        translate(left = placed.dx, top = placed.dy) { drawOne() }
                                     } else {
-                                        drawOne()
+                                        // The page offset comes from the cached parent
+                                        // placement, so no separate translate wrapper is needed.
+                                        drawOne(worldCtx)
                                     }
                                 }
                             }
+                            // Job 363: publish the metadata of the active page with the frame.
+                            if (board.id == state.activeArtboardId) {
+                                renderMetaRef.value = com.example.inkstudio.engine.RenderMetadata(
+                                    boardId = board.id,
+                                    camera = worldBase,
+                                    frameTimeMs = state.motion.currentTimeMs,
+                                    layers = metaLayers.toList()
+                                )
+                            }
                         }
                     }
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         with(CanvasRenderer) {
                             drawLogoGrid(board, renderScale, state.themeDark, showCircleHandle = state.gridOpen && board.id == state.activeArtboardId)
                         }
                     }
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         with(CanvasRenderer) {
                             drawLayoutGrids(board, renderScale)
                         }
                     }
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         with(CanvasRenderer) {
                             drawPinnedGuides(board, renderScale, textMeasurer, densityScale)
                         }
                     }
-                    if (state.smartGuidesEnabled && state.liveGuides.isNotEmpty() && selectedNodes.size == 1) {
-                        val moving = selectedNodes[0]
-                        val others = state.nodes.filter {
-                            (it.artboardId.isBlank() || it.artboardId == activeBoard.id) && it.id != moving.id
-                        }
-                        val measurements = com.example.inkstudio.engine.LayoutMath.computeSpacingMeasurements(moving, activeBoard, others)
-                        with(CanvasRenderer) {
-                            drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
-                        }
-                    }
-                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale, state.themeDark)
                     if (state.showMotionPaths) {
                         val pathStroke = PathEffect.dashPathEffect(floatArrayOf(6f / renderScale, 5f / renderScale), 0f)
                         state.nodes.forEachIndexed { idx, node ->
@@ -1183,102 +1473,6 @@ fun VectorCanvasView(
                             drawCircle(color = Color.White, radius = 2.0f / renderScale, center = start)
                             drawCircle(color = protoColor, radius = 5.0f / renderScale, center = end)
                         }
-                    }
-                    drawPenDraftOverlay(state.penDraftAnchors, renderScale)
-
-                    marqueeRect?.let { r ->
-                        // Web marquee: #2563EB at 8% fill, 1.2 px stroke.
-                        drawRect(
-                            color = WheelChrome.AnchorStroke.copy(alpha = 0.08f),
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height)
-                        )
-                        drawRect(
-                            color = WheelChrome.AnchorStroke,
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height),
-                            style = Stroke(1.2f / renderScale)
-                        )
-                    }
-                    // Phase H1: lasso loop and freehand stroke preview, in the wheel accent colour.
-                    run {
-                        val loopColor = WheelChrome.accent(state.wheelPalette, state.themeDark)
-                        val loop: List<CanvasPoint> = when {
-                            lassoPath != null -> lassoPath!!
-                            state.activeTool == ToolId.LASSO && state.lassoMode == "polygon" && state.lassoDraft.isNotEmpty() ->
-                                state.lassoDraft.map { CanvasPoint(it.x, it.y) }
-                            else -> emptyList()
-                        }
-                        // These overlays draw in world coordinates (the canvas is translated and scaled).
-                        if (loop.isNotEmpty()) {
-                            val pts = loop
-                            val path = androidx.compose.ui.graphics.Path()
-                            path.moveTo(pts[0].x, pts[0].y)
-                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
-                            if (pts.size >= 3) {
-                                path.close()
-                                drawPath(path, color = loopColor.copy(alpha = 0.12f))
-                            }
-                            drawPath(
-                                path = path,
-                                color = loopColor,
-                                style = Stroke(
-                                    width = 1.6f / renderScale,
-                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                        floatArrayOf(7f / renderScale, 5f / renderScale), 0f
-                                    )
-                                )
-                            )
-                            if (state.lassoMode == "polygon") {
-                                pts.forEach { drawCircle(color = loopColor, radius = 3.2f / renderScale, center = Offset(it.x, it.y)) }
-                            }
-                        }
-                        freehandPath?.takeIf { it.size >= 2 }?.let { pts ->
-                            val path = androidx.compose.ui.graphics.Path()
-                            path.moveTo(pts[0].x, pts[0].y)
-                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
-                            val brush = state.activeTool == ToolId.BRUSH
-                            val w = if (brush) state.freehandWidth else (state.freehandWidth * 0.6f).coerceAtLeast(1.5f)
-                            drawPath(
-                                path = path,
-                                color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
-                                style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-                            )
-                        }
-                    }
-                    // Phase H2 item 16: crop frame and corner handles for the selected image (world coords).
-                    if (state.activeTool == ToolId.CROP && state.cropFrame.size == 4) {
-                        val cr = WheelChrome.accent(state.wheelPalette, state.themeDark)
-                        val f = state.cropFrame
-                        val cpath = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(f[0].x, f[0].y); lineTo(f[1].x, f[1].y); lineTo(f[2].x, f[2].y); lineTo(f[3].x, f[3].y); close()
-                        }
-                        drawPath(cpath, color = cr.copy(alpha = 0.12f))
-                        drawPath(cpath, color = cr, style = Stroke(2f / renderScale))
-                        // Thirds guide lines.
-                        for (k in 1..2) {
-                            val t = k / 3f
-                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[1].x - f[0].x) * t, f[0].y + (f[1].y - f[0].y) * t), Offset(f[3].x + (f[2].x - f[3].x) * t, f[3].y + (f[2].y - f[3].y) * t), strokeWidth = 1f / renderScale)
-                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[3].x - f[0].x) * t, f[0].y + (f[3].y - f[0].y) * t), Offset(f[1].x + (f[2].x - f[1].x) * t, f[1].y + (f[2].y - f[1].y) * t), strokeWidth = 1f / renderScale)
-                        }
-                        f.forEach { p ->
-                            drawCircle(color = Color.White, radius = 8f / renderScale, center = Offset(p.x, p.y))
-                            drawCircle(color = cr, radius = 8f / renderScale, center = Offset(p.x, p.y), style = Stroke(2.4f / renderScale))
-                        }
-                    }
-                    draftShapeRect?.let { r ->
-                        val amber = parseHexColor(state.activeColorHex)
-                        drawRect(
-                            color = amber.copy(alpha = 0.25f),
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height)
-                        )
-                        drawRect(
-                            color = amber,
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height),
-                            style = Stroke(1.8f / renderScale)
-                        )
                     }
                 }
             }
@@ -1416,7 +1610,7 @@ fun VectorCanvasView(
         }
 
         // Compose overlay for IMAGE & COMPONENT layers, clipped to the owning artboard.
-        state.artboards.forEach { board ->
+        visibleBoards.forEach { board ->
             val boardTopDp = canvasWorldToScreen(
                 CanvasPoint(board.x, board.y),
                 state.viewport,
@@ -1439,22 +1633,11 @@ fun VectorCanvasView(
                     .clipToBounds()
             ) {
                 // Phase G6: link status of each image on this page; a missing link draws a placeholder with a badge.
-                val linkStatuses: Map<String, String> = remember(state.nodes, state.activeArtboardId) {
-                    state.nodes
-                        .filter { it.type == NodeType.IMAGE && com.example.inkstudio.data.AssetLinks.isLink(it) }
-                        .associate { n ->
-                            n.id to com.example.inkstudio.data.AssetLinks.statusOf(n) { x ->
-                                com.example.inkstudio.data.AssetLinks.probeUri(context, x.imageUri)
-                            }
-                        }
-                }
-                state.nodes.forEachIndexed { idx, node ->
-                    if (!node.visible) return@forEachIndexed
-                    if (node.type != NodeType.COMPONENT && node.type != NodeType.IMAGE) return@forEachIndexed
-                    val owner = node.artboardId.ifBlank { state.activeArtboardId }
-                    if (owner != board.id) return@forEachIndexed
-                    val eval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
-                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx)
+                val linkStatuses = drawCache.linkStatuses
+                drawCache.componentNodesByBoard[board.id].orEmpty().forEach { (idx, node) ->
+                    if (!node.visible) return@forEach
+                    val rawEval = if (state.motion.isPlaying || state.motion.currentTimeMs > 0L) {
+                        MotionEngine.evaluateNodeAtTime(node, state.motion.currentTimeMs, idx, renderFrameId)
                     } else {
                         MotionEngine.EvaluatedTransform(
                             x = node.x,
@@ -1466,6 +1649,11 @@ fun VectorCanvasView(
                             anchors = node.anchors
                         )
                     }
+                    val tweenFrom = state.motionTweenFrom[node.id]
+                    val tweenTo = state.motionTweenTo[node.id]
+                    val eval = if (state.motionTweenActive && tweenFrom != null && tweenTo != null && node.keyframes.isNotEmpty()) {
+                        MotionEngine.blendTransform(tweenFrom, tweenTo, state.motionTweenProgress)
+                    } else rawEval
                     val screenTopDp = canvasWorldToScreen(
                         CanvasPoint(eval.x, eval.y),
                         state.viewport,
@@ -1653,7 +1841,7 @@ fun VectorCanvasView(
                         )
                     }
                 }) {
-                    state.artboards.forEach { board ->
+                    visibleBoards.forEach { board ->
                         drawDeviceOverlay(
                             artboard = board,
                             themeDark = state.themeDark,
@@ -1667,6 +1855,128 @@ fun VectorCanvasView(
         // Selection chrome and gesture input sit above the live block overlay.
         Canvas(modifier = gestureOverlayModifier) {
             with(CanvasRenderer) {
+                // Transient overlays (snap lines, marquee, lasso, crop and draft
+                // shapes) draw on the overlay canvas, so pointer moves do not
+                // redraw the committed content canvas.
+                withTransform({
+                    translate(left = originX, top = originY)
+                    scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
+                    if (abs(state.viewport.rotation) > 0.01f) {
+                        rotate(
+                            degrees = state.viewport.rotation,
+                            pivot = Offset(boardCenterX, boardCenterY)
+                        )
+                    }
+                }) {
+                    if (state.smartGuidesEnabled && state.liveGuides.isNotEmpty() && selectedNodes.size == 1) {
+                        val moving = selectedNodes[0]
+                        val others = state.nodes.filter {
+                            (it.artboardId.isBlank() || it.artboardId == activeBoard.id) && it.id != moving.id
+                        }
+                        val measurements = com.example.inkstudio.engine.LayoutMath.computeSpacingMeasurements(moving, activeBoard, others)
+                        with(CanvasRenderer) {
+                            drawSpacingMeasurements(measurements, renderScale, textMeasurer, densityScale)
+                        }
+                    }
+                    drawSmartGuides(state.liveGuides, renderScale, textMeasurer, densityScale, state.themeDark)
+                    drawPenDraftOverlay(state.penDraftAnchors, renderScale)
+
+                    marqueeRect?.let { r ->
+                        // Web marquee: #2563EB at 8% fill, 1.2 px stroke.
+                        drawRect(
+                            color = WheelChrome.AnchorStroke.copy(alpha = 0.08f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = WheelChrome.AnchorStroke,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.2f / renderScale)
+                        )
+                    }
+                    // Phase H1: lasso loop and freehand stroke preview, in the wheel accent colour.
+                    run {
+                        val loopColor = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val loop: List<CanvasPoint> = when {
+                            lassoPath != null -> lassoPath!!
+                            state.activeTool == ToolId.LASSO && state.lassoMode == "polygon" && state.lassoDraft.isNotEmpty() ->
+                                state.lassoDraft.map { CanvasPoint(it.x, it.y) }
+                            else -> emptyList()
+                        }
+                        // These overlays draw in world coordinates (the canvas is translated and scaled).
+                        if (loop.isNotEmpty()) {
+                            val pts = loop
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            if (pts.size >= 3) {
+                                path.close()
+                                drawPath(path, color = loopColor.copy(alpha = 0.12f))
+                            }
+                            drawPath(
+                                path = path,
+                                color = loopColor,
+                                style = Stroke(
+                                    width = 1.6f / renderScale,
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(7f / renderScale, 5f / renderScale), 0f
+                                    )
+                                )
+                            )
+                            if (state.lassoMode == "polygon") {
+                                pts.forEach { drawCircle(color = loopColor, radius = 3.2f / renderScale, center = Offset(it.x, it.y)) }
+                            }
+                        }
+                        freehandPath?.takeIf { it.size >= 2 }?.let { pts ->
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+                            val brush = state.activeTool == ToolId.BRUSH
+                            val w = if (brush) state.freehandWidth else (state.freehandWidth * 0.6f).coerceAtLeast(1.5f)
+                            drawPath(
+                                path = path,
+                                color = if (brush) state.activeColorHex.takeIf { it.startsWith("#") }?.let { parseHexColor(it) } ?: loopColor else loopColor,
+                                style = Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                            )
+                        }
+                    }
+                    // Phase H2 item 16: crop frame and corner handles for the selected image (world coords).
+                    if (state.activeTool == ToolId.CROP && state.cropFrame.size == 4) {
+                        val cr = WheelChrome.accent(state.wheelPalette, state.themeDark)
+                        val f = state.cropFrame
+                        val cpath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(f[0].x, f[0].y); lineTo(f[1].x, f[1].y); lineTo(f[2].x, f[2].y); lineTo(f[3].x, f[3].y); close()
+                        }
+                        drawPath(cpath, color = cr.copy(alpha = 0.12f))
+                        drawPath(cpath, color = cr, style = Stroke(2f / renderScale))
+                        // Thirds guide lines.
+                        for (k in 1..2) {
+                            val t = k / 3f
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[1].x - f[0].x) * t, f[0].y + (f[1].y - f[0].y) * t), Offset(f[3].x + (f[2].x - f[3].x) * t, f[3].y + (f[2].y - f[3].y) * t), strokeWidth = 1f / renderScale)
+                            drawLine(cr.copy(alpha = 0.55f), Offset(f[0].x + (f[3].x - f[0].x) * t, f[0].y + (f[3].y - f[0].y) * t), Offset(f[1].x + (f[2].x - f[1].x) * t, f[1].y + (f[2].y - f[1].y) * t), strokeWidth = 1f / renderScale)
+                        }
+                        f.forEach { p ->
+                            drawCircle(color = Color.White, radius = 8f / renderScale, center = Offset(p.x, p.y))
+                            drawCircle(color = cr, radius = 8f / renderScale, center = Offset(p.x, p.y), style = Stroke(2.4f / renderScale))
+                        }
+                    }
+                    draftShapeRect?.let { r ->
+                        val amber = parseHexColor(state.activeColorHex)
+                        drawRect(
+                            color = amber.copy(alpha = 0.25f),
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height)
+                        )
+                        drawRect(
+                            color = amber,
+                            topLeft = Offset(r.left, r.top),
+                            size = Size(r.width, r.height),
+                            style = Stroke(1.8f / renderScale)
+                        )
+                    }
+                }
+
                 val selection = selectionBox
                 if (selection != null) {
                     withTransform({
@@ -1722,7 +2032,7 @@ fun VectorCanvasView(
                         }
                     }) {
                         drawBlockStateVisuals(
-                            nodes = state.nodes,
+                            nodes = drawCache.blockStateNodes,
                             artboardId = state.activeArtboardId,
                             oversetIds = oversetFrameIds,
                             themeDark = state.themeDark,
@@ -1991,7 +2301,7 @@ fun VectorCanvasView(
                     name = "swap",
                     contentDescription = null,
                     tint = WheelChrome.SwapIconStroke,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text("swap icon", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -2118,9 +2428,11 @@ fun VectorCanvasView(
         //   are not centred on the layer, so a layer that lies under another layer keeps an
         //   edge strip that TalkBack can focus.
         if (!focusMode && state.activeSheet == null) {
-            val layers = state.nodes.filter { node ->
-                val owner = node.artboardId.ifBlank { state.activeArtboardId }
-                owner == state.activeArtboardId && node.visible && node.width > 0f && node.height > 0f
+            val layers = remember(nodesKey, state.nodes.size, state.activeArtboardId) {
+                state.nodes.filter { node ->
+                    val owner = node.artboardId.ifBlank { state.activeArtboardId }
+                    owner == state.activeArtboardId && node.visible && node.width > 0f && node.height > 0f
+                }
             }
             Box(
                 modifier = Modifier
@@ -2481,7 +2793,7 @@ private fun PillIconButton(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
             contentAlignment = Alignment.Center
         ) {
-            DottedIcon(name = icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
+            DottedIcon(name = icon, contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -2689,14 +3001,21 @@ private fun androidx.compose.foundation.layout.BoxScope.LinkBadge(text: String, 
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLowDetailPage(
     board: com.example.inkstudio.model.Artboard,
-    state: StudioUiState
+    nodes: List<SceneNode>,
+    dark: Boolean,
+    visibleWorld: WorldRect,
+    colorCache: MutableMap<String, Color>
 ) {
-    val dark = state.themeDark
     val fallback = if (dark) Color(0xFFF4F4F5) else Color(0xFF121211)
-    state.nodes.forEach { node ->
-        val owner = node.artboardId.ifBlank { state.activeArtboardId }
-        if (owner != board.id || !node.visible) return@forEach
-        val col = runCatching { Color(android.graphics.Color.parseColor(node.fill.solidHex)) }.getOrNull() ?: fallback
+    nodes.forEach { node ->
+        if (!node.visible) return@forEach
+        // Only the part of the neighbour page that the viewport can touch is drawn.
+        if (!CanvasCull.isLowDetailVisible(node, visibleWorld)) return@forEach
+        // Color parsing was repeated for every layer on every frame; cache by hex.
+        val colorKey = (if (dark) "d:" else "l:") + node.fill.solidHex
+        val col = colorCache.getOrPut(colorKey) {
+            runCatching { Color(android.graphics.Color.parseColor(node.fill.solidHex)) }.getOrNull() ?: fallback
+        }
         val alpha = (0.46f * node.opacity.coerceIn(0f, 1f)).coerceAtLeast(0.05f)
         val dim = col.copy(alpha = alpha)
         if (node.type == NodeType.TEXT) {

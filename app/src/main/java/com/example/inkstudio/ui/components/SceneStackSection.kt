@@ -141,7 +141,6 @@ fun SceneStackSection(
     val allSelectedLocked = activeBatchNodes.isNotEmpty() && activeBatchNodes.all { it.locked }
     val hiddenCount = remember(boardNodes) { boardNodes.count { !it.visible } }
     val lockedCount = remember(boardNodes) { boardNodes.count { it.locked } }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -189,6 +188,8 @@ fun SceneStackSection(
                 }
             }
         }
+
+        LayerStatesSection(state, vm, searchQuery, activeFilter, surface2Color, inkColor, mutedColor, lineColor)
 
         // Search bar (48dp height)
         Row(

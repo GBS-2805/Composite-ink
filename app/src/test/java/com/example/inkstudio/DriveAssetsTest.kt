@@ -111,6 +111,7 @@ class DriveAssetsTest {
 
     @Before
     fun setUp() {
+        StarterFixture.pin(app)
         savedApiBase = DriveAssets.apiBase
         val json = "application/json"
         server = TinyServer { path, query, auth ->
@@ -346,7 +347,8 @@ class DriveAssetsTest {
     @Test
     fun tapAddPlacesDriveSvgAndImageOnCanvas() {
         val vm = StudioViewModel(app)
-        awaitState(vm) { it.canvasWidthDp > 0f }
+        // Wait for the board load to finish, so its late state write cannot replace the added nodes.
+        awaitState(vm) { it.canvasWidthDp > 0f && it.catalogueItems.isNotEmpty() }
         vm.setDriveToken("test-token")
         val loaded = awaitState(vm) { !it.driveLoading && it.driveItems.isNotEmpty() }
         val before = loaded.nodes.size
