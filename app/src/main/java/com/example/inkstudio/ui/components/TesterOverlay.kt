@@ -238,7 +238,7 @@ fun TesterOverlay(
                     }
                 }
                 if (selectedBencho != null) {
-                    val bmp = selectedBencho.htmlBlockId?.let { BlockPreviewStore.images[it] }
+                    val bmp = selectedBencho.htmlBlockId?.let { BlockPreviewStore.image(it) }
                     Spacer(Modifier.height(14.dp))
                     if (bmp != null) {
                         Image(

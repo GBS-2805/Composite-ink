@@ -622,7 +622,9 @@ data class CanvasGestureContext(
     val lassoMode: String = "freehand",
     val atomModeNodeId: String? = null,
     val blockAtoms: Map<String, List<BlockAtom>> = emptyMap(),
-    val blockAtomNatH: Map<String, Float> = emptyMap()
+    val blockAtomNatH: Map<String, Float> = emptyMap(),
+    /** Job 363: metadata of the frame on screen; hit bounds come from it when present. */
+    val renderMeta: com.example.inkstudio.engine.RenderMetadata? = null
 )
 
 sealed class CanvasGestureAction {
@@ -2042,8 +2044,16 @@ class CanvasGestureMachine {
         // Live step-and-repeat preview copies never take a touch: a drag on the
         // board always grabs the original and sets the offset.
         activeNodes(ctx).filter { it.visible && !it.locked && !it.id.startsWith("prev-") }.map { n ->
+            // Job 363: when the render metadata of the visible frame has this
+            // layer on the active page, hit test against the bounds it was drawn
+            // with; otherwise fall back to the node bounds.
+            val meta = ctx.renderMeta?.takeIf { it.matches(n.id, ctx.artboard.id) }?.layerFor(n.id)
+            val bb = if (meta != null) {
+                TouchBounds(meta.clickTarget.left, meta.clickTarget.top, meta.clickTarget.right, meta.clickTarget.bottom)
+            } else {
+                rotatedAabb(n)
+            }
             // Node bounds convert to screen dp, the space the router works in.
-            val bb = rotatedAabb(n)
             val tl = canvasWorldToScreen(
                 CanvasPoint(bb.left, bb.top), ctx.viewport, ctx.artboard, ctx.canvasWidth, ctx.canvasHeight
             )
