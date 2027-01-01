@@ -21,7 +21,7 @@ class DefaultUiPagesTest {
     @Test
     fun defaultFileLoadsMainPagesAsEditableBoards() {
         val file = DefaultUiPages.load(app)
-        assertNotNull("default_board.json decodes", file)
+        assertNotNull("default board asset decodes", file)
         val project = file!!.project
         assertTrue("14 boards: 13 UI pages plus the starter", project.artboards.size == 14)
         assertEquals("01 · Canvas · Home", project.artboards.first().name)
