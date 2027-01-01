@@ -427,6 +427,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
+    override fun onCleared() {
+        stopPlaybackClock()
+        super.onCleared()
+    }
+
     private val history = HistoryDag<EditorSnapshot>()
     // Phase A: session memory for the spacing panel and live preview bases.
     private var lastSpacingGap: Float = 24f
@@ -436,7 +441,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var spacingIds: List<String> = emptyList()
     private var repeatBase: SceneNode? = null
     private var repeatBaseNodes: List<SceneNode>? = null
-    private var playbackJob: Job? = null
+    // Job 143: playback frame ticks come from a dedicated timer thread; missed
+    // frames are dropped so the playhead follows the elapsed time.
+    private var playbackTicker: com.example.inkstudio.engine.PlaybackTicker? = null
     private var tweenJob: Job? = null
     private var viewportJob: Job? = null
     private val motionTween = com.example.inkstudio.engine.MotionTween()
@@ -1502,6 +1509,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         refreshOffsetPreview()
     }
 
+    /** Keeps the live Offset and Blend previews in step with the scene after an edit. */
+    private fun refreshLivePreviews() {
+        val s = _uiState.value
+        if (s.offsetPreview != null) refreshOffsetPreview()
+        if (s.blendPreview != null) refreshBlendPreview()
+    }
+
     /** Recomputes the live offset preview for the single selected shape. */
     fun refreshOffsetPreview() {
         val s = _uiState.value
@@ -1695,6 +1709,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 editingTextNodeId = null
             )
         }
+        // Undo and redo restore geometry, so a live Offset or Blend preview must be
+        // rebuilt from the restored layers, or it shows the old position.
+        refreshLivePreviews()
         if (message.isNotEmpty()) announce(message)
     }
 
@@ -4418,6 +4435,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (recordHistory) pushSnapshot()
         _uiState.update { s -> s.copy(nodes = transform(s.nodes)) }
+        refreshLivePreviews()
     }
 
     fun updateSelectedNode(recordHistory: Boolean = true, updater: (SceneNode) -> SceneNode) {
@@ -4426,6 +4444,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s ->
             s.copy(nodes = s.nodes.map { if (it.id in s.selectedIds) updater(it) else it })
         }
+        refreshLivePreviews()
     }
 
     // --- Real HTML blocks (beUI / blocks.so) ---
@@ -5296,8 +5315,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun applyBoard(file: BoardFile, boards: List<BoardMeta>, message: String) {
-        playbackJob?.cancel()
-        playbackJob = null
+        stopPlaybackClock()
         history.clear()
         val project = file.project
         val activeId = project.activeArtboardId
@@ -6637,8 +6655,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setTimelineScrub(timeMs: Long) {
         val clamped = timeMs.coerceIn(0L, _uiState.value.motion.durationMs)
         // Normal frame call: stop playback and discard any scrub tween.
-        playbackJob?.cancel()
-        playbackJob = null
+        stopPlaybackClock()
         discardMotionTween()
         _uiState.update {
             it.copy(
@@ -6672,8 +6689,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             setTimelineScrub(target)
             return false
         }
-        playbackJob?.cancel()
-        playbackJob = null
+        stopPlaybackClock()
         val continuing = motionTween.active
         val previousProgress = motionTween.progress
         val previousFrom = s.motionTweenFrom
@@ -6779,7 +6795,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setPrototypePreviewOpen(open: Boolean) {
         if (open) {
-            playbackJob?.cancel()
+            stopPlaybackClock()
             _uiState.update {
                 it.copy(
                     prototypePreviewOpen = true,
@@ -7283,6 +7299,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         announce("Removed symbol")
     }
 
+    /** Stops the playback clock and its timer thread; the playhead stays where it is. */
+    private fun stopPlaybackClock() {
+        playbackTicker?.stop()
+        playbackTicker = null
+    }
+
+    /** Job 1: subframe switch exposed to callers; off by default shows integer frames. */
+    fun setSubframeEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(motion = it.motion.copy(subframe = enabled)) }
+    }
+
     fun togglePlayback() {
         val nextPlaying = !_uiState.value.motion.isPlaying
         if (nextPlaying) {
@@ -7299,58 +7326,79 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             _uiState.update { it.copy(motion = it.motion.copy(isPlaying = nextPlaying)) }
         }
-        playbackJob?.cancel()
-        if (nextPlaying) {
-            playbackJob = viewModelScope.launch {
-                val initial = _uiState.value.motion
-                val preview = com.example.inkstudio.engine.OutputPlan.previewPlayback(
-                    _uiState.value.outputs,
-                    initial.durationMs
-                )
-                if (!preview.legacyDefaults) {
-                    // The live preview plays the saved `preview` range at its frame rate.
-                    val clock = com.example.inkstudio.engine.PlaybackClock(
-                        preview.startMs,
-                        preview.startMs + preview.spanMs,
-                        initial.loopMode
-                    )
-                    clock.seek(initial.currentTimeMs)
-                    var lastTick = System.currentTimeMillis()
-                    while (_uiState.value.motion.isPlaying) {
-                        val m = _uiState.value.motion
-                        delay(preview.frameDelayMs)
-                        val now = System.currentTimeMillis()
-                        val delta = now - lastTick
-                        lastTick = now
-                        clock.loopMode = m.loopMode
-                        val event = clock.advance(delta)
-                        _uiState.update { s ->
-                            s.copy(motion = s.motion.copy(currentTimeMs = event.timeMs, isPlaying = !event.done))
-                        }
-                        if (event.done) break
-                    }
-                    return@launch
-                }
-                val durStart = initial.durationMs.coerceAtLeast(100L)
-                val clock = com.example.inkstudio.engine.PlaybackClock(0L, durStart, initial.loopMode)
-                clock.seek(initial.currentTimeMs)
-                var lastTick = System.currentTimeMillis()
-                while (_uiState.value.motion.isPlaying) {
-                    val m = _uiState.value.motion
-                    val stepDelay = if (m.cutOnMotion) 83L else 16L
-                    delay(stepDelay)
-                    val now = System.currentTimeMillis()
-                    val delta = now - lastTick
-                    lastTick = now
-                    clock.loopMode = m.loopMode
-                    val event = clock.advance(delta)
-                    _uiState.update { s ->
-                        s.copy(motion = s.motion.copy(currentTimeMs = event.timeMs, isPlaying = !event.done))
-                    }
-                    if (event.done) break
-                }
-            }
+        stopPlaybackClock()
+        if (!nextPlaying) return
+        val initial = _uiState.value.motion
+        val preview = com.example.inkstudio.engine.OutputPlan.previewPlayback(
+            _uiState.value.outputs,
+            initial.durationMs
+        )
+        // The live preview plays the saved `preview` range at its frame rate;
+        // without one the whole timeline plays at 60 fps (12 fps with Cut on motion).
+        val usePreviewRange = !preview.legacyDefaults
+        val clock = if (usePreviewRange) {
+            com.example.inkstudio.engine.PlaybackClock(
+                preview.startMs,
+                preview.startMs + preview.spanMs,
+                initial.loopMode
+            )
+        } else {
+            com.example.inkstudio.engine.PlaybackClock(0L, initial.durationMs.coerceAtLeast(100L), initial.loopMode)
         }
+        clock.seek(initial.currentTimeMs)
+        val frameDelayMs = if (usePreviewRange) preview.frameDelayMs
+            else if (initial.cutOnMotion) 83L else 16L
+        // Job 1: the clock keeps the raw floating frame; the displayed frame is
+        // truncated by default (or kept fractional with subframe on), clamped to
+        // the animation and segment, and the same frame is not rendered again.
+        val playbackFps = (if (usePreviewRange) preview.fps else if (initial.cutOnMotion) 12 else 60)
+            .coerceAtLeast(1).toFloat()
+        fun frameAt(ms: Long): Float = (ms * playbackFps / 1000f).roundToInt().toFloat()
+        val framePosition = com.example.inkstudio.engine.FramePosition(
+            firstFrame = 0f,
+            segmentStart = frameAt(clock.current.startMs),
+            segmentEnd = frameAt(clock.current.endMs),
+            totalFrames = frameAt(initial.durationMs)
+        )
+        framePosition.seek(initial.currentTimeMs * playbackFps / 1000f)
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        var appliedElapsedMs = 0L
+        val ticker = com.example.inkstudio.engine.PlaybackTicker(
+            frameDelayMs = frameDelayMs,
+            onTick = onTick@{ tick ->
+                val m = _uiState.value.motion
+                if (!m.isPlaying) {
+                    playbackTicker?.stop()
+                    return@onTick
+                }
+                framePosition.setSubframe(m.subframe)
+                // The tick only moves the playhead. A tick that arrives while the
+                // last picture is still being drawn replaces the pending one, so
+                // the delta covers the time since the last applied tick.
+                val delta = (tick.elapsedMs - appliedElapsedMs).coerceAtLeast(0L)
+                if (delta <= 0L) return@onTick
+                appliedElapsedMs = tick.elapsedMs
+                clock.loopMode = m.loopMode
+                val event = clock.advance(delta)
+                framePosition.segmentStart = frameAt(clock.current.startMs)
+                framePosition.segmentEnd = frameAt(clock.current.endMs)
+                framePosition.totalFrames = frameAt(m.durationMs)
+                framePosition.seek(event.timeMs * playbackFps / 1000f)
+                val shown = framePosition.gotoFrame()
+                if (shown != null) {
+                    val displayMs = framePosition.timeMs(playbackFps).coerceIn(0L, m.durationMs)
+                    _uiState.update { s ->
+                        s.copy(motion = s.motion.copy(currentTimeMs = displayMs, isPlaying = !event.done))
+                    }
+                } else if (event.done) {
+                    _uiState.update { s -> s.copy(motion = s.motion.copy(isPlaying = false)) }
+                }
+                if (event.done) playbackTicker?.stop()
+            },
+            deliver = { runnable -> mainHandler.post(runnable) }
+        )
+        playbackTicker = ticker
+        ticker.start()
     }
 
     private fun snappedKeyframeTime(s: StudioUiState): Long =

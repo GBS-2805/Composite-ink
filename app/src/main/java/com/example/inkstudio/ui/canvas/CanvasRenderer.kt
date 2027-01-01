@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Path
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.example.inkstudio.data.DeviceCutoutType
 import com.example.inkstudio.data.DeviceFrames
 import com.example.inkstudio.engine.CornerMath
+import com.example.inkstudio.engine.ElementShapeCache
+import com.example.inkstudio.engine.EnginePool
 import com.example.inkstudio.engine.LayoutGridMath
 import com.example.inkstudio.engine.LayerFx
 import com.example.inkstudio.engine.MotionEngine
@@ -128,6 +131,14 @@ private data class ChildPaintKey(
 object CanvasRenderer {
 
     private const val MAX_PAINT_CACHE = 256
+    // Job 3: shape paths come from a small pool that doubles when exhausted.
+    private val pathPool = EnginePool(
+        initialCapacity = 16,
+        create = { Path() },
+        reset = { path -> path.reset() }
+    )
+    // Job 4: one generated shape per element object and theme, held weakly.
+    private val elementShapes = ElementShapeCache<SceneNode, NodePaths>()
     private val paintCache = object : LinkedHashMap<String, NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder>>(64, 0.75f, true) {
         override fun removeEldestEntry(
             eldest: MutableMap.MutableEntry<String, NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder>>?
@@ -139,6 +150,8 @@ object CanvasRenderer {
         ): Boolean {
             if (size > MAX_PAINT_CACHE && eldest != null) {
                 synchronized(paintLock) { paintCache.remove(eldest.key) }
+                // Keep the released paths out of the pool: cached NodePaths may still point at them.
+                synchronized(styleLock) { eldest.value.clear(releasePaths = false) }
             }
             return size > MAX_PAINT_CACHE
         }
@@ -161,12 +174,15 @@ object CanvasRenderer {
     private fun paintStateOf(key: String): NodePaintState<NodePaths, NodeBrushes, NodeTransform, ClipHolder> =
         synchronized(paintLock) { paintCache.getOrPut(key) { NodePaintState() } }
 
+    private fun acquirePath(): Path = pathPool.acquire()
+
     private fun styleListOf(key: String): StyleDrawList<Path> = synchronized(styleLock) {
         styleCache.getOrPut(key) {
             StyleDrawList(
-                createPath = { Path() },
+                createPath = { pathPool.acquire() },
                 clearPath = { path -> path.reset() },
-                appendPath = { into, shape -> into.addPath(shape) }
+                appendPath = { into, shape -> into.addPath(shape) },
+                releasePath = { path -> pathPool.release(path) }
             )
         }
     }
@@ -174,8 +190,19 @@ object CanvasRenderer {
     /** Drops every cached node paint (used by tests and when a scene is reloaded). */
     fun clearPaintCache() {
         synchronized(paintLock) { paintCache.clear() }
-        synchronized(styleLock) { styleCache.clear() }
+        synchronized(styleLock) {
+            styleCache.values.forEach { it.clear() }
+            styleCache.clear()
+        }
+        elementShapes.clear()
+        pathPool.clear()
     }
+
+    /** Pool counters for tests and diagnostics. */
+    fun pathPoolCreated(): Int = pathPool.created
+    fun pathPoolReused(): Int = pathPool.reused
+    fun elementShapeGenerations(): Int = elementShapes.generations
+    fun elementShapeHits(): Int = elementShapes.hits
 
     /** Build counters for one node id, or null when it is not cached. */
     fun paintCacheStats(key: String): NodePaintStats? = synchronized(paintLock) { paintCache[key]?.stats() }
@@ -184,14 +211,15 @@ object CanvasRenderer {
         VectorMath.buildComposePath(
             CornerMath.roundRectAnchors(w, h, CornerMath.radiiOf(node), node.cornerMode),
             closed = true,
-            cornerRadius = 0f
+            cornerRadius = 0f,
+            into = acquirePath()
         )
 
     private fun buildOvalPath(w: Float, h: Float): Path =
-        Path().apply { addOval(Rect(0f, 0f, w, h)) }
+        acquirePath().apply { addOval(Rect(0f, 0f, w, h)) }
 
     private fun buildLinePath(w: Float, h: Float): Path =
-        Path().apply {
+        acquirePath().apply {
             moveTo(0f, h / 2f)
             lineTo(w, h / 2f)
         }
@@ -221,11 +249,13 @@ object CanvasRenderer {
             if (closed && anchors.size >= 3 && cornerRadii.any) {
                 CornerMath.roundedPathAnchors(anchors, true, { i -> cornerRadii[i % 4] }, node.cornerMode)
             } else anchors
-        val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f)
+        val path = VectorMath.buildComposePath(shapedAnchors, closed, 0f, into = acquirePath())
         if (!node.extraContours.isNullOrEmpty()) {
             for (contour in node.extraContours) {
                 if (contour.size >= 2) {
-                    path.addPath(VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius))
+                    val contourPath = VectorMath.buildComposePath(contour, closed = true, cornerRadius = node.cornerRadius)
+                    path.addPath(contourPath)
+                    pathPool.release(contourPath)
                 }
             }
             if (node.evenOddFill) path.fillType = PathFillType.EvenOdd
@@ -772,6 +802,24 @@ object CanvasRenderer {
         }
     }
 
+    // Job 371: one canvas context wrapper per draw thread, bound to the current
+    // frame's native canvas. Engine-side wrapper, no Android imports there.
+    private val frameCanvasContext = ThreadLocal.withInitial {
+        com.example.inkstudio.engine.CanvasContext(AndroidCanvasNative())
+    }
+
+    /**
+     * Starts the per-frame canvas context for the world layer. [base] is the
+     * transform the native canvas already has (the camera); the reset makes no
+     * native call.
+     */
+    fun DrawScope.worldCanvasContext(base: com.example.inkstudio.engine.Affine2D): com.example.inkstudio.engine.CanvasContext {
+        val ctx = frameCanvasContext.get()
+        (ctx.native as AndroidCanvasNative).bind(drawContext.canvas.nativeCanvas, base)
+        ctx.resetForFrame(base)
+        return ctx
+    }
+
     fun DrawScope.drawSceneNode(
         node: SceneNode,
         eval: MotionEngine.EvaluatedTransform,
@@ -791,7 +839,13 @@ object CanvasRenderer {
         /** Element nonce folded into the cache key for an in-place change. */
         elementNonce: Int = 0,
         /** Frame-guarded property flag: false means the evaluated transform did not move. */
-        evalModified: Boolean = true
+        evalModified: Boolean = true,
+        /** Job 371: canvas context wrapper; null keeps the plain withTransform path. */
+        canvasCtx: com.example.inkstudio.engine.CanvasContext? = null,
+        /** Job 5: parent placement times local placement cache used by the draw transform. */
+        placementCache: com.example.inkstudio.engine.PlacementCache<String>? = null,
+        placementParentKey: String? = null,
+        placementFrame: Long = 0L
     ) {
         if (!node.visible) return
         val w = max(2f, node.width)
@@ -816,7 +870,19 @@ object CanvasRenderer {
                     sceneNonce = sceneNonce,
                     elementNonce = elementNonce
                 ),
-                buildPath = { buildNodePaths(node, eval, w, h, styledPaths) },
+                buildPath = {
+                    // Morph anchors give a new list each frame; keep those out of the
+                    // per-element shape cache so the cached shape stays the element's own.
+                    val cacheable = eval.anchors == null || eval.anchors === node.anchors
+                    if (cacheable) {
+                        elementShapes.getOrGenerate(node, themeDark) {
+                            buildNodePaths(node, eval, w, h, styledPaths)
+                        }
+                    } else {
+                        elementShapes.delete(node)
+                        buildNodePaths(node, eval, w, h, styledPaths)
+                    }
+                },
                 buildBrush = { buildNodeBrushes(node, w, h) },
                 buildTransform = { NodeTransform(eval.x, eval.y, eval.rotation, eval.scaleX, eval.scaleY) },
                 buildClip = { ClipHolder(node.clip?.let { buildClipPath(it) }) }
@@ -831,11 +897,7 @@ object CanvasRenderer {
         val strokeColor = brushes.strokeColor
         val blend = brushes.blend
 
-        withTransform({
-            translate(left = nodeTransform.x, top = nodeTransform.y)
-            rotate(degrees = nodeTransform.rotation, pivot = Offset(w / 2f, h / 2f))
-            scale(scaleX = nodeTransform.scaleX, scaleY = nodeTransform.scaleY, pivot = Offset(w / 2f, h / 2f))
-        }) {
+        val nodeBody: DrawScope.() -> Unit = {
             if (node.shadowBlur > 0f) {
                 val shadowBase = brushes.shadowColor
                 val blur = node.shadowBlur.coerceIn(0f, 64f)
@@ -1186,6 +1248,37 @@ object CanvasRenderer {
             if (MotionAtomType.ASCII_MATRIX in node.effects) {
                 val res = textMeasurer.measure(":: ## // **", TextStyle(color = StudioColors.ThermalCyan.copy(alpha = 0.55f), fontSize = worldSp(10f, fontScale), fontFamily = FontFamily.Monospace))
                 drawText(res, topLeft = Offset(8f, 8f))
+            }
+        }
+        if (canvasCtx != null) {
+            // Absolute node transform in the wrapper's state (translate, rotate
+            // around the centre, scale around the centre). The wrapper's own
+            // save/restore costs no native save; restore puts the parent
+            // transform back and the node body draws under it unchanged.
+            // Job 5: when a cache is given, the drawn transform is the cached
+            // page placement times this node's local placement; the wrapper's
+            // current transform is then the camera alone.
+            val nodeLocal = com.example.inkstudio.engine.NodePlacement.local(eval, w, h)
+            val local = if (placementCache != null && placementParentKey != null) {
+                placementCache.placement(
+                    com.example.inkstudio.engine.NodePlacement.nodeKey(node.id),
+                    placementParentKey,
+                    placementFrame,
+                    com.example.inkstudio.engine.NodePlacement.nodeToken(eval, w, h)
+                ) { nodeLocal }
+            } else nodeLocal
+            val parent = canvasCtx.transform
+            canvasCtx.save()
+            canvasCtx.setTransform(parent.concat(local))
+            nodeBody()
+            canvasCtx.restore()
+        } else {
+            withTransform({
+                translate(left = nodeTransform.x, top = nodeTransform.y)
+                rotate(degrees = nodeTransform.rotation, pivot = Offset(w / 2f, h / 2f))
+                scale(scaleX = nodeTransform.scaleX, scaleY = nodeTransform.scaleY, pivot = Offset(w / 2f, h / 2f))
+            }) {
+                nodeBody()
             }
         }
     }

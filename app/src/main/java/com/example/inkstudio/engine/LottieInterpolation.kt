@@ -10,7 +10,9 @@ import kotlin.math.abs
  * (LottieScalarFrame, LottieVectorFrame, prepare, angle),
  * src/modules/lottie/tvgLottieCommon.h (LottieInterpolator, holdInterpolator),
  * src/common/tvgInterpolator.h (Interpolator, BezierInterpolator, HoldInterpolator)
- * and src/common/tvgMath.h (Bezier::Easing, Bezier::lengthApprox, atApprox, split).
+ * and src/common/tvgMath.h (Bezier::Easing, Bezier::lengthApprox, atApprox, split),
+ * lottie-web player/js/utils/bez.js (pointOnLine2D, buildBezierData straight-line
+ * shortcut) and player/js/utils/PropertyFactory.js (slerp).
  *
  * Copyright (c) 2020 - 2026 the ThorVG project. All rights reserved.
  *
@@ -156,10 +158,20 @@ class SpatialBezier(
     val ctrl2: MotionPoint,
     val end: MotionPoint
 ) {
+    /**
+     * True when the tangents lie on the straight line from start to end, or
+     * the endpoints coincide. The curve then drops its tangents and uses
+     * linear interpolation, as the lottie-web buildBezierData shortcut does.
+     */
+    val isLinear: Boolean = isStraightSegment(start, ctrl1, ctrl2, end)
+
     /** Approximate arc length, computed once for this segment when first needed. */
-    val length: Float by lazy(LazyThreadSafetyMode.NONE) { bezLength(this) }
+    val length: Float by lazy(LazyThreadSafetyMode.NONE) {
+        if (isLinear) start.approxDistance(end) else bezLength(this)
+    }
 
     fun at(t: Float): MotionPoint {
+        if (isLinear) return start + (end - start) * t
         val it = 1f - t
         val a = start * it + ctrl1 * t
         val b = ctrl1 * it + ctrl2 * t
@@ -184,6 +196,7 @@ class SpatialBezier(
     fun parameterAtArcLength(at: Float, arcLength: Float = length): Float {
         if (at <= 0f) return 0f
         if (at >= arcLength) return 1f
+        if (isLinear) return if (arcLength <= 0f) 0f else (at / arcLength).coerceIn(0f, 1f)
         var biggest = 1f
         var smallest = 0f
         var t = 0.5f
@@ -213,11 +226,29 @@ class SpatialBezier(
      */
     fun sample(progress: Float, interpolator: Interpolator? = null): MotionPoint {
         val eased = interpolator?.map(progress) ?: progress
+        if (isLinear) return start + (end - start) * eased
         return at(parameterAtArcLength(eased * length))
     }
 
     companion object {
         private const val BEZIER_EPSILON = 1e-2f
+        private const val LINE_EPSILON = 0.001f
+
+        private fun pointOnLine2D(a: MotionPoint, b: MotionPoint, p: MotionPoint): Boolean {
+            val det = (a.x * b.y) + (a.y * p.x) + (b.x * p.y) -
+                (p.x * b.y) - (p.y * a.x) - (b.x * a.y)
+            return det > -LINE_EPSILON && det < LINE_EPSILON
+        }
+
+        private fun isStraightSegment(
+            start: MotionPoint,
+            ctrl1: MotionPoint,
+            ctrl2: MotionPoint,
+            end: MotionPoint
+        ): Boolean {
+            if (start.approxDistance(end) <= 1e-6f) return true
+            return pointOnLine2D(start, end, ctrl1) && pointOnLine2D(start, end, ctrl2)
+        }
 
         private fun bezLength(cur: SpatialBezier): Float {
             val len = cur.start.approxDistance(cur.ctrl1) +
@@ -259,21 +290,62 @@ class PreparedKey(
 
 /** Keyframes with their easing objects, built when the track is prepared. */
 class PreparedTrack(val keys: List<PreparedKey>) {
-    /** Last key with time at or before [frameMs] (binary search, clamped at both ends). */
+    // Moving keyframe cursor (lottie-web PropertyFactory): the last bracketing
+    // key is reused while the frame moves forward. A backward move resets it.
+    // The track is shared through LottieTrackCache, so the cursor and its
+    // counters are guarded by a lock for concurrent samplers.
+    private val cursorLock = Any()
+    private var cursorKey: Int = -1
+    private var cursorFrame: Float = Float.NaN
+    private var resumeCount: Int = 0
+    private var resetCount: Int = 0
+
+    /** Forward lookups that resumed from the cursor. */
+    val cursorResumes: Int get() = synchronized(cursorLock) { resumeCount }
+    /** Lookups that reset the cursor and searched from zero (backward move or first lookup). */
+    val cursorResets: Int get() = synchronized(cursorLock) { resetCount }
+    /** Key index the cursor sits on after the last lookup, or -1 before the first. */
+    val cursorIndex: Int get() = synchronized(cursorLock) { cursorKey }
+
+    /** Forgets the cursor; the next lookup searches from zero. */
+    fun resetCursor() {
+        synchronized(cursorLock) {
+            cursorKey = -1
+            cursorFrame = Float.NaN
+        }
+    }
+
+    /** Last key with time at or before [frameMs] (cursor while moving forward, else binary search). */
     fun indexAt(frameMs: Float): Int {
-        var low = 0
-        var high = keys.size - 1
-        while (low <= high) {
-            val mid = low + (high - low) / 2
-            if (frameMs < keys[mid].timeMs) high = mid - 1 else low = mid + 1
+        if (keys.isEmpty()) return 0
+        synchronized(cursorLock) {
+            val low: Int
+            if (cursorKey >= 0 && frameMs >= cursorFrame) {
+                var resumed = cursorKey
+                while (resumed + 1 < keys.size && keys[resumed + 1].timeMs.toFloat() <= frameMs) resumed++
+                low = resumed
+                resumeCount++
+            } else {
+                var lo = 0
+                var high = keys.size - 1
+                while (lo <= high) {
+                    val mid = lo + (high - lo) / 2
+                    if (frameMs < keys[mid].timeMs) high = mid - 1 else lo = mid + 1
+                }
+                if (high < lo) lo = high
+                if (lo < 0) lo = 0
+                low = lo
+                resetCount++
+            }
+            // At an exact key with equal times, keep the first key, as the old scan did.
+            var key = low
+            if (keys[key].timeMs.toFloat() == frameMs) {
+                while (key > 0 && keys[key - 1].timeMs == keys[key].timeMs) key--
+            }
+            cursorKey = key
+            cursorFrame = frameMs
+            return key
         }
-        if (high < low) low = high
-        if (low < 0) low = 0
-        // At an exact key with equal times, keep the first key, as the old scan did.
-        if (keys[low].timeMs.toFloat() == frameMs) {
-            while (low > 0 && keys[low - 1].timeMs == keys[low].timeMs) low--
-        }
-        return low
     }
 
     /** Maps raw progress through the end key's interpolation function before mixing. */

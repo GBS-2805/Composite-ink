@@ -145,17 +145,43 @@ class FlatKeyframeProperty(private val track: PreparedTrack) {
         }
     }
 
+    // LottieTrackCache.scalar shares one FlatKeyframeProperty between samplers,
+    // so the guarded sample, cursor and counters are guarded by a lock.
+    private val stateLock = Any()
     private var guardedFrameId: Int = FrameProperty.UNSET
     private var guardedFrameNo: Float = Float.NaN
     private var guardedValue: Float = 0f
     private var guardedHasValue: Boolean = false
 
+    // Moving keyframe cursor (lottie-web PropertyFactory interpolateValue:
+    // _lastKeyframeIndex / lastIndex). The last bracketing key and the last
+    // sampled frame are kept so a forward frame resumes from there instead of
+    // searching from zero. Only a backward frame resets the cursor.
+    private var cursorKey: Int = -1
+    private var cursorFrame: Float = Float.NaN
+    private var sampleCountValue: Int = 0
+    private var resumeCount: Int = 0
+    private var resetCount: Int = 0
+    private var modifiedValue: Boolean = false
+
     /** Number of raw samples computed by [sample]. */
-    var sampleCount: Int = 0
-        private set
+    val sampleCount: Int get() = synchronized(stateLock) { sampleCountValue }
+    /** Number of forward samples that resumed from the cursor. */
+    val cursorResumes: Int get() = synchronized(stateLock) { resumeCount }
+    /** Number of cursor resets that fell back to the binary search (backward move or first sample). */
+    val cursorResets: Int get() = synchronized(stateLock) { resetCount }
+    /** Key index the cursor sits on after the last sample, or -1 before the first. */
+    val cursorIndex: Int get() = synchronized(stateLock) { cursorKey }
+
+    /** Forgets the cursor; the next sample searches from zero. */
+    fun resetCursor() {
+        synchronized(stateLock) {
+            cursorKey = -1
+            cursorFrame = Float.NaN
+        }
+    }
     /** True when the latest guarded sample moved the value. */
-    var modified: Boolean = false
-        private set
+    val modified: Boolean get() = synchronized(stateLock) { modifiedValue }
 
     fun timeAt(index: Int): Float = LottiePropertyMath.frameNo(frames, count, index)
     fun valueAt(index: Int): Float = frames[index * LottiePropertyMath.STRIDE + LottiePropertyMath.VALUE_OFFSET]
@@ -167,47 +193,79 @@ class FlatKeyframeProperty(private val track: PreparedTrack) {
      * consumer in the same frame gets the stored value. [modified] is set only
      * when the sampled value moved past the Lottie epsilon.
      */
-    fun sample(frameNo: Float, frameId: Int): Float {
+    fun sample(frameNo: Float, frameId: Int): Float = synchronized(stateLock) {
         if (guardedHasValue && guardedFrameId == frameId && guardedFrameNo == frameNo) {
-            modified = false
+            modifiedValue = false
             return guardedValue
         }
         val next = sample(frameNo)
-        modified = !guardedHasValue || abs(next - guardedValue) > LottiePropertyMath.EPSILON
+        modifiedValue = !guardedHasValue || abs(next - guardedValue) > LottiePropertyMath.EPSILON
         guardedValue = next
         guardedFrameId = frameId
         guardedFrameNo = frameNo
         guardedHasValue = true
-        return next
+        next
     }
 
     fun sample(timeMs: Long, frameId: Int): Float = sample(timeMs.toFloat(), frameId)
 
     fun invalidateFrame() {
-        guardedFrameId = FrameProperty.UNSET
-        guardedFrameNo = Float.NaN
-        guardedHasValue = false
-        modified = false
+        synchronized(stateLock) {
+            guardedFrameId = FrameProperty.UNSET
+            guardedFrameNo = Float.NaN
+            guardedHasValue = false
+            modifiedValue = false
+        }
     }
 
     /** Samples at [frameNo] (milliseconds as a float, matching the key times). */
-    fun sample(frameNo: Float): Float {
-        sampleCount++
+    fun sample(frameNo: Float): Float = synchronized(stateLock) {
+        sampleCountValue++
         require(count > 0) { "FlatKeyframeProperty needs at least one key" }
-        if (count == 1 || frameNo <= timeAt(0)) return valueAt(0)
-        if (frameNo >= timeAt(count - 1)) return valueAt(count - 1)
-        var key = LottiePropertyMath.bsearch(frames, count, frameNo)
+        if (count == 1 || frameNo <= timeAt(0)) {
+            cursorKey = 0
+            cursorFrame = frameNo
+            return valueAt(0)
+        }
+        if (frameNo >= timeAt(count - 1)) {
+            cursorKey = count - 1
+            cursorFrame = frameNo
+            return valueAt(count - 1)
+        }
+        val key = resumeKey(frameNo)
         if (key >= count - 1) return valueAt(count - 1)
         if (LottiePropertyMath.equal(timeAt(key), frameNo)) {
+            var k = key
             // Equal times: keep the first key at that time, as the old scan did.
-            while (key > 0 && LottiePropertyMath.equal(timeAt(key - 1), frameNo)) key--
-            return valueAt(key)
+            while (k > 0 && LottiePropertyMath.equal(timeAt(k - 1), frameNo)) k--
+            cursorKey = k
+            return valueAt(k)
         }
         val t0 = timeAt(key)
         val t1 = timeAt(key + 1)
         val rawT = if (t1 == t0) 0f else (frameNo - t0) / (t1 - t0)
         val eased = track.keys[key + 1].interpolator.map(rawT)
-        return VectorMath.lerp(valueAt(key), valueAt(key + 1), eased)
+        VectorMath.lerp(valueAt(key), valueAt(key + 1), eased)
+    }
+
+    /**
+     * Bracketing key for [frameNo], clamped to 0..count-1. Moving forward
+     * (or sampling the same frame again) steps on from the cached key; a
+     * backward move resets the cursor and searches from zero again.
+     */
+    private fun resumeKey(frameNo: Float): Int {
+        var key: Int
+        if (cursorKey >= 0 && frameNo >= cursorFrame) {
+            key = cursorKey
+            while (key + 1 < count && timeAt(key + 1) <= frameNo) key++
+            resumeCount++
+        } else {
+            key = LottiePropertyMath.bsearch(frames, count, frameNo)
+            resetCount++
+        }
+        cursorKey = key
+        cursorFrame = frameNo
+        return key
     }
 
     fun sample(timeMs: Long): Float = sample(timeMs.toFloat())

@@ -810,7 +810,9 @@ data class MotionState(
     val beatSnap: Boolean = false,
     val cutOnMotion: Boolean = false,
     val loop: Boolean = true,
-    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP
+    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+    /** Job 1: show fractional frames while playing instead of truncated integer frames. */
+    val subframe: Boolean = false
 )
 
 @Serializable

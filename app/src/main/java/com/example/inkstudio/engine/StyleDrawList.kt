@@ -69,7 +69,9 @@ data class StyleDrawStats(
 class StyleDrawList<P>(
     private val createPath: () -> P,
     private val clearPath: (P) -> Unit,
-    private val appendPath: (P, P) -> Unit
+    private val appendPath: (P, P) -> Unit,
+    /** Returns a replaced or dropped shape path to the owner's pool. */
+    private val releasePath: (P) -> Unit = {}
 ) {
     class ShapeState<P> internal constructor(
         val id: String,
@@ -123,6 +125,13 @@ class StyleDrawList<P>(
             val group = groups[styleKey] ?: StyleGroup(styleKey)
             val oldOrder = group.shapes.keys.toList()
             val oldShapes = group.shapes.toMap()
+            val keptIds = styleSpecs.mapTo(HashSet()) { it.id }
+            for ((id, old) in oldShapes) {
+                if (id !in keptIds) {
+                    old.path?.let { releasePath(it) }
+                    old.path = null
+                }
+            }
             group.shapes.clear()
             for (spec in styleSpecs) {
                 val old = oldShapes[spec.id]
@@ -157,8 +166,20 @@ class StyleDrawList<P>(
             }
             nextGroups[styleKey] = group
         }
+        for ((key, oldGroup) in groups) {
+            if (key !in nextGroups) releaseGroup(oldGroup)
+        }
         groups.clear()
         groups.putAll(nextGroups)
+    }
+
+    private fun releaseGroup(group: StyleGroup) {
+        for (shape in group.shapes.values) {
+            shape.path?.let { releasePath(it) }
+            shape.path = null
+        }
+        group.shapes.clear()
+        releasePath(group.path)
     }
 
     /** Flags a style from outside, for example when its paint or stroke changed. */
@@ -179,6 +200,7 @@ class StyleDrawList<P>(
         for (group in groups.values) {
             for (shape in group.shapes.values) {
                 if (shape.needsPath || shape.path == null) {
+                    shape.path?.let { releasePath(it) }
                     shape.path = buildShapePath(shape.spec)
                     shape.pathBuilds++
                     shape.needsPath = false
@@ -214,7 +236,8 @@ class StyleDrawList<P>(
         groups = groups.size
     )
 
-    fun clear() {
+    fun clear(releasePaths: Boolean = true) {
+        if (releasePaths) groups.values.forEach { releaseGroup(it) }
         groups.clear()
         totalShapeBuilds = 0
         totalStyleWrites = 0
