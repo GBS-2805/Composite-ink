@@ -124,6 +124,7 @@ import com.example.inkstudio.model.FillValue
 import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.PathAnchor
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.SmartGuide
 import com.example.inkstudio.model.ToolId
 import com.example.inkstudio.ui.studio.BlockAtomsState
@@ -352,6 +353,9 @@ fun VectorCanvasView(
     }
 
     val gestureMachine = remember { CanvasGestureMachine() }
+    // Job 363: metadata of the last drawn frame. Written by the draw pass and
+    // read by the gesture hit test, so a click uses the bounds that were painted.
+    val renderMetaRef = remember { object { var value: com.example.inkstudio.engine.RenderMetadata? = null } }
     val frameDamageTracker = remember { SceneFrameDamageTracker() }
     val sceneNonce = remember { SceneNonce() }
     // A6: long-press on a block opens the contextual chip row when a listener is set.
@@ -366,11 +370,13 @@ fun VectorCanvasView(
     var freehandPath by remember { mutableStateOf<List<CanvasPoint>?>(null) }
     val context = LocalContext.current
     val latestOriginChange by rememberUpdatedState(onCanvasOriginChange)
-    val blockPreviewImages = BlockPreviewStore.images
     val previewIds = remember(nodesKey, state.nodes.size) {
         state.nodes.mapNotNull { it.htmlBlockId }.distinct()
     }
     LaunchedEffect(previewIds) {
+        // The previews of the blocks on this board are referenced; memory pressure
+        // may drop every other preview first.
+        BlockPreviewStore.setPinned(previewIds)
         previewIds.forEach { id ->
             HtmlBlockCatalogue.find(context, id)?.let { rec -> BlockPreviewStore.ensure(context, rec) }
         }
@@ -412,6 +418,8 @@ fun VectorCanvasView(
             System.identityHashCode(state.characterStyles), state.characterStyles.size
         ) { sceneNonce.triggerUpdate() }
         val renderFrameId = renderSceneNonce * 31 + state.motion.currentTimeMs.toInt()
+        // Job 5: parent placement times local placement, cached per frame.
+        val placementCache = remember { com.example.inkstudio.engine.PlacementCache<String>() }
         // Element nonce: SceneNode is immutable and every edit replaces the instance,
         // so identity is enough. Computed once per node list, never per pan/zoom frame.
         val elementNonces = remember(nodesKey, state.nodes.size) {
@@ -707,7 +715,8 @@ fun VectorCanvasView(
                             lassoMode = s.lassoMode,
                             atomModeNodeId = s.atomModeNodeId,
                             blockAtoms = s.blockAtoms,
-                            blockAtomNatH = s.blockAtomNatH
+                            blockAtomNatH = s.blockAtomNatH,
+                            renderMeta = renderMetaRef.value
                         )
                     }
                     val livePointers = mutableSetOf<Int>()
@@ -1144,6 +1153,13 @@ fun VectorCanvasView(
                     rotation = 0f
                 )
                 drawInfiniteGrid(state.gridMode, gridVp, state.themeDark, state.gridSize, state.gridOpacity)
+                // Job 371: transform the world layer really has (camera), and the
+                // per-frame canvas context wrapper over the native canvas.
+                val worldBase = com.example.inkstudio.engine.Affine2D.camera(
+                    originX, originY, renderScale, state.viewport.rotation, boardCenterX, boardCenterY
+                )
+                val worldCtx = worldCanvasContext(worldBase)
+                val metaLayers = ArrayList<com.example.inkstudio.engine.LayerRenderMetadata>()
                 withTransform({
                     translate(left = originX, top = originY)
                     scale(scaleX = renderScale, scaleY = renderScale, pivot = Offset.Zero)
@@ -1198,7 +1214,8 @@ fun VectorCanvasView(
                                             themeDark = state.themeDark,
                                             fontScale = densityScale,
                                             htmlPreview = null,
-                                            cameraEpoch = paintCamera
+                                            cameraEpoch = paintCamera,
+                                            canvasCtx = worldCtx
                                         )
                                     }
                                 }
@@ -1215,16 +1232,55 @@ fun VectorCanvasView(
                             } else {
                                 board.backgroundHex
                             }
-                            // Phase E: live previews (offset copy, blend steps) draw on top of the scene.
-                            val previewShapes = ArrayList<SceneNode>(4)
-                            state.offsetPreview?.let { previewShapes.add(it) }
-                            state.blendPreview?.let { previewShapes.addAll(it) }
-                            val drawnPlaced = if (previewShapes.isEmpty()) placedNodes else placedNodes + previewShapes.map { com.example.inkstudio.data.MasterPages.Placed(it) }
+                            // Phase E: live previews (offset copy, blend steps) belong to the
+                            // inspector. Each preview draws in the stacking slot of the layer it
+                            // previews, never on top of unrelated layers: an offset preview of a
+                            // background card must not cover the page content above it.
+                            val inspectorOpen = state.activeSheet == SheetTab.INSPECTOR
+                            val offsetPreviewNode = if (inspectorOpen) state.offsetPreview else null
+                            val blendPreviewNodes = if (inspectorOpen) state.blendPreview.orEmpty() else emptyList()
+                            val previewIds = HashSet<String>(1 + blendPreviewNodes.size)
+                            val drawnPlaced: List<com.example.inkstudio.data.MasterPages.Placed> = if (offsetPreviewNode == null && blendPreviewNodes.isEmpty()) {
+                                placedNodes
+                            } else {
+                                val out = ArrayList<com.example.inkstudio.data.MasterPages.Placed>(placedNodes.size + 1 + blendPreviewNodes.size)
+                                var offsetInserted = offsetPreviewNode == null
+                                var blendInserted = blendPreviewNodes.isEmpty()
+                                val lastSelectedIdx = placedNodes.indexOfLast { it.node.id in selectedIdSet }
+                                for ((i, placed) in placedNodes.withIndex()) {
+                                    out.add(placed)
+                                    if (!offsetInserted && placed.node.id in selectedIdSet) {
+                                        val p = offsetPreviewNode!!
+                                        previewIds.add(p.id)
+                                        out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                        offsetInserted = true
+                                    }
+                                    if (!blendInserted && i == lastSelectedIdx) {
+                                        blendPreviewNodes.forEach { p ->
+                                            previewIds.add(p.id)
+                                            out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                        }
+                                        blendInserted = true
+                                    }
+                                }
+                                if (!offsetInserted) {
+                                    val p = offsetPreviewNode!!
+                                    previewIds.add(p.id)
+                                    out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                }
+                                if (!blendInserted) {
+                                    blendPreviewNodes.forEach { p ->
+                                        previewIds.add(p.id)
+                                        out.add(com.example.inkstudio.data.MasterPages.Placed(p))
+                                    }
+                                }
+                                out
+                            }
                             var blurSlot = 0
                             drawnPlaced.forEachIndexed { idx, placed ->
                                 val node = placed.node
-                                // Preview shapes are appended after the page layers; keep them.
-                                if (idx < placedNodes.size && !CanvasCull.isPlacedVisible(placed, visibleWorld, selectedIdSet, motionActive)) {
+                                // Preview shapes stay in the scene, so they are never culled.
+                                if (node.id !in previewIds && !CanvasCull.isPlacedVisible(placed, visibleWorld, selectedIdSet, motionActive)) {
                                     return@forEachIndexed
                                 }
                                 run {
@@ -1257,11 +1313,40 @@ fun VectorCanvasView(
                                     val eval = evalFrame.transform
                                     val liveCovers = boardResting && state.activeSheet == null &&
                                         node.htmlBlockId != null && blockRecords[node.htmlBlockId] != null
-                                    val preview = if (liveCovers) null else node.htmlBlockId?.let { blockPreviewImages[it] }
+                                    val preview = if (liveCovers) null else node.htmlBlockId?.let { BlockPreviewStore.image(it) }
                                     val backdropHex = if (!state.themeDark && node.type == NodeType.TEXT) {
                                         com.example.inkstudio.engine.CanvasContrastMath.backdropHexBehind(node, boardNodesForContrast)
                                     } else null
-                                    val drawOne: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                                    // Job 5: the drawn node transform and the metadata use
+                                    // the same cached page placement and node local placement.
+                                    val placementFrame = state.motion.currentTimeMs
+                                    val placementPageKey = com.example.inkstudio.engine.NodePlacement.pageKey(
+                                        board.id, placed.dx, placed.dy
+                                    )
+                                    placementCache.placement(
+                                        placementPageKey,
+                                        null,
+                                        placementFrame,
+                                        com.example.inkstudio.engine.NodePlacement.pageToken(placed.dx, placed.dy)
+                                    ) { com.example.inkstudio.engine.NodePlacement.pageLocal(placed.dx, placed.dy) }
+                                    // Job 363: report the layer that is about to be drawn
+                                    // with the transform it is drawn with.
+                                    if (node.visible && node.id !in previewIds && board.id == state.activeArtboardId) {
+                                        metaLayers.add(
+                                            com.example.inkstudio.engine.RenderMetadataCollector.layerForNode(
+                                                node = node,
+                                                eval = eval,
+                                                boardId = board.id,
+                                                drawIndex = idx,
+                                                offsetX = placed.dx,
+                                                offsetY = placed.dy,
+                                                camera = worldBase,
+                                                frameTimeMs = placementFrame,
+                                                placementCache = placementCache
+                                            )
+                                        )
+                                    }
+                                    val drawOne: androidx.compose.ui.graphics.drawscope.DrawScope.(com.example.inkstudio.engine.CanvasContext?) -> Unit = { nodeCtx ->
                                         drawSceneNode(
                                             node = node,
                                             eval = eval,
@@ -1276,7 +1361,11 @@ fun VectorCanvasView(
                                             cameraEpoch = paintCamera,
                                             sceneNonce = renderSceneNonce,
                                             elementNonce = elementNonces[node.id] ?: 0,
-                                            evalModified = evalFrame.modified
+                                            evalModified = evalFrame.modified,
+                                            canvasCtx = nodeCtx,
+                                            placementCache = placementCache,
+                                            placementParentKey = placementPageKey,
+                                            placementFrame = placementFrame
                                         )
                                     }
                                     val blurPx = if (android.os.Build.VERSION.SDK_INT >= 31) (node.fx?.blur ?: 0f).coerceIn(0f, 40f) else 0f
@@ -1288,16 +1377,26 @@ fun VectorCanvasView(
                                         val lw = (node.width + pad * 2f).coerceAtLeast(2f).roundToInt()
                                         val lh = (node.height + pad * 2f).coerceAtLeast(2f).roundToInt()
                                         layer.record(size = IntSize(lw, lh)) {
-                                            translate(left = pad - eval.x + placed.dx, top = pad - eval.y + placed.dy) { drawOne() }
+                                            // The layer records into its own canvas: keep the plain path.
+                                            translate(left = pad - eval.x + placed.dx, top = pad - eval.y + placed.dy) { drawOne(null) }
                                         }
                                         layer.topLeft = IntOffset((eval.x - pad).roundToInt(), (eval.y - pad).roundToInt())
                                         drawLayer(layer)
-                                    } else if (placed.dx != 0f || placed.dy != 0f) {
-                                        translate(left = placed.dx, top = placed.dy) { drawOne() }
                                     } else {
-                                        drawOne()
+                                        // The page offset comes from the cached parent
+                                        // placement, so no separate translate wrapper is needed.
+                                        drawOne(worldCtx)
                                     }
                                 }
+                            }
+                            // Job 363: publish the metadata of the active page with the frame.
+                            if (board.id == state.activeArtboardId) {
+                                renderMetaRef.value = com.example.inkstudio.engine.RenderMetadata(
+                                    boardId = board.id,
+                                    camera = worldBase,
+                                    frameTimeMs = state.motion.currentTimeMs,
+                                    layers = metaLayers.toList()
+                                )
                             }
                         }
                     }

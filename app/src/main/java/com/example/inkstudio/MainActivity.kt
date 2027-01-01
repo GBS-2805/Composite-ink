@@ -155,6 +155,13 @@ class MainActivity : ComponentActivity() {
             InkStudioApp(vm = vm, widthClass = widthClass)
         }
     }
+
+    // Job 110: the system reports a memory shortage here (and when the app goes
+    // to the background). Drop the oldest unreferenced block preview images.
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.example.inkstudio.ui.studio.BlockPreviewStore.onTrimMemory(level)
+    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

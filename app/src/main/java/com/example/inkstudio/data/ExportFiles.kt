@@ -95,9 +95,8 @@ object ExportFiles {
         val ids = nodes.mapNotNull { it.htmlBlockId?.takeIf { id -> id.isNotBlank() } }.distinct()
         if (ids.isEmpty()) return emptyMap()
         val result = HashMap<String, Bitmap>()
-        val memory = BlockPreviewStore.images
         ids.forEach { id ->
-            runCatching { memory[id]?.asAndroidBitmap() }.getOrNull()?.let { result[id] = it }
+            runCatching { BlockPreviewStore.image(id)?.asAndroidBitmap() }.getOrNull()?.let { result[id] = it }
         }
         val missing = ids.filter { it !in result }
         if (missing.isEmpty()) return result
