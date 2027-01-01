@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +58,7 @@ import com.example.inkstudio.model.NodeType
 import com.example.inkstudio.model.SceneNode
 import com.example.inkstudio.model.SheetTab
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.ADD_TOOLS_BOTTOM_DP
 import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
@@ -259,6 +261,8 @@ fun CanvasToolDock(
     onToolsPillRect: ((Rect) -> Unit)? = null,
     compactStripPinned: Boolean = false,
     onToggleCompactStrip: (() -> Unit)? = null,
+    /** Centre slot of the Add / Tools row: the page pill shares the row. */
+    pagePill: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -282,7 +286,7 @@ fun CanvasToolDock(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, bottom = 74.dp)
+                .padding(start = 14.dp, end = 14.dp, bottom = ADD_TOOLS_BOTTOM_DP.dp)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
@@ -376,16 +380,29 @@ fun CanvasToolDock(
                     tag = "canvas_add_pill",
                     onClick = onAddClick
                 )
-                DockPill(
-                    label = toolLabel,
-                    description = "$toolLabel, open tools",
-                    icon = toolIcon,
-                    open = open == CanvasPopSide.TOOLS,
-                    hot = hot,
-                    tag = "canvas_tools_pill",
-                    onClick = onToolsClick,
-                    onBounds = onToolsPillRect
-                )
+                if (pagePill != null) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) { pagePill() }
+                }
+                // The Tools pill takes the space that is left. A long tool name is cut
+                // with an ellipsis instead of pushing the Add / page / Tools row out.
+                Box(
+                    modifier = Modifier.weight(1f, fill = false),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DockPill(
+                        label = toolLabel,
+                        description = "$toolLabel, open tools",
+                        icon = toolIcon,
+                        open = open == CanvasPopSide.TOOLS,
+                        hot = hot,
+                        tag = "canvas_tools_pill",
+                        onClick = onToolsClick,
+                        onBounds = onToolsPillRect
+                    )
+                }
             }
         }
     }
@@ -419,9 +436,9 @@ private fun DockPill(
             .clickable(onClick = onClick)
             .clearAndSetSemantics { contentDescription = description }
             .testTag(tag)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         DottedIcon(name = icon, modifier = Modifier.size(21.dp), tint = ink)
         Text(
@@ -430,7 +447,8 @@ private fun DockPill(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = ink,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         if (open) {
             DottedIcon(
