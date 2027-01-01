@@ -98,6 +98,28 @@ class PhaseETest {
     }
 
     @Test
+    fun offsetPreviewFollowsAMoveAndUndo() {
+        val vm = readyVm()
+        val rect = sh(vm)
+        vm.selectNodes(listOf(rect.id))
+        val before = vm.uiState.value.offsetPreview!!
+        // Drag-style move of the selected shape: the preview must move with it.
+        vm.commitLiveNodeMutation(true) { nodes ->
+            nodes.map { if (it.id == rect.id) it.copy(x = it.x + 120f, y = it.y + 90f) else it }
+        }
+        val movedPreview = vm.uiState.value.offsetPreview!!
+        assertEquals(before.x + 120f, movedPreview.x, 0.01f)
+        assertEquals(before.y + 90f, movedPreview.y, 0.01f)
+        // Undo restores the layer and rebuilds the preview at the old place.
+        vm.undo()
+        val undone = vm.uiState.value.nodes.first { it.id == rect.id }
+        assertEquals(rect.x, undone.x, 0.01f)
+        val undonePreview = vm.uiState.value.offsetPreview!!
+        assertEquals(before.x, undonePreview.x, 0.01f)
+        assertEquals(before.y, undonePreview.y, 0.01f)
+    }
+
+    @Test
     fun offsetClampsAtATinyShapeWithMessage() {
         val vm = readyVm()
         val rect = sh(vm)

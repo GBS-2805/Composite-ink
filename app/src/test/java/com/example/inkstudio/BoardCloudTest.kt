@@ -1,5 +1,6 @@
 package com.example.inkstudio
 
+import com.example.inkstudio.data.BoardCloudDelta
 import com.example.inkstudio.data.BoardCloudMerge
 import com.example.inkstudio.data.BoardFile
 import com.example.inkstudio.data.BoardIndex
@@ -179,6 +180,30 @@ class BoardCloudTest {
         assertFalse(signedOut.isSignedIn)
         assertEquals("", signedOut.displayLabel)
         assertEquals(listOf("b1"), localIndex.boards.map { it.id })
+    }
+
+    @Test
+    fun deltaSendsOnlyChangedBoardsAndForcesFullResyncEvery20Seconds() {
+        val files = listOf("a" to 10L, "b" to 20L, "c" to 30L)
+        val lastSent = mutableMapOf("a" to 10L, "b" to 15L)
+
+        val changes = BoardCloudDelta.plan(files, lastSent, nowMs = 5_000L, lastFullResyncMs = 4_000L)
+        assertFalse(changes.fullResync)
+        assertEquals(setOf("b", "c"), changes.ids)
+
+        BoardCloudDelta.recordSent(lastSent, "b", 20L)
+        BoardCloudDelta.recordSent(lastSent, "c", 30L)
+        val nothing = BoardCloudDelta.plan(files, lastSent, nowMs = 10_000L, lastFullResyncMs = 4_000L)
+        assertFalse(nothing.fullResync)
+        assertTrue(nothing.ids.isEmpty())
+
+        val due = BoardCloudDelta.plan(files, lastSent, nowMs = 24_000L, lastFullResyncMs = 4_000L)
+        assertTrue(due.fullResync)
+        assertEquals(setOf("a", "b", "c"), due.ids)
+
+        val forced = BoardCloudDelta.plan(files, lastSent, nowMs = 5_000L, lastFullResyncMs = 4_000L, forceFull = true)
+        assertTrue(forced.fullResync)
+        assertEquals(setOf("a", "b", "c"), forced.ids)
     }
 
     @Test

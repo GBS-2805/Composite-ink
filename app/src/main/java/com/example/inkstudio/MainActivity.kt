@@ -39,10 +39,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +96,7 @@ import com.example.inkstudio.ui.canvas.CanvasQuickMenuOverlay
 import com.example.inkstudio.ui.canvas.CanvasQuickMenuState
 import com.example.inkstudio.ui.canvas.CanvasRotateHud
 import com.example.inkstudio.ui.canvas.ROTATE_HUD_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.STUDIO_TOP_CHROME_DP
 import com.example.inkstudio.ui.canvas.ROTATE_HUD_MIN_TOP_DP
 import com.example.inkstudio.ui.canvas.rotateHudShapeBoxDp
 import com.example.inkstudio.ui.canvas.rotateHudTopDp
@@ -157,6 +154,13 @@ class MainActivity : ComponentActivity() {
             val vm: StudioViewModel = viewModel()
             InkStudioApp(vm = vm, widthClass = widthClass)
         }
+    }
+
+    // Job 110: the system reports a memory shortage here (and when the app goes
+    // to the background). Drop the oldest unreferenced block preview images.
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.example.inkstudio.ui.studio.BlockPreviewStore.onTrimMemory(level)
     }
 }
 
@@ -339,7 +343,9 @@ fun InkStudioApp(
                     nodes = s.nodes,
                     themeDark = s.themeDark,
                     timeMs = s.motion.currentTimeMs,
-                    fontResolver = fontResolver
+                    fontResolver = fontResolver,
+                    outputs = s.outputs,
+                    sceneDurationMs = s.motion.durationMs
                 )
             }.getOrNull()
             if (file != null) {
@@ -359,7 +365,9 @@ fun InkStudioApp(
                     artboards = listOf(s.artboard),
                     nodes = s.nodes,
                     includeBackground = true,
-                    timeMs = s.motion.currentTimeMs
+                    timeMs = s.motion.currentTimeMs,
+                    outputs = s.outputs,
+                    sceneDurationMs = s.motion.durationMs
                 )
             }.getOrNull()
             val first = files?.firstOrNull()
@@ -479,10 +487,10 @@ fun InkStudioApp(
                                     .fillMaxSize()
                                     .background(if (state.themeDark) Color(0xFF0E0E10) else Color(0xFFF9F9F9))
                             ) {
-                                // SiteChrome row: 56dp + 1dp bottom border, matching web.
+                                // Reserve the full top chrome: site bar + board bar.
                                 if (!focusMode) {
                                     val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-                                    Spacer(modifier = Modifier.fillMaxWidth().height(57.dp + topInset))
+                                    Spacer(modifier = Modifier.fillMaxWidth().height(STUDIO_TOP_CHROME_DP.dp + topInset))
                                 }
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                             VectorCanvasView(
@@ -568,7 +576,7 @@ fun InkStudioApp(
                                     onUndo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.undo() },
                                     onRedo = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.redo() },
                                     onTogglePlay = vm::togglePlayback,
-                                    onScrubTime = vm::setTimelineScrub,
+                                    onScrubTime = { vm.tweenTimelineTo(it) },
                                     onAddKeyframe = { vm.toggleKeyframeAtCurrentTime() },
                                     onTogglePropertyKeyframe = { prop -> vm.toggleKeyframeAtCurrentTime(prop) },
                                     onOpenInspector = { vm.openSheet(SheetTab.INSPECTOR) },
@@ -602,14 +610,6 @@ fun InkStudioApp(
                             }
 
                             if (!focusMode) {
-                                // Web right-edge asset yard tab (top 38%, 32x36), which
-                                // also sits over the right end of the Review resource line.
-                                AssetYardTab(
-                                    themeDark = state.themeDark,
-                                    onClick = { vm.openSheet(SheetTab.DRIVE) },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
                                 // ATOMS pill sits above the canvas chrome and outside
                                 // the artboard clip; it places itself below the tag row.
                                 CanvasAtomsPill(
@@ -822,20 +822,7 @@ fun InkStudioApp(
                                 )
                             }
 
-                            // Phase G1: page pill at the bottom edge and the page sheet.
-                            if (thumbChromeVisible && bottomChrome && !state.pageSheetOpen) {
-                                PagePillBar(
-                                    count = state.pages.size,
-                                    index = state.pages.indexOfFirst { it.id == state.activeArtboardId }.coerceAtLeast(0),
-                                    themeDark = state.themeDark,
-                                    accentColor = WheelChrome.accent(state.wheelPalette, state.themeDark),
-                                    onPrev = vm::previousPage,
-                                    onNext = vm::nextPage,
-                                    onOpenSheet = { vm.setPageSheetOpen(true) },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-
+                            // Phase G1: the page pill shares the Add / Tools row.
                             // Phase G2: one-tap frame chips above the page pill.
                             if (thumbChromeVisible && bottomChrome && !state.pageSheetOpen && state.activeSheet == null && state.editingTextNodeId == null) {
                                 val candidate = state.linkCandidate
@@ -982,6 +969,18 @@ fun InkStudioApp(
                                         openPop = null
                                         vm.toggleCompactToolStrip()
                                     },
+                                    pagePill = if (!state.pageSheetOpen) {
+                                        {
+                                            PagePillBar(
+                                                count = state.pages.size,
+                                                index = state.pages.indexOfFirst { it.id == state.activeArtboardId }.coerceAtLeast(0),
+                                                themeDark = state.themeDark,
+                                                onPrev = vm::previousPage,
+                                                onNext = vm::nextPage,
+                                                onOpenSheet = { vm.setPageSheetOpen(true) }
+                                            )
+                                        }
+                                    } else null,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -1278,15 +1277,21 @@ fun InkStudioApp(
                     onSetMode = vm::setTesterMode,
                     modifier = Modifier.align(Alignment.TopStart)
                 )
+                // Web right-edge asset yard tab: image icon, flush right, top 38% of the window.
+                AssetYardTab(
+                    themeDark = state.themeDark,
+                    onClick = { vm.openSheet(SheetTab.DRIVE) },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             // Text edit HUDs sit above the top bar, so a tap on "Done" takes the tap itself
             // and never reaches the top bar buttons under it. The HUD keeps the canvas
-            // area's origin: the app header spacer (57 dp + status inset) is removed here.
+            // area's origin: the full app header spacer is removed here.
             if (state.destination == StudioDestination.CANVAS) {
                 val editTopPad = if (focusMode) 0.dp else {
                     val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-                    57.dp + topInset
+                    STUDIO_TOP_CHROME_DP.dp + topInset
                 }
                 CanvasTextEditHud(
                     state = state,
@@ -1360,9 +1365,9 @@ fun InkStudioApp(
                             // A tall sheet pushes the toast down to just below the 57 dp header.
                             val topBarInsetDp = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
                             val aboveSheet = (configuration.screenHeightDp * (state.sheetHeightPercent / 100f)).dp + 14.dp
-                            val belowTopBar = (configuration.screenHeightDp.dp - 57.dp - topBarInsetDp - 74.dp).coerceAtLeast(0.dp)
+                            val belowTopBar = (configuration.screenHeightDp.dp - STUDIO_TOP_CHROME_DP.dp - topBarInsetDp - 74.dp).coerceAtLeast(0.dp)
                             minOf(aboveSheet, belowTopBar)
-                        } else if (showSelectionBar) 190.dp else 126.dp
+                        } else if (showSelectionBar) 190.dp else 172.dp
                     )
             ) {
                 val canUndoNow = state.announcementUndoable && state.canUndo

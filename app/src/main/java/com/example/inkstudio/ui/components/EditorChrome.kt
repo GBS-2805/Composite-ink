@@ -93,6 +93,8 @@ import androidx.compose.ui.res.painterResource
 import com.example.inkstudio.R
 import com.example.inkstudio.model.LeftWheelAsset
 import com.example.inkstudio.model.ToolId
+import com.example.inkstudio.ui.canvas.MULTI_SELECT_BAR_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.SELECTION_BAR_BOTTOM_DP
 import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.Jakarta
 import com.example.inkstudio.ui.theme.Mono
@@ -137,7 +139,7 @@ fun EditorLayersChip(
             ) {
                 DottedIcon(
                     name = "layers",
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                     tint = chipInk,
                     contentDescription = "Layers"
                 )
@@ -234,12 +236,12 @@ private fun ThumbBarItem(
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag)
-            .alpha(if (enabled) 1f else 0.35f)
-            .padding(vertical = 4.dp),
+            .alpha(if (enabled) 1f else 0.5f)
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(17.dp), tint = if (active) accent else ink)
+        DottedIcon(name = icon, modifier = Modifier.size(22.dp), tint = if (active) accent else ink)
         Spacer(Modifier.height(2.dp))
         ToolWordCanvas(
             word = label,
@@ -308,7 +310,7 @@ fun SelectionActionBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                .padding(bottom = SELECTION_BAR_BOTTOM_DP.dp, start = 10.dp, end = 10.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
                 .background(surface)
@@ -332,7 +334,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "pencil", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                DottedIcon(name = "pencil", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Edit",
@@ -361,7 +363,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = secondIcon, modifier = Modifier.size(18.dp), tint = ink)
+                DottedIcon(name = secondIcon, modifier = Modifier.size(20.dp), tint = ink)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = secondLabel,
@@ -385,7 +387,7 @@ fun SelectionActionBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DottedIcon(name = "trash", modifier = Modifier.size(18.dp), tint = error)
+                DottedIcon(name = "trash", modifier = Modifier.size(20.dp), tint = error)
                 Spacer(Modifier.size(4.dp))
                 Text(
                     text = "Delete",
@@ -407,7 +409,7 @@ fun SelectionActionBar(
                         .testTag("sel_action_more"),
                     contentAlignment = Alignment.Center
                 ) {
-                    DottedIcon(name = "more", modifier = Modifier.size(20.dp), tint = ink)
+                    DottedIcon(name = "more", modifier = Modifier.size(22.dp), tint = ink)
                 }
                 DropdownMenu(
                     expanded = moreOpen,
@@ -477,7 +479,7 @@ fun SelectionActionBar(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 // Sits above the Add / Tools pills row, which starts at 74 dp.
-                .padding(bottom = 128.dp, start = 10.dp, end = 10.dp)
+                .padding(bottom = SELECTION_BAR_BOTTOM_DP.dp, start = 10.dp, end = 10.dp)
                 // Equal shares: every action stays on screen at any phone width (no cut Delete).
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
@@ -684,8 +686,8 @@ fun MultiSelectQuickEditBar(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                // Floats directly above SelectionActionBar (which sits at 128 dp).
-                .padding(bottom = 188.dp, start = 12.dp, end = 12.dp)
+                // Floats directly above SelectionActionBar.
+                .padding(bottom = MULTI_SELECT_BAR_BOTTOM_DP.dp, start = 12.dp, end = 12.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(surface)
                 .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
@@ -764,7 +766,7 @@ fun MultiSelectQuickEditBar(
                         Triple(com.example.inkstudio.model.AlignMode.BOTTOM, "Align bottom", "align-bottom")
                     ).forEach { (mode, label, icon) ->
                         DropdownMenuItem(
-                            leadingIcon = { DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink) },
+                            leadingIcon = { DottedIcon(name = icon, modifier = Modifier.size(20.dp), tint = ink) },
                             text = { Text(label, fontFamily = Jakarta, fontSize = 12.5.sp, color = ink) },
                             onClick = {
                                 alignMenuOpen = false
@@ -871,7 +873,7 @@ private fun SelectionActionItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        DottedIcon(name = icon, modifier = Modifier.size(18.dp), tint = ink)
+        DottedIcon(name = icon, modifier = Modifier.size(20.dp), tint = ink)
         Spacer(Modifier.height(1.dp))
         Text(
             text = label,

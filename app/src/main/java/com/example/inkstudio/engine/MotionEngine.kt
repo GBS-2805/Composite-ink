@@ -42,6 +42,14 @@ object MotionEngine {
         val anchors: List<PathAnchor>?
     )
 
+    /** Result of one frame-guarded node evaluation. */
+    data class FrameEvaluation(
+        val transform: EvaluatedTransform,
+        val modified: Boolean
+    )
+
+    private val evalProperties = FramePropertyGroup()
+
     fun evalEasing(type: EasingType, rawT: Float): Float {
         val t = VectorMath.clamp(rawT, 0f, 1f)
         if (t == 0f) return 0f
@@ -83,58 +91,70 @@ object MotionEngine {
         }
     }
 
-    private fun sampleTrack(track: List<Keyframe>?, timeMs: Long, fallback: Float): Float {
+    private fun sampleTrack(track: List<Keyframe>?, timeMs: Long, fallback: Float, frameId: Int? = null): Float {
         if (track.isNullOrEmpty()) return fallback
-        val sorted = track.sortedBy { it.timeMs }
-        if (timeMs <= sorted.first().timeMs) return sorted.first().value
-        if (timeMs >= sorted.last().timeMs) return sorted.last().value
-        for (i in 0 until sorted.size - 1) {
-            val k0 = sorted[i]
-            val k1 = sorted[i + 1]
-            if (timeMs in k0.timeMs..k1.timeMs) {
-                val span = max(1L, k1.timeMs - k0.timeMs).toFloat()
-                val rawT = (timeMs - k0.timeMs) / span
-                val eased = evalEasing(k1.easing, rawT)
-                return VectorMath.lerp(k0.value, k1.value, eased)
-            }
-        }
-        return fallback
+        // Flat-array binary search with clamp at both ends; the track's easing
+        // objects are built once and cached by list identity.
+        val property = LottieTrackCache.scalar(track)
+        return if (frameId == null) property.sample(timeMs) else property.sample(timeMs, frameId)
     }
 
-    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int = 0): EvaluatedTransform {
+    private fun sameTransform(a: EvaluatedTransform, b: EvaluatedTransform): Boolean {
+        val eps = FramePropertyGroup.DEFAULT_EPSILON
+        if (abs(a.x - b.x) > eps || abs(a.y - b.y) > eps ||
+            abs(a.scaleX - b.scaleX) > eps || abs(a.scaleY - b.scaleY) > eps ||
+            abs(a.rotation - b.rotation) > eps || abs(a.opacity - b.opacity) > eps
+        ) return false
+        val aa = a.anchors
+        val bb = b.anchors
+        if (aa == null || bb == null) return aa == null && bb == null
+        if (aa.size != bb.size) return false
+        for (i in aa.indices) {
+            val p = aa[i]
+            val q = bb[i]
+            if (p.id != q.id || p.mode != q.mode) return false
+            if (abs(p.x - q.x) > eps || abs(p.y - q.y) > eps ||
+                abs(p.inX - q.inX) > eps || abs(p.inY - q.inY) > eps ||
+                abs(p.outX - q.outX) > eps || abs(p.outY - q.outY) > eps
+            ) return false
+        }
+        return true
+    }
+
+    private fun evaluateNodeRaw(
+        node: SceneNode,
+        timeMs: Long,
+        indexInScene: Int,
+        frameId: Int?
+    ): EvaluatedTransform {
         val staggeredTime = max(0L, timeMs - node.staggerMs * indexInScene)
         val tracks = node.keyframes
-        val x = sampleTrack(tracks[KeyframeProperty.X], staggeredTime, node.x)
-        val y = sampleTrack(tracks[KeyframeProperty.Y], staggeredTime, node.y)
-        val scaleFactor = sampleTrack(tracks[KeyframeProperty.SCALE], staggeredTime, 1f)
-        val rotation = sampleTrack(tracks[KeyframeProperty.ROTATION], staggeredTime, node.rotation)
-        val opacity = VectorMath.clamp(sampleTrack(tracks[KeyframeProperty.OPACITY], staggeredTime, node.opacity), 0f, 1f)
+        val x = sampleTrack(tracks[KeyframeProperty.X], staggeredTime, node.x, frameId)
+        val y = sampleTrack(tracks[KeyframeProperty.Y], staggeredTime, node.y, frameId)
+        val scaleFactor = sampleTrack(tracks[KeyframeProperty.SCALE], staggeredTime, 1f, frameId)
+        val rotation = sampleTrack(tracks[KeyframeProperty.ROTATION], staggeredTime, node.rotation, frameId)
+        val opacity = VectorMath.clamp(sampleTrack(tracks[KeyframeProperty.OPACITY], staggeredTime, node.opacity, frameId), 0f, 1f)
 
         var anchors = node.anchors
         val morphTrack = tracks[KeyframeProperty.MORPH]
         if (!morphTrack.isNullOrEmpty() && morphTrack.size >= 2) {
-            val sorted = morphTrack.sortedBy { it.timeMs }
-            val baseAnchors = sorted.first().morphAnchors ?: VectorMath.nodeToAnchors(node).first
+            val prepared = LottieTrackCache.prepared(morphTrack)
+            val keys = prepared.keys
+            val baseAnchors = keys.first().morphAnchors ?: VectorMath.nodeToAnchors(node).first
             anchors = when {
-                staggeredTime <= sorted.first().timeMs -> baseAnchors
-                staggeredTime >= sorted.last().timeMs -> sorted.last().morphAnchors ?: baseAnchors
+                staggeredTime <= keys.first().timeMs -> baseAnchors
+                staggeredTime >= keys.last().timeMs -> keys.last().morphAnchors ?: baseAnchors
                 else -> {
-                    var res = baseAnchors
-                    for (i in 0 until sorted.size - 1) {
-                        val k0 = sorted[i]
-                        val k1 = sorted[i + 1]
-                        if (staggeredTime in k0.timeMs..k1.timeMs) {
-                            val rawT = (staggeredTime - k0.timeMs) / max(1L, k1.timeMs - k0.timeMs).toFloat()
-                            val eased = evalEasing(k1.easing, rawT)
-                            res = interpolateAnchors(
-                                k0.morphAnchors ?: baseAnchors,
-                                k1.morphAnchors ?: baseAnchors,
-                                eased
-                            )
-                            break
-                        }
-                    }
-                    res
+                    val index = prepared.indexAt(staggeredTime.toFloat())
+                    val k0 = keys[index]
+                    val k1 = keys[index + 1]
+                    val rawT = (staggeredTime - k0.timeMs) / max(1L, k1.timeMs - k0.timeMs).toFloat()
+                    val eased = k1.interpolator.map(rawT)
+                    interpolateAnchors(
+                        k0.morphAnchors ?: baseAnchors,
+                        k1.morphAnchors ?: baseAnchors,
+                        eased
+                    )
                 }
             }
         }
@@ -146,6 +166,70 @@ object MotionEngine {
             scaleY = node.scaleY * scaleFactor,
             rotation = rotation,
             opacity = opacity,
+            anchors = anchors
+        )
+    }
+
+    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int = 0): EvaluatedTransform =
+        evaluateNodeRaw(node, timeMs, indexInScene, null)
+
+    /**
+     * Evaluates one node once per [frameId]. A second consumer in the same frame
+     * reuses the result, and [FrameEvaluation.modified] is set only when the
+     * transform or its anchors moved.
+     */
+    fun evaluateNodeFrame(
+        node: SceneNode,
+        timeMs: Long,
+        indexInScene: Int = 0,
+        frameId: Int
+    ): FrameEvaluation {
+        val property = evalProperties.property<EvaluatedTransform>("eval:${node.id}:$indexInScene") { a, b ->
+            sameTransform(a, b)
+        }
+        val alreadyEvaluated = property.hasValue && property.frameId == frameId
+        val transform = property.evaluate(frameId) { evaluateNodeRaw(node, timeMs, indexInScene, frameId) }
+        return FrameEvaluation(transform, if (alreadyEvaluated) false else property.modified)
+    }
+
+    fun evaluateNodeAtTime(node: SceneNode, timeMs: Long, indexInScene: Int, frameId: Int): EvaluatedTransform =
+        evaluateNodeFrame(node, timeMs, indexInScene, frameId).transform
+
+    fun clearFrameEvaluationCache() {
+        evalProperties.reset()
+    }
+
+    /** Blends two evaluated transforms by progress, including matching anchor lists. */
+    fun blendTransform(
+        from: EvaluatedTransform,
+        to: EvaluatedTransform,
+        progress: Float
+    ): EvaluatedTransform {
+        val t = progress.coerceIn(0f, 1f)
+        fun mix(a: Float, b: Float): Float = a + (b - a) * t
+        val anchors = when {
+            from.anchors == null || to.anchors == null -> if (t < 0.5f) from.anchors else to.anchors
+            from.anchors.size != to.anchors.size -> if (t < 0.5f) from.anchors else to.anchors
+            else -> from.anchors.mapIndexed { i, a ->
+                val b = to.anchors[i]
+                if (a.id != b.id) a else a.copy(
+                    x = mix(a.x, b.x),
+                    y = mix(a.y, b.y),
+                    inX = mix(a.inX, b.inX),
+                    inY = mix(a.inY, b.inY),
+                    outX = mix(a.outX, b.outX),
+                    outY = mix(a.outY, b.outY),
+                    mode = if (t < 0.5f) a.mode else b.mode
+                )
+            }
+        }
+        return EvaluatedTransform(
+            x = mix(from.x, to.x),
+            y = mix(from.y, to.y),
+            scaleX = mix(from.scaleX, to.scaleX),
+            scaleY = mix(from.scaleY, to.scaleY),
+            rotation = mix(from.rotation, to.rotation),
+            opacity = mix(from.opacity, to.opacity),
             anchors = anchors
         )
     }
@@ -226,15 +310,7 @@ object MotionEngine {
     fun sampleMotionTime(rawMs: Long, durationMs: Long, loopMode: PlaybackLoopMode): Long {
         val dur = max(1L, durationMs)
         val clampedRaw = max(0L, rawMs)
-        return when (loopMode) {
-            PlaybackLoopMode.ONCE -> clampedRaw.coerceAtMost(dur)
-            PlaybackLoopMode.LOOP -> clampedRaw % dur
-            PlaybackLoopMode.BOOMERANG -> {
-                val period = dur * 2L
-                val m = clampedRaw % period
-                if (m <= dur) m else period - m
-            }
-        }
+        return PlaybackClock(0L, dur, loopMode).advance(clampedRaw).timeMs
     }
 
     /** Samples the center (x, y) trajectory of [node] across [durationMs] for motion path overlays. */

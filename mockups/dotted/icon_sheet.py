@@ -96,18 +96,18 @@ def draw_icon_sheet(theme):
     # header
     for i in range(3):
         p.cap(M + 4 + i * 7, 58, 2.0, amber)
-    p.text(M + 30, 61.5, f"MOTION LAB  ·  DOTTED ICON FAMILY  ·  {len(ALL)} ICONS", "mono", 9.5, 600, A(t, "ink", 0.85), track=0.22)
+    p.text(M + 30, 61.5, f"MOTION LAB  ·  DOTTED ICON FAMILY  ·  {len(ALL)} ICONS  ·  PULSE DOT ICONS 11 × 11 REFERENCE", "mono", 9.5, 600, A(t, "ink", 0.85), track=0.22)
     p.text(W - M, 61.5, ("SHEET 01 / 02  ·  DARK" if dark else "SHEET 02 / 02  ·  LIGHT") + "  ·  MOCKUP ONLY",
            "mono", 9.5, 500, muted, anchor="r", track=0.18)
     p.text(M - 2, 118, "One grid. Round dots only.", "jak", 42, 800, ink)
-    p.text(M, 146, "Each icon: CURRENT line icon on the left, DOTTED proposal on the right, drawn at 58 px. "
-                   "Same 24 px box, same meaning, 44 dp tap target (ring).", "jak", 13.5, 500, muted)
+    p.text(M, 146, "Each icon: CURRENT line icon on the left, PULSE-STANDARD dotted icon on the right, "
+                   "drawn at 58 px. 48 px box, same meaning, 44 dp tap target (ring).", "jak", 13.5, 500, muted)
 
     # spec block (right of header)
     sx = W - M - 300
     sy = 82
     p.rr(sx, sy, 300, 86, 14, fill=A(t, "ink", 0.035), outline=A(t, "ink", t["lineB"]), ow=1.0)
-    specs = [("GRID", "9 × 9"), ("PITCH", "2.4 units"), ("ORIGIN", "2.4 units"), ("DOT RADIUS", "0.95 units")]
+    specs = [("GRID", "11 × 11"), ("PITCH", "4.0 units"), ("ORIGIN", "4.0 units"), ("DOT RADIUS", "1.62 units")]
     for i, (k, v) in enumerate(specs):
         cx = sx + 16 + (i % 2) * 142
         cy = sy + 18 + (i // 2) * 36
@@ -121,8 +121,8 @@ def draw_icon_sheet(theme):
     p.text(M + 14 + 58, ly, "1.1.22", "mono", 8.6, 500, muted, track=0.12)
     p.cap(M + 164, ly - 3.4, 3.6, lav)
     p.text(M + 174, ly, "DOTTED", "mono", 8.6, 650, ink, track=0.16)
-    p.text(M + 174 + 52, ly, "PROPOSAL", "mono", 8.6, 500, muted, track=0.12)
-    p.text(W - M, ly, "24 px BOX  ·  44 dp TARGET  ·  NO STROKES  ·  NO FILLS", "mono", 8.4, 500, muted, anchor="r", track=0.14)
+    p.text(M + 174 + 52, ly, "PULSE STD", "mono", 8.6, 500, muted, track=0.12)
+    p.text(W - M, ly, "48 px BOX  ·  11 × 11  ·  r 1.62  ·  44 dp TARGET  ·  NO STROKES", "mono", 8.4, 500, muted, anchor="r", track=0.14)
 
     # cells
     for i, (name, label) in enumerate(ALL):

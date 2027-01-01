@@ -1,6 +1,7 @@
 package com.example.inkstudio.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 
 enum class StudioDestination {
@@ -346,6 +347,8 @@ data class SceneNode(
     val blendMode: BlendModeType = BlendModeType.NORMAL,
     val visible: Boolean = true,
     val locked: Boolean = false,
+    /** Layer colour tag used by named states and rule-based queries. */
+    val colorTag: String = "",
     val cornerRadius: Float = 0f,
     /** Phase D: per-corner radii in px, order top-left, top-right, bottom-right, bottom-left. Null = all four use [cornerRadius]. */
     val cornerRadii: List<Float>? = null,
@@ -468,7 +471,11 @@ data class SceneNode(
     /** Trigger that fires this prototype link (tap, swipe left/right, or auto-delay timer). */
     val linkTrigger: PrototypeTrigger = PrototypeTrigger.TAP,
     /** Delay in milliseconds before firing when linkTrigger is AUTO_DELAY. */
-    val linkDelayMs: Long = 1200L
+    val linkDelayMs: Long = 1200L,
+    /** Raw properties from the imported source object (for SVG: tag and attributes). */
+    val sourceProps: Map<String, String> = emptyMap(),
+    /** Unknown fields kept from a newer project file for this object; written back on save. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap()
 )
 
 /** One WCAG contrast readout from the Tester overlay (web TesterOverlay readContrastPairs). */
@@ -647,6 +654,7 @@ data class DesignTokens(
     val paperBgHex: String = "#EFECE4"
 )
 
+@Serializable
 data class CanvasViewport(
     val panX: Float = 0f,
     val panY: Float = 16f,
@@ -676,7 +684,9 @@ data class EditorSnapshot(
     val pages: List<Page> = emptyList(),
     val stories: List<TextStory> = emptyList(),
     val paragraphStyles: List<ParagraphStyle> = emptyList(),
-    val characterStyles: List<CharacterStyle> = emptyList()
+    val characterStyles: List<CharacterStyle> = emptyList(),
+    val groupStyles: List<GroupStyle> = emptyList(),
+    val layerStates: List<LayerState> = emptyList()
 )
 
 /**
@@ -705,7 +715,44 @@ data class ParagraphStyle(
     val align: String = "left",
     val colorHex: String? = null,
     val spaceBefore: Float = 0f,
-    val spaceAfter: Float = 0f
+    val spaceAfter: Float = 0f,
+    /** Based-on parent; null = a root style. */
+    val basedOnId: String? = null,
+    /** Next Style in a chain; null = no next style. */
+    val nextStyleId: String? = null,
+    /** Fields that this style overrides from [basedOnId]. */
+    val overrides: Set<String> = emptySet()
+)
+
+/** A named visibility and effect combination for layers. */
+@Serializable
+data class LayerState(
+    val id: String,
+    val name: String,
+    val visibility: Map<String, Boolean> = emptyMap(),
+    val effects: Map<String, LayerFx?> = emptyMap()
+)
+
+/** A layer query: match by name, type, lock state or colour tag. */
+@Serializable
+data class LayerQuery(
+    val nameContains: String? = null,
+    val nameRegex: String? = null,
+    val types: Set<NodeType> = emptySet(),
+    val locked: Boolean? = null,
+    val tagColor: String? = null
+)
+
+enum class LayerQueryScope { DOCUMENT, SELECTION, ARTBOARD }
+
+/** A named group style that applies paragraph and character styles together. */
+@Serializable
+data class GroupStyle(
+    val id: String,
+    val name: String,
+    val basedOnId: String? = null,
+    val paragraphStyleIds: List<String> = emptyList(),
+    val characterStyleIds: List<String> = emptyList()
 )
 
 /** Phase G3: a named character style: font, weight, size, tracking, case and colour. */
@@ -718,7 +765,9 @@ data class CharacterStyle(
     val fontSize: Float = 20f,
     val letterSpacingEm: Float = 0f,
     val textTransform: String = "none",
-    val colorHex: String? = null
+    val colorHex: String? = null,
+    val basedOnId: String? = null,
+    val overrides: Set<String> = emptySet()
 )
 
 /**
@@ -761,7 +810,9 @@ data class MotionState(
     val beatSnap: Boolean = false,
     val cutOnMotion: Boolean = false,
     val loop: Boolean = true,
-    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP
+    val loopMode: PlaybackLoopMode = PlaybackLoopMode.LOOP,
+    /** Job 1: show fractional frames while playing instead of truncated integer frames. */
+    val subframe: Boolean = false
 )
 
 @Serializable

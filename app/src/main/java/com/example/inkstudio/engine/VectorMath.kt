@@ -51,9 +51,11 @@ object VectorMath {
     fun buildComposePath(
         anchors: List<PathAnchor>,
         closed: Boolean,
-        cornerRadius: Float = 0f
+        cornerRadius: Float = 0f,
+        into: Path = Path()
     ): Path {
-        val path = Path()
+        val path = into
+        path.reset()
         if (anchors.isEmpty()) return path
         val n = anchors.size
 

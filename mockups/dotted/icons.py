@@ -2,9 +2,11 @@
 
 Every icon is drawn in code. There is no third-party icon set here.
 
-DOTTED family
-  One 9 x 9 dot grid in a 24-unit box. Pitch 2.4, origin 2.4, dot radius 0.95.
-  Same footprint (24 units), same meaning, same 44 dp tap target as today.
+DOTTED family (Pulse Dot Icons standard, v1.0.0)
+  48-unit box, 11 x 11 lattice, pitch 4, origin 4, one uniform dot radius 1.62.
+  Shapes are still authored in a 24-unit box and sampled on the 11 x 11 lattice;
+  old 9 x 9 row patterns are upsampled to the same lattice.
+  Same meaning and same 44 dp tap target as today.
   Every icon is round dots only. No strokes, no fills.
 
 CURRENT family (the "before" side of the sheet)
@@ -13,16 +15,19 @@ CURRENT family (the "before" side of the sheet)
 """
 import math
 
-# ---------------------------------------------------------------- dot grid --
-GRID = 9
-PITCH = 2.4
-ORIGIN = 2.4
-DOT_R = 0.95
+# ------------------------------------------- Pulse Dot Icons 48-unit lattice --
+BOX = 48.0
+GRID = 11
+PITCH = 4.0
+ORIGIN = 4.0
+DOT_R = 1.62
+# Shape helpers below (PL, C, R, S, pattern) stay in the 24-unit design box.
+SHAPE = 24.0
 
 
-def grid_xy(col, row, box=24.0):
-    """Dot centre for column/row on the 24-unit box, scaled to box."""
-    k = box / 24.0
+def grid_xy(col, row, box=BOX):
+    """Dot centre for column/row on the 48-unit Pulse box, scaled to box."""
+    k = box / BOX
     return (ORIGIN + col * PITCH) * k, (ORIGIN + row * PITCH) * k
 
 
@@ -86,7 +91,7 @@ def mask(*polys, erase=(), ring=None):
     pts = []
     for r in range(GRID):
         for c in range(GRID):
-            p = grid_xy(c, r)
+            p = grid_xy(c, r, SHAPE)
             on = any(_inside(p, poly) for poly in polys)
             if on and erase:
                 on = not any(_inside(p, e) for e in erase)
@@ -98,7 +103,23 @@ def mask(*polys, erase=(), ring=None):
 
 
 def pattern(rows):
-    """Build a dot pattern from 9 strings of 9 chars ('#' = dot)."""
+    """Dot pattern from 11 strings of 11 chars, or legacy 9 x 9 rows.
+
+    Legacy 9 x 9 rows are resampled onto the 11 x 11 Pulse lattice so every
+    icon in the set uses one grid and one dot radius.
+    """
+    n = len(rows)
+    assert n in (9, GRID), rows
+    if n == 9:
+        res = []
+        for nr in range(GRID):
+            orow = rows[min(8, int((nr + 0.5) * 9 / GRID))]
+            line = ""
+            for nc in range(GRID):
+                ocol = min(8, int((nc + 0.5) * 9 / GRID))
+                line += "#" if orow[ocol] == "#" else "."
+            res.append(line)
+        rows = res
     assert len(rows) == GRID, rows
     out = []
     for r, line in enumerate(rows):
@@ -218,25 +239,25 @@ DOTS = {
     ]),
     "sun": pattern([
         "....#....",
-        ".#.....#.",
-        "....#....",
-        ".........",
-        "#.#.#.#.#",
-        ".........",
-        "....#....",
-        ".#.....#.",
+        ".#..#..#.",
+        "..#####..",
+        ".##...##.",
+        "##..#..##",
+        ".##...##.",
+        "..#####..",
+        ".#..#..#.",
         "....#....",
     ]),
     "moon": mask(C(10.6, 12.0, 9.6), erase=[C(18.8, 8.6, 8.8)]),
     "spark": pattern([
         ".........",
-        ".........",
-        ".........",
         "....#....",
-        "..##.##..",
+        "...###...",
+        ".#.###.#.",
+        "###.#.###",
+        ".#.###.#.",
+        "...###...",
         "....#....",
-        ".........",
-        ".........",
         ".........",
     ]),
     "download": mask(
@@ -256,6 +277,7 @@ DOTS = {
         *PL([(14.8, 4.6), (19.4, 4.6), (19.4, 9.2)], 2.6),
         *PL([(19.4, 14.8), (19.4, 19.4), (14.8, 19.4)], 2.6),
         *PL([(9.2, 19.4), (4.6, 19.4), (4.6, 14.8)], 2.6),
+        *PL([(9.0, 9.0), (15.0, 9.0), (15.0, 15.0), (9.0, 15.0)], 2.6, closed=True),
     ),
     "layers": mask(
         *PL([(12, 3.0), (19.6, 7.5), (12, 12.0), (4.4, 7.5)], 2.4, closed=True),
@@ -975,6 +997,254 @@ DOTS = {
 }
 
 
+# --------------------------------------------- Pulse lattice finishing ----
+# Icons that are naturally left-right symmetric get an exact mirror on the
+# 11 x 11 Pulse lattice (craft law 4).
+_MIRRORED = {
+    "align-center-x", "align-center-y", "blob", "bookmark", "card",
+    "close", "cloud", "code", "diamond", "distribute-h", "distribute-v",
+    "download", "ellipse", "expand", "eye", "fit", "focus", "frame",
+    "gear", "grid", "grip", "heart", "image", "layers", "line", "lock",
+    "minus", "more", "move", "paste", "pause", "pin", "plus", "polygon",
+    "review", "save", "share", "space", "spark", "star", "straighten",
+    "sun", "swap", "swap-v", "text", "trash", "unlock", "upload",
+}
+# Boxy containers drop their outer 90-degree corner dots (1-cell chamfer).
+_CHAMFER = {
+    "card", "frame", "image", "paste", "review", "save", "save-as", "trash",
+}
+
+
+def _mirror_x(dots):
+    return {(GRID - 1 - c, r) for c, r in dots}
+
+
+def _center(dots):
+    pts = set(dots)
+    if not pts:
+        return set()
+    rs = [r for _, r in pts]
+    cs = [c for c, _ in pts]
+    dr = (GRID - 1 - (min(rs) + max(rs))) // 2
+    dc = (GRID - 1 - (min(cs) + max(cs))) // 2
+    return {
+        (max(0, min(GRID - 1, c + dc)), max(0, min(GRID - 1, r + dr)))
+        for c, r in pts
+    }
+
+
+def _fit_span(dots, target=9):
+    """Scale a silhouette smaller than 9 cells up to the Pulse minimum span."""
+    pts = set(dots)
+    if not pts:
+        return pts
+    rs = [r for _, r in pts]
+    cs = [c for c, _ in pts]
+    r0, r1 = min(rs), max(rs)
+    c0, c1 = min(cs), max(cs)
+    span_r = r1 - r0 + 1
+    span_c = c1 - c0 + 1
+    m = max(span_r, span_c)
+    if m >= target:
+        return pts
+    k = target / m
+    nr_span = max(1, round(span_r * k))
+    nc_span = max(1, round(span_c * k))
+    out = set()
+    for nr in range(nr_span):
+        orow = r0 + min(span_r - 1, int((nr + 0.5) * span_r / nr_span))
+        for nc in range(nc_span):
+            ocol = c0 + min(span_c - 1, int((nc + 0.5) * span_c / nc_span))
+            if (ocol, orow) in pts:
+                out.add((nc, nr))
+    return out
+
+
+def _chamfer(dots):
+    pts = set(dots)
+    if not pts:
+        return pts
+    rs = [r for _, r in pts]
+    cs = [c for c, _ in pts]
+    r0, r1 = min(rs), max(rs)
+    c0, c1 = min(cs), max(cs)
+    for p in ((c0, r0), (c1, r0), (c0, r1), (c1, r1)):
+        pts.discard(p)
+    return pts
+
+
+# Manual redraws of icons whose old 9 x 9 masks did not survive the move to the
+# 11 x 11 Pulse lattice. Same names, same meaning.
+DOTS.update({
+    "cloud": mask(
+        C(8.2, 14.8, 4.6), C(12.0, 10.6, 5.4), C(15.8, 14.8, 4.6),
+        R(8.2, 15.0, 15.8, 18.8),
+    ),
+    "folder": pattern([
+        "...........",
+        ".####......",
+        "..#######..",
+        ".#########.",
+        ".#########.",
+        ".##.....##.",
+        ".##.....##.",
+        ".#########.",
+        ".#########.",
+        "..#######..",
+        "...........",
+    ]),
+    "folder-open": pattern([
+        "...........",
+        "...#####...",
+        "..#######..",
+        ".##.....##.",
+        ".##.....##.",
+        ".##.....##.",
+        ".##.....##.",
+        ".##.....##.",
+        ".##.....##.",
+        "..#######..",
+        "...........",
+    ]),
+    "checkbox": pattern([
+        "...........",
+        "..#######..",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.....#.#.",
+        ".##...#..#.",
+        ".#.#.#...#.",
+        ".#..#....#.",
+        "..#######..",
+        "...........",
+    ]),
+    "checkbox-empty": pattern([
+        "...........",
+        "..#######..",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        ".#.......#.",
+        "..#######..",
+        "...........",
+    ]),
+    "pause": pattern([
+        "...........",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        ".####.####.",
+        "...........",
+    ]),
+    "chevron": pattern([
+        "...........",
+        "..##.......",
+        "...##......",
+        "....##.....",
+        ".....##....",
+        "......##...",
+        ".....##....",
+        "....##.....",
+        "...##......",
+        "..##.......",
+        "...........",
+    ]),
+    "grip": pattern([
+        "...........",
+        "..##..##...",
+        "..##..##...",
+        "...........",
+        "..##..##...",
+        "..##..##...",
+        "...........",
+        "..##..##...",
+        "..##..##...",
+        "...........",
+        "...........",
+    ]),
+    "direct-select": pattern([
+        "...........",
+        "..#........",
+        "..##.......",
+        "..###......",
+        "..####.....",
+        "..#####....",
+        "..####.....",
+        "..##.##....",
+        "..#..#.....",
+        ".....#.....",
+        "...........",
+    ]),
+    "repeat": pattern([
+        "...........",
+        ".......#...",
+        "..#######..",
+        ".......#...",
+        "...........",
+        "...........",
+        "...........",
+        "...#.......",
+        "..#######..",
+        "...#.......",
+        "...........",
+    ]),
+    "wrap": pattern([
+        "...........",
+        ".#########.",
+        "...........",
+        ".#########.",
+        "...........",
+        "..######...",
+        "........#..",
+        "..#######..",
+        "..#........",
+        "...........",
+        "...........",
+    ]),
+    "eye-off": sorted(
+        set(mask(
+            *PL([(3.4, 12.0), (6.2, 8.2), (9.2, 6.0), (12.0, 5.2), (14.8, 6.0), (17.8, 8.2), (20.6, 12.0)], 2.4),
+            *PL([(3.4, 12.0), (6.2, 15.8), (9.2, 18.0), (12.0, 18.8), (14.8, 18.0), (17.8, 15.8), (20.6, 12.0)], 2.4),
+            C(12.0, 12.0, 2.6),
+        )) | set(mask(S((4.6, 4.6), (19.4, 19.4), 2.2)))
+    ),
+    "gear": pattern([
+        "...........",
+        "..##...##..",
+        ".#########.",
+        ".###...###.",
+        ".##..#..##.",
+        "...#...#...",
+        ".##..#..##.",
+        ".###...###.",
+        ".#########.",
+        "..##...##..",
+        "...........",
+    ]),
+    "heart": sorted(set(DOTS["heart"]) | {(5, 0)}),
+})
+
+for _name, _dots in list(DOTS.items()):
+    _pts = set(_dots)
+    if _name in _MIRRORED:
+        _pts |= _mirror_x(_pts)
+    _pts = _center(_fit_span(_pts))
+    if _name in _MIRRORED:
+        _pts |= _mirror_x(_pts)
+    if _name in _CHAMFER:
+        _pts = _chamfer(_pts)
+    DOTS[_name] = sorted(_pts)
+
+
 # --------------------------------------------------------------- line icons --
 # Each stroke icon is a list of ops in a 24-unit box:
 #   ("line", (x1, y1), (x2, y2))
@@ -1435,7 +1705,7 @@ def draw_dots(draw, name, x, y, box, color):
     """Draw dotted icon `name` with top-left at (x, y), box = edge in px."""
     for col, row in DOTS[name]:
         cx, cy = grid_xy(col, row, box)
-        r = DOT_R * box / 24.0
+        r = DOT_R * box / BOX
         draw.ellipse((x + cx - r, y + cy - r, x + cx + r, y + cy + r), fill=color)
 
 

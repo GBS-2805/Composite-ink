@@ -63,6 +63,10 @@ import com.example.inkstudio.engine.TimelineMath
 import com.example.inkstudio.model.AlignMode
 import com.example.inkstudio.model.KeyframeProperty
 import com.example.inkstudio.model.SceneNode
+import com.example.inkstudio.ui.canvas.ADD_TOOLS_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.ADD_TOOLS_ROW_HEIGHT_DP
+import com.example.inkstudio.ui.canvas.MULTI_SELECT_BAR_BOTTOM_DP
+import com.example.inkstudio.ui.canvas.SELECTION_BAR_BOTTOM_DP
 import com.example.inkstudio.ui.theme.DottedIcon
 import com.example.inkstudio.ui.theme.parseHexColor
 import com.example.inkstudio.viewmodel.StudioUiState
@@ -98,16 +102,21 @@ fun TimelinePocketAndHistory(
     val haptic = rememberGatedHaptic()
     var tracksExpanded by remember { mutableStateOf(false) }
     val animatedNodes = remember(state.nodes) { TimelineMath.animatedNodes(state.nodes) }
-    // On a short screen the pocket can reach the artboard bar at the top. Cap its height below that
-    // bar and above the corner wheels (224 dp), and let the pocket scroll inside the cap.
-    val maxPocketHeight = (LocalConfiguration.current.screenHeightDp.dp - 208.dp - 224.dp).coerceAtLeast(160.dp)
+    // Keep the pocket above the bottom stack: the multi-select quick bar, the
+    // rotation bar slot and the Add / Tools row each own a slot below it.
+    val pocketBottom = when {
+        state.selectedIds.size >= 2 -> MULTI_SELECT_BAR_BOTTOM_DP + 60f
+        state.selectedIds.isNotEmpty() -> SELECTION_BAR_BOTTOM_DP + 64f + 60f
+        else -> ADD_TOOLS_BOTTOM_DP + ADD_TOOLS_ROW_HEIGHT_DP + 8f
+    }
+    // Cap the height below the top chrome and let the pocket scroll inside the cap.
+    val maxPocketHeight = (LocalConfiguration.current.screenHeightDp.dp - 208.dp - pocketBottom.dp).coerceAtLeast(160.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            // Keep the ruler and lanes above the corner wheels; the wheels are drawn on top.
-            .padding(bottom = 224.dp)
+            .padding(bottom = pocketBottom.dp)
             .heightIn(max = maxPocketHeight)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp),

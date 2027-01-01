@@ -42,17 +42,18 @@ import androidx.compose.ui.unit.dp
 /**
  * The dotted icon brand (mockups/dotted, approved 1.1.23).
  *
- * One 9 x 9 dot grid in a 24-unit box: pitch 2.4, origin 2.4, dot radius 0.95.
- * Round dots only. Same 24-unit footprint and meaning as the line icons.
+ * Pulse Dot Icons standard (v1.0.0): 48-unit box, 11 x 11 lattice, pitch 4,
+ * origin 4, one uniform dot radius 1.62. Round dots only.
  * Generated from mockups/dotted/icons.py by mockups/dotted/gen_kotlin.py.
  */
 object DottedIcons {
-    const val GRID = 9
-    const val PITCH = 2.4f
-    const val ORIGIN = 2.4f
-    const val DOT_R = 0.95f
+    const val BOX = 48f
+    const val GRID = 11
+    const val PITCH = 4f
+    const val ORIGIN = 4f
+    const val DOT_R = 1.62f
 
-    /** Two 64-bit words per icon: rows 0..6 in word 0 (63 bits), rows 7..8 in word 1. */
+    /** Two 64-bit words per icon: dots 0..62 in word 0, dots 63..120 in word 1. */
     private val masks: Map<String, LongArray> = mapOf(
 '''
 
@@ -86,7 +87,7 @@ fun DottedIcon(
             }
         )
     ) {
-        val k = size.minDimension / 24f
+        val k = size.minDimension / DottedIcons.BOX
         val r = DottedIcons.DOT_R * k
         val low = bits.getOrElse(0) { 0L }
         val high = bits.getOrElse(1) { 0L }
@@ -125,7 +126,7 @@ fun DottedIconButton(
     tag: String? = null,
     size: Dp = 48.dp,
     circle: Dp = 40.dp,
-    iconSize: Dp = 20.dp,
+    iconSize: Dp = 22.dp,
     background: Color = Color.Transparent,
     border: Color = MaterialTheme.colorScheme.outline,
     active: Boolean = false,

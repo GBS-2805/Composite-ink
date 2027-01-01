@@ -2,16 +2,30 @@ package com.example.inkstudio.ui.theme
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.example.inkstudio.R
 import java.util.Locale
 
 /**
  * Local bundled Google Fonts resolved from res/font/ (no network downloads at runtime).
- * Single-weight families let Compose synthesize bold weights cleanly on canvas and previews.
+ * Plus Jakarta Sans (200..800) and JetBrains Mono (100..800) are the full variable
+ * brand fonts, so every weight is a real weight, not a synthesised one.
  */
 object StudioFonts {
-    val PlusJakartaSans = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
+    // One entry every 10 units (100..900) so any weight the canvas asks for
+    // (720, 760, 620, ...) picks an entry with that exact wght axis value.
+    private val brandWeights = (100..900 step 10).map { it to FontWeight(it) }
+
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    private fun variable(res: Int, weight: Int) = Font(
+        res,
+        brandWeights.first { it.first == weight }.second,
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight))
+    )
+
+    val PlusJakartaSans = FontFamily(brandWeights.map { (w, _) -> variable(R.font.plus_jakarta_sans, w) })
+    val JetBrainsMono = FontFamily(brandWeights.map { (w, _) -> variable(R.font.jetbrains_mono, w) })
     val Inter = FontFamily(Font(R.font.inter, FontWeight.Normal))
     val Roboto = FontFamily(Font(R.font.roboto, FontWeight.Normal))
     val OpenSans = FontFamily(Font(R.font.open_sans, FontWeight.Normal))
@@ -30,7 +44,6 @@ object StudioFonts {
     val Fraunces = FontFamily(Font(R.font.fraunces, FontWeight.Normal))
     val CormorantGaramond = FontFamily(Font(R.font.cormorant_garamond, FontWeight.Normal))
     val Pacifico = FontFamily(Font(R.font.pacifico, FontWeight.Normal))
-    val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
     val RobotoMono = FontFamily(Font(R.font.roboto_mono, FontWeight.Normal))
     val IbmPlexMono = FontFamily(Font(R.font.ibm_plex_mono, FontWeight.Normal))
 
